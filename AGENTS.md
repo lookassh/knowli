@@ -20,8 +20,8 @@ Prywatna, self-hostowana aplikacja rodzinna: rodzic określa materiał, AI przyg
 | --- | --- |
 | `apps/web` | Next.js: panel rodzica, host Kid UI, cienkie endpointy API, MCP (`src/integrations/`, `/api/mcp`) |
 | `apps/worker` | Długie zadania przygotowania materiałów (polling `generation_runs`/`media_assets`) |
-| `packages/contracts` | Publiczne DTO, schematy Zod, typy bez sekretów — źródło kontraktu API i MCP |
 | `apps/android` | Powłoka Android: systemowy WebView na serwer Umiem! (bez Chrome), mikrofon; `apps/android/README.md` |
+| `packages/contracts` | Publiczne DTO, schematy Zod, typy bez sekretów — źródło kontraktu API i MCP |
 | `packages/kid-ui` | Przenośny interfejs dziecka w React |
 | `packages/server` | Domena (`src/domain`), przypadki użycia (`src/modules/{materials,learning,family,reporting}`), baza, adaptery providerów |
 | `integrations/umiem-mcp/` | Walidator, wygenerowany schemat, manifest kontraktu, skill `skills/umiem-learning/SKILL.md` |

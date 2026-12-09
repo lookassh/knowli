@@ -28,6 +28,8 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var home: Uri
     private var pendingMicRequest: PermissionRequest? = null
+    // Martwego WebView wolno już tylko odpiąć i zniszczyć (onDestroy).
+    private var rendererGone = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,7 +43,6 @@ class MainActivity : Activity() {
             // Kid UI odtwarza nagrania po wydaniu zadania, nie tylko po dotknięciu.
             mediaPlaybackRequiresUserGesture = false
         }
-        CookieManager.getInstance().setAcceptCookie(true)
         webView.webViewClient = UmiemClient()
         webView.webChromeClient = MicClient()
 
@@ -73,24 +74,24 @@ class MainActivity : Activity() {
         if (webView.canGoBack()) webView.goBack() else finish()
     }
 
-    // Tylko Android 10–12; od 13 wstecz obsługuje OnBackInvokedCallback z onCreate.
+    // Android 10–15 (bez enableOnBackInvokedCallback w manifeście); 16+ woła OnBackInvokedCallback z onCreate.
     @SuppressLint("GestureBackNavigation")
     @Deprecated("Android < 13; nowsze wołają OnBackInvokedCallback")
     override fun onBackPressed() = goBack()
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        webView.saveState(outState)
+        if (!rendererGone) webView.saveState(outState)
     }
 
     override fun onResume() {
         super.onResume()
-        webView.onResume()
+        if (!rendererGone) webView.onResume()
     }
 
     override fun onPause() {
         super.onPause()
-        webView.onPause() // w tle bez odtwarzania i timerów strony
+        if (!rendererGone) webView.onPause() // w tle bez odtwarzania i timerów strony
         CookieManager.getInstance().flush() // sesja rodzica i wybór profilu przeżywają zabicie procesu
     }
 
@@ -122,6 +123,7 @@ class MainActivity : Activity() {
 
         // Tani telefon potrafi zabić renderer WebView; bez tego Android zamyka całą aplikację.
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            rendererGone = true
             recreate()
             return true
         }
