@@ -3,10 +3,17 @@ package app.umiem.android
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.webkit.RenderProcessGoneDetail
@@ -36,7 +43,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         home = Uri.parse(getString(R.string.umiem_url))
 
-        webView = WebView(this)
+        webView = KidWebView(this)
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -121,6 +128,14 @@ class MainActivity : Activity() {
         // Dziecko nie wychodzi z aplikacji na obce strony; linki poza serwerem Umiem! są ignorowane.
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = !isUmiem(request.url)
 
+        // Druga siatka: POST formularza i inne nawigacje omijają shouldOverrideUrlLoading.
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            val uri = Uri.parse(url)
+            if (isUmiem(uri) || uri.scheme == "about" || uri.scheme == "data") return // about:/data: = strona błędu
+            view.stopLoading()
+            view.loadUrl(home.toString())
+        }
+
         // Tani telefon potrafi zabić renderer WebView; bez tego Android zamyka całą aplikację.
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             rendererGone = true
@@ -164,5 +179,37 @@ class MainActivity : Activity() {
 
     private companion object {
         const val MIC_REQUEST = 1
+    }
+}
+
+@SuppressLint("ViewConstructor") // tworzony tylko z kodu
+private class KidWebView(context: Context) : WebView(context) {
+    override fun startActionMode(callback: ActionMode.Callback, type: Int): ActionMode? =
+        super.startActionMode(SafeSelection(callback), type)
+}
+
+// WebView przebudowuje menu w onPrepareActionMode (np. po klasyfikacji tekstu), więc filtrujemy po każdym przygotowaniu.
+private class SafeSelection(private val base: ActionMode.Callback) : ActionMode.Callback2() {
+    private fun Menu.keepSafe() {
+        for (i in size() - 1 downTo 0) {
+            val id = getItem(i).itemId
+            if (id !in SAFE_ITEMS) removeItem(id)
+        }
+    }
+
+    override fun onCreateActionMode(mode: ActionMode, menu: Menu) = base.onCreateActionMode(mode, menu).also { menu.keepSafe() }
+    override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = base.onPrepareActionMode(mode, menu).also { menu.keepSafe() }
+    override fun onActionItemClicked(mode: ActionMode, item: MenuItem) = base.onActionItemClicked(mode, item)
+    override fun onDestroyActionMode(mode: ActionMode) = base.onDestroyActionMode(mode)
+    override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
+        if (base is ActionMode.Callback2) base.onGetContentRect(mode, view, outRect) else super.onGetContentRect(mode, view, outRect)
+    }
+
+    private companion object {
+        // Bez „Wyszukaj”, „Udostępnij”, „Tłumacz” i asystenta: każde z nich otwiera inną aplikację.
+        val SAFE_ITEMS = setOf(
+            android.R.id.copy, android.R.id.cut, android.R.id.paste,
+            android.R.id.pasteAsPlainText, android.R.id.selectAll,
+        )
     }
 }
