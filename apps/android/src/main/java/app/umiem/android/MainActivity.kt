@@ -7,7 +7,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.ViewGroup
 import android.view.WindowInsets
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
@@ -15,6 +17,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.window.OnBackInvokedDispatcher
 
 /**
@@ -42,9 +45,12 @@ class MainActivity : Activity() {
         webView.webViewClient = UmiemClient()
         webView.webChromeClient = MicClient()
 
-        // targetSdk 35+ rysuje pod paskami systemu: odsuwamy treść o paski, wycięcie i klawiaturę.
+        // Padding na samym WebView bywa ignorowany przez Chromium, więc odsuwamy kontener.
+        val root = FrameLayout(this).apply { addView(webView) }
+        // API 30+: zawsze edge-to-edge (35+ i tak to wymusza), treść odsunięta o paski, wycięcie i klawiaturę.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            webView.setOnApplyWindowInsetsListener { view, insets ->
+            window.setDecorFitsSystemWindows(false)
+            root.setOnApplyWindowInsetsListener { view, insets ->
                 val bars = insets.getInsets(
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime(),
                 )
@@ -52,7 +58,7 @@ class MainActivity : Activity() {
                 WindowInsets.CONSUMED
             }
         }
-        setContentView(webView)
+        setContentView(root)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { goBack() }
@@ -75,14 +81,21 @@ class MainActivity : Activity() {
         webView.saveState(outState)
     }
 
+    override fun onResume() {
+        super.onResume()
+        webView.onResume()
+    }
+
     override fun onPause() {
         super.onPause()
+        webView.onPause() // w tle bez odtwarzania i timerów strony
         CookieManager.getInstance().flush() // sesja rodzica i wybór profilu przeżywają zabicie procesu
     }
 
     override fun onDestroy() {
         pendingMicRequest?.deny()
         pendingMicRequest = null
+        (webView.parent as? ViewGroup)?.removeView(webView)
         webView.destroy()
         super.onDestroy()
     }
@@ -105,13 +118,19 @@ class MainActivity : Activity() {
         // Dziecko nie wychodzi z aplikacji na obce strony; linki poza serwerem Umiem! są ignorowane.
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = !isUmiem(request.url)
 
+        // Tani telefon potrafi zabić renderer WebView; bez tego Android zamyka całą aplikację.
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            recreate()
+            return true
+        }
+
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return
             val page = """
                 <!doctype html><html lang="pl"><meta name="viewport" content="width=device-width,initial-scale=1">
                 <body style="font-family:sans-serif;background:#f6f6fb;text-align:center;padding:48px 24px">
                 <h1>Brak połączenia</h1><p>Sprawdź internet i spróbuj jeszcze raz.</p>
-                <p><a href="$home" style="display:inline-block;padding:16px 32px;background:#3b5bdb;color:#fff;border-radius:12px;text-decoration:none;font-size:20px">Spróbuj jeszcze raz</a></p>
+                <p><a href="$home" onclick="location.replace(this.href);return false" style="display:inline-block;padding:16px 32px;background:#3b5bdb;color:#fff;border-radius:12px;text-decoration:none;font-size:20px">Spróbuj jeszcze raz</a></p>
                 </body></html>
             """.trimIndent()
             view.loadDataWithBaseURL(home.toString(), page, "text/html", "utf-8", null)

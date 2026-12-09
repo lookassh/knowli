@@ -17,10 +17,12 @@ require(umiemUrl.startsWith("https://")) { "umiem.url musi zaczynać się od htt
 android {
     namespace = "app.umiem.android"
     compileSdk = 36
+    buildFeatures { resValues = true } // AGP 9 wyłącza resValue domyślnie
 
     defaultConfig {
         applicationId = "app.umiem.android"
-        minSdk = 26
+        // 29+: WebView to osobny pakiet, więc blokada Chrome w Family Link go nie dotyczy.
+        minSdk = 29
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"

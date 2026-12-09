@@ -14,3 +14,6 @@ data
 spike
 tests/e2e/.world.json
 *.tsbuildinfo
+
+# Powłoka Android: lokalne local.properties i klucze podpisu nie trafiają do obrazu.
+apps/android
