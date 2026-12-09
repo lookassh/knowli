@@ -73,6 +73,8 @@ class MainActivity : Activity() {
         if (webView.canGoBack()) webView.goBack() else finish()
     }
 
+    // Tylko Android 10–12; od 13 wstecz obsługuje OnBackInvokedCallback z onCreate.
+    @SuppressLint("GestureBackNavigation")
     @Deprecated("Android < 13; nowsze wołają OnBackInvokedCallback")
     override fun onBackPressed() = goBack()
 

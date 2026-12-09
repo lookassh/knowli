@@ -1,10 +1,12 @@
+import java.util.Properties
+
 plugins {
-    id("com.android.application") version "9.1.0"
+    id("com.android.application") version "9.1.1"
 }
 
 // Adres serwera Umiem! nie trafia do publicznego repo: podaj go w local.properties
 // (umiem.url=https://…) albo jako -Pumiem.url=https://….
-val localProps = java.util.Properties().apply {
+val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }

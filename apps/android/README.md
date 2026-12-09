@@ -15,7 +15,7 @@ Nie obsługuje wysyłania plików z panelu rodzica (dodawaj źródła z komputer
 
 - JDK 17+ (`JAVA_HOME`),
 - Android SDK z `platforms;android-36` i `build-tools;36.0.0`,
-- Gradle 9.3.1+.
+- Gradle nie jest potrzebny osobno: `gradlew.bat` sam pobierze wersję 9.3.1 (sprawdza sumę SHA-256).
 
 ## Budowanie
 
@@ -30,14 +30,14 @@ Nie obsługuje wysyłania plików z panelu rodzica (dodawaj źródła z komputer
 3. W `apps/android`:
 
    ```powershell
-   gradle assembleRelease
+   .\gradlew.bat assembleRelease
    ```
 
    Wynik: `build/outputs/apk/release/umiem-android-release.apk`. Bez klucza powstaje `umiem-android-release-unsigned.apk`, którego Android nie zainstaluje.
 
 Przy każdej zmianie APK podnieś `versionCode` w `build.gradle.kts` (zmiany na serwerze Umiem! nie wymagają nowego APK).
 
-`gradle assembleDebug` służy tylko do testów na własnym urządzeniu: wersja debug pozwala podejrzeć i sterować stroną (z sesją rodzica) przez USB, więc nie instaluj jej na telefonie dziecka.
+`.\gradlew.bat assembleDebug` służy tylko do testów na własnym urządzeniu: wersja debug pozwala podejrzeć i sterować stroną (z sesją rodzica) przez USB, więc nie instaluj jej na telefonie dziecka.
 
 ## Instalacja na telefonie dziecka
 
