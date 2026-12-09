@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kolory jak w manifeście PWA (apps/web/src/app/manifest.ts). -->
+    <style name="Theme.Umiem" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#f6f6fb</item>
+        <item name="android:colorPrimary">#3b5bdb</item>
+        <item name="android:statusBarColor">#f6f6fb</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
