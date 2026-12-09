@@ -45,7 +45,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: zaciemnienie i usunięcie nieużywanego kodu; brak refleksji i mostu JS, więc bez własnych reguł.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
