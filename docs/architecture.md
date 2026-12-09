@@ -82,6 +82,8 @@ Kid Mode komunikuje się przez /api/v1/kid. Nie używa Server Actions ani pobier
 
 API klienta ma konfigurowalny baseUrl. W web jest same-origin. W przyszłości mały host Vite + Capacitor może spakować tę samą bibliotekę kid-ui i wskazać zdalne API. Nie eksportujemy całego Next.js statycznie i nie przenosimy backendu do telefonu.
 
+Aplikacja Android (`apps/android`, decyzja właściciela 2026-12-09): cienka powłoka w Kotlinie, która otwiera serwer Umiem! w systemowym WebView zamiast w Chrome — Family Link odblokowuje wtedy tylko tę aplikację, bez Chrome. Strona ma ten sam origin co API, więc sesje, CORS i kontrakt `/api/v1/kid` się nie zmieniają; powłoka tylko przyznaje mikrofon (`RECORD_AUDIO` → `RESOURCE_AUDIO_CAPTURE`, wyłącznie dla originu serwera), nie otwiera obcych stron i pokazuje polski ekran braku połączenia. Nowe wersje Umiem! działają bez przebudowy APK. Adres serwera i klucz podpisu są w nieśledzonym `local.properties` (repo publiczne). Budowanie: `apps/android/README.md`.
+
 MediaRecorder, odtwarzacz i lokalne ustawienia są za adapterami platformowymi. Dla Androida można podmienić obsługę uprawnień lub nagrywania bez przebudowy ćwiczeń. Panel rodzica pozostaje webowy. Przyszły klient mobilny wymaga osobnego rozwiązania sesji dostępu, dozwolonych originów, aktualizacji i uprawnień; nie ustawiamy dziś CORS na *. Offline i synchronizacja historii nie są implementowane.
 
 ### Responsywny układ Kid UI

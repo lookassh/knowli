@@ -1,0 +1,7 @@
+# Adres serwera i dane podpisu są lokalne (repo jest publiczne).
+local.properties
+*.jks
+*.keystore
+.gradle/
+build/
+.kotlin/

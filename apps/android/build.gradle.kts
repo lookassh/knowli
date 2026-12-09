@@ -1,0 +1,48 @@
+plugins {
+    id("com.android.application") version "9.1.0"
+}
+
+// Adres serwera Umiem! nie trafia do publicznego repo: podaj go w local.properties
+// (umiem.url=https://…) albo jako -Pumiem.url=https://….
+val localProps = java.util.Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+fun prop(name: String): String? = (findProperty(name) as String?) ?: localProps.getProperty(name)
+
+val umiemUrl = prop("umiem.url")
+    ?: throw GradleException("Brak umiem.url (https://…) w apps/android/local.properties albo -Pumiem.url")
+require(umiemUrl.startsWith("https://")) { "umiem.url musi zaczynać się od https:// (mikrofon w WebView wymaga HTTPS)" }
+
+android {
+    namespace = "app.umiem.android"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "app.umiem.android"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+        resValue("string", "umiem_url", umiemUrl.trimEnd('/') + "/")
+    }
+
+    val keystore = prop("umiem.keystore")
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = prop("umiem.keystorePassword")
+                keyAlias = prop("umiem.keyAlias")
+                keyPassword = prop("umiem.keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}

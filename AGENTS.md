@@ -21,6 +21,7 @@ Prywatna, self-hostowana aplikacja rodzinna: rodzic określa materiał, AI przyg
 | `apps/web` | Next.js: panel rodzica, host Kid UI, cienkie endpointy API, MCP (`src/integrations/`, `/api/mcp`) |
 | `apps/worker` | Długie zadania przygotowania materiałów (polling `generation_runs`/`media_assets`) |
 | `packages/contracts` | Publiczne DTO, schematy Zod, typy bez sekretów — źródło kontraktu API i MCP |
+| `apps/android` | Powłoka Android: systemowy WebView na serwer Umiem! (bez Chrome), mikrofon; `apps/android/README.md` |
 | `packages/kid-ui` | Przenośny interfejs dziecka w React |
 | `packages/server` | Domena (`src/domain`), przypadki użycia (`src/modules/{materials,learning,family,reporting}`), baza, adaptery providerów |
 | `integrations/umiem-mcp/` | Walidator, wygenerowany schemat, manifest kontraktu, skill `skills/umiem-learning/SKILL.md` |
@@ -109,6 +110,6 @@ UX
 - Nauka bez mikrofonu jest pełnoprawna; odmowa uprawnienia nie blokuje sesji. PWA nie obiecuje offline; utrata sieci nie tworzy lokalnie fałszywego sukcesu.
 - Nie deklaruj gotowej oceny wymowy, layoutu ani zachowania na urządzeniu bez dowodu z prawdziwego providera lub urządzenia; symulacja to nie odbiór — brak dowodu raportuj jawnie.
 
-Poza zakresem MVP — nie implementuj z wyprzedzeniem: OCR/PDF i podręczniki, chat/awatar AI, rozmowy realtime, OAuth, social/rankingi, marketplace, płatności, rozbudowana gamifikacja, CEFR, natywna aplikacja Android/iOS (Capacitor tylko jako przyszły host Kid UI), pełna synchronizacja offline.
+Poza zakresem MVP — nie implementuj z wyprzedzeniem: OCR/PDF i podręczniki, chat/awatar AI, rozmowy realtime, OAuth, social/rankingi, marketplace, płatności, rozbudowana gamifikacja, CEFR, natywny klient Android/iOS poza powłoką WebView `apps/android` (Capacitor tylko jako przyszły host Kid UI), pełna synchronizacja offline.
 
 <!-- /bmad:context -->

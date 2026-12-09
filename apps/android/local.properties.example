@@ -1,0 +1,8 @@
+# Skopiuj do local.properties (ignorowany przez git) i uzupełnij.
+sdk.dir=C\:\Users\<ty>\AppData\Local\Android\Sdk
+umiem.url=https://umiem.example.com/
+# Opcjonalnie: podpis wersji release (bez tego release jest niepodpisany).
+# umiem.keystore=C\:\sciezka\umiem-release.jks
+# umiem.keystorePassword=
+# umiem.keyAlias=umiem
+# umiem.keyPassword=
