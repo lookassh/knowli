@@ -9,7 +9,7 @@ import type { AnswerKey } from "../../domain/types";
  * Wejściem jest hipotetyczny zapis STT, wyjściem wynik przypominania. Naprawa, która
  * czyta coś poza tekstem i pewnością (np. `Lexical` z Azure dla E1–E3), musi dołożyć
  * to pole do fałszywego STT, inaczej test nie zauważy naprawy. `gap: true` = dziś wynik jest inny niż oczekiwany:
- * test biegnie jako `it.fails`, więc po naprawie przypadku trzeba zdjąć znacznik.
+ * test biegnie z opcją `fails`, więc po naprawie przypadku trzeba zdjąć znacznik.
  */
 type Outcome = "correct" | "incorrect" | "unevaluated" | "dont_remember";
 
@@ -113,8 +113,7 @@ async function recallOutcome(speechCase: SpeechCase): Promise<Outcome> {
 
 describe("wypowiedzi dziecka — wynik przypominania", () => {
   for (const speechCase of CASES) {
-    const run = speechCase.gap ? it.fails : it;
-    run(`${speechCase.id}: ${speechCase.situation} — „${speechCase.heard}” → ${speechCase.expected}`, async () => {
+    it(`${speechCase.id}: ${speechCase.situation} — „${speechCase.heard}” → ${speechCase.expected}`, { fails: speechCase.gap === true }, async () => {
       expect(await recallOutcome(speechCase)).toBe(speechCase.expected);
     });
   }
