@@ -304,6 +304,8 @@ export class LearningSessionController {
   #autoCaptureGeneration = 0;
   /** Ostatnia operacja do ponowienia po powrocie sieci/błędzie aplikacji. */
   #resume: { run: () => Promise<void>; keepsTaskVisible: boolean } | null = null;
+  /** Próby z pokazanym wynikiem: ta sama odpowiedź wracająca drugą drogą (wysyłka, ponowienie, odpytywanie) nie rusza już ekranu. */
+  readonly #shownAttemptIds = new Set<string>();
   /** Zadanie, które po podpowiedzi czeka na poprawkę („Dalej” idzie wtedy prosto do następnego). */
   #correctableTaskId: string | null = null;
   /** Wybrana opcja próby w toku; do podświetlenia w feedbacku (design 2026-10-09). */
@@ -1371,7 +1373,8 @@ export class LearningSessionController {
   }
 
   async #applyAttempt(attempt: AttemptDto, epoch: number, expectedTaskId: string): Promise<void> {
-    if (epoch !== this.#epoch || this.#screen.kind !== "learning" || this.#screen.task?.taskId !== expectedTaskId) return;
+    if (epoch !== this.#epoch || this.#screen.kind !== "learning" || this.#screen.task?.taskId !== expectedTaskId ||
+        this.#shownAttemptIds.has(attempt.attemptId)) return;
     // Próba przyjęta przez serwer: łączymy raport z faktyczną odpowiedzią.
     this.#activity?.attemptSubmitted(attempt.attemptId);
     if (attempt.state === "processing") {
@@ -1384,26 +1387,30 @@ export class LearningSessionController {
 
   async #pollAttempt(attemptId: string, epoch: number, deadline: number, expectedTaskId?: string): Promise<void> {
     const taskId = expectedTaskId ?? (this.#learning()?.task?.taskId ?? "");
+    // Wynik mógł przyjść inną drogą: odpytywanie nie zmienia wtedy ekranu ani ponowienia następnego kroku.
+    const stale = (): boolean =>
+      epoch !== this.#epoch || this.#learning()?.task?.taskId !== taskId || this.#shownAttemptIds.has(attemptId);
     this.#setResume(() => this.#pollAttempt(attemptId, epoch, deadline, taskId));
     try {
       const attempt = await this.#api.readAttempt(attemptId);
-      if (epoch !== this.#epoch || this.#screen.kind !== "learning" || this.#screen.task?.taskId !== taskId) return;
+      if (stale()) return;
       if (attempt.state === "processing" && Date.now() < deadline) {
         await sleep(this.#pollIntervalMs);
-        // Wynik mógł przyjść inną drogą: odpytywanie nie zostawia ponowienia następnemu zadaniu.
-        if (epoch !== this.#epoch || this.#learning()?.task?.taskId !== taskId) return;
+        if (stale()) return;
         await this.#pollAttempt(attemptId, epoch, deadline, taskId);
         return;
       }
       await this.#showResult(attempt, epoch);
     } catch (error) {
-      if (epoch !== this.#epoch || this.#learning()?.task?.taskId !== taskId) return;
+      if (stale()) return;
       this.#handleFailure(error);
     }
   }
 
   async #showResult(attempt: AttemptDto, epoch: number): Promise<void> {
     if (epoch !== this.#epoch || this.#screen.kind !== "learning") return;
+    // Wciąż oceniana po limicie czasu może jeszcze przynieść wynik.
+    if (attempt.state !== "processing") this.#shownAttemptIds.add(attempt.attemptId);
     this.#resume = null;
     const chosenOptionId = this.#pendingChoice;
     this.#pendingChoice = null;
@@ -2399,6 +2406,8 @@ export class LearningSessionController {
       try {
         await resume.run();
       } catch (error) {
+        // Jak przy wysyłce: awaria ponowienia, które coś już zastąpiło, nie dotyczy nowego stanu.
+        if (this.#resume !== resume) return;
         const current = this.#learning();
         if (current?.session.mode === "mock_test" && error instanceof KidApiError && error.code === "conflict") {
           await this.#loadNext(this.#epoch, current.session.sessionId);

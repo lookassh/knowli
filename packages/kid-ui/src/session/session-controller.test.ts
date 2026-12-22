@@ -64,7 +64,8 @@ function taskDto(taskId: string, prompt: TaskDto["prompt"], remaining = 5): Task
 
 function attemptDto(overrides: Partial<AttemptDto> = {}): AttemptDto {
   return {
-    attemptId: "66666666-6666-6666-6666-666666666666",
+    // Jak na serwerze: każda próba ma własny identyfikator.
+    attemptId: crypto.randomUUID(),
     taskId: "77777777-7777-7777-7777-777777777777",
     state: "completed",
     modality: "text",
@@ -1689,6 +1690,7 @@ describe("LearningSessionController", () => {
   it("wysyła jeden zamrożony raport aktywności przy końcu sesji i usuwa kopię roboczą", async () => {
     const state = baseState();
     const task = taskDto("report-task", { kind: "recall", prompt: "czwartek" });
+    state.attempts = [attemptDto({ taskId: task.taskId, attemptId: "66666666-6666-6666-6666-666666666666" })];
     state.endActivityResult = { status: "evaluated", pointsAwarded: 3, errorCode: null };
     const harness = await startAtTask(state, task);
     await harness.controller.answerText("Thursday");
@@ -2815,7 +2817,7 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
       const harness = await startAtTask(state, first);
       state.tasks.push({ ...speechTask(), taskId: "poll-2" }, { ...speechTask(), taskId: "poll-2" });
       let finishFirst!: (attempt: AttemptDto) => void;
-      const processing = attemptDto({ taskId: first.taskId, state: "processing", taskState: "issued", feedback: null });
+      const processing = attemptDto({ attemptId: "polled", taskId: first.taskId, state: "processing", taskState: "issued", feedback: null });
       vi.spyOn(harness.api, "submitAnswer")
         .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
         .mockResolvedValueOnce(processing);
@@ -2824,7 +2826,7 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
       harness.controller.markOffline();
       const polling = harness.controller.retry();
       await vi.advanceTimersByTimeAsync(0);
-      finishFirst(attemptDto({ taskId: first.taskId, taskState: "answered" }));
+      finishFirst(attemptDto({ attemptId: "polled", taskId: first.taskId, taskState: "answered" }));
       await sending;
       await harness.controller.continueLearning();
       expect(harness.controller.getScreen()).toMatchObject({ task: { taskId: "poll-2" }, busy: false });
@@ -2836,6 +2838,82 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("kartkówka: odpytywanie obudzone w trakcie pobierania zadania nie blokuje następnego", async () => {
+    vi.useFakeTimers();
+    try {
+      const state = baseState();
+      const first = { ...speechTask(), taskId: "window-1" };
+      const second = { ...speechTask(), taskId: "window-2" };
+      state.tasks = [first];
+      const harness = makeHarness(state);
+      await harness.controller.start();
+      await harness.controller.selectProfile(state.profiles[0]!.childId);
+      const start = harness.api.startSession.bind(harness.api);
+      vi.spyOn(harness.api, "startSession").mockImplementation(async (input) =>
+        ({ ...(await start(input)), mode: "mock_test", resumed: false, tasksIssued: 0 }) as never);
+      await harness.controller.startMockTest(DECK.deckId);
+      await harness.controller.beginMockTest();
+      let finishFirst!: (attempt: AttemptDto) => void;
+      let giveNext!: (task: TaskDto) => void;
+      const processing = attemptDto({ attemptId: "polled", taskId: first.taskId, state: "processing", taskState: "issued", feedback: null });
+      vi.spyOn(harness.api, "submitAnswer")
+        .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+        .mockResolvedValueOnce(processing);
+      vi.spyOn(harness.api, "readAttempt").mockResolvedValue(processing);
+      vi.spyOn(harness.api, "nextTask")
+        .mockImplementationOnce(() => new Promise((resolve) => { giveNext = resolve; }))
+        .mockResolvedValue(second);
+      const sending = harness.controller.answerText("cat");
+      harness.controller.markOffline();
+      const polling = harness.controller.retry();
+      await vi.advanceTimersByTimeAsync(0);
+      finishFirst(attemptDto({ attemptId: "polled", taskId: first.taskId, taskState: "answered", feedback: null }));
+      await vi.advanceTimersByTimeAsync(5_000);
+      giveNext(second);
+      await sending;
+      await vi.advanceTimersByTimeAsync(5_000);
+      await polling;
+      harness.controller.markOffline();
+      await harness.controller.retry();
+      expect(harness.controller.getScreen()).toMatchObject({ task: { taskId: "window-2" }, busy: false, offline: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Poprawka to druga próba tego samego zadania, więc sam `taskId` nie odróżnia starej odpowiedzi.
+  it.each(["odczyt", "wysyłka", "awaria ponowienia"] as const)("spóźniony wynik pierwszej próby (%s) nie nadpisuje wyniku poprawki", async (late) => {
+    const state = baseState();
+    const task = taskDto("late-correction", { kind: "lesson_open_answer", instructionPl: "Odpowiedz", prompt: "Dlaczego?" } as never);
+    const harness = await startAtTask(state, task);
+    const firstAttempt = { attemptId: "a1", taskId: task.taskId, modality: "text" as const, taskState: "issued" as const };
+    const hint = attemptDto({ ...firstAttempt, feedback: { kind: "lesson_hint", hintPl: "Dodaj powód." } as never });
+    const processing = attemptDto({ ...firstAttempt, state: "processing", feedback: null });
+    let finishFirst!: (attempt: AttemptDto) => void;
+    let finishRetry!: (attempt: AttemptDto) => void;
+    let failRetry!: (error: Error) => void;
+    let finishRead: (attempt: AttemptDto) => void = () => undefined;
+    vi.spyOn(harness.api, "submitAnswer")
+      .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve, reject) => { finishRetry = resolve; failRetry = reject; }))
+      .mockResolvedValueOnce(attemptDto({ attemptId: "a2", taskId: task.taskId, modality: "text", taskState: "answered", feedback: { kind: "correct" } as never }));
+    vi.spyOn(harness.api, "readAttempt").mockImplementation(() => new Promise((resolve) => { finishRead = resolve; }));
+    const sending = harness.controller.answerText("Bo tak");
+    harness.controller.markOffline();
+    const retrying = harness.controller.retry();
+    if (late === "odczyt") { finishRetry(processing); await vi.waitFor(() => expect(harness.api.readAttempt).toHaveBeenCalled()); }
+    if (late === "wysyłka") finishRetry(hint); else finishFirst(hint);
+    await (late === "wysyłka" ? retrying : sending);
+    await harness.controller.continueLearning();
+    await harness.controller.answerText("Bo miał za mało wojska");
+    expect(harness.controller.getScreen()).toMatchObject({ feedback: { retry: false, attemptId: "a2" } });
+    if (late === "odczyt") finishRead(hint);
+    else if (late === "wysyłka") finishFirst(hint);
+    else failRetry(new TypeError("Failed to fetch"));
+    await Promise.all([sending, retrying]);
+    expect(harness.controller.getScreen()).toMatchObject({ feedback: { retry: false, attemptId: "a2" }, busy: false, offline: false, error: null });
   });
 
   it("K2: urwany mikrofon przy słówku kończy nagrywanie komunikatem, bez próby", async () => {
