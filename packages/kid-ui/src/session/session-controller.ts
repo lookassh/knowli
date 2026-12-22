@@ -304,6 +304,8 @@ export class LearningSessionController {
   #autoCaptureGeneration = 0;
   /** Ostatnia operacja do ponowienia po powrocie sieci/błędzie aplikacji. */
   #resume: { run: () => Promise<void>; keepsTaskVisible: boolean } | null = null;
+  /** Zadanie z ocenioną odpowiedzią, które czeka na poprawkę. */
+  #correctableTaskId: string | null = null;
   /** Wybrana opcja próby w toku; do podświetlenia w feedbacku (design 2026-10-09). */
   #pendingChoice: string | null = null;
   /**
@@ -1359,7 +1361,8 @@ export class LearningSessionController {
     try {
       await send();
     } catch (error) {
-      if (epoch !== this.#epoch || this.#screen.kind !== "learning") return;
+      // Spóźniona awaria wysyłki, którą zastąpiło ponowienie, nie zasłania następnego zadania.
+      if (epoch !== this.#epoch || this.#screen.kind !== "learning" || this.#resume?.run !== send) return;
       if (screen.session.mode === "mock_test" && error instanceof KidApiError && error.code === "conflict") {
         this.#setResume(() => this.#loadNext(epoch, screen.session.sessionId));
       }
@@ -1408,7 +1411,7 @@ export class LearningSessionController {
       await this.#loadNext(epoch, this.#screen.session.sessionId); return;
     }
     // „Dalej” zamiast poprawki: odpowiedź jest już oceniona, a pominięcie nie ma własnego wyniku do pokazania.
-    if (attempt.modality === "skip" && attempt.taskState !== "issued" && this.#screen.feedback?.dto?.kind === "lesson_hint") {
+    if (attempt.modality === "skip" && attempt.taskState !== "issued" && this.#correctableTaskId === attempt.taskId) {
       this.#setLearning({ processing: false, busy: true });
       await this.#loadNext(epoch, this.#screen.session.sessionId);
       return;
@@ -1427,6 +1430,7 @@ export class LearningSessionController {
       await this.#loadNext(epoch, this.#screen.session.sessionId);
       return;
     }
+    if (attempt.taskState === "issued" && attempt.feedback?.kind === "lesson_hint") this.#correctableTaskId = attempt.taskId;
     this.#screen = {
       ...this.#screen,
       busy: false,

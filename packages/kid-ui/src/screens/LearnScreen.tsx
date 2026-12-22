@@ -212,7 +212,7 @@ export function LearnScreen({
     onPlayExample: () => void controller.playExampleAudio(),
     onAnswerChoice: (optionId) => void controller.answerChoice(optionId),
     onSubmitText: (text, inputMethod) => {
-      if (task?.prompt.kind === "lesson_open_answer") {
+      if (task?.prompt.kind === "lesson_open_answer" || task?.prompt.kind === "lesson_shorten") {
         submittedTextRef.current = { taskId: task.taskId, text, inputMethod: inputMethod ?? "keyboard", dictationSeq: screen.dictation?.seq ?? null };
       }
       void controller.answerText(text, inputMethod);

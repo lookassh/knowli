@@ -173,7 +173,7 @@ async function previousObjectiveContactSnapshot(
   return result;
 }
 
-/** Cele, których ostatnia oceniona próba w treningu była błędna lub „Nie pamiętam”. */
+/** Cele, których ostatnie zadanie treningu miało pierwszy wynik błędny lub „Nie pamiętam”. */
 async function historicalSupportObjectives(
   tx: Tx,
   args: { childId: string; subjectId: string; objectiveIds: readonly string[]; before: Date },

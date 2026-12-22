@@ -237,6 +237,11 @@ describe("„Skróć odpowiedź” z dyktowaniem", () => {
     expect(props.handlers.onSubmitText).toHaveBeenCalledWith("Poziomica łączy punkty o tej samej wysokości.", "speech");
   });
 
+  it("po ekranie braku sieci wraca wysłana wersja, nie oryginał", () => {
+    renderShorten({ submitted: { text: "Krótsza wersja.", inputMethod: "keyboard", dictationSeq: 2 }, dictation: heard(2, "Dłuższa podyktowana wersja.") });
+    expect(field().value).toBe("Krótsza wersja.");
+  });
+
   it("po nieudanej ocenie zostaje wersja dziecka, a zwykłe ponowienie wraca do oryginału (AC-15, AC-16)", () => {
     const original = shortenPrompt.kind === "lesson_shorten" ? shortenPrompt.originalAnswer : "";
     const dock = <span>dock</span>;

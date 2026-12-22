@@ -1,6 +1,6 @@
 # Obsługa głosu dziecka — przypadki testowe i luki
 
-Stan na 2026-12-22. Przypadków w testach jednostkowych jest 55: 24 działa, 31 to luki, czyli różnice między dzisiejszym a oczekiwanym zachowaniem, a nie 31 zmierzonych usterek. Luka jest zapisana jako `it.fails`: zestaw testów jest zielony, a po naprawie przypadku test zgłosi błąd, dopóki nie zdejmiesz znacznika. Przypadki K1–K3, E6, E7, E9 i E11 oraz O5 i O6 są naprawione.
+Stan na 2026-12-22. Przypadków A–G, V i K w testach jednostkowych jest 55: 24 działa, 31 to luki, czyli różnice między dzisiejszym a oczekiwanym zachowaniem, a nie 31 zmierzonych usterek. Luka jest zapisana jako `it.fails`: zestaw testów jest zielony, a po naprawie przypadku test zgłosi błąd, dopóki nie zdejmiesz znacznika. Przypadki K1–K3, E6, E7, E9 i E11 oraz O5 i O6 są naprawione.
 
 | Grupa | Plik |
 | --- | --- |
@@ -13,7 +13,7 @@ Stan na 2026-12-22. Przypadków w testach jednostkowych jest 55: 24 działa, 31 
 
 ## Jak działa to dziś
 
-- **Słówka** (przypominanie i ćwiczenie wymowy): nagranie → Azure STT → zapis musi być równy słowu albo zatwierdzonemu wariantowi. Pomijane są wielkość liter, interpunkcja na brzegach oraz spacje, łączniki i przecinki między literami („ice-cream” = „ice cream”). Każdy inny zapis z pewnością ≥ 0,4 jest błędem wiedzy: dziecko widzi „To słowo to: …”, a w historii powstaje mylona para.
+- **Słówka** (przypominanie i ćwiczenie wymowy): nagranie → Azure STT → zapis musi być równy słowu albo zatwierdzonemu wariantowi. Pomijane są wielkość liter, interpunkcja na brzegach oraz spacje, łączniki i przecinki między literami („ice-cream” = „ice cream”). W przypominaniu każdy inny zapis z pewnością ≥ 0,4 jest błędem wiedzy: dziecko widzi „To słowo to: …”, a w historii powstaje mylona para. W ćwiczeniu wymowy inny zapis nie jest oceniany.
 - **Dyktowanie w lekcjach szkolnych**: tekst trafia do pola i dziecko może go poprawić, a model oceniający ma instrukcję o wypełniaczach, powtórzeniach i poprawianiu się. Tej tolerancji nie ma w słówkach.
 
 ## Przypadki

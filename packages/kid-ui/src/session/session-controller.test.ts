@@ -2787,6 +2787,26 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
     }
   });
 
+  it("spóźniona awaria zastąpionej wysyłki tekstu nie zasłania następnego zadania", async () => {
+    const state = baseState();
+    const first = { ...speechTask(), taskId: "late-1" };
+    const second = { ...speechTask(), taskId: "late-2" };
+    const harness = await startAtTask(state, first);
+    state.tasks.push(second);
+    let failFirst!: (error: Error) => void;
+    vi.spyOn(harness.api, "submitAnswer")
+      .mockImplementationOnce(() => new Promise((_, reject) => { failFirst = reject; }))
+      .mockResolvedValueOnce(attemptDto({ taskId: first.taskId, taskState: "answered" }));
+    const sending = harness.controller.answerText("cat");
+    harness.controller.markOffline();
+    await harness.controller.retry();
+    await harness.controller.continueLearning();
+    expect(harness.controller.getScreen()).toMatchObject({ task: { taskId: "late-2" }, offline: false });
+    failFirst(new TypeError("timeout"));
+    await sending;
+    expect(harness.controller.getScreen()).toMatchObject({ task: { taskId: "late-2" }, offline: false, error: null });
+  });
+
   it("K2: urwany mikrofon przy słówku kończy nagrywanie komunikatem, bez próby", async () => {
     const harness = await startAtTask(baseState(), speechTask());
     await harness.controller.prepareMicrophone();
@@ -3540,10 +3560,15 @@ describe("LearningSessionController — dyktowanie odpowiedzi lekcji (Etap 3 szk
       const declining = await dictationHarness([]);
       declining.state.attempts = [
         attemptDto({ taskId: "dict-1", taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } }),
+        // poprawka, której nie udało się ocenić, też nie dokłada fałszywego panelu
+        attemptDto({ taskId: "dict-1", taskState: "issued", feedback: { kind: "not_assessed" } }),
         attemptDto({ taskId: "dict-1", modality: "skip", taskState: "answered", feedback: null }),
       ];
       declining.state.tasks.push({ ...openAnswer(), taskId: "dict-2" });
       await declining.controller.answerText("Poziomica.");
+      await declining.controller.continueLearning();
+      await declining.controller.answerText("Poziomica łączy punkty.");
+      expect(declining.controller.getScreen()).toMatchObject({ feedback: { dto: { kind: "not_assessed" } } });
       await declining.controller.skip();
       expect(declining.controller.getScreen()).toMatchObject({ task: { taskId: "dict-2" }, feedback: null, busy: false });
     } finally {
