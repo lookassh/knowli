@@ -2740,7 +2740,7 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
   });
 
   // Znana luka (docs/voice-test-cases.md, K1): po naprawie zdejmij `.fails`.
-  it.fails("K1: utrata fokusu w trakcie sprawdzania i awaria wysyłki nie zostawiają dziecka na wiecznym czekaniu", async () => {
+  it("K1: utrata fokusu w trakcie sprawdzania i awaria wysyłki nie zostawiają dziecka na wiecznym czekaniu", async () => {
     vi.useFakeTimers();
     try {
       const harness = await startAtTask(baseState(), speechTask());
@@ -2758,6 +2758,17 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("K2: urwany mikrofon przy słówku kończy nagrywanie komunikatem, bez próby", async () => {
+    const harness = await startAtTask(baseState(), speechTask());
+    await harness.controller.prepareMicrophone();
+    await harness.controller.startRecording();
+    harness.media.lastRecorderOptions!.onStreamEnded!();
+    expect(harness.controller.getScreen()).toMatchObject({
+      recordingPhase: "idle", microphoneReady: false, recordingNotice: messages.kid.recordingUnavailable, technicalRecordingIssue: true,
+    });
+    expect(harness.state.speechSubmissions).toEqual([]);
   });
 
   it("odrzucenie bipu startu nie blokuje nagrywania (bip opcjonalny, nagrywanie obowiązkowe)", async () => {
@@ -3429,7 +3440,47 @@ describe("LearningSessionController — dyktowanie odpowiedzi lekcji (Etap 3 szk
     }
   });
 
-  it("przerwanie w fazie startu mikrofonu jest ciche, a w fazie kończenia zostawia komunikat i odrzuca nagranie", async () => {
+  it("K2: urwany mikrofon w dyktowaniu oddaje do zapisu to, co dziecko zdążyło powiedzieć", async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = await dictationHarness([{ status: "heard", text: "Poziomica to linia." }]);
+      await harness.controller.startRecording();
+      await vi.advanceTimersByTimeAsync(400);
+      harness.media.lastRecorderOptions!.onStreamEnded!();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "idle", dictation: { status: "heard", text: "Poziomica to linia." } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("O6: utrata fokusu i powrót z tła podczas rozpoznawania nie wyrzucają skończonej wypowiedzi", async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = await dictationHarness([]);
+      let respond!: (result: { status: "heard"; text: string }) => void;
+      vi.spyOn(harness.api, "dictate").mockImplementation(() => new Promise((resolve) => { respond = resolve; }));
+      await harness.controller.startRecording();
+      await vi.advanceTimersByTimeAsync(400);
+      const stopping = harness.controller.stopRecording();
+      await vi.advanceTimersByTimeAsync(0);
+      harness.controller.interruptRecording();
+      await harness.controller.refreshStep();
+      expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "stopping", recordingNotice: messages.kid.dictationRecognizing });
+      respond({ status: "heard", text: "Poziomica." });
+      await stopping;
+      expect(harness.controller.getScreen()).toMatchObject({
+        recordingPhase: "idle", busy: false, recordingNotice: messages.kid.dictationHeard, dictation: { status: "heard", text: "Poziomica." },
+      });
+      harness.state.tasks.push(openAnswer());
+      await harness.controller.refreshStep();
+      expect(harness.controller.getScreen()).toMatchObject({ task: { taskId: "dict-1" }, busy: false, recordingNotice: messages.kid.dictationHeard });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("przerwanie w fazie startu mikrofonu jest ciche, a brak sieci w fazie kończenia zostawia komunikat i odrzuca nagranie", async () => {
     vi.useFakeTimers();
     try {
       const harness = await dictationHarness([{ status: "heard", text: "Poziomica." }]);
@@ -3442,7 +3493,7 @@ describe("LearningSessionController — dyktowanie odpowiedzi lekcji (Etap 3 szk
       await vi.advanceTimersByTimeAsync(400);
       const stopping = harness.controller.stopRecording();
       expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "stopping", recordingNotice: messages.kid.dictationRecognizing });
-      harness.controller.interruptRecording();
+      harness.controller.interruptRecording({ offline: true });
       await stopping;
       expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "idle", recordingNotice: messages.kid.dictationInterrupted });
       expect((harness.controller.getScreen() as { dictation?: unknown }).dictation ?? null).toBeNull();

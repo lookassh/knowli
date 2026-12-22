@@ -1018,9 +1018,10 @@ export class LearningSessionController {
       // poprzedniej karty nie przetrwa przejścia (SPEC §16)
       this.#resetAutoCapture();
       this.#autoCaptureTaskId = null;
-      // Powrót z tła albo sieci wczytuje to samo zadanie: komunikat o przerwanym dyktowaniu ma dotrwać do dziecka.
-      const keptNotice = this.#screen.task?.taskId === task.taskId && this.#screen.recordingNotice === messages.kid.dictationInterrupted
-        ? messages.kid.dictationInterrupted : null;
+      // Powrót z tła albo sieci wczytuje to samo zadanie: wynik dyktowania (przerwane, „Możesz poprawić”) ma dotrwać do dziecka.
+      const notice = this.#screen.recordingNotice;
+      const keptNotice = this.#screen.task?.taskId === task.taskId && (notice === messages.kid.dictationInterrupted || notice === messages.kid.dictationHeard)
+        ? notice : null;
       this.#screen = {
         ...this.#screen,
         task,
@@ -2058,6 +2059,16 @@ export class LearningSessionController {
     const taskId = screen.task.taskId;
     const generation = ++this.#recordingGeneration;
     const dictationLimitMs = this.#dictationLimitMs(screen);
+    const deviceLost = () => {
+      if (generation !== this.#recordingGeneration) return;
+      this.#recordingGeneration += 1;
+      this.#recorder = null;
+      this.#stopCountdown();
+      // pełny reset stanu auto (PR #109, P2 #3): zgubny #autoStartBeep i #vad
+      // nie mogą przetrwać do ręcznej próby po awarii urządzenia (jak WR-01)
+      this.#resetAutoCapture();
+      this.#setLearning({ recordingPhase: "idle", microphoneReady: false, inputLevel: null, recordingNotice: messages.kid.recordingUnavailable, technicalRecordingIssue: true });
+    };
     const options: RecorderOptions = {
       // dyktowanie lekcji ma własny limit nagrania (speechInput.maxSeconds)
       ...(dictationLimitMs !== null ? { maxDurationMs: dictationLimitMs } : {}),
@@ -2088,15 +2099,17 @@ export class LearningSessionController {
           void this.stopRecording();
         }
       },
-      onError: () => {
+      onError: deviceLost,
+      onStreamEnded: () => {
         if (generation !== this.#recordingGeneration) return;
-        this.#recordingGeneration += 1;
-        this.#recorder = null;
-        this.#stopCountdown();
-        // pełny reset stanu auto (PR #109, P2 #3): zgubny #autoStartBeep i #vad
-        // nie mogą przetrwać do ręcznej próby po awarii urządzenia (jak WR-01)
-        this.#resetAutoCapture();
-        this.#setLearning({ recordingPhase: "idle", microphoneReady: false, inputLevel: null, recordingNotice: messages.kid.recordingUnavailable, technicalRecordingIssue: true });
+        // Dyktowanie zapisuje to, co dziecko zdążyło powiedzieć; ucięte słówko
+        // wyszłoby jako błąd wiedzy, więc tam zostaje ponowienie.
+        if (dictationLimitMs !== null) {
+          void this.stopRecording();
+          return;
+        }
+        recorder.cancel();
+        deviceLost();
       },
     };
     const recorder = this.#media.createRecorder(options);
@@ -2186,6 +2199,7 @@ export class LearningSessionController {
     // starego rejestratora nie widzą wyzerowanego VAD.
     const autoCapture = this.#autoCaptureActive;
     this.#resetAutoCapture();
+    let sending = false;
     // Dyktowanie: komunikat rozpoznawania od razu, żeby nie zostało stare odliczanie.
     this.#setLearning({ recordingPhase: "stopping", inputLevel: null, ...(dictation ? { recordingNotice: messages.kid.dictationRecognizing } : {}) });
     if (Date.now() - this.#recordingStartedAt < 300) {
@@ -2220,9 +2234,12 @@ export class LearningSessionController {
         await this.#applyAttempt(attempt, epoch, taskId);
       };
       this.#setResume(send);
+      sending = true;
       await send();
     } catch (error) {
-      if (generation !== this.#recordingGeneration || epoch !== this.#epoch || this.#screen.kind !== "learning") return;
+      if (epoch !== this.#epoch || this.#learning()?.task?.taskId !== taskId) return;
+      // Po wysłaniu nagrania jego przerwanie (np. blur) nie może ukryć awarii: ekran czekałby bez końca.
+      if (!sending && generation !== this.#recordingGeneration) return;
       this.#recorder = null;
       if (dictation) {
         // nieudane zebranie nagrania (np. konwersja) to brak tekstu, nie błąd sesji
@@ -2303,11 +2320,14 @@ export class LearningSessionController {
    * ale przerwane dyktowanie zostawia komunikat (nie jest nieudanym dyktowaniem).
    * Faza `starting` zostaje cicha: sama prośba o zgodę na mikrofon potrafi wywołać `blur`.
    * Drugie zdarzenie z pary (ukrycie + blur) nie kasuje ustawionego komunikatu.
+   * Skończona wypowiedź (`stopping`) czeka na zapis mimo utraty fokusu; bez sieci
+   * zapis i tak nie dojdzie, więc jego wynik odrzuca `#dictate` (zmieniona generacja).
    */
-  interruptRecording(): void {
+  interruptRecording({ offline = false }: { offline?: boolean } = {}): void {
     const screen = this.#learning();
-    // `stopping` obejmuje też wysyłkę do rozpoznania: jej wynik odrzuca `#dictate` (zmieniona generacja).
-    const lost = screen !== null && (screen.recordingPhase === "recording" || screen.recordingPhase === "stopping") && this.#dictationLimitMs(screen) !== null;
+    const dictating = screen !== null && this.#dictationLimitMs(screen) !== null;
+    if (dictating && screen.recordingPhase === "stopping" && !offline) return;
+    const lost = dictating && (screen.recordingPhase === "recording" || screen.recordingPhase === "stopping");
     const kept = screen?.recordingNotice === messages.kid.dictationInterrupted;
     this.cancelRecording(lost || kept ? messages.kid.dictationInterrupted : null);
   }
@@ -2343,6 +2363,8 @@ export class LearningSessionController {
   async refreshStep(): Promise<void> {
     const screen = this.#learning();
     if (!screen || screen.busy || screen.feedback !== null || screen.processing || screen.offline) return;
+    // Zapis skończonej wypowiedzi jest w drodze: odświeżenie skasowałoby jego fazę i komunikat.
+    if (screen.recordingPhase === "stopping") return;
     this.#setLearning({ busy: true });
     await this.#loadNext(this.#epoch, screen.session.sessionId);
   }

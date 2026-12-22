@@ -25,6 +25,7 @@ import type {
 } from "../../domain/types";
 import type { SpeechFeedback } from "../../domain/types";
 import { normalizeSpokenAnswerText } from "../../domain/spoken-answer";
+import { normalizeTargetText } from "../../domain/target-key";
 import type {
   AudioInput,
   PronunciationResult,
@@ -89,13 +90,23 @@ export async function analyzeSpeech(
 }
 
 /**
- * STT may add sentence punctuation around a one-word reply (for example a
- * trailing period). Ignore only boundary punctuation when matching speech;
- * punctuation inside a word remains significant. Typed spelling keeps its
- * existing strict comparison.
+ * STT decides how a heard word is spelled ("Ice-cream", "Good bye", "Yes, please"),
+ * so when the exact comparison fails, spaces, hyphens and commas between letters
+ * are ignored. Digits keep their separators, and apostrophes are only unified,
+ * because they tell words apart ("I'll" is not "ill"). Typed spelling keeps its
+ * strict comparison.
  */
 function matchSpokenAnswer(answer: string, key: AnswerKey) {
-  return matchWrittenAnswer(normalizeSpokenAnswerText(answer), key);
+  const spoken = normalizeSpokenAnswerText(answer);
+  const exact = matchWrittenAnswer(spoken, key);
+  if (exact.ci) return exact;
+  const heard = joinSpokenLetters(spoken);
+  const variant = [key.target, ...key.acceptedAnswers].find((candidate) => joinSpokenLetters(candidate) === heard);
+  return variant === undefined ? exact : { ...exact, ci: true, matchedVariant: variant };
+}
+
+function joinSpokenLetters(text: string): string {
+  return normalizeTargetText(text).replace(/\u2019/gu, "'").replace(/(?<=\p{L})[\s\p{Pd},]+(?=\p{L})/gu, "");
 }
 
 function speechFeedbackFor(

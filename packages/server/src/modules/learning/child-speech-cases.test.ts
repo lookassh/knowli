@@ -61,12 +61,12 @@ const CASES: SpeechCase[] = [
   { id: "E3", situation: "liczebnik porządkowy", target: "first", heard: "1st.", expected: "correct", gap: true },
   { id: "E4", situation: "słowo brzmiące tak samo", target: "son", heard: "Sun.", expected: "correct", gap: true },
   { id: "E5", situation: "czas przeszły brzmiący jak kolor", target: "read", heard: "Red.", expected: "correct", gap: true },
-  { id: "E6", situation: "wyraz złożony z łącznikiem", target: "ice cream", heard: "Ice-cream.", expected: "correct", gap: true },
-  { id: "E7", situation: "wyraz rozdzielony spacją", target: "goodbye", heard: "Good bye.", expected: "correct", gap: true },
-  { id: "E8", situation: "sylabizowanie (docs/speech-spike.md: „Wed Ness Day.”)", target: "Wednesday", heard: "Wed Ness Day.", confidence: 0.36, expected: "correct", gap: true },
-  { id: "E9", situation: "apostrof typograficzny w materiale", target: "don’t", heard: "Don't.", expected: "correct", gap: true },
+  { id: "E6", situation: "wyraz złożony z łącznikiem", target: "ice cream", heard: "Ice-cream.", expected: "correct" },
+  { id: "E7", situation: "wyraz rozdzielony spacją", target: "goodbye", heard: "Good bye.", expected: "correct" },
+  { id: "E8", situation: "sylabizowanie (docs/speech-spike.md; złączone daje „wednessday”)", target: "Wednesday", heard: "Wed Ness Day.", confidence: 0.36, expected: "correct", gap: true },
+  { id: "E9", situation: "apostrof typograficzny w materiale", target: "don’t", heard: "Don't.", expected: "correct" },
   { id: "E10", situation: "forma ściągnięta i pełna", target: "I'm happy", heard: "I am happy.", expected: "correct", gap: true },
-  { id: "E11", situation: "przecinek dostawiony w środku frazy", target: "yes please", heard: "Yes, please.", expected: "correct", gap: true },
+  { id: "E11", situation: "przecinek dostawiony w środku frazy", target: "yes please", heard: "Yes, please.", expected: "correct" },
 
   // F. Wymowa, nie wiedza: „th” polskiego dziecka zapisane pewnie jako inne słowo
   { id: "F1", situation: "„three” wypowiedziane jak „tree”", target: "three", heard: "Tree.", expected: "unevaluated", gap: true },
@@ -79,6 +79,8 @@ const CASES: SpeechCase[] = [
   { id: "G4", situation: "podobna liczba", target: "thirteen", heard: "30.", expected: "incorrect" },
   { id: "G6", situation: "apostrof rozróżnia słowa", target: "ill", heard: "I'll.", expected: "incorrect" },
   { id: "G7", situation: "apostrof rozróżnia słowa", target: "were", heard: "We're.", expected: "incorrect" },
+  { id: "G8", situation: "przecinek dziesiętny to nie łącznik", target: "15", heard: "1,5.", expected: "incorrect" },
+  { id: "G9", situation: "spacja nie skleja liczb", target: "300", heard: "3 00.", expected: "incorrect" },
   { id: "G5", situation: "zatwierdzony wariant", target: "sofa", accepted: ["couch"], heard: "Couch.", expected: "correct" },
 ];
 

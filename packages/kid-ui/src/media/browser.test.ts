@@ -310,18 +310,31 @@ describe("BrowserRecorder — nagrywanie bez pozostawiania strumienia (arch §11
   });
 
   // Znane luki (docs/voice-test-cases.md, K2 i K3): po naprawie zdejmij `.fails`.
-  it.fails("K2: urwany strumień mikrofonu (słuchawki, telefon) powiadamia kontroler", async () => {
+  it("K2: urwany strumień mikrofonu (słuchawki, telefon) powiadamia kontroler, a stop() oddaje to, co się nagrało", async () => {
     const { stream } = fakeStream();
-    const notified = vi.fn();
-    const recorder = new BrowserRecorder(deps(stream).deps, { onError: notified, onLimitReached: notified });
+    let captured: Promise<{ bytes: Uint8Array }> | null = null;
+    const onStreamEnded = vi.fn(() => { captured = recorder.stop(); });
+    const onError = vi.fn();
+    const recorder: BrowserRecorder = new BrowserRecorder(deps(stream).deps, { onStreamEnded, onError });
     await recorder.start();
     // przeglądarka sama zatrzymuje MediaRecorder, gdy skończą się ścieżki strumienia
     FakeMediaRecorder.instances[0]!.stop();
-    await vi.waitFor(() => expect(recorder.active).toBe(false));
-    expect(notified).toHaveBeenCalled();
+    expect(onStreamEnded).toHaveBeenCalledOnce();
+    expect(recorder.active).toBe(false);
+    expect((await captured!).bytes.byteLength).toBeGreaterThan(0);
+    expect(onError).not.toHaveBeenCalled();
   });
 
-  it.fails("K3: przeglądarka nagrywająca tylko audio/mp4 (starsze Safari) może nagrywać", async () => {
+  it.each(["stop", "cancel"] as const)("zwykłe %s() nie udaje urwanego strumienia", async (how) => {
+    const { stream } = fakeStream();
+    const onStreamEnded = vi.fn();
+    const recorder = new BrowserRecorder(deps(stream).deps, { onStreamEnded });
+    await recorder.start();
+    await recorder[how]();
+    expect(onStreamEnded).not.toHaveBeenCalled();
+  });
+
+  it("K3: przeglądarka nagrywająca tylko audio/mp4 (starsze Safari) może nagrywać", async () => {
     const { stream } = fakeStream();
     const recorder = new BrowserRecorder({ ...deps(stream).deps, isTypeSupported: (mime) => mime.startsWith("audio/mp4") });
     await expect(recorder.start()).resolves.toBeUndefined();
