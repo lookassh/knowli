@@ -141,23 +141,23 @@ describe("ponowienie po odpowiedzi otwartej", () => {
 
 describe("jedna poprawka odpowiedzi otwartej", () => {
   const dock = <span>dock</span>;
-  const correctionHint = "Dodaj brakującą część.";
+  const correction = { hint: "Dodaj brakującą część.", answer: "Poziomica to linia" };
 
   function renderCorrection(prompt?: TaskPrompt) {
     const view = renderSentence({}, prompt);
     fireEvent.change(field(), { target: { value: "Poziomica to linia" } });
     fireEvent.click(check());
-    view.rerender({ dock, keepDraftOnRetry: true, correctionHint });
+    view.rerender({ dock, keepDraftOnRetry: true, correction });
     // przy panelu wyniku podpowiedź pokazuje panel, nie widok
     expect(screen.queryByTestId("kid-correction-hint")).toBeNull();
-    view.rerender({ correctionHint });
+    view.rerender({ correction });
     return view;
   }
 
   it("zostawia tekst dziecka i podpowiedź, a „Sprawdź” czeka na zmianę", () => {
     const { props } = renderCorrection();
     expect(field().value).toBe("Poziomica to linia");
-    expect(screen.getByTestId("kid-correction-hint").textContent).toBe(correctionHint);
+    expect(screen.getByTestId("kid-correction-hint").textContent).toBe(correction.hint);
     expect(check().disabled).toBe(true);
     fireEvent.submit(field().form!);
     expect(props.handlers.onSubmitText).toHaveBeenCalledTimes(1);
@@ -169,7 +169,7 @@ describe("jedna poprawka odpowiedzi otwartej", () => {
   it("mikrofon uprzedza, że mowa zastąpi odpowiedź; po wyczyszczeniu pola wraca zwykły napis", () => {
     const { rerender } = renderCorrection();
     expect(screen.getByTestId("kid-record").textContent).toBe(messages.kid.dictationAgain);
-    rerender({ correctionHint, dictation: heard(1, "Poziomica łączy punkty.") });
+    rerender({ correction, dictation: heard(1, "Poziomica łączy punkty.") });
     expect(field().value).toBe("Poziomica łączy punkty.");
     fireEvent.change(field(), { target: { value: "" } });
     expect(screen.getByTestId("kid-record").textContent).toBe(messages.kid.dictationRecord);
@@ -179,11 +179,34 @@ describe("jedna poprawka odpowiedzi otwartej", () => {
     const { props, rerender } = renderCorrection();
     fireEvent.change(field(), { target: { value: "Poziomica łączy punkty." } });
     fireEvent.click(check());
-    rerender({ dock, keepDraftOnRetry: true, correctionHint });
-    rerender({ correctionHint });
+    rerender({ dock, keepDraftOnRetry: true, correction });
+    rerender({ correction });
     expect(check().disabled).toBe(false);
     fireEvent.click(check());
     expect(props.handlers.onSubmitText).toHaveBeenCalledTimes(3);
+  });
+
+  it("po powrocie z ekranu braku sieci pole ma wysłany tekst, a nie surowe dyktowanie", () => {
+    const submitted = { text: correction.answer, inputMethod: "speech" as const, dictationSeq: 3 };
+    const { props, rerender } = renderSentence({ submitted, dictation: heard(3, "yyy Poziomica to linia") });
+    expect(field().value).toBe(correction.answer);
+    // ocena przychodzi dopiero po zamontowaniu pola
+    rerender({ submitted, correction, dictation: heard(3, "yyy Poziomica to linia") });
+    expect(field().value).toBe(correction.answer);
+    expect(check().disabled).toBe(true);
+    fireEvent.change(field(), { target: { value: "Poziomica to linia i punkty" } });
+    fireEvent.click(check());
+    expect(props.handlers.onSubmitText).toHaveBeenLastCalledWith("Poziomica to linia i punkty", "speech");
+  });
+
+  it("dyktowanie nowsze niż wysłany tekst wraca do pola po ekranie braku sieci", () => {
+    renderSentence({ correction, submitted: { text: correction.answer, inputMethod: "keyboard", dictationSeq: null }, dictation: heard(4, "Poziomica łączy punkty.") });
+    expect(field().value).toBe("Poziomica łączy punkty.");
+  });
+
+  it("czytnik ekranu czyta podpowiedź razem z polem", () => {
+    renderCorrection();
+    expect(field().getAttribute("aria-describedby")).toBe(screen.getByTestId("kid-correction-hint").id);
   });
 
   it("działa też w polu bez dyktowania", () => {

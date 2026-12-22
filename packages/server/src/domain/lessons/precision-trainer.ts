@@ -1,6 +1,7 @@
 /**
  * Trener precyzji (design przedmiotów szkolnych, sekcja 6.3): czyste reguły
- * zadania następczego „Skróć swoją odpowiedź”. Bez bazy i zegara — moduł
+ * zadania następczego „Skróć swoją odpowiedź” i jednej poprawki odpowiedzi
+ * otwartej. Bez bazy i zegara — moduł
  * silnika lekcji podaje jawnie stan sesji i szczegóły oceny.
  */
 

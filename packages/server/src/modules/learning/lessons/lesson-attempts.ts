@@ -86,7 +86,7 @@ import {
  * Model oceniający i cache werdyktów to zadanie 15: brak dopasowania bez modelu →
  * `unevaluated` (technical, `verdict='unavailable'`), zadanie zostaje `issued`
  * (ruling progress.md 114, req 6.8). Jedna oceniona odpowiedź kończy zadanie
- * (`answered`); po błędzie cykl wsparcia prowadzi selektor (ruling 113, zadanie 13).
+ * (`answered`), poza jedną poprawką odpowiedzi otwartej szkoły; po błędzie cykl wsparcia prowadzi selektor (ruling 113, zadanie 13).
  */
 
 /** Leniwa finalizacja przeterminowanej próby lekcji (jak słówka, arch §9.2a). */

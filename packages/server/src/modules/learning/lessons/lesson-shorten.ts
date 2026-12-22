@@ -25,6 +25,8 @@ import { unissuedPlanSlots } from "./lesson-story-tasks";
  * Trener precyzji — zadanie następcze „Skróć swoją odpowiedź” (design 6.3).
  * Technicznie to odpowiedź otwarta na tę samą rewizję ćwiczenia, z promptem
  * `lesson_shorten` i kluczem oryginału; poza planem i budżetem sesji.
+ * Tu też decyzja, czy odpowiedź zostaje na jedną poprawkę (`offersCorrection`) —
+ * w tym samym zadaniu, bez następczego.
  */
 
 /** Powiązanie poprawki z oryginałem — w prywatnym kluczu zadania następczego. */
@@ -125,7 +127,7 @@ function subjectOfTask(services: Services, task: TaskRow): { spokenAnswers?: Sub
 
 /**
  * Wywołania gradera wolne po odjęciu rezerwy planu dla jeszcze niewydanych zadań
- * ocenianych modelem: poprawka nie może ich zabrać (np. należnemu sprawdzeniu).
+ * ocenianych modelem: bez wolnego wywołania nie proponujemy poprawki ani skrócenia.
  */
 function spareGraderCalls(services: Services, session: SessionRow, counts: { planned: number; story: number }): number {
   if (!services.grader) return 0;

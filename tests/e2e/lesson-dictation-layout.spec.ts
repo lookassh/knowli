@@ -287,6 +287,23 @@ test("open answer: one correction keeps the text and the hint and fits every for
   await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
 });
 
+test("open answer: the correction survives a lost connection and Dalej goes straight to the next task", async ({ page }) => {
+  const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000726", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } };
+  const skipped: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000727", openTaskId), modality: "skip", feedback: null };
+  const nextTask: TaskDto = { ...openTask, taskId: "10000000-0000-4000-8000-000000000728" };
+  await open(page, fixture([openTask, nextTask], [first, skipped]), []);
+  await page.getByTestId("kid-lesson-input").fill(HEARD);
+  await page.getByTestId("kid-lesson-check").click();
+  await expect(page.getByTestId("kid-next")).toHaveText("Popraw odpowiedź");
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(page.getByTestId("kid-lesson-input")).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
+  await page.getByTestId("kid-technical-next").click();
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue("");
+  await expect(page.locator("#kid-feedback-title")).toHaveCount(0);
+});
+
 test("open answer: failed dictations leave the field untouched and point to typing", async ({ page }) => {
   await open(page, fixture([openTask]), [{ status: "uncertain" }, { status: "no_speech" }]);
   await page.getByTestId("kid-lesson-input").fill("Moja odpowiedź");

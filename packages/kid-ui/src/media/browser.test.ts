@@ -309,7 +309,7 @@ describe("BrowserRecorder — nagrywanie bez pozostawiania strumienia (arch §11
     expect(onLimitReached).toHaveBeenCalledOnce();
   });
 
-  // Znane luki (docs/voice-test-cases.md, K2 i K3): po naprawie zdejmij `.fails`.
+  // K2 i K3: docs/voice-test-cases.md.
   it("K2: urwany strumień mikrofonu (słuchawki, telefon) powiadamia kontroler, a stop() oddaje to, co się nagrało", async () => {
     const { stream } = fakeStream();
     let captured: Promise<{ bytes: Uint8Array }> | null = null;
@@ -337,7 +337,9 @@ describe("BrowserRecorder — nagrywanie bez pozostawiania strumienia (arch §11
   it("K3: przeglądarka nagrywająca tylko audio/mp4 (starsze Safari) może nagrywać", async () => {
     const { stream } = fakeStream();
     const recorder = new BrowserRecorder({ ...deps(stream).deps, isTypeSupported: (mime) => mime.startsWith("audio/mp4") });
-    await expect(recorder.start()).resolves.toBeUndefined();
+    await recorder.start();
+    expect(FakeMediaRecorder.instances[0]!.options?.mimeType).toMatch(/^audio\/mp4/);
+    expect((await recorder.stop()).bytes.byteLength).toBeGreaterThan(0);
   });
 });
 

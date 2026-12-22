@@ -141,8 +141,9 @@ z projektem (niezmienność, brak nadpisania).
 ## Pasma i progi — decyzja po obu macierzach
 
 - **Treść (poprawność odpowiedzi ustnej):**
-  tekst po normalizacji (małe litery, bez spacji i interpunkcji —
-  „Wed Ness Day." → „wednesday") dopasowany do wariantów odpowiedzi →
+  tekst po normalizacji (małe litery, bez interpunkcji na brzegach oraz bez
+  spacji, łączników i przecinków między literami — „Ice-cream." → „ice cream";
+  „Wed Ness Day" daje „wednessday", więc nadal nie pasuje; apostrof typograficzny = prosty) dopasowany do wariantów odpowiedzi →
   **poprawna** (niezależnie od conf);
   tekst pusty/null → **brak odpowiedzi** (wynik techniczny);
   tekst niedopasowany i `conf ≥ 0,4` → **błędna treść** (pomyłka);

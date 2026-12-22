@@ -14,9 +14,11 @@ import {
   lessonObjectiveProgress,
   nextTask,
   readLessonMockTestSummary,
+  schema,
   startSession,
   submitAttempt,
 } from "@learning/server/testing";
+import { loadLessonPlanningSnapshot } from "../../packages/server/src/modules/learning/lessons/lesson-sessions";
 import type { TaskDto } from "@learning/contracts";
 import { buildTestServices, testDatabase, truncateCoreTables } from "./helpers";
 import { SCHOOL_OBJECTIVE_ID, seedSchoolDeck as seedSchoolDeckFixture, type SchoolDeckOptions } from "../fixtures/school-world";
@@ -28,7 +30,7 @@ import { SCHOOL_OBJECTIVE_ID, seedSchoolDeck as seedSchoolDeckFixture, type Scho
  * z wersją `fake-school-grader-v3` (prefiks klucza cache `wersja:hash`).
  */
 
-const { pool } = testDatabase();
+const { db, pool } = testDatabase();
 
 beforeEach(async () => {
   await truncateCoreTables();
@@ -348,7 +350,12 @@ describe("jedna poprawka odpowiedzi otwartej (integracja)", () => {
     expect((await nextTask(services, openTask.sessionId))!.taskId).toBe(openTask.taskId);
     const second = await answer(services, openTask.taskId, fullAnswer);
     expect(second).toMatchObject({ taskState: "answered", feedback: { kind: "great" } });
-    await expect(answer(services, openTask.taskId, fullAnswer)).rejects.toThrow();
+    await expect(answer(services, openTask.taskId, fullAnswer)).rejects.toMatchObject({ code: "conflict" });
+
+    // plan dalszej sesji widzi pierwszy wynik, nie poprawkę
+    const row = (await db.select().from(schema.learningSessions)).find((session) => session.id === openTask.sessionId)!;
+    const snapshot = await db.transaction((tx) => loadLessonPlanningSnapshot(services, tx, row, new Date()));
+    expect(snapshot!.sessionHistory.find((task) => task.exerciseType === "lesson_open_answer")!.outcome).toBe("incorrect");
 
     const rows = await taskAssessments(openTask.taskId);
     expect(rows.map((row) => [row.outcome, row.independent])).toEqual([["incorrect", expect.any(Boolean)], ["correct", false]]);
@@ -619,6 +626,9 @@ describe("trener precyzji: „Najpierw słowa kluczowe” (integracja)", () => {
     const openTask = await reachOpenTask(services, child.id, deckId);
     expect(openTask.prompt).toMatchObject({ prompt: "Co to jest fotosynteza?" });
     await submitAttempt(services, { taskId: openTask.taskId, clientAttemptId: randomUUID(), modality: "text", text: partialAnswer });
+    // udana poprawka nie zasłania trudności z pierwszej odpowiedzi
+    expect(await submitAttempt(services, { taskId: openTask.taskId, clientAttemptId: randomUUID(), modality: "text",
+      text: "Roślina wytwarza cukry, bo wykorzystuje światło." })).toMatchObject({ taskState: "answered", feedback: { kind: "great" } });
     await endSession(services, openTask.sessionId);
 
     const session = await startSession(services, { childId: child.id, deckId, microphoneEnabled: false });

@@ -12,9 +12,10 @@ export function useDictationField(
   dictation: ExerciseProps["dictation"],
   setText: (text: string) => void,
   focusField: () => void,
+  submitted: ExerciseProps["submitted"] = null,
 ): { inputMethod: "keyboard" | "speech"; onTextChange: (text: string) => void; reset: () => void } {
-  const [fromDictation, setFromDictation] = useState(false);
-  const applied = useRef<number | null>(null);
+  const [fromDictation, setFromDictation] = useState(submitted?.inputMethod === "speech");
+  const applied = useRef<number | null>(submitted?.dictationSeq ?? null);
 
   useEffect(() => {
     if (!dictation || applied.current === dictation.seq) return;

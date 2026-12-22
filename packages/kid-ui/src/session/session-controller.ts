@@ -1018,10 +1018,9 @@ export class LearningSessionController {
       // poprzedniej karty nie przetrwa przejścia (SPEC §16)
       this.#resetAutoCapture();
       this.#autoCaptureTaskId = null;
-      // Powrót z tła albo sieci wczytuje to samo zadanie: wynik dyktowania (przerwane, „Możesz poprawić”) ma dotrwać do dziecka.
-      const notice = this.#screen.recordingNotice;
-      const keptNotice = this.#screen.task?.taskId === task.taskId && (notice === messages.kid.dictationInterrupted || notice === messages.kid.dictationHeard)
-        ? notice : null;
+      // Powrót z tła albo sieci wczytuje to samo zadanie: wynik dyktowania, także nieudanego, ma dotrwać do dziecka.
+      const keptNotice = this.#screen.task?.taskId === task.taskId && this.#dictationLimitMs(this.#screen) !== null
+        ? this.#screen.recordingNotice : null;
       this.#screen = {
         ...this.#screen,
         task,
@@ -1179,7 +1178,8 @@ export class LearningSessionController {
     if (!screen || screen.busy) return;
     this.#stopPlayback();
     if (screen.feedback?.retry) {
-      this.#setLearning({ feedback: null });
+      // Komunikat mikrofonu dotyczył poprzedniej odpowiedzi, nie poprawki.
+      this.#setLearning({ feedback: null, recordingNotice: null });
       return;
     }
     this.#activity?.pause("technical_wait");
@@ -1406,6 +1406,12 @@ export class LearningSessionController {
     if (this.#screen.session.mode === "mock_test") {
       this.#setLearning({ feedback: null, reveal: null, processing: false, busy: true, answerSaved: true });
       await this.#loadNext(epoch, this.#screen.session.sessionId); return;
+    }
+    // „Dalej” zamiast poprawki: odpowiedź jest już oceniona, a pominięcie nie ma własnego wyniku do pokazania.
+    if (attempt.modality === "skip" && attempt.taskState !== "issued" && this.#screen.feedback?.dto?.kind === "lesson_hint") {
+      this.#setLearning({ processing: false, busy: true });
+      await this.#loadNext(epoch, this.#screen.session.sessionId);
+      return;
     }
     // „Rozumiem” potwierdziło już pokazany wzorzec. Po zapisaniu trudności
     // przechodzimy do wsparcia, bez drugiego feedbacku na zamkniętym formularzu.
@@ -2199,7 +2205,7 @@ export class LearningSessionController {
     // starego rejestratora nie widzą wyzerowanego VAD.
     const autoCapture = this.#autoCaptureActive;
     this.#resetAutoCapture();
-    let sending = false;
+    let sent: (() => Promise<void>) | null = null;
     // Dyktowanie: komunikat rozpoznawania od razu, żeby nie zostało stare odliczanie.
     this.#setLearning({ recordingPhase: "stopping", inputLevel: null, ...(dictation ? { recordingNotice: messages.kid.dictationRecognizing } : {}) });
     if (Date.now() - this.#recordingStartedAt < 300) {
@@ -2234,13 +2240,14 @@ export class LearningSessionController {
         await this.#applyAttempt(attempt, epoch, taskId);
       };
       this.#setResume(send);
-      sending = true;
+      sent = send;
       await send();
     } catch (error) {
       if (epoch !== this.#epoch || this.#learning()?.task?.taskId !== taskId) return;
       // Po wysłaniu nagrania jego przerwanie (np. blur) nie może ukryć awarii: ekran czekałby bez końca.
-      if (!sending && generation !== this.#recordingGeneration) return;
-      this.#recorder = null;
+      // Spóźniona awaria wysyłki, którą zastąpiło ponowienie, nie dotyka nowego stanu ani nowego nagrania.
+      if (sent !== null ? this.#resume?.run !== sent : generation !== this.#recordingGeneration) return;
+      if (sent === null) this.#recorder = null;
       if (dictation) {
         // nieudane zebranie nagrania (np. konwersja) to brak tekstu, nie błąd sesji
         this.#setLearning({ recordingPhase: "idle", inputLevel: null, recordingNotice: messages.kid.dictationUnavailable, technicalRecordingIssue: true });
