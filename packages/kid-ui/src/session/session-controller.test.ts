@@ -2916,6 +2916,44 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
     expect(harness.controller.getScreen()).toMatchObject({ feedback: { retry: false, attemptId: "a2" }, busy: false, offline: false, error: null });
   });
 
+  // Pierwsza operacja wisi, sieć mruga, ponowienie przechodzi dalej, a pierwsza kończy się dopiero teraz.
+  it.each([
+    ["nextTask", "sukces"], ["nextTask", "awaria"],
+    ["completePresentation", "sukces"], ["completePresentation", "awaria"],
+    ["authorizeDisclosure", "sukces"], ["authorizeDisclosure", "awaria"],
+  ] as const)("spóźniona pierwsza operacja %s (%s) nie rusza następnego zadania", async (operation, outcome) => {
+    const state = baseState();
+    const task = operation === "completePresentation"
+      ? taskDto("slow-1", { kind: "exposure", source: "kot", target: "cat", example: null, audioAssetId: null, exampleAudioAssetId: null, imageAssetId: null, visualType: "none" })
+      : { ...speechTask(), taskId: "slow-1" };
+    const harness = await startAtTask(state, task);
+    const next = { ...speechTask(), taskId: "slow-2" };
+    const nextTask = vi.spyOn(harness.api, "nextTask").mockResolvedValue(next);
+    if (operation === "nextTask") {
+      nextTask.mockRejectedValueOnce(new TypeError("Failed to fetch")); // pobranie w tle się nie udało
+      await harness.controller.answerText("cat");
+    }
+    let settle!: () => void;
+    const value = operation === "nextTask" ? next : operation === "authorizeDisclosure" ? { reveal: { target: "stare słowo" } } : undefined;
+    vi.spyOn(harness.api, operation).mockImplementationOnce(() => new Promise((resolve, reject) => {
+      settle = () => outcome === "sukces" ? resolve(value as never) : reject(new TypeError("Failed to fetch"));
+    }) as never);
+    const first = operation === "nextTask" ? harness.controller.continueLearning()
+      : operation === "completePresentation" ? harness.controller.completePresentation() : harness.controller.notRemember();
+    await vi.waitFor(() => expect(settle).toBeTypeOf("function"));
+    harness.controller.markOffline();
+    await harness.controller.retry();
+    if (operation === "authorizeDisclosure") await harness.controller.confirmReveal();
+    if ((harness.controller.getScreen() as { task?: TaskDto }).task?.taskId === "slow-1") await harness.controller.continueLearning();
+    expect(harness.controller.getScreen()).toMatchObject({ task: { taskId: "slow-2" }, busy: false });
+    await harness.controller.answerText("dog");
+    const before = harness.controller.getScreen();
+    expect(before).toMatchObject({ task: { taskId: "slow-2" }, feedback: { retry: false }, reveal: null, offline: false });
+    settle();
+    await first;
+    expect(harness.controller.getScreen()).toEqual(before);
+  });
+
   it("K2: urwany mikrofon przy słówku kończy nagrywanie komunikatem, bez próby", async () => {
     const harness = await startAtTask(baseState(), speechTask());
     await harness.controller.prepareMicrophone();

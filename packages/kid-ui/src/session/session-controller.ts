@@ -304,6 +304,8 @@ export class LearningSessionController {
   #autoCaptureGeneration = 0;
   /** Ostatnia operacja do ponowienia po powrocie sieci/błędzie aplikacji. */
   #resume: { run: () => Promise<void>; keepsTaskVisible: boolean } | null = null;
+  /** Numer ostatniego wczytania zadania: spóźnione, które zastąpiło ponowienie, nie rusza ekranu. */
+  #loadGeneration = 0;
   /** Próby z pokazanym wynikiem: ta sama odpowiedź wracająca drugą drogą (wysyłka, ponowienie, odpytywanie) nie rusza już ekranu. */
   readonly #shownAttemptIds = new Set<string>();
   /** Zadanie, które po podpowiedzi czeka na poprawkę („Dalej” idzie wtedy prosto do następnego). */
@@ -1007,11 +1009,12 @@ export class LearningSessionController {
   }
 
   async #loadNext(epoch: number, sessionId: string): Promise<void> {
+    const generation = ++this.#loadGeneration;
     this.#setResume(() => this.#loadNext(epoch, sessionId));
     try {
       const prefetched = await this.#takePrefetchedTask(epoch, sessionId);
       const task = prefetched.hit ? prefetched.task : await this.#api.nextTask(sessionId);
-      if (epoch !== this.#epoch || this.#screen.kind !== "learning") return;
+      if (epoch !== this.#epoch || generation !== this.#loadGeneration || this.#screen.kind !== "learning") return;
       if (task === null) {
         await this.#finishSession(epoch);
         return;
@@ -1073,7 +1076,7 @@ export class LearningSessionController {
         this.#setResume(this.#listenResume(task.taskId), true);
       }
     } catch (error) {
-      if (epoch !== this.#epoch || this.#screen.kind !== "learning") return;
+      if (epoch !== this.#epoch || generation !== this.#loadGeneration || this.#screen.kind !== "learning") return;
       this.#handleFailure(error);
     }
   }
@@ -1239,15 +1242,16 @@ export class LearningSessionController {
     this.#setLearning({ busy: true, transitioning: true, questionAudioError: false });
     this.#activity?.recordInteraction();
     this.#activity?.pause("technical_wait");
-    this.#setResume(async () => {
+    const complete = async (): Promise<void> => {
       await this.#api.completePresentation(taskId);
+      if (this.#resume?.run !== complete) return;
       await this.#loadNext(epoch, sessionId);
-    });
+    };
+    this.#setResume(complete);
     try {
-      await this.#api.completePresentation(taskId);
-      await this.#loadNext(epoch, sessionId);
+      await complete();
     } catch (error) {
-      if (epoch !== this.#epoch || this.#screen.kind !== "learning") return;
+      if (epoch !== this.#epoch || this.#screen.kind !== "learning" || this.#resume?.run !== complete) return;
       this.#handleFailure(error);
     }
   }
@@ -1298,14 +1302,15 @@ export class LearningSessionController {
     this.#setLearning({ busy: true });
     const disclose = async (): Promise<void> => {
       const disclosure = await this.#api.authorizeDisclosure(taskId, "hint");
-      if (epoch !== this.#epoch || this.#learning() === null) return;
+      // Ujawnienie, które zastąpiło ponowienie, nie może pokazać słowa na następnym zadaniu.
+      if (epoch !== this.#epoch || this.#learning() === null || this.#resume?.run !== disclose) return;
       this.#setLearning({ reveal: { target: disclosure.reveal?.target ?? "", ...(task.prompt.kind === "picture_recall" ? { visual: task.prompt.visual, ...(disclosure.audioAssetId ? { audioAssetId: disclosure.audioAssetId } : {}) } : {}) }, busy: false, transitioning: false });
     };
     this.#setResume(disclose);
     try {
       await disclose();
     } catch (error) {
-      if (epoch !== this.#epoch || this.#screen.kind !== "learning") return;
+      if (epoch !== this.#epoch || this.#screen.kind !== "learning" || this.#resume?.run !== disclose) return;
       this.#handleFailure(error);
     }
   }
