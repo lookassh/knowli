@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { messages, type UiAudioKey } from "@learning/contracts";
 import { ExerciseView } from "../exercises/ExerciseView";
-import type { ExerciseHandlers } from "../exercises/types";
+import type { ExerciseHandlers, SubmittedText } from "../exercises/types";
 import { optionOutcomes, type OptionOutcome } from "../exercises/option-outcome";
 import { format } from "../format";
 import { AnswerFeedbackActions, AnswerFeedbackContent, AnswerFeedbackSecondaryActions, feedbackTone } from "./AnswerFeedback";
@@ -203,13 +203,20 @@ export function LearnScreen({
   if (screen.pendingChoiceId) {
     outcomes = new Map([...outcomes, [screen.pendingChoiceId, "pending" as const]]);
   }
+  // Ekran braku sieci odmontowuje zadanie; wysłany tekst musi przetrwać do poprawki.
+  const submittedTextRef = useRef<(SubmittedText & { taskId: string }) | null>(null);
   const handlers: ExerciseHandlers = {
     onInteraction: () => controller.recordInteraction(),
     onEdit: () => controller.recordEdit(),
     onPlay: () => void controller.playTaskAudio(),
     onPlayExample: () => void controller.playExampleAudio(),
     onAnswerChoice: (optionId) => void controller.answerChoice(optionId),
-    onSubmitText: (text, inputMethod) => void controller.answerText(text, inputMethod),
+    onSubmitText: (text, inputMethod) => {
+      if (task?.prompt.kind === "lesson_open_answer" || task?.prompt.kind === "lesson_shorten") {
+        submittedTextRef.current = { taskId: task.taskId, text, inputMethod: inputMethod ?? "keyboard", dictationSeq: screen.dictation?.seq ?? null };
+      }
+      void controller.answerText(text, inputMethod);
+    },
     onAnswerSequence: (itemIds) => void controller.answerSequence(itemIds),
     onAnswerSelection: (itemIds) => void controller.answerSelection(itemIds),
     onAnswerAssignment: (assignments) => void controller.answerAssignment(assignments),
@@ -290,6 +297,16 @@ export function LearnScreen({
   }, kidStreakLength);
   const progress = progressRef.current;
 
+  // Jedna poprawka odpowiedzi otwartej: podpowiedź zostaje przy zadaniu także po
+  // zniknięciu panelu wyniku, bo do niej dziecko poprawia swój tekst.
+  const correction = hasFeedback && feedback !== null && feedback.retry && feedback.dto?.kind === "lesson_hint"
+    && task?.prompt.kind === "lesson_open_answer";
+  const correctionRef = useRef<{ taskId: string; hint: string; answer: string } | null>(null);
+  if (correction && feedback.dto?.hintPl !== undefined) {
+    const submitted = submittedTextRef.current;
+    correctionRef.current = { taskId: task.taskId, hint: feedback.dto.hintPl, answer: submitted?.taskId === task.taskId ? submitted.text : "" };
+  }
+
   // Odsłuch stoi w panelu wyniku, gdy ten jest widoczny; w pozostałych stanach
   // (zadanie, odsłonięcie wzorca) — obok tekstu instrukcji.
   const guidanceInDock = hasFeedback && feedback !== null && screen.reveal === null;
@@ -319,10 +336,10 @@ export function LearnScreen({
         guidance={guidanceButton}
         sentenceAudio={sentenceAudio}
         explanation={explanation}
-        primary={<AnswerFeedbackActions dto={feedback.dto} retry={feedback.retry} busy={busy}
+        primary={<AnswerFeedbackActions dto={feedback.dto} retry={feedback.retry} correction={correction} busy={busy}
           onNext={() => void controller.continueLearning()} />}
-        secondary={lessonFeedbackView(feedback.dto)?.technical === true && feedback.retry ? (
-          <AnswerFeedbackSecondaryActions dto={feedback.dto} retry={feedback.retry} busy={busy}
+        secondary={(correction || lessonFeedbackView(feedback.dto)?.technical === true) && feedback.retry ? (
+          <AnswerFeedbackSecondaryActions dto={feedback.dto} retry={feedback.retry} correction={correction} busy={busy}
             onNext={() => void controller.continueLearning()} onSkip={() => void controller.skip()} />
         ) : undefined}
       >
@@ -409,7 +426,9 @@ export function LearnScreen({
                 mediaUrl={(assetId) => controller.mediaUrl(assetId)}
                 optionOutcomes={outcomes}
                 dock={screen.reveal === null ? dock : undefined}
-                keepDraftOnRetry={hasFeedback && feedback !== null && (feedback.dto === null || feedback.dto.kind === "not_assessed")}
+                keepDraftOnRetry={hasFeedback && feedback !== null && (correction || feedback.dto === null || feedback.dto.kind === "not_assessed")}
+                submitted={submittedTextRef.current?.taskId === task.taskId ? submittedTextRef.current : null}
+                correction={correctionRef.current?.taskId === task.taskId ? correctionRef.current : null}
                 listenStimulus={screen.listenStimulus?.taskId === task.taskId ? screen.listenStimulus : null}
                 feedbackAudio={hasFeedback && feedback !== null && listenChoice && feedback.dto?.correctAudioAssetId !== undefined
                   ? { assetId: feedback.dto.correctAudioAssetId, onPlay: () => void controller.playSentenceAudio() }

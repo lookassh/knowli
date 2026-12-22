@@ -58,7 +58,7 @@ export function useLearningSession(deps: {
       controller.resumeActivity();
       void controller.refreshProfiles();
     };
-    const onOffline = () => { controller.pauseActivity("offline"); controller.interruptRecording(); controller.markOffline(); };
+    const onOffline = () => { controller.pauseActivity("offline"); controller.interruptRecording({ offline: true }); controller.markOffline(); };
     const onOnline = () => {
       void controller.retry().then(() => {
         if (document.visibilityState === "visible" && document.hasFocus()) controller.resumeActivity();

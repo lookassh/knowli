@@ -10,6 +10,7 @@ import {
   isUnchangedRevision,
   matchedElementIdsOf,
   removableFragments,
+  shouldOfferCorrection,
   shouldOfferShorten,
   type SchoolAssessmentDetails,
 } from "../../../domain/lessons/precision-trainer";
@@ -24,6 +25,8 @@ import { unissuedPlanSlots } from "./lesson-story-tasks";
  * Trener precyzji — zadanie następcze „Skróć swoją odpowiedź” (design 6.3).
  * Technicznie to odpowiedź otwarta na tę samą rewizję ćwiczenia, z promptem
  * `lesson_shorten` i kluczem oryginału; poza planem i budżetem sesji.
+ * Tu też decyzja, czy odpowiedź zostaje na jedną poprawkę (`offersCorrection`) —
+ * w tym samym zadaniu, bez następczego.
  */
 
 /** Powiązanie poprawki z oryginałem — w prywatnym kluczu zadania następczego. */
@@ -122,17 +125,12 @@ function subjectOfTask(services: Services, task: TaskRow): { spokenAnswers?: Sub
   return (typeof subjectId === "string" ? services.subjects.getSubject(subjectId) : undefined) ?? {};
 }
 
-export async function offerShortenFollowUp(
-  tx: Tx,
-  services: Services,
-  args: { task: TaskRow; session: SessionRow; itemId: string; attemptId: string; childAnswer: string; result: GradeShape; now: Date; spoken?: boolean },
-): Promise<FeedbackDto | null> {
-  const { task, session, result } = args;
-  const key = task.answerKey as { schoolCriteria?: unknown; exerciseType?: string } | null;
-  if (!key?.schoolCriteria || task.exerciseType !== "lesson_open_answer" || result.feedback.kind !== "great") return null;
-  const counts = await lessonTaskCounts(tx, session.id);
-  // Wywołania gradera zarezerwowane przez plan dla jeszcze niewydanych zadań
-  // ocenianych modelem: poprawka nie może ich zabrać (np. należnemu sprawdzeniu).
+/**
+ * Wywołania gradera wolne po odjęciu rezerwy planu dla jeszcze niewydanych zadań
+ * ocenianych modelem: bez wolnego wywołania nie proponujemy poprawki ani skrócenia.
+ */
+function spareGraderCalls(services: Services, session: SessionRow, counts: { planned: number; story: number }): number {
+  if (!services.grader) return 0;
   let reservedForPlan = 0;
   try {
     const plan = readLessonTrainingSessionPlan(session.trainingPlan);
@@ -142,15 +140,41 @@ export async function offerShortenFollowUp(
   } catch {
     reservedForPlan = 0;
   }
-  const graderCallsLeft = services.grader
-    ? services.grader.maxCallsPerSession - lessonSessionContextOf(session).graderCalls - reservedForPlan
-    : 0;
+  return services.grader.maxCallsPerSession - lessonSessionContextOf(session).graderCalls - reservedForPlan;
+}
+
+/** Czy ta oceniona odpowiedź otwarta szkoły zostawia zadanie na jedną poprawkę (`shouldOfferCorrection`). */
+export async function offersCorrection(
+  tx: Tx,
+  services: Services,
+  args: { task: TaskRow; session: SessionRow; alreadyScored: boolean; details: Record<string, unknown> },
+): Promise<boolean> {
+  const { task, session } = args;
+  if (task.exerciseType !== "lesson_open_answer" || !(task.answerKey as { schoolCriteria?: unknown } | null)?.schoolCriteria) return false;
+  return shouldOfferCorrection({
+    trainingSession: session.mode === "training",
+    followUp: isFollowUpTask(task),
+    alreadyScored: args.alreadyScored,
+    details: args.details as SchoolAssessmentDetails,
+    graderCallsLeft: spareGraderCalls(services, session, await lessonTaskCounts(tx, session.id)),
+  });
+}
+
+export async function offerShortenFollowUp(
+  tx: Tx,
+  services: Services,
+  args: { task: TaskRow; session: SessionRow; itemId: string; attemptId: string; childAnswer: string; result: GradeShape; now: Date; spoken?: boolean },
+): Promise<FeedbackDto | null> {
+  const { task, session, result } = args;
+  const key = task.answerKey as { schoolCriteria?: unknown; exerciseType?: string } | null;
+  if (!key?.schoolCriteria || task.exerciseType !== "lesson_open_answer" || result.feedback.kind !== "great") return null;
+  const counts = await lessonTaskCounts(tx, session.id);
   const details = result.details as SchoolAssessmentDetails;
   if (!shouldOfferShorten({
     trainingSession: session.mode === "training",
     followUp: isFollowUpTask(task),
     details,
-    graderCallsLeft,
+    graderCallsLeft: spareGraderCalls(services, session, counts),
     // `counts.assessed` obejmuje już to zadanie, więc dodajemy je z powrotem.
     remainingWithThisTask: session.taskBudget - counts.assessed + 1,
   })) return null;

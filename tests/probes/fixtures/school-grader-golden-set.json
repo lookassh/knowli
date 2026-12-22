@@ -177,6 +177,36 @@
       "commonErrors": [
         "Wysokość względna to wysokość nad poziomem morza."
       ]
+    },
+    "grunwald": {
+      "prompt": "Kto wygrał bitwę pod Grunwaldem, z kim i kiedy?",
+      "questionType": "fact",
+      "expectedForm": "explanation",
+      "modelAnswer": "Bitwę pod Grunwaldem w 1410 roku wygrały wojska polsko-litewskie króla Władysława Jagiełły, które pokonały zakon krzyżacki.",
+      "requiredElements": [
+        {
+          "id": "e1",
+          "text": "Wygrały wojska polsko-litewskie króla Władysława Jagiełły (wystarczy wskazać króla albo Polaków i Litwinów)."
+        },
+        {
+          "id": "e2",
+          "text": "Pokonany został zakon krzyżacki."
+        },
+        {
+          "id": "e3",
+          "text": "Bitwa odbyła się w 1410 roku."
+        }
+      ],
+      "supplementaryElements": [
+        "W bitwie zginął wielki mistrz Ulrich von Jungingen."
+      ],
+      "topicTitle": "Bitwa pod Grunwaldem",
+      "sourceQuotes": [
+        "W 1410 roku pod Grunwaldem wojska polsko-litewskie króla Władysława Jagiełły pokonały zakon krzyżacki."
+      ],
+      "commonErrors": [
+        "Pod Grunwaldem wygrali Krzyżacy."
+      ]
     }
   },
   "cases": [
@@ -785,6 +815,114 @@
           "e1",
           "e2"
         ]
+      }
+    },
+    {
+      "id": "H05",
+      "question": "grunwald",
+      "category": "mowa — data słownie",
+      "input": "speech",
+      "holdout": true,
+      "childAnswer": "yyy bitwa pod grunwaldem była w tysiąc czterysta dziesiątym roku i wygrał jagiełło razem z litwinami a przegrali krzyżacy",
+      "expected": {
+        "knowledge": "correct",
+        "precision": "concise",
+        "missingElementIds": []
+      }
+    },
+    {
+      "id": "H06",
+      "question": "grunwald",
+      "category": "mowa — autokorekta daty",
+      "input": "speech",
+      "holdout": true,
+      "childAnswer": "to było w tysiąc czterysta piętnastym nie w tysiąc czterysta dziesiątym roku i polacy z litwinami pokonali krzyżaków",
+      "expected": {
+        "knowledge": "correct",
+        "precision": "concise",
+        "missingElementIds": []
+      }
+    },
+    {
+      "id": "H07",
+      "question": "grunwald",
+      "category": "mowa — przekręcona nazwa lub termin",
+      "input": "speech",
+      "holdout": true,
+      "childAnswer": "W 1410 roku Władysław i Agiełło razem z Litwą pokonał Krzyżaków.",
+      "expected": {
+        "knowledge": "correct",
+        "precision": "concise",
+        "missingElementIds": []
+      }
+    },
+    {
+      "id": "H08",
+      "question": "grunwald",
+      "category": "mowa — wahanie bez rozstrzygnięcia",
+      "input": "speech",
+      "holdout": true,
+      "childAnswer": "polacy i litwini wygrali z krzyżakami to było w tysiąc czterysta dziesiątym albo w tysiąc pięćset dwudziestym piątym nie jestem pewien",
+      "expected": {
+        "knowledge": "partial",
+        "precision": "concise",
+        "missingElementIds": [
+          "e3"
+        ]
+      }
+    },
+    {
+      "id": "S13",
+      "question": "grunwald",
+      "category": "mowa — inna data, możliwy błąd zapisu",
+      "input": "speech",
+      "disputed": true,
+      "childAnswer": "W 1401 roku Polacy i Litwini pokonali Krzyżaków.",
+      "expected": {
+        "knowledge": "partial",
+        "precision": "concise",
+        "missingElementIds": [
+          "e3"
+        ]
+      }
+    },
+    {
+      "id": "H09",
+      "question": "chrzest",
+      "category": "mowa — autokorekta całej myśli",
+      "input": "speech",
+      "holdout": true,
+      "childAnswer": "bo przegrał wojnę z czechami nie czekaj to nie tak bo chciał wzmocnić swoją władzę i wejść do chrześcijańskiej europy i żeby sąsiedzi nie mieli pretekstu do wojny",
+      "expected": {
+        "knowledge": "correct",
+        "precision": "concise",
+        "missingElementIds": []
+      }
+    },
+    {
+      "id": "H10",
+      "question": "chrzest",
+      "category": "mowa — opowiadanie własnymi słowami",
+      "input": "speech",
+      "holdout": true,
+      "childAnswer": "no bo jakby dalej był poganinem to niemcy mogli mówić że idą go nawracać i napadać a tak to już nie mogli no i on był wtedy silniejszy w swoim kraju i polska była razem z innymi chrześcijańskimi państwami",
+      "expected": {
+        "knowledge": "correct",
+        "precision": "concise",
+        "missingElementIds": []
+      }
+    },
+    {
+      "id": "S14",
+      "question": "chrzest",
+      "category": "mowa — słowa do otoczenia",
+      "input": "speech",
+      "disputed": true,
+      "childAnswer": "chciał wzmocnić swoją władzę mamo zaraz przyjdę i żeby polska była w chrześcijańskiej europie i żeby sąsiedzi nie mieli pretekstu do wojny",
+      "expected": {
+        "knowledge": "correct",
+        "precision": "concise",
+        "missingElementIds": []
       }
     }
   ]

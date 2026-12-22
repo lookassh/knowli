@@ -22,12 +22,12 @@ import type { ExerciseProps } from "../types";
  * Z `speechInput` dziecko może też powiedzieć krótszą wersję: dyktowanie
  * zastępuje treść pola, a oryginał z zaznaczeniami zostaje widoczny wyżej.
  */
-export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry }: ExerciseProps) {
+export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry, submitted = null }: ExerciseProps) {
   const original = task.prompt.kind === "lesson_shorten" ? task.prompt.originalAnswer : "";
-  const [text, setText] = useState(original);
+  const [text, setText] = useState(submitted?.text ?? original);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const focusField = () => inputRef.current?.focus({ preventScroll: true });
-  const dictationField = useDictationField(dictation, setText, focusField);
+  const dictationField = useDictationField(dictation, setText, focusField, submitted);
   useRetryReset(dock, () => { setText(original); dictationField.reset(); }, focusField, keepDraftOnRetry);
 
   if (task.prompt.kind !== "lesson_shorten") return null;

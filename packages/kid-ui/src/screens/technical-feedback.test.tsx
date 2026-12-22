@@ -2,13 +2,25 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
 import { SpeechFeedbackSecondaryActions, type SpeechFeedbackCardProps } from "./SpeechFeedbackCard";
-import { AnswerFeedbackContent, AnswerFeedbackSecondaryActions } from "./AnswerFeedback";
+import { AnswerFeedbackActions, AnswerFeedbackContent, AnswerFeedbackSecondaryActions } from "./AnswerFeedback";
 
 afterEach(cleanup);
 
 it("offers neutral continuation for an unassessed lesson", () => {
   const skip = vi.fn();
   renderKid(<AnswerFeedbackSecondaryActions dto={{ kind: "not_assessed" }} retry busy={false} onNext={vi.fn()} onSkip={skip} />);
+  fireEvent.click(screen.getByRole("button", { name: "Dalej" }));
+  expect(skip).toHaveBeenCalledTimes(1);
+});
+
+it("offers one correction of an open answer and a way on without it", () => {
+  const [next, skip] = [vi.fn(), vi.fn()];
+  const dto = { kind: "lesson_hint" as const, hintPl: "Dodaj brakującą część." };
+  renderKid(<>
+    <AnswerFeedbackActions dto={dto} retry correction busy={false} onNext={next} />
+    <AnswerFeedbackSecondaryActions dto={dto} retry correction busy={false} onNext={next} onSkip={skip} />
+  </>);
+  expect(screen.getByRole("button", { name: "Popraw odpowiedź" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Dalej" }));
   expect(skip).toHaveBeenCalledTimes(1);
 });

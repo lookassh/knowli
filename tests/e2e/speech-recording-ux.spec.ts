@@ -709,7 +709,7 @@ test("speech feedback stays inline, explains fragments and exposes only the avai
   await createLearningTask(page, `Wynik ${randomUUID().slice(0, 6)}`);
   const taskId = await page.locator("[data-task-id]").getAttribute("data-task-id");
   expect(taskId).toBeTruthy();
-  const attemptId = randomUUID();
+  let attemptId = "";
   let submitCount = 0;
   await page.evaluate(() => {
     class FakeAudio {
@@ -723,6 +723,7 @@ test("speech feedback stays inline, explains fragments and exposes only the avai
   });
   await page.route("**/api/v1/kid/tasks/*/attempts", async (route) => {
     submitCount += 1;
+    attemptId = randomUUID(); // jak na serwerze: każda próba ma własny identyfikator
     await route.fulfill({
       status: 200,
       contentType: "application/json",

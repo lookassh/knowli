@@ -357,11 +357,11 @@ describe("pasma wymowy (design 2026-10-09)", () => {
 });
 
 describe("analyzeSpeech — integracja STT i wymowy", () => {
-  it("wywołuje assess wymowy, gdy transkrypcja różni się wielkością liter od celu (Purple. vs purple)", async () => {
+  it.each([["Purple.", "purple"], ["Ice-cream", "ice cream"]])("wywołuje assess wymowy, gdy transkrypcja różni się od celu tylko zapisem (%s vs %s)", async (heard, target) => {
     const assessMock = vi.fn().mockResolvedValue({
       status: "ok",
       overallScore: 85,
-      recognizedText: "Purple.",
+      recognizedText: heard,
     });
     const fakeServices = {
       speech: {
@@ -369,7 +369,7 @@ describe("analyzeSpeech — integracja STT i wymowy", () => {
           name: "fake-stt",
           transcribe: vi.fn().mockResolvedValue({
             status: "ok",
-            text: "Purple.",
+            text: heard,
             confidence: 0.95,
           }),
         },
@@ -389,13 +389,13 @@ describe("analyzeSpeech — integracja STT i wymowy", () => {
     const result = await analyzeSpeech(
       fakeServices,
       audio,
-      { exerciseType: "speech", target: "purple", acceptedAnswers: [] },
+      { exerciseType: "speech", target, acceptedAnswers: [] },
     );
 
-    expect(result.transcription.text).toBe("Purple.");
-    expect(assessMock).toHaveBeenCalledWith(audio, "purple", expect.any(AbortSignal));
+    expect(result.transcription.text).toBe(heard);
+    expect(assessMock).toHaveBeenCalledWith(audio, target, expect.any(AbortSignal));
     expect(result.pronunciation?.status).toBe("ok");
-    expect(result.pronunciation?.expectedText).toBe("purple");
+    expect(result.pronunciation?.expectedText).toBe(target);
   });
 });
 

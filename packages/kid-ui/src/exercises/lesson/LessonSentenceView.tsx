@@ -22,15 +22,18 @@ import type { ExerciseProps } from "../types";
  * Odpowiedź otwarta z `speechInput` (Etap 3 szkoły) dostaje pole wieloliniowe
  * i mikrofon dyktowania: rozpoznany tekst trafia do pola, dziecko może go
  * poprawić, a „Sprawdź” ocenia dopiero zatwierdzony tekst.
+ *
+ * Poprawka (`correction`): tekst dziecka zostaje w polu, podpowiedź nad nim,
+ * a „Sprawdź” czeka na zmianę, żeby ten sam tekst nie zużył jedynej poprawki.
  */
-export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry }: ExerciseProps) {
-  const [text, setText] = useState("");
+export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry, submitted = null, correction = null }: ExerciseProps) {
+  const [text, setText] = useState(submitted?.text ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   // Pole wieloliniowe tylko dla odpowiedzi otwartej z dyktowaniem (Etap 3 szkoły).
   const speech = task.prompt.kind === "lesson_open_answer" && task.prompt.speechInput !== undefined;
   const focusField = () => (speech ? areaRef.current : inputRef.current)?.focus({ preventScroll: true });
-  const dictationField = useDictationField(dictation, setText, focusField);
+  const dictationField = useDictationField(dictation, setText, focusField, submitted);
 
   useEffect(() => {
     // fokus tylko przy nowym zadaniu
@@ -62,7 +65,10 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
   const fieldLocale = (task.prompt.kind === "lesson_open_answer" ? task.prompt.answerLocale : undefined) ?? knownLocale;
   const showMic = speech && micAvailable && !mockTest;
   const disabled = busy || (showMic && recordingPhase !== "idle");
+  const correcting = correction !== null && dock === undefined;
+  const canSubmit = !disabled && text.trim() !== "" && !(correcting && text.trim() === correction.answer.trim());
   const formId = `kid-lesson-sentence-${task.taskId}`;
+  const hintId = `${formId}-hint`;
   const changeText = (value: string) => {
     setText(value);
     dictationField.onTextChange(value);
@@ -79,6 +85,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
     autoCapitalize: "off",
     spellCheck: false,
     disabled,
+    ...(correcting ? { "aria-describedby": hintId } : {}),
   } as const;
 
   return (
@@ -89,12 +96,14 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
       content={(
         <>
           <p className="kid-lesson-source" data-testid="kid-lesson-source" lang={sourceLang}>{source}</p>
+          {correcting && <p id={hintId} className="kid-lesson-feedback__hint" data-testid="kid-correction-hint">{correction.hint}</p>}
           <form
             id={formId}
             className="kid-written"
             onSubmit={(event) => {
               event.preventDefault();
-              if (text.trim() !== "" && !disabled) { if (speech) handlers.onSubmitText(text, dictationField.inputMethod); else handlers.onSubmitText(text); }
+              if (!canSubmit) return;
+              if (speech) handlers.onSubmitText(text, dictationField.inputMethod); else handlers.onSubmitText(text);
             }}
           >
             {speech ? (
@@ -127,6 +136,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
               // długa odpowiedź: dotknij — mów — dotknij, niezależnie od ustawienia profilu
               mode="toggle"
               dictation
+              dictateAgain={correcting && text.trim() !== ""}
               onPrepare={handlers.onPrepareRecording}
               onStart={handlers.onRecord}
               onStop={handlers.onStopRecording}
@@ -149,7 +159,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
           type="submit"
           className="kid-primary"
           data-testid="kid-lesson-check"
-          disabled={disabled || text.trim() === ""}
+          disabled={!canSubmit}
         >
           {messages.kid.lessonCheck}
         </ActionButton>

@@ -34,6 +34,11 @@ export interface RecorderOptions {
   /** Awaria urządzenia podczas aktywnego nagrania; nie jest próbą dziecka. */
   onError?: () => void;
   /**
+   * Mikrofon zniknął w trakcie nagrywania (odłączone słuchawki, telefon).
+   * Dotychczasowe audio jest całe: `stop()` je oddaje, `cancel()` porzuca.
+   */
+  onStreamEnded?: () => void;
+  /**
    * Sygnał „teraz mów” (quick 261021-lsw, D-04): wołany PO udanym
    * getUserMedia i PRZED rozpoczęciem przechwytywania, żeby bip startu
    * zagrał dopiero po gotowości mikrofonu i nie trafił do nagrania.

@@ -40,6 +40,19 @@ describe("stepOutcome, stepMark i outcomeCounts", () => {
     expect(stepOutcome(step([response(), response({ outcome: "incorrect" })]))).toBe("incorrect");
   });
 
+  it("poprawka odpowiedzi otwartej: nieudana ani pominięta nie zmienia pierwszego wyniku", () => {
+    const open = (responses: Response[]): Step => ({ ...step(responses), exerciseType: "lesson_open_answer" });
+    const partial = response({ outcome: "partial" });
+    const incorrect = response({ outcome: "incorrect" });
+    const skipped = response({ modality: "skip", outcome: null, assessment: "none" });
+    expect(stepOutcome(open([partial, incorrect]))).toBe("partial");
+    expect(stepOutcome(open([incorrect, partial]))).toBe("incorrect");
+    expect(stepOutcome(open([partial, skipped]))).toBe("partial");
+    expect(stepMark(open([partial, skipped])).label).toBe(messages.workCard.outcome.partial);
+    expect(stepOutcome(open([partial, response()]))).toBe("corrected");
+    expect(stepMark(open([skipped])).label).toBe(messages.workCard.skipped);
+  });
+
   it("krok bez odpowiedzi; liczniki liczą kroki, nie próby", () => {
     expect(stepMark(step([], "completed")).icon).toBe("eye");
     expect(stepMark(step([], "issued")).label).toBe(messages.workCard.noResponse);

@@ -139,6 +139,85 @@ describe("ponowienie po odpowiedzi otwartej", () => {
   });
 });
 
+describe("jedna poprawka odpowiedzi otwartej", () => {
+  const dock = <span>dock</span>;
+  const correction = { hint: "Dodaj brakującą część.", answer: "Poziomica to linia" };
+
+  function renderCorrection(prompt?: TaskPrompt) {
+    const view = renderSentence({}, prompt);
+    fireEvent.change(field(), { target: { value: "Poziomica to linia" } });
+    fireEvent.click(check());
+    view.rerender({ dock, keepDraftOnRetry: true, correction });
+    // przy panelu wyniku podpowiedź pokazuje panel, nie widok
+    expect(screen.queryByTestId("kid-correction-hint")).toBeNull();
+    view.rerender({ correction });
+    return view;
+  }
+
+  it("zostawia tekst dziecka i podpowiedź, a „Sprawdź” czeka na zmianę", () => {
+    const { props } = renderCorrection();
+    expect(field().value).toBe("Poziomica to linia");
+    expect(screen.getByTestId("kid-correction-hint").textContent).toBe(correction.hint);
+    expect(check().disabled).toBe(true);
+    fireEvent.submit(field().form!);
+    expect(props.handlers.onSubmitText).toHaveBeenCalledTimes(1);
+    fireEvent.change(field(), { target: { value: "Poziomica to linia łącząca punkty." } });
+    fireEvent.click(check());
+    expect(props.handlers.onSubmitText).toHaveBeenLastCalledWith("Poziomica to linia łącząca punkty.", "keyboard");
+  });
+
+  it("mikrofon uprzedza, że mowa zastąpi odpowiedź; po wyczyszczeniu pola wraca zwykły napis", () => {
+    const { rerender } = renderCorrection();
+    expect(screen.getByTestId("kid-record").textContent).toBe(messages.kid.dictationAgain);
+    rerender({ correction, dictation: heard(1, "Poziomica łączy punkty.") });
+    expect(field().value).toBe("Poziomica łączy punkty.");
+    fireEvent.change(field(), { target: { value: "" } });
+    expect(screen.getByTestId("kid-record").textContent).toBe(messages.kid.dictationRecord);
+  });
+
+  it("poprawkę, której nie udało się ocenić, można wysłać jeszcze raz bez zmian", () => {
+    const { props, rerender } = renderCorrection();
+    fireEvent.change(field(), { target: { value: "Poziomica łączy punkty." } });
+    fireEvent.click(check());
+    rerender({ dock, keepDraftOnRetry: true, correction });
+    rerender({ correction });
+    expect(check().disabled).toBe(false);
+    fireEvent.click(check());
+    expect(props.handlers.onSubmitText).toHaveBeenCalledTimes(3);
+  });
+
+  it("po powrocie z ekranu braku sieci pole ma wysłany tekst, a nie surowe dyktowanie", () => {
+    const submitted = { text: correction.answer, inputMethod: "speech" as const, dictationSeq: 3 };
+    const { props, rerender } = renderSentence({ submitted, dictation: heard(3, "yyy Poziomica to linia") });
+    expect(field().value).toBe(correction.answer);
+    // ocena przychodzi dopiero po zamontowaniu pola
+    rerender({ submitted, correction, dictation: heard(3, "yyy Poziomica to linia") });
+    expect(field().value).toBe(correction.answer);
+    expect(check().disabled).toBe(true);
+    fireEvent.change(field(), { target: { value: "Poziomica to linia i punkty" } });
+    fireEvent.click(check());
+    expect(props.handlers.onSubmitText).toHaveBeenLastCalledWith("Poziomica to linia i punkty", "speech");
+  });
+
+  it("dyktowanie nowsze niż wysłany tekst wraca do pola po ekranie braku sieci", () => {
+    renderSentence({ correction, submitted: { text: correction.answer, inputMethod: "keyboard", dictationSeq: null }, dictation: heard(4, "Poziomica łączy punkty.") });
+    expect(field().value).toBe("Poziomica łączy punkty.");
+  });
+
+  it("czytnik ekranu czyta podpowiedź razem z polem", () => {
+    renderCorrection();
+    expect(field().getAttribute("aria-describedby")).toBe(screen.getByTestId("kid-correction-hint").id);
+  });
+
+  it("działa też w polu bez dyktowania", () => {
+    const { speechInput: _omit, ...withoutSpeech } = openPrompt as Extract<TaskPrompt, { kind: "lesson_open_answer" }>;
+    renderCorrection(withoutSpeech);
+    expect(field().tagName).toBe("INPUT");
+    expect(field().value).toBe("Poziomica to linia");
+    expect(screen.getByTestId("kid-correction-hint")).toBeTruthy();
+  });
+});
+
 describe("„Skróć odpowiedź” z dyktowaniem", () => {
   function renderShorten(overrides: Partial<ExerciseProps> = {}) {
     const props = makeExerciseProps(task(shortenPrompt), { micAvailable: true, microphoneReady: true, ...overrides });
@@ -156,6 +235,11 @@ describe("„Skróć odpowiedź” z dyktowaniem", () => {
     expect(screen.getByTestId("kid-lesson-shorten-original")).toBeTruthy();
     fireEvent.click(check());
     expect(props.handlers.onSubmitText).toHaveBeenCalledWith("Poziomica łączy punkty o tej samej wysokości.", "speech");
+  });
+
+  it("po ekranie braku sieci wraca wysłana wersja, nie oryginał", () => {
+    renderShorten({ submitted: { text: "Krótsza wersja.", inputMethod: "keyboard", dictationSeq: 2 }, dictation: heard(2, "Dłuższa podyktowana wersja.") });
+    expect(field().value).toBe("Krótsza wersja.");
   });
 
   it("po nieudanej ocenie zostaje wersja dziecka, a zwykłe ponowienie wraca do oryginału (AC-15, AC-16)", () => {

@@ -308,6 +308,39 @@ describe("BrowserRecorder — nagrywanie bez pozostawiania strumienia (arch §11
     await expect(recorder.stop()).resolves.toMatchObject({ mimeType: "audio/webm;codecs=opus" });
     expect(onLimitReached).toHaveBeenCalledOnce();
   });
+
+  // K2 i K3: docs/voice-test-cases.md.
+  it("K2: urwany strumień mikrofonu (słuchawki, telefon) powiadamia kontroler, a stop() oddaje to, co się nagrało", async () => {
+    const { stream } = fakeStream();
+    let captured: Promise<{ bytes: Uint8Array }> | null = null;
+    const onStreamEnded = vi.fn(() => { captured = recorder.stop(); });
+    const onError = vi.fn();
+    const recorder: BrowserRecorder = new BrowserRecorder(deps(stream).deps, { onStreamEnded, onError });
+    await recorder.start();
+    // przeglądarka sama zatrzymuje MediaRecorder, gdy skończą się ścieżki strumienia
+    FakeMediaRecorder.instances[0]!.stop();
+    expect(onStreamEnded).toHaveBeenCalledOnce();
+    expect(recorder.active).toBe(false);
+    expect((await captured!).bytes.byteLength).toBeGreaterThan(0);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it.each(["stop", "cancel"] as const)("zwykłe %s() nie udaje urwanego strumienia", async (how) => {
+    const { stream } = fakeStream();
+    const onStreamEnded = vi.fn();
+    const recorder = new BrowserRecorder(deps(stream).deps, { onStreamEnded });
+    await recorder.start();
+    await recorder[how]();
+    expect(onStreamEnded).not.toHaveBeenCalled();
+  });
+
+  it("K3: przeglądarka nagrywająca tylko audio/mp4 (starsze Safari) może nagrywać", async () => {
+    const { stream } = fakeStream();
+    const recorder = new BrowserRecorder({ ...deps(stream).deps, isTypeSupported: (mime) => mime.startsWith("audio/mp4") });
+    await recorder.start();
+    expect(FakeMediaRecorder.instances[0]!.options?.mimeType).toMatch(/^audio\/mp4/);
+    expect((await recorder.stop()).bytes.byteLength).toBeGreaterThan(0);
+  });
 });
 
 describe("BrowserRecorder — hook onMicrophoneReady (sygnał: teraz mów)", () => {

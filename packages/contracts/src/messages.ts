@@ -773,6 +773,7 @@ export const messages = {
     // Feedback lekcji — tytuły bez odwołania do odsłuchu (lekcje są tekstowe).
     lessonAlmostTitle: "Prawie!",
     lessonHintTitle: "Mała wskazówka",
+    lessonCorrectAction: "Popraw odpowiedź",
     lessonYourAnswer: "Twoja odpowiedź",
     lessonCorrectAnswer: "Poprawnie",
     // Układanie klocków (lesson_order): dostępność i zdanie.
@@ -838,6 +839,7 @@ export const messages = {
     // Dyktowanie odpowiedzi (Etap 3 przedmiotów szkolnych): mowa wpisuje tekst do pola.
     lessonAnswerInput: "Twoja odpowiedź",
     dictationRecord: "Powiedz odpowiedź",
+    dictationAgain: "Powiedz od nowa",
     dictationStop: "Dotknij, gdy skończysz",
     dictationPrepare: "Włącz mikrofon, a potem powiedz odpowiedź.",
     dictationInterrupted: "Nagranie przerwane. Powiedz jeszcze raz.",

@@ -173,7 +173,7 @@ async function previousObjectiveContactSnapshot(
   return result;
 }
 
-/** Cele, których ostatnia oceniona próba w treningu była błędna lub „Nie pamiętam”. */
+/** Cele, których ostatnie zadanie treningu miało pierwszy wynik błędny lub „Nie pamiętam”. */
 async function historicalSupportObjectives(
   tx: Tx,
   args: { childId: string; subjectId: string; objectiveIds: readonly string[]; before: Date },
@@ -216,11 +216,11 @@ async function historicalSupportObjectives(
   for (const row of attemptsByTask) resultByTask.set(row.taskId, [...(resultByTask.get(row.taskId) ?? []), row]);
   const latestByObjective = new Map<string, { time: number; ordinal: number; support: boolean }>();
   for (const task of tasks) {
-    const completed = (resultByTask.get(task.taskId) ?? []).filter((row) => row.state === "completed");
-    const latest = completed[completed.length - 1];
-    if (!latest) continue;
-    const support = latest.modality === "dont_remember" || latest.outcome === "incorrect";
-    if (!support && latest.outcome !== "correct") continue;
+    // Rozstrzyga pierwszy oceniony wynik: poprawka po podpowiedzi nie znosi trudności.
+    const first = (resultByTask.get(task.taskId) ?? []).find((row) => row.state === "completed" &&
+      (row.modality === "dont_remember" || row.outcome === "correct" || row.outcome === "incorrect"));
+    if (!first) continue;
+    const support = first.modality === "dont_remember" || first.outcome === "incorrect";
     const prior = latestByObjective.get(task.objectiveId);
     const time = task.startedAt.getTime();
     if (!prior || time > prior.time || (time === prior.time && task.ordinal >= prior.ordinal)) {
@@ -458,14 +458,15 @@ export async function lessonTaskCounts(tx: Tx, sessionId: string): Promise<{ tot
   return { total: row?.total ?? 0, assessed: row?.assessed ?? 0, planned: row?.planned ?? 0, story: row?.story ?? 0 };
 }
 
-/** Wynik oceny per zadanie tej sesji (z `assessments` przez `attempts`). */
+/** Pierwszy rozstrzygnięty wynik per zadanie tej sesji: poprawka po podpowiedzi go nie zmienia. */
 async function loadSessionOutcomes(tx: Tx, sessionId: string): Promise<Map<string, LessonSessionOutcome>> {
   const rows = await tx
     .select({ taskId: attempts.taskId, modality: attempts.modality, outcome: assessments.outcome, feedback: attempts.feedback })
     .from(attempts)
     .innerJoin(sessionTasks, eq(sessionTasks.id, attempts.taskId))
     .leftJoin(assessments, eq(assessments.attemptId, attempts.id))
-    .where(eq(sessionTasks.sessionId, sessionId));
+    .where(eq(sessionTasks.sessionId, sessionId))
+    .orderBy(asc(attempts.attemptNumber));
   const byTask = new Map<string, LessonSessionOutcome>();
   for (const row of rows) {
     let outcome: LessonSessionOutcome;
@@ -474,7 +475,7 @@ async function loadSessionOutcomes(tx: Tx, sessionId: string): Promise<Map<strin
     else if (row.outcome === "correct") outcome = "correct";
     else if (row.outcome === "incorrect") outcome = "incorrect";
     else outcome = "unevaluated";
-    byTask.set(row.taskId, outcome);
+    if ((byTask.get(row.taskId) ?? "unevaluated") === "unevaluated") byTask.set(row.taskId, outcome);
   }
   return byTask;
 }
@@ -511,7 +512,7 @@ const PRECISION_VALUES = new Set(["concise", "verbose", "unfocused"]);
 /**
  * Trener precyzji (design 6.4): ostatnia ocena dwuwymiarowa odpowiedzi otwartej
  * per cel sprzed startu sesji. Zadania następcze („Skróć odpowiedź”) się nie
- * liczą — to poprawka po informacji zwrotnej, nie odpowiedź na pytanie.
+ * liczą, tak samo jak poprawki — to odpowiedź po informacji zwrotnej, nie na pytanie.
  */
 async function objectivePrecisionHistory(
   tx: Tx,
@@ -528,6 +529,7 @@ async function objectivePrecisionHistory(
       eq(assessments.skill, "objective"),
       sql`${assessments.details} ? 'precision'`,
       sql`${sessionTasks.context}->'followUpOf' is null`,
+      sql`not (${assessments.details} ? 'correctionOf')`,
       lte(attempts.receivedAt, args.before),
       inArray(sql<string>`${assessments.details}->>'objectiveId'`, [...args.objectiveIds]),
     ))
@@ -992,8 +994,9 @@ export async function buildLessonSummaryObjectives(
     .innerJoin(sessionTasks, eq(sessionTasks.id, attempts.taskId))
     .where(and(
       eq(sessionTasks.sessionId, sessionId), eq(assessments.skill, "objective"), eq(attempts.state, "completed"),
-      // Poprawka („Skróć odpowiedź”) to druga próba tego samego pytania, nie osobne ćwiczenie celu.
+      // Poprawka to druga próba tego samego pytania, nie osobne ćwiczenie celu.
       sql`${sessionTasks.context}->'followUpOf' is null`,
+      sql`not (${assessments.details} ? 'correctionOf')`,
     ))
     .orderBy(asc(attempts.receivedAt));
   const version = (await tx.select({ lessonContext: deckVersions.lessonContext }).from(deckVersions)

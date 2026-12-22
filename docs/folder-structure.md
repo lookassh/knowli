@@ -208,6 +208,7 @@ DocumentAnalysisProvider pojawi się dopiero podczas budowy source_material (nau
 | tests/e2e/privacy.spec.ts | Brak sekretów i odpowiedzi w DTO |
 | tests/e2e/learning-algorithm.spec.ts | Mały zestaw i cykl pomocy w interfejsie dziecka |
 | docs/speech-spike.md | Wynik weryfikacji mowy i kodeków, bez surowych nagrań |
+| docs/voice-test-cases.md | Przypadki mowy dziecka, znane luki i kolejność poprawek |
 | docs/provider-config.md | Wybrane modele i parametry bez kluczy |
 | docs/backup-restore.md | Procedura i zapis testu odtworzenia |
 | docs/operations/progress-rebuild.md | Okno serwisowe, backup/restore i bezpieczne uruchomienie odbudowy |

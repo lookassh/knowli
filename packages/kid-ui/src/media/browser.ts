@@ -11,8 +11,8 @@ export const MAX_RECORDING_MS = 15_000;
  */
 export const LEVEL_MONITOR_RESUME_TIMEOUT_MS = 750;
 
-/** Preferowane kodeki w kolejności; pierwszy wspierany wygrywa. */
-const PREFERRED_MIME_TYPES = ["audio/webm;codecs=opus", "audio/webm"] as const;
+/** Preferowane kodeki w kolejności; pierwszy wspierany wygrywa (starsze Safari zna tylko mp4). */
+const PREFERRED_MIME_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"] as const;
 
 /** Wysokości bipów (Hz): start wyraźnie wyższy, koniec niższy (quick 261021-lsw). */
 const BEEP_FREQUENCY_HZ: Record<BeepKind, number> = { start: 880, end: 590 };
@@ -310,7 +310,14 @@ export class BrowserRecorder implements SpeechRecorder {
       reject?.(new Error("recording failed"));
     };
     recorder.onstop = () => {
+      // Stan „recording” = nie zatrzymaliśmy sami: skończyły się ścieżki strumienia.
+      const streamEnded = this.#state === "recording";
+      if (streamEnded) {
+        this.#state = "finalizing";
+        this.#stopLevelMonitor();
+      }
       void this.#assemble();
+      if (streamEnded) this.#options.onStreamEnded?.();
     };
     this.#state = "recording";
     try {
@@ -367,10 +374,10 @@ export class BrowserRecorder implements SpeechRecorder {
 
   cancel(): void {
     const pending = this.#pendingReject;
+    this.#state = "idle";
     this.#teardown();
     this.#pendingStop = null;
     this.#pendingReject = null;
-    this.#state = "idle";
     this.#generation += 1;
     this.#cancelled = true;
     this.#captured = null;

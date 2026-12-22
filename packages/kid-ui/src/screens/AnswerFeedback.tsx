@@ -15,7 +15,9 @@ export interface AnswerFeedbackProps {
   retry: boolean;
   busy: boolean;
   onNext: () => void;
-  /** Neutralne przejście przy komunikacie technicznym lekcji (`not_assessed`). */
+  /** Odpowiedź otwarta z jedną poprawką: „Popraw odpowiedź” i „Dalej” bez poprawiania. */
+  correction?: boolean;
+  /** Neutralne przejście przy komunikacie technicznym lekcji (`not_assessed`) i przy poprawce. */
   onSkip?: () => void;
 }
 
@@ -158,7 +160,7 @@ export function AnswerFeedbackContent({ dto, busy }: Pick<AnswerFeedbackProps, "
   );
 }
 
-export function AnswerFeedbackActions({ dto, retry, busy, onNext }: Partial<Pick<AnswerFeedbackProps, "dto">> & Pick<AnswerFeedbackProps, "retry" | "busy" | "onNext">): ReactElement {
+export function AnswerFeedbackActions({ dto, retry, correction = false, busy, onNext }: Partial<Pick<AnswerFeedbackProps, "dto" | "correction">> & Pick<AnswerFeedbackProps, "retry" | "busy" | "onNext">): ReactElement {
   const { buttonRef, onKeyDown } = useFeedbackCooldown<HTMLButtonElement>(onNext, [dto, retry]);
   return (
     <ActionButton
@@ -172,14 +174,14 @@ export function AnswerFeedbackActions({ dto, retry, busy, onNext }: Partial<Pick
       onClick={onNext}
     >
       <KidIcon name={retry ? "retry" : "arrow-right"} />
-      {retry ? messages.kid.feedbackRetry : messages.kid.feedbackNext}
+      {correction ? messages.kid.lessonCorrectAction : retry ? messages.kid.feedbackRetry : messages.kid.feedbackNext}
     </ActionButton>
   );
 }
 
-export function AnswerFeedbackSecondaryActions({ dto, retry, busy, onSkip }: AnswerFeedbackProps): ReactElement | null {
+export function AnswerFeedbackSecondaryActions({ dto, retry, correction = false, busy, onSkip }: AnswerFeedbackProps): ReactElement | null {
   const lesson = lessonFeedbackView(dto);
-  if (lesson?.technical !== true || !retry || onSkip === undefined) return null;
+  if ((lesson?.technical !== true && !correction) || !retry || onSkip === undefined) return null;
   return (
     <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" className="kid-flow-secondary" data-testid="kid-technical-next" disabled={busy} onClick={onSkip}>
       <KidIcon name="arrow-right" />

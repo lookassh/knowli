@@ -1,6 +1,7 @@
 /**
  * Trener precyzji (design przedmiotów szkolnych, sekcja 6.3): czyste reguły
- * zadania następczego „Skróć swoją odpowiedź”. Bez bazy i zegara — moduł
+ * zadania następczego „Skróć swoją odpowiedź” i jednej poprawki odpowiedzi
+ * otwartej. Bez bazy i zegara — moduł
  * silnika lekcji podaje jawnie stan sesji i szczegóły oceny.
  */
 
@@ -46,6 +47,26 @@ export function shouldOfferShorten(input: ShortenOfferInput): boolean {
   const { knowledge, precision } = input.details;
   if (knowledge !== "correct" || (precision !== "verbose" && precision !== "unfocused")) return false;
   return removableFragments(input.details).length > 0;
+}
+
+export interface CorrectionOfferInput {
+  readonly trainingSession: boolean;
+  /** Zadanie następcze („Skróć odpowiedź”) samo jest już poprawką. */
+  readonly followUp: boolean;
+  /** Zadanie ma już ocenioną odpowiedź — to jest ta jedna poprawka. */
+  readonly alreadyScored: boolean;
+  readonly details: SchoolAssessmentDetails;
+  readonly graderCallsLeft: number;
+}
+
+/**
+ * Czy po niepełnej lub błędnej odpowiedzi otwartej szkoły zostawić zadanie
+ * otwarte na jedną poprawkę. To druga próba tego samego zadania, więc nie
+ * wydłuża sesji; bez wywołania gradera nie dałoby się jej ocenić.
+ */
+export function shouldOfferCorrection(input: CorrectionOfferInput): boolean {
+  if (!input.trainingSession || input.followUp || input.alreadyScored || input.graderCallsLeft < 1) return false;
+  return input.details.knowledge === "partial" || input.details.knowledge === "incorrect";
 }
 
 function stringList(value: unknown): string[] {
