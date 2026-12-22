@@ -2739,6 +2739,27 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
     harness.controller.teardown();
   });
 
+  // Znana luka (docs/voice-test-cases.md, K1): po naprawie zdejmij `.fails`.
+  it.fails("K1: utrata fokusu w trakcie sprawdzania i awaria wysyłki nie zostawiają dziecka na wiecznym czekaniu", async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = await startAtTask(baseState(), speechTask());
+      await harness.controller.prepareMicrophone();
+      await harness.controller.startRecording();
+      await vi.advanceTimersByTimeAsync(400);
+      let failSubmit!: (error: Error) => void;
+      vi.spyOn(harness.api, "submitSpeech").mockImplementation(() => new Promise((_, reject) => { failSubmit = reject; }));
+      const stopping = harness.controller.stopRecording();
+      await vi.advanceTimersByTimeAsync(0);
+      harness.controller.interruptRecording();
+      failSubmit(new TypeError("fetch failed"));
+      await stopping;
+      expect(harness.controller.getScreen()).toMatchObject({ busy: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("odrzucenie bipu startu nie blokuje nagrywania (bip opcjonalny, nagrywanie obowiązkowe)", async () => {
     const harness = await startAtTask(baseState(), speechTask());
     await harness.controller.prepareMicrophone();
