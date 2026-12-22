@@ -70,5 +70,7 @@ export interface ExerciseProps {
   dock?: ReactNode;
   /** Pokazany feedback jest techniczny („Nie udało się ocenić”): ponowienie nie czyści szkicu odpowiedzi. */
   keepDraftOnRetry?: boolean;
+  /** Jedna poprawka odpowiedzi otwartej: podpowiedź z oceny zostaje na ekranie obok zachowanego tekstu. */
+  correctionHint?: string | null;
   handlers: ExerciseHandlers;
 }

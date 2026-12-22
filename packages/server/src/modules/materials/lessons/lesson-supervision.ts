@@ -181,8 +181,8 @@ export async function lessonObjectiveProgress(
            and n.skill = 'objective'
            and n.item_revision_id = any(${sql.param(historyRevisionIds)}::uuid[])
            and n.details ? 'errorCategory'
-           -- Poprawka po informacji zwrotnej („Skróć odpowiedź”) nie jest błędem wiedzy.
-           and not (n.details ? 'revisionOf')
+           -- Poprawka po informacji zwrotnej nie jest kolejnym błędem wiedzy.
+           and not (n.details ?| array['revisionOf', 'correctionOf'])
          group by 1, 2, 3
       `)).rows.map((r) => ({ objectiveId: r.objectiveId ?? "", category: r.category ?? "", answer: r.answer, count: r.count }))
     : [];
@@ -212,7 +212,7 @@ export async function lessonObjectiveProgress(
            and n.skill = 'objective'
            and n.item_revision_id = any(${sql.param(historyRevisionIds)}::uuid[])
            and n.details ? 'knowledge'
-           and not (n.details ? 'revisionOf')`;
+           and not (n.details ?| array['revisionOf', 'correctionOf'])`;
   // Trener precyzji: poprawki („Skróć odpowiedź”) raportujemy osobno, z oryginałem.
   const [offeredResult, revisionResult] = historyRevisionIds.length
     ? await Promise.all([

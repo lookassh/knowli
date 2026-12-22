@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareRevision, isUnchangedRevision, shouldOfferShorten, SESSION_PROMISE_REMAINING } from "./precision-trainer";
+import { compareRevision, isUnchangedRevision, shouldOfferCorrection, shouldOfferShorten, SESSION_PROMISE_REMAINING } from "./precision-trainer";
 
 const verbose = { knowledge: "correct", precision: "verbose", redundantFragments: ["i jest zielona"] };
 const offer = { trainingSession: true, followUp: false, details: verbose, graderCallsLeft: 3, remainingWithThisTask: 6 };
@@ -24,6 +24,26 @@ describe("shouldOfferShorten", () => {
     ["faza obietnicy końca sesji", { remainingWithThisTask: SESSION_PROMISE_REMAINING }],
   ] as const)("nie proponuje: %s", (_label, overrides) => {
     expect(shouldOfferShorten({ ...offer, ...overrides })).toBe(false);
+  });
+});
+
+describe("shouldOfferCorrection", () => {
+  const correction = { trainingSession: true, followUp: false, alreadyScored: false, details: { knowledge: "partial" }, graderCallsLeft: 1 };
+
+  it("zostawia zadanie na poprawkę po niepełnej i po błędnej odpowiedzi", () => {
+    expect(shouldOfferCorrection(correction)).toBe(true);
+    expect(shouldOfferCorrection({ ...correction, details: { knowledge: "incorrect" } })).toBe(true);
+  });
+
+  it.each([
+    ["poprawna odpowiedź", { details: { knowledge: "correct" } }],
+    ["brak oceny wiedzy (awaria modelu)", { details: {} }],
+    ["druga oceniona odpowiedź", { alreadyScored: true }],
+    ["zadanie następcze", { followUp: true }],
+    ["kartkówka", { trainingSession: false }],
+    ["brak wywołań gradera", { graderCallsLeft: 0 }],
+  ] as const)("nie zostawia: %s", (_label, overrides) => {
+    expect(shouldOfferCorrection({ ...correction, ...overrides })).toBe(false);
   });
 });
 

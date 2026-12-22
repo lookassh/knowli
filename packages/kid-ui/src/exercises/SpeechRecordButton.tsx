@@ -16,6 +16,8 @@ export interface SpeechRecordButtonProps {
   mode: RecordingModeDto;
   /** Dyktowanie odpowiedzi lekcji: teksty mówią o odpowiedzi i o tym, jak skończyć (bez „Nagraj”/„przytrzymaj”). */
   dictation?: boolean;
+  /** Dyktowanie zastąpi odpowiedź, która już jest w polu (poprawka): przycisk mówi „od nowa”. */
+  dictateAgain?: boolean;
   onPrepare(): void;
   onStart(): void;
   onStop(): void;
@@ -31,7 +33,7 @@ function keyOwner(key: string): GestureOwner | null {
 }
 
 /** Shared hold-to-speak control with an accessible click/toggle alternative. */
-export function SpeechRecordButton({ phase, ready, disabled, level, notice = null, mode, dictation = false, onPrepare, onStart, onStop, onCancel }: SpeechRecordButtonProps) {
+export function SpeechRecordButton({ phase, ready, disabled, level, notice = null, mode, dictation = false, dictateAgain = false, onPrepare, onStart, onStop, onCancel }: SpeechRecordButtonProps) {
   const [gesture, dispatch] = useReducer(
     (state: GestureState, event: Parameters<typeof reduceRecordingGesture>[1]) => reduceRecordingGesture(state, event).state,
     initialGesture,
@@ -97,7 +99,8 @@ export function SpeechRecordButton({ phase, ready, disabled, level, notice = nul
           : ready || dictation ? null : messages.kid.recordingPermission;
   const wordLabel = mode === "hold" ? messages.kid.recordHold
     : phase === "starting" ? messages.kid.recordingStarting : messages.kid.record;
-  const dictationLabel = phase === "starting" ? messages.kid.recordingStarting : messages.kid.dictationRecord;
+  const dictationLabel = phase === "starting" ? messages.kid.recordingStarting
+    : dictateAgain ? messages.kid.dictationAgain : messages.kid.dictationRecord;
   const label = phase === "recording" ? dictation ? messages.kid.dictationStop : messages.kid.recordingListen
     : !ready && phase === "idle" ? messages.kid.recordingEnableMic
       : dictation ? dictationLabel : wordLabel;

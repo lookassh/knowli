@@ -48,6 +48,26 @@ export function shouldOfferShorten(input: ShortenOfferInput): boolean {
   return removableFragments(input.details).length > 0;
 }
 
+export interface CorrectionOfferInput {
+  readonly trainingSession: boolean;
+  /** Zadanie następcze („Skróć odpowiedź”) samo jest już poprawką. */
+  readonly followUp: boolean;
+  /** Zadanie ma już ocenioną odpowiedź — to jest ta jedna poprawka. */
+  readonly alreadyScored: boolean;
+  readonly details: SchoolAssessmentDetails;
+  readonly graderCallsLeft: number;
+}
+
+/**
+ * Czy po niepełnej lub błędnej odpowiedzi otwartej szkoły zostawić zadanie
+ * otwarte na jedną poprawkę. To druga próba tego samego zadania, więc nie
+ * wydłuża sesji; bez wywołania gradera nie dałoby się jej ocenić.
+ */
+export function shouldOfferCorrection(input: CorrectionOfferInput): boolean {
+  if (!input.trainingSession || input.followUp || input.alreadyScored || input.graderCallsLeft < 1) return false;
+  return input.details.knowledge === "partial" || input.details.knowledge === "incorrect";
+}
+
 function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }

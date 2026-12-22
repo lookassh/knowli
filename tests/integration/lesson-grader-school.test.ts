@@ -320,6 +320,98 @@ describe("ocena szkolna dwuwymiarowa (integracja)", () => {
   });
 });
 
+describe("jedna poprawka odpowiedzi otwartej (integracja)", () => {
+  const partialAnswer = "Roślina wytwarza cukry z wody.";
+  const fullAnswer = "Roślina wytwarza cukry z wody, bo wykorzystuje światło.";
+  const answer = (services: AnyServices, taskId: string, text: string) =>
+    submitAttempt(services, { taskId, clientAttemptId: randomUUID(), modality: "text", text });
+
+  async function openWithPartial(grader: FakeAnswerGrader = new FakeAnswerGrader()) {
+    const services = makeServices(grader);
+    const child = await createChild(services, { displayName: "Poprawia", avatarKey: "owl" });
+    const { deckId } = await seedSchoolDeck(child.id, { secondObjective: true });
+    const openTask = await reachOpenTask(services, child.id, deckId);
+    const first = await answer(services, openTask.taskId, partialAnswer);
+    expect(first).toMatchObject({ taskState: "issued", feedback: { kind: "lesson_hint" } });
+    return { services, child, deckId, openTask, first };
+  }
+  const taskAssessments = async (taskId: string) => (await pool.query<{ outcome: string; independent: boolean; details: Record<string, unknown> }>(
+    `select a.outcome, a.independent, a.details from learning_app.assessments a
+       join learning_app.attempts t on t.id = a.attempt_id where t.task_id = $1 order by t.attempt_number`, [taskId])).rows;
+
+  it("poprawka jest wspomagana, zamyka zadanie i nie zmienia pierwszego wyniku w raportach", async () => {
+    const { services, child, deckId, openTask, first } = await openWithPartial();
+    const before = await lessonObjectiveProgress(services, deckId, child.id);
+    expect(before[0]!.school!.knowledge).toMatchObject({ partial: 1 });
+
+    // wznowienie pokazuje to samo zadanie, nie nowe
+    expect((await nextTask(services, openTask.sessionId))!.taskId).toBe(openTask.taskId);
+    const second = await answer(services, openTask.taskId, fullAnswer);
+    expect(second).toMatchObject({ taskState: "answered", feedback: { kind: "great" } });
+    await expect(answer(services, openTask.taskId, fullAnswer)).rejects.toThrow();
+
+    const rows = await taskAssessments(openTask.taskId);
+    expect(rows.map((row) => [row.outcome, row.independent])).toEqual([["incorrect", expect.any(Boolean)], ["correct", false]]);
+    expect(rows[0]!.details.correctionOf).toBeUndefined();
+    expect(rows[1]!.details.correctionOf).toEqual({ attemptId: first.attemptId });
+
+    const after = await lessonObjectiveProgress(services, deckId, child.id);
+    expect(after[0]!.school).toEqual(before[0]!.school);
+    expect(after[0]!.status).toBe(before[0]!.status);
+
+    const summary = await endSession(services, openTask.sessionId);
+    const objective = summary.objectives!.find((row) => row.objectiveId === OBJECTIVE_ID)!;
+    const practiced = await pool.query<{ n: number }>(`select count(distinct t.task_id)::int as n from learning_app.assessments a
+      join learning_app.attempts t on t.id = a.attempt_id join learning_app.session_tasks s on s.id = t.task_id
+      where s.session_id = $1 and a.outcome <> 'unassessed' and a.details->>'objectiveId' = $2`, [openTask.sessionId, OBJECTIVE_ID]);
+    expect(objective.practiced).toBe(practiced.rows[0]!.n);
+
+    // trudność z pierwszej odpowiedzi nadal prowadzi wsparcie w następnej sesji
+    const next = await startSession(services, { childId: child.id, deckId, microphoneEnabled: false });
+    const context = (await pool.query<{ context: { supportObjectives: string[] } }>("select context from learning_app.learning_sessions where id = $1", [next.sessionId])).rows[0]!.context;
+    expect(context.supportObjectives).toContain(OBJECTIVE_ID);
+  });
+
+  it("jest tylko jedna: druga niepełna odpowiedź zamyka zadanie, a błąd liczy się raz", async () => {
+    const { services, child, deckId, openTask } = await openWithPartial();
+    const second = await answer(services, openTask.taskId, "Roślina wytwarza cukry z wody i ziemi.");
+    expect(second).toMatchObject({ taskState: "answered", feedback: { kind: "lesson_hint" } });
+    const [objective] = await lessonObjectiveProgress(services, deckId, child.id);
+    expect(objective!.school!.knowledge).toMatchObject({ partial: 1 });
+    expect(objective!.topErrors.reduce((sum, row) => sum + row.count, 0)).toBe(1);
+  });
+
+  it("„Dalej” bez poprawki zostawia zadanie jako odpowiedziane, a trudność na następną sesję", async () => {
+    const { services, child, deckId, openTask } = await openWithPartial();
+    const skipped = await submitAttempt(services, { taskId: openTask.taskId, clientAttemptId: randomUUID(), modality: "skip" });
+    expect(skipped).toMatchObject({ taskState: "answered", feedback: null });
+    expect(await taskAssessments(openTask.taskId)).toHaveLength(1);
+    await endSession(services, openTask.sessionId);
+    const next = await startSession(services, { childId: child.id, deckId, microphoneEnabled: false });
+    const context = (await pool.query<{ context: { supportObjectives: string[] } }>("select context from learning_app.learning_sessions where id = $1", [next.sessionId])).rows[0]!.context;
+    expect(context.supportObjectives).toContain(OBJECTIVE_ID);
+  });
+
+  it("„Nie pamiętam” zamiast poprawki kończy zadanie i nie dokłada drugiego błędu", async () => {
+    const { services, child, deckId, openTask } = await openWithPartial();
+    const revealed = await submitAttempt(services, { taskId: openTask.taskId, clientAttemptId: randomUUID(), modality: "dont_remember" });
+    expect(revealed.taskState).toBe("answered");
+    const rows = await taskAssessments(openTask.taskId);
+    expect(rows[1]!.details.correctionOf).toBeDefined();
+    const [objective] = await lessonObjectiveProgress(services, deckId, child.id);
+    expect(objective!.school!.knowledge).toMatchObject({ partial: 1 });
+  });
+
+  it("nieoceniona technicznie poprawka nie zużywa jedynej poprawki", async () => {
+    const grader = new FakeAnswerGrader();
+    const broken = "Roślina wytwarza cukry i coś jeszcze.";
+    grader.onAnswer(broken, { raw: { nonsense: true } } as never);
+    const { services, openTask } = await openWithPartial(grader);
+    expect(await answer(services, openTask.taskId, broken)).toMatchObject({ taskState: "issued", feedback: { kind: "not_assessed" } });
+    expect(await answer(services, openTask.taskId, fullAnswer)).toMatchObject({ taskState: "answered", feedback: { kind: "great" } });
+  });
+});
+
 describe("trener precyzji: „Skróć odpowiedź” (integracja)", () => {
   // Oba elementy trafione, ale z dygresją >200 znaków: fake daje precyzję verbose
   // i zbędne zdania bez słów elementów wymaganych.

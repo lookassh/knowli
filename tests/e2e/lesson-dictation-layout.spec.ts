@@ -183,7 +183,8 @@ async function expectReachable(page: Page, viewport: { width: number; height: nu
   expect(material.x + material.width, `material right at ${label}`).toBeLessThanOrEqual(frame.x + frame.width + 1);
   for (const target of targets) {
     const element = page.getByTestId(target.testId);
-    await element.scrollIntoViewIfNeeded();
+    // dokładnie do krawędzi: `scrollIntoViewIfNeeded` pomija element wystający o ułamek piksela
+    await element.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
     const bounds = (await element.boundingBox())!;
     const name = `${target.testId} at ${label}`;
     expect(bounds.x, name).toBeGreaterThanOrEqual(0);
@@ -255,6 +256,35 @@ test("open answer: heard text lands in the field, can be corrected and is sent a
   await page.getByTestId("kid-lesson-check").click();
   await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
   expect(posted).toEqual([expect.objectContaining({ modality: "text", text: EDITED, inputMethod: "speech" })]);
+});
+
+test("open answer: one correction keeps the text and the hint and fits every form factor", async ({ page }, testInfo) => {
+  const hint = "Dobra część odpowiedzi już jest. Dodaj brakującą część.";
+  const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000724", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: hint } };
+  await open(page, fixture([openTask], [first, attempt("10000000-0000-4000-8000-000000000725", openTaskId)]), [{ status: "heard", text: EDITED }]);
+  await page.getByTestId("kid-lesson-input").fill(HEARD);
+  await page.getByTestId("kid-lesson-check").click();
+  await expect(page.getByTestId("kid-next")).toHaveText("Popraw odpowiedź");
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await expectReachable(page, viewport, [{ testId: "kid-next", minHeight: 54 }, { testId: "kid-technical-next", minHeight: 48 }]);
+    await page.screenshot({ path: testInfo.outputPath(`correction-dock-${viewport.width}x${viewport.height}.png`) });
+  }
+  await page.getByTestId("kid-next").click();
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
+  await expect(page.getByTestId("kid-correction-hint")).toHaveText(hint);
+  await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await expectReachable(page, viewport, [{ testId: "kid-correction-hint" }, ...FIELD_TARGETS, { testId: "kid-not-remember", minHeight: 48 }]);
+    await page.screenshot({ path: testInfo.outputPath(`correction-${viewport.width}x${viewport.height}.png`) });
+  }
+  await dictate(page);
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue(EDITED);
+  await expect(page.getByTestId("kid-record")).toHaveText("Powiedz od nowa");
+  await page.getByTestId("kid-lesson-check").click();
+  await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
+  await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
 });
 
 test("open answer: failed dictations leave the field untouched and point to typing", async ({ page }) => {

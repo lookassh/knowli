@@ -36,6 +36,11 @@ describe("stepOutcome, stepMark i outcomeCounts", () => {
     expect(stepOutcome(step([response({ modality: "dont_remember", outcome: null }), response()]))).toBe("corrected");
     // pominięcie albo nieoceniona próba przed poprawną nie są błędem
     expect(stepOutcome(step([response({ outcome: null, assessment: "unassessed" }), response()]))).toBe("correct");
+    // rezygnacja z poprawki nie kasuje pierwszej oceny
+    const skipped = response({ modality: "skip", outcome: null, assessment: "none" });
+    expect(stepOutcome(step([response({ outcome: "partial" }), skipped]))).toBe("partial");
+    expect(stepMark(step([response({ outcome: "partial" }), skipped])).label).toBe(messages.workCard.outcome.partial);
+    expect(stepMark(step([skipped])).label).toBe(messages.workCard.skipped);
     // ostatnia błędna zostaje błędna
     expect(stepOutcome(step([response(), response({ outcome: "incorrect" })]))).toBe("incorrect");
   });

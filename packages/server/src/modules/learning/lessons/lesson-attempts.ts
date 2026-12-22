@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, asc, eq, ne, or } from "drizzle-orm";
 import {
   AttemptInputSchema,
   messages,
@@ -68,6 +68,7 @@ import { lessonSessionContextOf, type LessonSessionContext } from "./lesson-sess
 import { dictationFingerprint, dictationStateOf } from "./lesson-dictation";
 import { resolveInputMethod } from "../../../domain/lessons/dictation";
 import {
+  offersCorrection,
   offerShortenFollowUp,
   precisionTrainerQualification,
   unchangedRevisionResult,
@@ -765,6 +766,7 @@ export type LessonTaskStateAfterAttempt = "issued" | "answered" | "skipped";
  * odpowiedź (poprawna albo błędna) kończy zadanie (`answered`); `skip` →
  * `skipped`; brak oceny (`unevaluated`) zostawia `issued` (retry / „Pomiń”),
  * poza wynikiem „bez ćwiczonej formy”, który zamyka zadanie (etap 3 #360).
+ * Wyjątek w `taskStateAfterAttempt`: jedna poprawka odpowiedzi otwartej szkoły.
  * W KARTKÓWCE jedna odpowiedź na slot jest zawsze terminalna: `skip` → `skipped`,
  * każda inna (w tym `unevaluated` bez kary) → `answered` (nigdy retry).
  */
@@ -773,6 +775,43 @@ function nextLessonTaskState(modality: LessonModality, grade: ObjectiveGrade, mo
   if (mockTest) return "answered";
   if (grade.outcome === "unevaluated" && grade.verdict !== "model_off_target") return "issued";
   return "answered";
+}
+
+/**
+ * Stan zadania po próbie: niepełna lub błędna odpowiedź otwarta szkoły zostawia
+ * zadanie `issued` na jedną poprawkę. Rezygnacja z poprawki („Dalej”) zamyka
+ * zadanie jako odpowiedziane — pierwsza ocena zostaje.
+ */
+async function taskStateAfterAttempt(
+  tx: Tx,
+  services: Services,
+  start: LessonAttemptStart,
+  args: { session: SessionRow; modality: LessonModality; result: LessonGradeResult },
+): Promise<LessonTaskStateAfterAttempt> {
+  const { session, modality, result } = args;
+  const alreadyScored = start.correctionOf !== null;
+  if (modality === "text" && await offersCorrection(tx, services, { task: start.task, session, alreadyScored, details: result.details })) {
+    return "issued";
+  }
+  const state = nextLessonTaskState(modality, result.grade, session.mode === "mock_test");
+  return state === "skipped" && alreadyScored ? "answered" : state;
+}
+
+/** Szczegóły oceny poprawki wskazują pierwszą ocenę: raporty i liczniki pomijają drugą. */
+function assessmentDetails(start: LessonAttemptStart, details: Record<string, unknown>): Record<string, unknown> {
+  return start.correctionOf === null ? details : { ...details, correctionOf: { attemptId: start.correctionOf } };
+}
+
+/** Pierwsza oceniona próba zadania (nieocenione technicznie się nie liczą). */
+async function firstScoredAttemptId(tx: Tx, taskId: string): Promise<string | null> {
+  const [row] = await tx
+    .select({ id: attempts.id })
+    .from(attempts)
+    .innerJoin(assessments, eq(assessments.attemptId, attempts.id))
+    .where(and(eq(attempts.taskId, taskId), ne(assessments.outcome, "unassessed")))
+    .orderBy(asc(attempts.attemptNumber))
+    .limit(1);
+  return row?.id ?? null;
 }
 
 /** Historia ocen celu dziecka (bieżąca wersja polityki filtruje projektor). */
@@ -840,6 +879,8 @@ interface LessonAttemptStart {
   receivedAt: Date;
   /** Sposób wprowadzenia odpowiedzi tekstowej, zweryfikowany wobec dyktowania. */
   answerSource: AnswerSource;
+  /** Wcześniejsza oceniona próba tego zadania: ta odpowiedź jest jej poprawką. */
+  correctionOf: string | null;
 }
 
 type AnswerSource = { inputMethod: "keyboard" } | { inputMethod: "speech"; edited: boolean };
@@ -968,6 +1009,7 @@ async function startLessonAttempt(
     kind: "fresh", task, session, itemId, lessonContext,
     feedbackPriorCount: assistanceInfo.feedbackCount,
     policy, key, frozen, attemptNumber, requestHash, receivedAt: now, answerSource,
+    correctionOf: taskAttempts.length > 0 ? await firstScoredAttemptId(tx, task.id) : null,
   };
 }
 
@@ -1191,7 +1233,7 @@ async function finalizeLessonAttempt(
       ...(result.grade.reason ? { reason: result.grade.reason } : {}),
       independent: effectiveQualification.independent,
       confirmationEligible: confirmationEligibleFor(result.grade.outcome, effectiveQualification.confirmationEligible),
-      details: result.details,
+      details: assessmentDetails(start, result.details),
     });
 
     // Projekcja celu w tej samej transakcji (tylko gdy oceniono — unevaluated jest neutralne).
@@ -1200,7 +1242,7 @@ async function finalizeLessonAttempt(
     }
   }
 
-  const taskState = nextLessonTaskState(valid.modality, result.grade, mockTest);
+  const taskState = await taskStateAfterAttempt(tx, services, start, { session, modality: valid.modality, result });
   let finalTaskState: string = task.state;
   if (taskState !== "issued") {
     const [updated] = await tx.update(sessionTasks).set({ state: taskState }).where(eq(sessionTasks.id, task.id)).returning({ state: sessionTasks.state });
@@ -1210,7 +1252,7 @@ async function finalizeLessonAttempt(
   // Kartkówka: wynik niewidoczny dla dziecka — żadnego feedbacku ani ekspozycji
   // feedbacku w trakcie (omówienie dopiero po zamknięciu).
   // Trener precyzji: poprawna, lecz rozwlekła odpowiedź otwarta dostaje zadanie następcze.
-  const shortenOffer = !mockTest && valid.modality === "text" && taskState !== "issued"
+  const shortenOffer = !mockTest && valid.modality === "text" && taskState !== "issued" && start.correctionOf === null
     ? await offerShortenFollowUp(tx, services, { task, session, itemId, attemptId, childAnswer: valid.text, result, now: receivedAt, spoken: spokenText(start) })
     : null;
   // Nagranie zdania doklejone PRZED zapisem — ponowny odczyt zwraca ten sam identyfikator.
@@ -1705,14 +1747,14 @@ async function finalizeGradedAttempt(
     ...(result.grade.reason ? { reason: result.grade.reason } : {}),
     independent: effectiveQualification.independent,
     confirmationEligible: confirmationEligibleFor(result.grade.outcome, effectiveQualification.confirmationEligible),
-    details: result.details,
+    details: assessmentDetails(start, result.details),
   });
   if (result.grade.outcome !== "unevaluated") {
     await projectAndUpsertObjective(tx, services, task, key, policy, receivedAt, lessonContext);
   }
 
   const modality = reserved.modality as LessonModality;
-  const taskState = nextLessonTaskState(modality, result.grade, mockTest);
+  const taskState = await taskStateAfterAttempt(tx, services, start, { session: freshSession, modality, result });
   let finalTaskState: string = task.state;
   if (taskState !== "issued") {
     const [updated] = await tx.update(sessionTasks).set({ state: taskState }).where(eq(sessionTasks.id, task.id)).returning({ state: sessionTasks.state });
@@ -1720,7 +1762,7 @@ async function finalizeGradedAttempt(
   }
 
   // Kartkówka: wynik niewidoczny — brak feedbacku/ekspozycji w trakcie.
-  const shortenOffer = !mockTest && taskState !== "issued"
+  const shortenOffer = !mockTest && taskState !== "issued" && start.correctionOf === null
     ? await offerShortenFollowUp(tx, services, { task, session: freshSession, itemId, attemptId, childAnswer: args.childAnswer, result, now: receivedAt, spoken: spokenText(start) })
     : null;
   // Nagranie zdania doklejone przed zapisem (jak wyżej).

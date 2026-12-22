@@ -37,12 +37,17 @@ export function responseMark(response: Response): OutcomeMark {
 /** Wynik kroku dla podsumowania: `corrected` — poprawna odpowiedź dopiero po błędzie albo „Nie pamiętam”. */
 export type StepOutcome = NonNullable<Response["outcome"]> | "corrected";
 
+/** Rozstrzygająca odpowiedź kroku: ostatnia oceniona — pominięta poprawka nie kasuje wcześniejszej oceny. */
+function lastResponse(step: Step): Response | undefined {
+  return step.responses.findLast((response) => response.outcome !== null) ?? step.responses.at(-1);
+}
+
 /**
- * Wynik kroku z ostatniej odpowiedzi. Poprawna odpowiedź po wcześniejszym błędzie
+ * Wynik kroku z ostatniej ocenionej odpowiedzi. Poprawna odpowiedź po wcześniejszym błędzie
  * (feedback mógł już pokazać wzorzec) nie liczy się jako samodzielnie poprawna.
  */
 export function stepOutcome(step: Step): StepOutcome | null {
-  const last = step.responses.at(-1)?.outcome ?? null;
+  const last = lastResponse(step)?.outcome ?? null;
   if (last !== "correct") return last;
   const struggled = step.responses.slice(0, -1)
     .some((response) => response.outcome === "incorrect" || response.outcome === "partial" || response.modality === "dont_remember");
@@ -51,9 +56,9 @@ export function stepOutcome(step: Step): StepOutcome | null {
 
 const CORRECTED_MARK: OutcomeMark = { tone: "warning", icon: "refresh", label: messages.workCard.stepCorrected };
 
-/** Oznaczenie kroku: ostatnia odpowiedź; krok bez odpowiedzi to prezentacja albo zadanie bez odpowiedzi. */
+/** Oznaczenie kroku: ostatnia oceniona odpowiedź; krok bez odpowiedzi to prezentacja albo zadanie bez odpowiedzi. */
 export function stepMark(step: Step): OutcomeMark {
-  const last = step.responses.at(-1);
+  const last = lastResponse(step);
   if (last) return stepOutcome(step) === "corrected" ? CORRECTED_MARK : responseMark(last);
   return step.state === "completed"
     ? { tone: "neutral", icon: "eye", label: messages.workCard.stepState.completed }
