@@ -2807,6 +2807,37 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
     expect(harness.controller.getScreen()).toMatchObject({ task: { taskId: "late-2" }, offline: false, error: null });
   });
 
+  it("odpytywanie starej próby nie blokuje następnego zadania po zerwaniu sieci", async () => {
+    vi.useFakeTimers();
+    try {
+      const state = baseState();
+      const first = { ...speechTask(), taskId: "poll-1" };
+      const harness = await startAtTask(state, first);
+      state.tasks.push({ ...speechTask(), taskId: "poll-2" }, { ...speechTask(), taskId: "poll-2" });
+      let finishFirst!: (attempt: AttemptDto) => void;
+      const processing = attemptDto({ taskId: first.taskId, state: "processing", taskState: "issued", feedback: null });
+      vi.spyOn(harness.api, "submitAnswer")
+        .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+        .mockResolvedValueOnce(processing);
+      vi.spyOn(harness.api, "readAttempt").mockResolvedValue(processing);
+      const sending = harness.controller.answerText("cat");
+      harness.controller.markOffline();
+      const polling = harness.controller.retry();
+      await vi.advanceTimersByTimeAsync(0);
+      finishFirst(attemptDto({ taskId: first.taskId, taskState: "answered" }));
+      await sending;
+      await harness.controller.continueLearning();
+      expect(harness.controller.getScreen()).toMatchObject({ task: { taskId: "poll-2" }, busy: false });
+      await vi.advanceTimersByTimeAsync(5_000);
+      await polling;
+      harness.controller.markOffline();
+      await harness.controller.retry();
+      expect(harness.controller.getScreen()).toMatchObject({ task: { taskId: "poll-2" }, busy: false, offline: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("K2: urwany mikrofon przy słówku kończy nagrywanie komunikatem, bez próby", async () => {
     const harness = await startAtTask(baseState(), speechTask());
     await harness.controller.prepareMicrophone();

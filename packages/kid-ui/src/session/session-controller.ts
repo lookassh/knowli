@@ -304,7 +304,7 @@ export class LearningSessionController {
   #autoCaptureGeneration = 0;
   /** Ostatnia operacja do ponowienia po powrocie sieci/błędzie aplikacji. */
   #resume: { run: () => Promise<void>; keepsTaskVisible: boolean } | null = null;
-  /** Zadanie z ocenioną odpowiedzią, które czeka na poprawkę. */
+  /** Zadanie, które po podpowiedzi czeka na poprawkę („Dalej” idzie wtedy prosto do następnego). */
   #correctableTaskId: string | null = null;
   /** Wybrana opcja próby w toku; do podświetlenia w feedbacku (design 2026-10-09). */
   #pendingChoice: string | null = null;
@@ -1390,13 +1390,14 @@ export class LearningSessionController {
       if (epoch !== this.#epoch || this.#screen.kind !== "learning" || this.#screen.task?.taskId !== taskId) return;
       if (attempt.state === "processing" && Date.now() < deadline) {
         await sleep(this.#pollIntervalMs);
-        if (epoch !== this.#epoch) return;
+        // Wynik mógł przyjść inną drogą: odpytywanie nie zostawia ponowienia następnemu zadaniu.
+        if (epoch !== this.#epoch || this.#learning()?.task?.taskId !== taskId) return;
         await this.#pollAttempt(attemptId, epoch, deadline, taskId);
         return;
       }
       await this.#showResult(attempt, epoch);
     } catch (error) {
-      if (epoch !== this.#epoch || this.#screen.kind !== "learning") return;
+      if (epoch !== this.#epoch || this.#learning()?.task?.taskId !== taskId) return;
       this.#handleFailure(error);
     }
   }
