@@ -6,8 +6,9 @@ import type { AnswerKey } from "../../domain/types";
 
 /**
  * Katalog wypowiedzi dziecka dla odpowiedzi jednym słowem (docs/voice-test-cases.md).
- * Wejściem jest hipotetyczny zapis STT, wyjściem wynik przypominania — bez założeń,
- * jak luka zostanie naprawiona. `gap: true` = dziś wynik jest inny niż oczekiwany:
+ * Wejściem jest hipotetyczny zapis STT, wyjściem wynik przypominania. Naprawa, która
+ * czyta coś poza tekstem i pewnością (np. `Lexical` z Azure dla E1–E3), musi dołożyć
+ * to pole do fałszywego STT, inaczej test nie zauważy naprawy. `gap: true` = dziś wynik jest inny niż oczekiwany:
  * test biegnie jako `it.fails`, więc po naprawie przypadku trzeba zdjąć znacznik.
  */
 type Outcome = "correct" | "incorrect" | "unevaluated" | "dont_remember";
@@ -62,7 +63,7 @@ const CASES: SpeechCase[] = [
   { id: "E5", situation: "czas przeszły brzmiący jak kolor", target: "read", heard: "Red.", expected: "correct", gap: true },
   { id: "E6", situation: "wyraz złożony z łącznikiem", target: "ice cream", heard: "Ice-cream.", expected: "correct", gap: true },
   { id: "E7", situation: "wyraz rozdzielony spacją", target: "goodbye", heard: "Good bye.", expected: "correct", gap: true },
-  { id: "E8", situation: "sylabizowanie (docs/speech-spike.md: „Wed Ness Day.”)", target: "Wednesday", heard: "Wed Ness Day.", expected: "correct", gap: true },
+  { id: "E8", situation: "sylabizowanie (docs/speech-spike.md: „Wed Ness Day.”)", target: "Wednesday", heard: "Wed Ness Day.", confidence: 0.36, expected: "correct", gap: true },
   { id: "E9", situation: "apostrof typograficzny w materiale", target: "don’t", heard: "Don't.", expected: "correct", gap: true },
   { id: "E10", situation: "forma ściągnięta i pełna", target: "I'm happy", heard: "I am happy.", expected: "correct", gap: true },
   { id: "E11", situation: "przecinek dostawiony w środku frazy", target: "yes please", heard: "Yes, please.", expected: "correct", gap: true },
@@ -76,6 +77,8 @@ const CASES: SpeechCase[] = [
   { id: "G2", situation: "słowo zawarte w innym słowie", target: "apple", heard: "Pineapple.", expected: "incorrect" },
   { id: "G3", situation: "część frazy", target: "good morning", heard: "Good.", expected: "incorrect" },
   { id: "G4", situation: "podobna liczba", target: "thirteen", heard: "30.", expected: "incorrect" },
+  { id: "G6", situation: "apostrof rozróżnia słowa", target: "ill", heard: "I'll.", expected: "incorrect" },
+  { id: "G7", situation: "apostrof rozróżnia słowa", target: "were", heard: "We're.", expected: "incorrect" },
   { id: "G5", situation: "zatwierdzony wariant", target: "sofa", accepted: ["couch"], heard: "Couch.", expected: "correct" },
 ];
 

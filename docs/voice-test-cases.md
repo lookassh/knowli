@@ -1,6 +1,6 @@
 # Obsługa głosu dziecka — przypadki testowe i luki
 
-Stan na 2026-12-22, przed poprawkami. Przypadków w testach jednostkowych jest 51: 13 działa, 38 to luki. Luka jest zapisana jako `it.fails`: zestaw testów jest zielony, a po naprawie przypadku test zgłosi błąd, dopóki nie zdejmiesz znacznika.
+Stan na 2026-12-22, przed poprawkami. Przypadków w testach jednostkowych jest 53: 15 działa, 38 to luki, czyli różnice między dzisiejszym a oczekiwanym zachowaniem, a nie 38 zmierzonych usterek. Luka jest zapisana jako `it.fails`: zestaw testów jest zielony, a po naprawie przypadku test zgłosi błąd, dopóki nie zdejmiesz znacznika.
 
 | Grupa | Plik |
 | --- | --- |
@@ -29,18 +29,19 @@ Stan na 2026-12-22, przed poprawkami. Przypadków w testach jednostkowych jest 5
 | D2 | rozmowa z rodzicem | błąd | nieocenione | wysoka |
 | E1–E3 | „seven” zapisane jako „7” | błąd | zaliczone | wysoka: Azure dokumentuje stałą zamianę („four” → „4”); nie dotyczy słów z cyfrą w wariantach |
 | E4–E5 | „son” / „sun”, „read” / „red” | błąd | zaliczone | wysoka: słów nie da się odróżnić ze słuchu |
-| E6–E9, E11 | „ice-cream”, „good bye”, „Wed Ness Day”, apostrof, przecinek | błąd | zaliczone | E8 zmierzone; `docs/speech-spike.md` przyjął pomijanie spacji i interpunkcji, kod tego nie robi |
+| E6–E9, E11 | „ice-cream”, „good bye”, „Wed Ness Day”, apostrof, przecinek | błąd; E8 przy zmierzonej pewności 0,12–0,36 nieocenione | zaliczone | E8 zmierzone na głosie syntetycznym; `docs/speech-spike.md` przyjął pomijanie spacji i interpunkcji, kod tego nie robi |
 | E10 | „I am” / „I'm” | błąd | zaliczone | wysoka |
 | F1–F2 | „three” wypowiedziane jak „tree” | błąd i mylona para | nieocenione | wysoka dla polskiego dziecka; częstość do sprawdzenia |
+| — | „Thursday” usłyszane jako „First day.” z pewnością 0,58 | błąd i mylona para | nieocenione | **zmierzone raz** (`docs/speech-spike.md`); sam tekst tego nie rozstrzygnie, więc bez testu |
 | V3 | 1,5 s namysłu po „yyy” | nagranie ucięte i wysłane | czeka na słowo | wynika z kodu |
 | V4 | kaszel przed odpowiedzią | nagranie zamknięte | czeka na słowo | wynika z kodu |
 | V5 | krótkie słowo z ciszą w środku („apple”) | niewykryte, nagranie odrzucone | wykryte | mechanizm z kodu (próbka ok. 5 ms co 100 ms), częstość do sprawdzenia |
-| V6–V7 | ciche dziecko; szum tła | odrzucone; nagrywa do 15 s | wykryte; kończy po słowie | mechanizm z kodu, poziomy do sprawdzenia na urządzeniu |
+| V6–V7 | ciche dziecko; szum tła | odrzucone; nagrywa do 15 s | wykryte; kończy po słowie | mechanizm z kodu; poziomy 0,08 i 0,06 dobrane tuż przy progach, do sprawdzenia na urządzeniu |
 | K1 | utrata fokusu w trakcie sprawdzania i awaria wysyłki | ekran czeka bez końca, pomaga przeładowanie | możliwość ponowienia | wynika z kodu |
-| K2 | mikrofon urwany (słuchawki, telefon) | ekran nadal pokazuje „Słucham — mów teraz” | komunikat i ponowienie | wynika z kodu |
+| K2 | mikrofon urwany (słuchawki, telefon) | ekran nadal pokazuje „Słucham — mów teraz” | nagranie domknięte jak przy limicie czasu; dyktowanie trafia do zapisu, przy słówku ponowienie, bo ucięte słowo mogłoby wyjść jako błąd | wynika z kodu; drugie dotknięcie dziś oddaje nagranie |
 | K3 | przeglądarka nagrywa tylko `audio/mp4` | mikrofon nie działa | nagrywa | wynika z kodu; dotyczy starszych Safari, wersje do sprawdzenia |
 
-Działa i musi działać dalej: A6, B7, B8, C4, D3, G1–G5, V1, V2, V8. Pilnują, żeby tolerancja nie zaliczała złej odpowiedzi („Thursday, no, Tuesday”, „It's not Thursday”, „Pineapple”).
+Działa i musi działać dalej: A6, B7, B8, C4, D3, G1–G7, V1, V2, V8. Pilnują, żeby tolerancja nie zaliczała złej odpowiedzi („Thursday, no, Tuesday”, „It's not Thursday”, „Pineapple”).
 
 ## Odpowiedź na pytanie otwarte (np. historia)
 
@@ -63,27 +64,32 @@ Słabe miejsca samej drogi, potwierdzone w kodzie:
 
 | Id | Co się dzieje | Gdzie |
 | --- | --- | --- |
-| O1 | Poprawienie choćby jednego słowa wyłącza tolerancję dla mowy: tekst z „yyy” i „nie, czekaj” jest oceniany jak napisany. Ekran sam zachęca do poprawiania. Decyzja AC-07. | `spokenText` w `lesson-attempts.ts` |
-| O2 | Kolejne dyktowanie kasuje poprzedni tekst, więc zapomnianego zdania nie da się dopowiedzieć. Dopisywanie (CAP-8) wycofano do czasu odbioru rodzinnego. | `useDictation.ts` |
+| O1 | Poprawienie choćby jednego słowa wyłącza tolerancję dla mowy: tekst z „yyy” i „nie, czekaj” jest oceniany jak napisany. Ekran sam zachęca do poprawiania. Decyzja AC-07. **Szkoda niepotwierdzona:** prompt dla tekstu pisanego ocenił 12 z 12 przypadków mówionych zgodnie z oczekiwaniem (`speech-baseline.md`). | `spokenText` w `lesson-attempts.ts` |
+| O2 | Kolejne dyktowanie kasuje poprzedni tekst, więc zapomnianego zdania nie da się dopowiedzieć. Dopisywanie (CAP-8) wycofano do czasu odbioru rodzinnego. Zastępowanie służy też poprawieniu złego zapisu: przy dopisywaniu zostałyby obie daty, zła i dobra. | `useDictation.ts` |
 | O3 | Za długi zapis (ponad 600 znaków) albo niska średnia pewność odrzuca całą wypowiedź; dziecko mówi od nowa. | `classifyDictation` |
 | O4 | Błędnie usłyszana data lub nazwa liczy się jak odpowiedź dziecka, jeśli jej nie zauważy. Pewność STT tego nie wykrywa, a model celowo nie zgaduje. | prompt mowy w `grader.ts` |
+| O5 | Jedna oceniona odpowiedź zamyka zadanie, także częściowa. Dziecko czyta „Odpowiedź jest niepełna. Dodaj brakującą część.”, ale nie ma gdzie jej dodać ani poprawić źle usłyszanej daty. | `nextLessonTaskState` w `lesson-attempts.ts` |
+| O6 | Utrata fokusu, gdy nagranie jest skończone i trwa sam zapis, wyrzuca gotowy tekst. | `#dictate` w `session-controller.ts` |
 
 ## Kolejność poprawek
 
-1. **K1, K2, K3** — błędy bez decyzji produktowej.
-2. **E1–E3, E6–E9, E11** — porównywać także formę słowną Azure (`NBest[0].Lexical`) i pomijać spacje, łączniki i interpunkcję. To porównanie znaków, nie reguła językowa.
-3. **V3–V7** — głośność z całego odcinka zamiast 5 ms, próg względem tła i dłuższy namysł po krótkim pierwszym dźwięku. Zmienia 1,2 s zapisane w SPEC §6 i §12.6.
-4. **A–D, E4, E5, E10, F** — najpierw próba na nagraniach. Lista wypełniaczy albo „nie” w kodzie byłaby regułą rozumiejącą język, a tych projekt nie dodaje. Kierunek do oceny: model dostaje sam zapis, gdy porównanie się nie powiedzie. To nowe miejsce, z którego wypowiedź dziecka trafia do usługi, więc wymaga zgody właściciela.
+Ustalona po przeglądzie trzech niezależnych krytyków (2026-12-22).
+
+1. **Dowody.** Próby ustne ze słówek mają zapis STT w `attempts.answer`. Jeśli dziecko ich używało, porównanie zapisu ze słowem pokaże, które przypadki naprawdę występują, bez płatnych prób.
+2. **Usterki bez decyzji:** K1, K2, K3, O6.
+3. **E6–E9, E11** — tylko w porównaniu odpowiedzi ustnej (`matchSpokenAnswer`): pominąć spacje, łączniki i przecinki między literami, a apostrof typograficzny zamienić na prosty. Apostrofu nie usuwać („I'll” to nie „ill”). Nie zmieniać `matchWrittenAnswer` (zaliczyłoby pisane „icecream”) ani `normalizeSpokenAnswerText` (zmieniłoby klucze ekspozycji).
+4. **O5 i O4** — możliwość jednej poprawki po niepełnej lub błędnej odpowiedzi. Zmienia regułę nauki, więc wymaga decyzji właściciela.
+5. **Po obejrzeniu dowodów:** E1–E3 (`Lexical`), V3–V7, A–D, E4, E5, E10, F oraz O3. Lista wypełniaczy w kodzie byłaby regułą rozumiejącą język, a tych projekt nie dodaje; kierunkiem do oceny jest model dostający sam zapis.
+6. **Odłożone:** O1, dopóki prawdziwe poprawione odpowiedzi nie są źle oceniane. O2 tylko jako osobny przycisk „Dopowiedz” w pytaniu otwartym, nigdy w kroku skracania i z kontrolą łącznej długości.
 
 ## Próba na nagraniach
 
-- **Usługa.** Te same zdania z grup A–F głosem syntetycznym: `Display` i `Lexical`, pauza 0,5 / 1 / 2 s w środku, „yyy” po polsku. Dokumentacja Azure nie mówi, czy to REST API zwraca mowę po pauzie; jeśli nie, dłuższe nagrywanie z punktu 3 nie wystarczy.
+- **Usługa.** Te same zdania z grup A–F głosem syntetycznym: `Display` i `Lexical`, pauza 0,5 / 1 / 2 s w środku, „yyy” po polsku. Dokumentacja Azure nie mówi, czy to REST API zwraca mowę po pauzie; jeśli nie, dłuższe czekanie na słowo (V3) nie wystarczy.
 - **Dziecko i urządzenie.** Tablet i telefon: ciche mówienie, telewizor w tle, mówienie od razu po bipie, puszczenie przycisku na ostatniej głosce, odłączenie słuchawek. Nagrań nie zapisujemy.
 
 ## Do decyzji właściciela
 
 - Wyliczanka „Monday, Tuesday, Wednesday, Thursday”: zaliczać jako przypomnienie?
-- O1: oceniać poprawiony tekst z dyktowania nadal jako mowę (zmiana AC-07)?
-- O2: dopisywać kolejne dyktowanie zamiast zastępować (powrót do CAP-8)?
+- O5: czy po niepełnej odpowiedzi dziecko dostaje jedną poprawkę z zachowanym tekstem? Pierwszy wynik zostaje, poprawka liczy się jako niesamodzielna.
 - Dotknięcie i przytrzymanie mikrofonu w trakcie automatycznego nagrywania je kończy (SPEC §6); czy przytrzymanie ma je przejmować?
 - Po odsłuchu wzorca mikrofon nie włącza się ponownie i nic o tym nie mówi.

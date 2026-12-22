@@ -186,7 +186,7 @@
       "requiredElements": [
         {
           "id": "e1",
-          "text": "Wygrały wojska polsko-litewskie (król Władysław Jagiełło)."
+          "text": "Wygrały wojska polsko-litewskie króla Władysława Jagiełły (wystarczy wskazać króla albo Polaków i Litwinów)."
         },
         {
           "id": "e2",
@@ -905,7 +905,7 @@
       "category": "mowa — opowiadanie własnymi słowami",
       "input": "speech",
       "holdout": true,
-      "childAnswer": "no bo jakby dalej był poganinem to niemcy mogli mówić że idą go nawracać i napadać a tak to już nie mogli no i on był wtedy ważniejszy w swoim kraju i polska była razem z innymi chrześcijańskimi państwami",
+      "childAnswer": "no bo jakby dalej był poganinem to niemcy mogli mówić że idą go nawracać i napadać a tak to już nie mogli no i on był wtedy silniejszy w swoim kraju i polska była razem z innymi chrześcijańskimi państwami",
       "expected": {
         "knowledge": "correct",
         "precision": "concise",
