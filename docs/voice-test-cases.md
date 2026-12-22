@@ -1,6 +1,6 @@
 # Obsługa głosu dziecka — przypadki testowe i luki
 
-Stan na 2026-12-22, przed poprawkami. Przypadków jest 51: 13 działa, 38 to luki. Luka jest zapisana jako `it.fails`: zestaw testów jest zielony, a po naprawie przypadku test zgłosi błąd, dopóki nie zdejmiesz znacznika.
+Stan na 2026-12-22, przed poprawkami. Przypadków w testach jednostkowych jest 51: 13 działa, 38 to luki. Luka jest zapisana jako `it.fails`: zestaw testów jest zielony, a po naprawie przypadku test zgłosi błąd, dopóki nie zdejmiesz znacznika.
 
 | Grupa | Plik |
 | --- | --- |
@@ -42,6 +42,32 @@ Stan na 2026-12-22, przed poprawkami. Przypadków jest 51: 13 działa, 38 to luk
 
 Działa i musi działać dalej: A6, B7, B8, C4, D3, G1–G5, V1, V2, V8. Pilnują, żeby tolerancja nie zaliczała złej odpowiedzi („Thursday, no, Tuesday”, „It's not Thursday”, „Pineapple”).
 
+## Odpowiedź na pytanie otwarte (np. historia)
+
+Droga: nagranie do 45 s, które kończy dziecko → zapis Scribe v2 w polu tekstowym → dziecko może poprawić → „Sprawdź” → model ocenia treść. Wypełniacze, powtórzenia i poprawianie się ocenia więc już model. W pomiarze z 2026-11-10 wszystkie 16 przypadków mówionych wyszło zgodnie z oczekiwaniem, ale historii dotyczyły 3, wszystkie o chrzcie Polski.
+
+Dopisane do `tests/probes/fixtures/school-grader-golden-set.json` i **jeszcze niezmierzone na prawdziwym modelu**:
+
+| Id | Sytuacja | Oczekiwana wiedza |
+| --- | --- | --- |
+| H05 | data powiedziana słowami, „yyy”, bez interpunkcji | pełna |
+| H06 | poprawiona data („piętnastym, nie, dziesiątym”) | pełna |
+| H07 | przekręcone nazwisko („Władysław i Agiełło”) | pełna |
+| H08 | dwie daty bez decyzji | częściowa |
+| H09 | wycofana cała błędna myśl („nie czekaj, to nie tak, bo…”) | pełna |
+| H10 | długie opowiadanie własnymi słowami | pełna |
+| S13 | data 1401 zamiast 1410, być może błąd zapisu (sporny) | częściowa |
+| S14 | wtrącenie do mamy (sporny) | pełna |
+
+Słabe miejsca samej drogi, potwierdzone w kodzie:
+
+| Id | Co się dzieje | Gdzie |
+| --- | --- | --- |
+| O1 | Poprawienie choćby jednego słowa wyłącza tolerancję dla mowy: tekst z „yyy” i „nie, czekaj” jest oceniany jak napisany. Ekran sam zachęca do poprawiania. Decyzja AC-07. | `spokenText` w `lesson-attempts.ts` |
+| O2 | Kolejne dyktowanie kasuje poprzedni tekst, więc zapomnianego zdania nie da się dopowiedzieć. Dopisywanie (CAP-8) wycofano do czasu odbioru rodzinnego. | `useDictation.ts` |
+| O3 | Za długi zapis (ponad 600 znaków) albo niska średnia pewność odrzuca całą wypowiedź; dziecko mówi od nowa. | `classifyDictation` |
+| O4 | Błędnie usłyszana data lub nazwa liczy się jak odpowiedź dziecka, jeśli jej nie zauważy. Pewność STT tego nie wykrywa, a model celowo nie zgaduje. | prompt mowy w `grader.ts` |
+
 ## Kolejność poprawek
 
 1. **K1, K2, K3** — błędy bez decyzji produktowej.
@@ -57,6 +83,7 @@ Działa i musi działać dalej: A6, B7, B8, C4, D3, G1–G5, V1, V2, V8. Pilnuj�
 ## Do decyzji właściciela
 
 - Wyliczanka „Monday, Tuesday, Wednesday, Thursday”: zaliczać jako przypomnienie?
-- Drugie dyktowanie zastępuje poprzedni tekst w polu; dopisywać zamiast zastępować?
+- O1: oceniać poprawiony tekst z dyktowania nadal jako mowę (zmiana AC-07)?
+- O2: dopisywać kolejne dyktowanie zamiast zastępować (powrót do CAP-8)?
 - Dotknięcie i przytrzymanie mikrofonu w trakcie automatycznego nagrywania je kończy (SPEC §6); czy przytrzymanie ma je przejmować?
 - Po odsłuchu wzorca mikrofon nie włącza się ponownie i nic o tym nie mówi.
