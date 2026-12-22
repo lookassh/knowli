@@ -69,6 +69,7 @@ test("mówione instrukcje prowadzą od profilu przez ćwiczenia i feedback do po
   };
   const skipAttempt = {
     ...attempts[0],
+    attemptId: "10000000-0000-4000-8000-000000000018",
     taskId: recall.taskId,
     modality: "skip" as const,
     feedback: { kind: "not_assessed" as const },
