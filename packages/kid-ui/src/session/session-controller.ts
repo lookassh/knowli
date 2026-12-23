@@ -108,6 +108,8 @@ export interface LearningScreen {
   offline: boolean;
   /** Przy `offline`: sieć jest, ale serwer nie zdążył odpowiedzieć. */
   timedOut?: boolean;
+  /** Przy `offline`: co powtórzy powrót sieci. Bez kroku w drodze czeka najwyżej szkic. */
+  waitingFor?: "answer" | "step" | null;
   busy: boolean;
   micDenied: boolean;
   microphoneReady: boolean;
@@ -341,7 +343,7 @@ export class LearningSessionController {
   /** Otwarcie potwierdzenia „Koniec” unieważnia auto-start w toku, także po zamknięciu panelu. */
   #autoCaptureGeneration = 0;
   /** Ostatnia operacja do ponowienia po powrocie sieci/błędzie aplikacji. */
-  #resume: { run: () => Promise<void>; keepsTaskVisible: boolean } | null = null;
+  #resume: { run: () => Promise<void>; keepsTaskVisible: boolean; waitingFor: "answer" | "step" | null } | null = null;
   /** Nieudany krok poza sesją; `byTap` = ponawia dziecko, nie sam powrót sieci. */
   #initFailure: { step: "profiles" | "decks" | "start" | "end"; retry: (byTap: boolean) => Promise<void> } | null = null;
   /** Numer ostatniego wczytania zadania: spóźnione, które zastąpiło ponowienie, nie rusza ekranu. */
@@ -464,8 +466,8 @@ export class LearningSessionController {
     this.#emit();
   }
 
-  #setResume(run: () => Promise<void>, keepsTaskVisible = false): void {
-    this.#resume = { run, keepsTaskVisible };
+  #setResume(run: () => Promise<void>, keepsTaskVisible = false, waitingFor: "answer" | "step" | null = "step"): void {
+    this.#resume = { run, keepsTaskVisible, waitingFor };
   }
 
   #watchSlowResult(taskId: string, delayMs: number, typed = false): void {
@@ -684,8 +686,19 @@ export class LearningSessionController {
     const feedback = screen?.feedback;
     if (!screen || !task || !feedback) return;
     const key = feedbackGuidanceKey(feedback, task.exerciseType, screen.session.canRead !== false);
-    if (!await this.#speak(key)) return;
-    if (key !== "incorrect" && key !== "dont_remember") return;
+    if (await this.#speak(key)) await this.#playResultWord(key);
+  }
+
+  /** Głośnik w panelu wyniku powtarza całość: komunikat i, jeśli po nim gra, słowo. */
+  async playResultGuidance(key: UiAudioAnyKey): Promise<void> {
+    if (await this.#playGuidanceKey(key)) await this.#playResultWord(key);
+  }
+
+  async #playResultWord(key: UiAudioAnyKey): Promise<void> {
+    const screen = this.#learning();
+    const task = screen?.task;
+    const feedback = screen?.feedback;
+    if (!task || !feedback || (key !== "incorrect" && key !== "dont_remember")) return;
     if (feedback.dto?.correctAudioAssetId !== undefined) await this.playCorrectOptionAudio();
     else if (isListenTask(task)) await this.#playWord(audioAssetOf(task));
     else await this.playFeedbackAudio({ auto: true });
@@ -699,9 +712,14 @@ export class LearningSessionController {
   }
 
   async playGuidance(key: UiAudioAnyKey): Promise<void> {
+    await this.#playGuidanceKey(key);
+  }
+
+  /** `true`: nagranie doszło do końca i nic go nie przerwało. */
+  async #playGuidanceKey(key: UiAudioAnyKey): Promise<boolean> {
     if (this.#autoCaptureActive) this.cancelRecording();
     const screen = this.#learning();
-    if (screen && (screen.offline || screen.busy || screen.processing || screen.recordingPhase !== "idle")) return;
+    if (screen && (screen.offline || screen.busy || screen.processing || screen.recordingPhase !== "idle")) return false;
     this.#stopPlayback();
     // Przerwany pierwszy odsłuch zadania: wyróżniony głośnik zamiast cichej blokady opcji.
     this.#interruptListenStimulus();
@@ -709,13 +727,14 @@ export class LearningSessionController {
     const epoch = this.#epoch;
     try {
       if (!this.hasGuidance(key)) await this.#loadGuidance();
-      if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch) return;
+      if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch) return false;
       if (!this.#guidance?.has(key)) throw new Error("UI audio unavailable");
       await this.#guidance.play(key);
-      if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch) return;
+      if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch) return false;
       this.#setLearning({ guidanceError: false });
+      return true;
     } catch (error) {
-      if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch) return;
+      if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch) return false;
       this.#setLearning({ guidanceError: true });
       throw error;
     }
@@ -1308,7 +1327,8 @@ export class LearningSessionController {
 
   async #loadNext(epoch: number, sessionId: string, end: SessionEnd = "task_done"): Promise<void> {
     const generation = ++this.#loadGeneration;
-    this.#setResume(() => this.#loadNext(epoch, sessionId, end));
+    // Odświeżenie otwartego zadania („task_open”) niczego dziecku nie zabiera: jego szkic zostaje.
+    this.#setResume(() => this.#loadNext(epoch, sessionId, end), false, end === "task_open" ? null : "step");
     try {
       const prefetched = await this.#takePrefetchedTask(epoch, sessionId);
       const task = prefetched.hit ? prefetched.task : await this.#api.nextTask(sessionId);
@@ -1715,7 +1735,7 @@ export class LearningSessionController {
       const attempt = await this.#api.submitAnswer({ ...input, taskId, clientAttemptId });
       await this.#applyAttempt(attempt, epoch, taskId);
     };
-    this.#setResume(send);
+    this.#setResume(send, false, input.modality === "skip" || input.modality === "dont_remember" ? "step" : "answer");
     try {
       await send();
     } catch (error) {
@@ -1762,7 +1782,7 @@ export class LearningSessionController {
     this.#setResume(() => {
       this.#watchSlowResult(taskId, this.#learning()?.session.mode === "mock_test" ? SLOW_ANSWER_MS : SLOW_RECORDING_MS);
       return this.#pollAttempt(attemptId, epoch, deadline, taskId);
-    });
+    }, false, "answer");
     try {
       const attempt = await this.#api.readAttempt(attemptId);
       if (stale()) return;
@@ -2657,7 +2677,7 @@ export class LearningSessionController {
         const attempt = await this.#api.submitSpeech(taskId, clientAttemptId, audio);
         await this.#applyAttempt(attempt, epoch, taskId);
       };
-      this.#setResume(send);
+      this.#setResume(send, false, "answer");
       sent = send;
       await send();
     } catch (error) {
@@ -2796,10 +2816,15 @@ export class LearningSessionController {
   }
 
   markOffline(): void {
-    if (this.#learning() === null) return;
+    const screen = this.#learning();
+    if (screen === null) return;
     this.#stopPlayback();
     this.#activity?.pause("offline");
-    this.#setLearning({ offline: true, timedOut: false });
+    this.#setLearning({ offline: true, timedOut: false, ...(screen.offline ? {} : { waitingFor: this.#stepInFlight(screen) }) });
+  }
+
+  #stepInFlight(screen: LearningScreen): "answer" | "step" | null {
+    return screen.busy ? this.#resume?.waitingFor ?? null : null;
   }
 
   /**
@@ -2944,7 +2969,8 @@ export class LearningSessionController {
     this.#clearSlowResult();
     if (isNetworkError(error)) {
       this.#stopPlayback();
-      this.#screen = { ...this.#screen, offline: true, timedOut: error instanceof KidTimeoutError, busy: false, transitioning: false };
+      this.#screen = { ...this.#screen, offline: true, timedOut: error instanceof KidTimeoutError,
+        ...(this.#screen.offline ? {} : { waitingFor: this.#stepInFlight(this.#screen) }), busy: false, transitioning: false };
     } else {
       this.#screen = { ...this.#screen, error: messageForError(error), busy: false, transitioning: false };
     }

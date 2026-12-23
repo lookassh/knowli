@@ -18,7 +18,7 @@ import { ActionButton } from "../components/ActionButton";
  * „Nie pamiętam”.
  */
 export function WrittenView({ task, busy, recording, recordingPhase, microphoneReady, inputLevel, recordingNotice, recordingMode, micAvailable, dock, handlers, mockTest }: ExerciseProps) {
-  const [text, setText] = useAnswerDraft("");
+  const [text, setText] = useAnswerDraft("", (value) => value.trim() !== "");
   const inputRef = useRef<HTMLInputElement>(null);
   const formId = `kid-written-${task.taskId}`;
 

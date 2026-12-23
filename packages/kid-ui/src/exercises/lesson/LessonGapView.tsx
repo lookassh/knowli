@@ -19,7 +19,7 @@ import type { ExerciseProps } from "../types";
  * i kwalifikuje próbę jako wspomaganą).
  */
 export function LessonGapView({ task, busy, dock, handlers }: ExerciseProps) {
-  const [text, setText] = useAnswerDraft("");
+  const [text, setText] = useAnswerDraft("", (value) => value.trim() !== "");
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {

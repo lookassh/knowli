@@ -69,7 +69,7 @@ describe("kid reward views", () => {
   });
 
   it.each([
-    ["error", "Nauka zapisana. Nie udało się naliczyć punktów."],
+    ["error", "Punktów nie udało się policzyć."],
     ["already_started", "Punkty z tej nauki są jeszcze liczone."],
   ] as const)("shows %s activity status", (status, message) => {
     const activity = status === "error"

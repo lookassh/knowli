@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
-import { SpeechFeedbackContent, SpeechFeedbackSecondaryActions, type SpeechFeedbackCardProps } from "./SpeechFeedbackCard";
+import { SpeechFeedbackContent, SpeechFeedbackReferenceAction, SpeechFeedbackSecondaryActions, type SpeechFeedbackCardProps } from "./SpeechFeedbackCard";
 import { AnswerFeedbackActions, AnswerFeedbackContent, AnswerFeedbackSecondaryActions } from "./AnswerFeedback";
 
 afterEach(cleanup);
@@ -73,6 +73,16 @@ it("promises how the word sounds only when there is a recording to play", () => 
   rerender(<SpeechFeedbackContent {...props} audioAvailable />);
   expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Tak to brzmi");
   expect(screen.getByRole("region", { name: "Tak to brzmi" })).toBeTruthy();
+});
+
+it("shows a child who does not read which button plays the word", () => {
+  renderKid(<SpeechFeedbackReferenceAction dto={null} retry={false} busy={false} audioAvailable audioError={false} exerciseType="speech" onPlay={vi.fn()} onRetry={vi.fn()} onSkip={vi.fn()} onNext={vi.fn()} />);
+  expect(screen.getByTestId("kid-play-reference").querySelector("[data-icon='volume']")).toBeTruthy();
+});
+
+it("says that the answer is not right yet before the hint", () => {
+  renderKid(<AnswerFeedbackContent dto={{ kind: "lesson_hint", hintPl: "Dodaj brakującą część." }} busy={false} />);
+  expect(screen.getByRole("status", { name: "Jeszcze nie. Mała wskazówka:" })).toBeTruthy();
 });
 
 it("renders a precision hint as praise with the shortening tip and no neutral continuation", () => {

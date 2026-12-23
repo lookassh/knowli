@@ -1201,20 +1201,50 @@
   text-align: center;
 }
 
-/* Opcja ze wsparciem odsłuchu poprawnego słowa w feedbackzie: przycisk
-   audio pojawia się tylko przy podświetlonej poprawnej odpowiedzi. */
-.kid-recognition-option {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+/* Słowo stoi od lewej, a miejsce po prawej czeka na znak wyniku albo głośnik poprawnego słowa,
+   więc po odpowiedzi żaden kafelek nie rośnie ani się nie przesuwa. */
+@media (min-width: 360px) {
+  .kid-ui ul.kid-options .kid-recognition-option > button:not(.kid-option-audio) {
+    justify-content: flex-start;
+    padding-inline: 14px 50px;
+    text-align: start;
+  }
+
+  .kid-ui .kid-recognition-option > .kid-option-audio {
+    position: absolute;
+    inset-block-start: calc(50% - 24px);
+    inset-inline-end: 0;
+  }
+
+  /* Obok głośnika nie ma już miejsca na znak: siada na rogu kafelka, nad słowem. */
+  .kid-ui ul.kid-options .kid-recognition-option:has(.kid-option-audio) > button:not(.kid-option-audio) {
+    overflow: visible;
+  }
+
+  .kid-ui ul.kid-options .kid-recognition-option:has(.kid-option-audio) .kid-picture-outcome {
+    inset-block-start: -12px;
+    inset-inline: 8px auto;
+    width: 22px;
+    height: 22px;
+  }
+
+  .kid-ui .kid-recognition-option:has(.kid-option-audio) .kid-picture-outcome .kid-icon {
+    width: 14px;
+    height: 14px;
+  }
 }
 
-/* Znak wyniku stoi z boku, więc słowo ma na niego miejsce. Długie słowo zostaje całe, a głośnik schodzi pod nie. */
-.kid-ui ul.kid-options .kid-recognition-option > button:not(.kid-option-audio) {
-  flex: 1 1 max-content;
-  width: auto;
-  padding-inline-end: 52px;
+/* Najwęższy telefon: długie słowo obok głośnika by się złamało, więc głośnik schodzi pod nie. */
+@media (max-width: 359px) {
+  .kid-recognition-option:has(.kid-option-audio) {
+    flex-wrap: wrap;
+  }
+
+  .kid-ui ul.kid-options .kid-recognition-option:has(.kid-option-audio) > button:not(.kid-option-audio) {
+    flex: 1 1 max-content;
+    width: auto;
+    padding-inline-end: 52px;
+  }
 }
 
 .kid-written {
@@ -1630,7 +1660,6 @@
 }
 
 
-.kid-ui .kid-offline,
 .kid-ui .kid-error {
   border-color: var(--md-sys-color-error);
   background: var(--md-sys-color-error-container);

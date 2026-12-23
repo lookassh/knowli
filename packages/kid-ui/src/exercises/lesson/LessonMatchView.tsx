@@ -33,7 +33,7 @@ export function LessonMatchView({ task, busy, dock, handlers, optionOutcomes }: 
   const prompt = task.prompt.kind === "lesson_match" ? task.prompt : null;
   const left = prompt?.left;
   const right = prompt?.right;
-  const [state, setState] = useAnswerDraft(() => pairState(left ?? [], right ?? []));
+  const [state, setState] = useAnswerDraft(() => pairState(left ?? [], right ?? []), ({ pairs }) => pairs.size > 0);
   const pairRef = useRef<HTMLDivElement>(null);
   const tilesRef = useRef(new Map<string, HTMLElement>());
   // Stabilne dla PairLines: jeden odczyt mapy refów kafelków.

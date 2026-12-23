@@ -297,7 +297,7 @@ test("open answer: a correction that could not be assessed still offers the solu
   await page.getByTestId("kid-next").click();
   await page.getByTestId("kid-lesson-input").fill(HEARD);
   await page.getByTestId("kid-lesson-check").click();
-  await expect(page.locator("#kid-feedback-title")).toHaveText("Nie udało się ocenić. Spróbuj jeszcze raz");
+  await expect(page.locator("#kid-feedback-title")).toHaveText("Nie udało się ocenić. Spróbuj jeszcze raz.");
   await expect(page.getByTestId("kid-next")).toHaveText("Spróbuj jeszcze raz");
   await expect(page.getByTestId("kid-technical-next")).toHaveText("Pokaż odpowiedź");
   const [sent] = await Promise.all([

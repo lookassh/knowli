@@ -20,7 +20,7 @@ import { ignoreHeldEnter, useTileFocus } from "./tile-focus";
  */
 export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_group" ? task.prompt : null;
-  const [state, setState] = useAnswerDraft(() => groupState(prompt?.groups ?? [], prompt?.items ?? []));
+  const [state, setState] = useAnswerDraft(() => groupState(prompt?.groups ?? [], prompt?.items ?? []), ({ placed }) => placed.size > 0);
   // Ogłoszenie dla czytnika: przy aktywnej grupie podpowiedź się nie zmienia, więc sama nie powie, że element wszedł.
   const [placedText, setPlacedText] = useState("");
   const passFocus = useTileFocus();

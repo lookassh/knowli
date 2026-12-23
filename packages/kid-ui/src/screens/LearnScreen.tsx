@@ -158,7 +158,7 @@ export function LearnScreen({
       }
     : null;
   const guidanceButton = instructionAudioKey
-    ? <GuidanceButton audioKey={instructionAudioKey} onPlay={(key) => controller.playGuidance(key)} testId="kid-guidance-play" showError={false}
+    ? <GuidanceButton audioKey={instructionAudioKey} onPlay={(key) => controller.playResultGuidance(key)} testId="kid-guidance-play" showError={false}
         {...(sentenceReadback || listenChoice || explanation?.onPlay !== undefined ? { icon: "question" as const } : {})} />
     : null;
   // W wierszu instrukcji obok odsłuchu słowa: obrysowany „?”, nie drugi głośnik. W zadaniach z „Nie pamiętam”
@@ -184,6 +184,9 @@ export function LearnScreen({
   const actionNotice = screen.taskAudioError != null || (screen.guidanceError && instructionAudioKey) || questionAudioError ? "true" : "false";
   const micWanted = screen.session.mode !== "mock_test" && screen.session.microphoneEnabled;
   const micAvailable = micWanted && !screen.micDenied;
+  // Słowo do powtórzenia, którego nie słychać: przy mikrofonie „Dalej” jest dopiero po problemie z nagraniem.
+  // Pozostałe zadania mają „Rozumiem”, „Nie pamiętam” albo pole odpowiedzi.
+  const audioIsOnlyWay = (task?.prompt.kind === "picture_speech" || task?.prompt.kind === "speech") && micAvailable && screen.technicalRecordingIssue !== true;
   const micState = screen.session.mode === "mock_test" ? "off"
     : !screen.session.microphoneEnabled ? "off"
       : screen.micDenied ? "unavailable"
@@ -245,6 +248,8 @@ export function LearnScreen({
   // Wraca do zadania dopiero, gdy pola są aktywne (`busy`); nie zabiera go
   // przyciskowi panelu wyniku ani otwartemu pytaniu o koniec.
   const interrupted = offline || screen.error !== null;
+  const answerWaits = screen.waitingFor === "answer"
+    || (screen.waitingFor !== "step" && feedback === null && screen.reveal === null && draftRef.current.filled === true);
   const taskRef = useRef<HTMLDivElement>(null);
   const focusLostRef = useRef(false);
   // Wychodzący panel wyniku jest `inert`: przeglądarka zabierze mu fokus dopiero przy następnej klatce.
@@ -445,12 +450,12 @@ export function LearnScreen({
         {questionAudioError && <div className="kid-notice" role="alert" data-testid="kid-question-audio-error"><p>{questionAudio?.errorText}</p><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-question-audio-retry" onClick={() => void controller.playQuestionAudio()}>{questionAudio?.retryText}</ActionButton></div>}
         {/* „Posłuchaj i wybierz”: sam komunikat — ponowienie i przejście dalej są w zadaniu. */}
         {screen.taskAudioError && listenTask && <div className="kid-notice" role="alert" data-testid="kid-task-audio-error"><p>{messages.kid.listenStimulusFailed}</p></div>}
-        {screen.taskAudioError && !listenTask && <div className="kid-notice" role="alert" data-testid="kid-task-audio-error"><p>{screen.taskAudioError === "blocked" ? messages.errors.picture_audio_blocked : messages.errors.picture_audio_unavailable}</p><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-task-audio-retry" onClick={() => void controller.playTaskAudio()}><KidIcon name="volume" />{messages.kid.listenAgain}</ActionButton><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-task-audio-end" aria-haspopup="dialog" aria-expanded={endConfirmOpen} disabled={endBlocked} onClick={openEndConfirm}>{messages.kid.end}</ActionButton></div>}
+        {screen.taskAudioError && !listenTask && <div className="kid-notice" role="alert" data-testid="kid-task-audio-error"><p>{screen.taskAudioError === "blocked" ? messages.errors.picture_audio_blocked : audioIsOnlyWay ? messages.errors.picture_audio_unavailable : messages.kid.taskAudioFailed}</p><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-task-audio-retry" onClick={() => void controller.playTaskAudio()}><KidIcon name="volume" />{messages.kid.listenAgain}</ActionButton>{audioIsOnlyWay && <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-task-audio-end" aria-haspopup="dialog" aria-expanded={endConfirmOpen} disabled={endBlocked} onClick={openEndConfirm}>{messages.kid.end}</ActionButton>}</div>}
       </div>
 
       {offline ? (
         <section className="kid-card kid-offline" data-testid="kid-offline">
-          <p role="alert">{screen.timedOut ? messages.kid.requestTimedOut : messages.kid.offlineMessage}</p>
+          <p role="alert">{screen.timedOut ? messages.kid.requestTimedOut : messages.kid.offlineMessage}{answerWaits && <>{" "}<span>{messages.kid.offlineAnswerWaits}</span></>}</p>
           <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
             <KidIcon name="retry" />
             {messages.kid.offlineRetry}

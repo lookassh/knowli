@@ -62,7 +62,7 @@ export function LessonMockTestSummaryScreen({ summary, timedOut = false, activit
           below={<>
             <p className="kid-mock-row__detail kid-mock-row__detail--answers">
               <span className="kid-mock-answer kid-mock-answer--child">{messages.kid.mockTestYourAnswer}: {solution.childAnswer.trim() === "" ? messages.kid.mockTestNoAnswer : solution.childAnswer}</span>
-              <span className="kid-mock-answer kid-mock-answer--correct">{messages.kid.mockTestCorrectAnswer}: {solution.correctAnswer}</span>
+              {solution.childAnswer.trim() !== solution.correctAnswer.trim() && <span className="kid-mock-answer kid-mock-answer--correct">{messages.kid.mockTestCorrectAnswer}: {solution.correctAnswer}</span>}
             </p>
             {solution.hintPl && <p className="kid-mock-row__hint" data-testid="kid-lesson-mock-hint">{solution.hintPl}</p>}
             <span className="kid-mock-row__badges">

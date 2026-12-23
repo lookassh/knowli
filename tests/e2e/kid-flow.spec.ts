@@ -1188,7 +1188,7 @@ test("szczegółowe podsumowanie pokazuje samodzielne wyniki i słowa do ćwicze
     await expect(page.getByTestId("kid-summary-practice")).toContainText("pisanie");
     await expect(page.getByTestId("kid-summary-practiced")).toHaveText("Ćwiczone słowa: 1");
     await expect(page.getByTestId("kid-summary-first-try")).toHaveCount(0);
-    await expect(page.getByTestId("kid-summary-practice")).not.toContainText("przypominanie");
+    await expect(page.getByTestId("kid-summary-practice")).not.toContainText("z pamięci");
     for (const width of [390, 768]) {
       await page.setViewportSize({ width, height: 1024 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

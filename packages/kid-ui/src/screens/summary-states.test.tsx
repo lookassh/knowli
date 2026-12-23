@@ -17,7 +17,7 @@ const summary: SessionSummaryDto = {
 const activityCases = [
   { name: "pending", activity: { status: "already_started" as const, pointsAwarded: 0, errorCode: null }, message: "Punkty z tej nauki są jeszcze liczone." },
   { name: "evaluated", activity: { status: "evaluated" as const, pointsAwarded: 5, approvedSeconds: 125, errorCode: null }, message: "Zdobyto 5 pkt" },
-  { name: "error", activity: { status: "error" as const, pointsAwarded: 0, errorCode: "model_timeout" as const }, message: "Nauka zapisana. Nie udało się naliczyć punktów." },
+  { name: "error", activity: { status: "error" as const, pointsAwarded: 0, errorCode: "model_timeout" as const }, message: "Punktów nie udało się policzyć." },
 ];
 
 describe("summary screen states", () => {
@@ -163,7 +163,7 @@ describe("summary screen states", () => {
     const practice = screen.getByRole("list", { name: "Jeszcze poćwiczymy" });
     expect(practice.querySelectorAll("li")).toHaveLength(1);
     expect(practice.textContent).toContain("cat");
-    expect(practice.textContent).toContain("przypominanie, pisanie");
+    expect(practice.textContent).toContain("z pamięci, pisanie");
     const objectives = screen.getByRole("list", { name: "Dziś ćwiczyliśmy" });
     expect(objectives.querySelectorAll("li")).toHaveLength(2);
     expect(screen.getAllByTestId("kid-summary-objective")).toHaveLength(2);

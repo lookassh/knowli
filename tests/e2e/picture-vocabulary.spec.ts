@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installFakeMicrophone } from "./helpers/fake-microphone";
 import { assertKidLayout, installKidUiFixture } from "./helpers/kid-ui-fixture";
-import { pictureVocabularyFixture } from "./helpers/picture-fixtures";
+import { markCoversWord, pictureVocabularyFixture } from "./helpers/picture-fixtures";
 
 for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 768, height: 1024 }]) {
 test(`dziecko nieczytające uczy się bez pola tekstowego (${viewport.width}x${viewport.height})`, async ({ page }, testInfo) => {
@@ -249,12 +250,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await page.getByTestId("kid-not-remember").click();
     await expect(page.getByTestId("kid-option").nth(1).getByTestId("kid-outcome-correct")).toBeVisible();
     await expect(page.getByTestId("kid-option-audio")).toBeVisible();
-    const gap = await page.getByTestId("kid-option").nth(1).evaluate((option) => {
-      const range = document.createRange();
-      range.selectNodeContents(option.querySelector("span")!);
-      return option.querySelector("[data-testid='kid-outcome-correct']")!.getBoundingClientRect().left - range.getBoundingClientRect().right;
-    });
-    expect(gap, "znak wyniku nie zasłania słowa").toBeGreaterThanOrEqual(0);
+    expect(await markCoversWord(page.getByTestId("kid-option").nth(1)), "znak wyniku nie zasłania słowa").toBe(false);
     await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0);
     await expect(page.getByTestId("kid-feedback-dock")).not.toContainText("Świetnie");
     // Słowo gra dopiero po wyniku, a żądanie ujawnienia podpowiedzi w ogóle nie wychodzi.
@@ -358,18 +354,40 @@ test("karta odsłonięcia po „Nie pamiętam” odtwarza polecenie zadania, nie
   expect(requested).not.toContain(audioIds.dont_remember);
 });
 
-test("awaria pliku dźwiękowego pokazuje ponowienie i wymaga potwierdzenia zakończenia sesji", async ({ page }) => {
+test("awaria nagrania nowego słowa: „Rozumiem” prowadzi dalej, więc komunikat nie wysyła do „Koniec”", async ({ page }) => {
   const fixture = pictureVocabularyFixture();
+  const [exposure, ...rest] = fixture.tasks;
+  if (exposure?.prompt.kind !== "picture_exposure") throw new Error("picture exposure fixture missing");
+  fixture.tasks = [{ ...exposure, prompt: { ...exposure.prompt, audioAssetId: "30000000-0000-4000-8000-000000000001" } }, ...rest];
+  await installKidUiFixture(page, fixture);
+  await page.route("**/api/v1/media/30000000-0000-4000-8000-000000000001", (route) => route.fulfill({ status: 500, body: "audio unavailable" }));
+  await page.goto("/");
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-deck").first().click();
+  const notice = page.getByTestId("kid-task-audio-error");
+  await expect(notice.locator("p")).toHaveText("Nie słychać nagrania. Spróbuj jeszcze raz.");
+  await expect(notice.getByRole("button")).toHaveText(["Posłuchaj jeszcze raz"]);
+  await page.getByTestId("kid-done").click();
+  await expect(page.getByTestId("kid-exercise")).toHaveAttribute("data-prompt-kind", "picture_listening");
+});
+
+// Mówienie bez usłyszanego słowa: bez „Dalej” jedynym wyjściem jest „Koniec”.
+test("awaria pliku dźwiękowego pokazuje ponowienie i wymaga potwierdzenia zakończenia sesji", async ({ page }) => {
+  await installFakeMicrophone(page, { permission: "prompt" });
+  const fixture = pictureVocabularyFixture();
+  fixture.session.microphoneEnabled = true;
   const badAudioId = "30000000-0000-4000-8000-000000000001";
   let badAudioRequests = 0;
   const [exposure, ...rest] = fixture.tasks;
   if (!exposure || exposure.prompt.kind !== "picture_exposure") throw new Error("picture exposure fixture missing");
-  fixture.tasks = [{ ...exposure, prompt: { ...exposure.prompt, audioAssetId: badAudioId } }, ...rest];
+  fixture.tasks = [{ ...exposure, exerciseType: "speech", prompt: { kind: "picture_speech", visual: exposure.prompt.visual, audioAssetId: badAudioId } }, ...rest];
+  fixture.disclosure = { taskId: exposure.taskId, stepId: "audio-disclosure-step", kind: "audio", reveal: null, audioAssetId: badAudioId };
   await installKidUiFixture(page, fixture);
   await page.route(`**/api/v1/media/${badAudioId}`, (route) => { badAudioRequests += 1; return route.fulfill({ status: 500, body: "audio unavailable" }); });
   await page.goto("/");
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").first().click();
+  await page.getByTestId("kid-play").click();
   await expect(page.getByTestId("kid-task-audio-error")).toContainText("Nie słychać nagrania. Spróbuj jeszcze raz albo zakończ.");
   await expect(page.getByTestId("kid-task-audio-retry")).toHaveText("Posłuchaj jeszcze raz");
   await expectIconAction(page, "kid-task-audio-retry", "volume");

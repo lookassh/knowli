@@ -19,7 +19,7 @@ import { ignoreHeldEnter, useTileFocus } from "./tile-focus";
  * jedynym nośnikiem: pula i zdanie są osobnymi, opisanymi grupami.
  */
 export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
-  const [state, setState] = useAnswerDraft(() => blockState(task.prompt.kind === "lesson_order" ? task.prompt.items : []));
+  const [state, setState] = useAnswerDraft(() => blockState(task.prompt.kind === "lesson_order" ? task.prompt.items : []), ({ placed }) => placed.length > 0);
   const passFocus = useTileFocus();
   const containerRef = useRef<HTMLDivElement>(null);
   useRetryReset(dock, () => {

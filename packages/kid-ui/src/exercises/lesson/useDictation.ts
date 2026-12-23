@@ -23,7 +23,8 @@ export function useDictationField(
   initialText: string,
   focusField: () => void,
 ): { text: string; inputMethod: DictatedText["inputMethod"]; changeText: (text: string) => void; reset: () => void } {
-  const [draft, setDraft] = useAnswerDraft<DictatedText>({ text: initialText, inputMethod: "keyboard", dictationSeq: null });
+  const [draft, setDraft] = useAnswerDraft<DictatedText>({ text: initialText, inputMethod: "keyboard", dictationSeq: null },
+    ({ text }) => text.trim() !== "" && text !== initialText);
 
   useEffect(() => {
     if (!dictation || draft.dictationSeq === dictation.seq) return;

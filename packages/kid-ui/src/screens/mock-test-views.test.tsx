@@ -316,6 +316,20 @@ describe("mock test screens", () => {
     expect(screen.getByRole("button", { name: "Spróbuj ponownie" }).style.minHeight).toBe("48px");
   });
 
+  it("repeats the right answer only when the child wrote something else", () => {
+    const solution = { objectiveId: "o1", titlePl: "Cel", exerciseType: "lesson_gap" as const, prompt: "He ___ .", correctAnswer: "plays" };
+    renderKid(<LessonMockTestSummaryScreen activity={null} detailsLoading={false} detailsError={false}
+      summary={{ sessionId: id(1), deckId: id(3), state: "completed", complete: true, taskBudget: 4, answeredCount: 3, solutions: [
+        { ...solution, taskId: id(5), childAnswer: "plays ", outcome: "correct" },
+        { ...solution, taskId: id(6), childAnswer: "Plays", outcome: "correct" },
+        { ...solution, taskId: id(7), childAnswer: "play", outcome: "incorrect" },
+        { ...solution, taskId: id(8), childAnswer: "", outcome: "skipped" },
+      ] }}
+      onRetryDetails={vi.fn(async () => {})} onPractice={vi.fn(async () => {})} onChooseDeck={vi.fn(async () => {})} />);
+    expect(screen.getAllByTestId("kid-lesson-mock-solution").map((row) => row.textContent!.includes("Poprawna odpowiedź: plays"))).toEqual([false, true, true, true]);
+    expect(screen.getAllByText(/^Twoja odpowiedź: /)).toHaveLength(4);
+  });
+
   it("shows the school precision hint and objectives worth reviewing only when present", () => {
     const base: ComponentProps<typeof LessonMockTestSummaryScreen> = {
       summary: {

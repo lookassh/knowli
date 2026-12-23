@@ -134,7 +134,8 @@
     [data-prompt-kind="lesson_cloze"],
     [data-prompt-kind="lesson_notice"],
     [data-prompt-kind="lesson_keywords"],
-    [data-prompt-kind="picture_recall"]
+    [data-prompt-kind="picture_recall"],
+    [data-prompt-kind="picture_recognition"]
   ) .materialContent {
     justify-content: flex-start;
   }
@@ -166,12 +167,13 @@
   display: none;
 }
 
-/* Bardzo niskie okno: panel stoi tuż pod odpowiedziami, żeby nad nimi zmieściło się słowo z pytania. */
-:global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"]:has(.flowDock) {
+/* Bardzo niskie okno: panel stoi tuż pod odpowiedziami, żeby nad nimi zmieściło się słowo z pytania.
+   Obrazek i słowa mają te odstępy od początku, żeby kafelki nie drgnęły przy wyniku. */
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"]:is(:has(.flowDock), [data-prompt-kind="picture_recognition"]) {
   gap: 4px;
 }
 
-:global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"]:has(.flowDock) .materialContent {
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"]:is(:has(.flowDock), [data-prompt-kind="picture_recognition"]) .materialContent {
   gap: 4px;
   padding-bottom: 0;
 }
@@ -278,9 +280,10 @@
   flex: none;
 }
 
+/* Rozmiar z okna, nie z materiału: panel wyniku skraca materiał, a obrazek i kafelki pod nim mają stać. */
 .root[data-prompt-kind="picture_recognition"] :global(.kid-recognition-prompt) :is(:global(.kid-illustration), :global(.kid-visual)) {
-  width: min(100cqw, clamp(112px, 38cqh, 220px));
-  height: clamp(112px, 38cqh, 220px);
+  width: min(100cqw, clamp(112px, calc(24 * var(--kid-vh)), 220px));
+  height: clamp(112px, calc(24 * var(--kid-vh)), 220px);
 }
 
 /* A very short page has no material height to query: the smallest picture stays above the result panel. */

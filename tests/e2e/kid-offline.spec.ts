@@ -100,9 +100,9 @@ async function enter(page: Page): Promise<void> {
 }
 
 /** Ponad sekunda bez sieci, potem samoczynny powrót (zdarzenie `online`). */
-async function loseConnection(page: Page): Promise<void> {
+async function loseConnection(page: Page, waits: boolean): Promise<void> {
   await page.context().setOffline(true);
-  await expect(page.getByTestId("kid-offline")).toBeVisible();
+  await expect(page.getByTestId("kid-offline").getByRole("alert")).toHaveText(`Nie ma internetu. Zaczekaj chwilę.${waits ? " Twoja odpowiedź czeka." : ""}`);
   await expect(page.getByTestId("kid-exercise")).toHaveCount(0);
   await page.waitForTimeout(1_200);
   await page.context().setOffline(false);
@@ -120,7 +120,7 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
       await draft.act(page);
       const before = await draft.read(page);
       expect(before).not.toEqual(untouched);
-      await loseConnection(page);
+      await loseConnection(page, true);
       expect(await draft.read(page)).toEqual(before);
       await expect.poll(() => focusInTask(page)).toBe(true);
     });
@@ -136,7 +136,7 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
     await page.getByTestId("kid-submit").click();
     await sent;
     await page.clock.fastForward(30_000);
-    await expect(page.getByTestId("kid-offline").getByRole("alert")).toHaveText("To trwa za długo. Spróbuj ponownie.");
+    await expect(page.getByTestId("kid-offline").getByRole("alert")).toHaveText("To trwa za długo. Spróbuj ponownie. Twoja odpowiedź czeka.");
     await page.getByTestId("kid-retry").click();
     await expect(page.getByTestId("kid-input")).toHaveValue("rabbit");
   });
@@ -145,7 +145,7 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
     await open(page, [recall(), recall()]);
     await enter(page);
     await page.getByTestId("kid-input").fill("rabbitek");
-    await loseConnection(page);
+    await loseConnection(page, true);
     await expect(page.getByTestId("kid-input")).toHaveValue("rabbitek");
     expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toContain("rabbitek");
     await page.reload();
@@ -159,7 +159,7 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
       await open(page, [recall(), recall(), recall(812)], { attempts: [attempt(891, 811, {})] }, reducedMotion);
       await enter(page);
       await page.getByTestId("kid-input").fill("rabbit");
-      await loseConnection(page);
+      await loseConnection(page, true);
       await page.getByTestId("kid-submit").click();
       await page.getByTestId("kid-next").click();
       await expect(page.locator(`[data-task-id="${id(812)}"]`)).toBeVisible();
@@ -174,7 +174,8 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
     await page.getByTestId("kid-input").fill("rabbi");
     await page.getByTestId("kid-submit").click();
     await expect(page.getByTestId("kid-feedback")).toBeVisible();
-    await loseConnection(page);
+    // Ta odpowiedź jest już sprawdzona: nic nie czeka.
+    await loseConnection(page, false);
     await expect(page.getByTestId("kid-input")).toHaveValue("rabbi");
     await page.getByTestId("kid-next").click();
     await expect(page.getByTestId("kid-input")).toHaveValue("");
@@ -184,14 +185,14 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
   test("zadanie z wyborem: po powrocie fokus stoi na poleceniu", async ({ page }) => {
     await open(page, [reading, reading]);
     await enter(page);
-    await loseConnection(page);
+    await loseConnection(page, false);
     await expect(page.getByTestId("kid-instruction-text")).toBeFocused();
   });
 
   test("skracanie: po powrocie klawiatura nie zasłania zaznaczeń", async ({ page }) => {
     await open(page, [shorten, shorten]);
     await enter(page);
-    await loseConnection(page);
+    await loseConnection(page, false);
     await expect(page.getByTestId("kid-instruction-text")).toBeFocused();
   });
 
@@ -200,10 +201,45 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
     await enter(page);
     await page.getByTestId("kid-end").click();
     await expect(page.getByTestId("kid-end-continue")).toBeFocused();
-    await loseConnection(page);
+    await loseConnection(page, false);
     await page.waitForTimeout(300);
     await expect(page.getByTestId("kid-end-continue")).toBeFocused();
   });
+});
+
+test("karta braku internetu nie wygląda jak błędna odpowiedź i mówi o odpowiedzi tylko wtedy, gdy ona czeka", async ({ page }) => {
+  await open(page, [reading, recall(812)], { attempts: [attempt(891, 811, { modality: "choice" })] });
+  let failing = "attempts";
+  await page.route("**/api/v1/kid/**", (route) => route.request().url().includes(failing) ? route.abort("failed") : route.fallback());
+  await enter(page);
+  const card = page.getByTestId("kid-offline");
+  const waits = page.getByText("Twoja odpowiedź czeka.");
+  // Wysłany wybór czeka na powtórzenie.
+  await page.getByTestId("kid-option").first().click();
+  await expect(waits).toBeVisible();
+  const colors = await card.evaluate((element) => {
+    const probe = element.appendChild(document.createElement("span"));
+    const read = (token: string) => { probe.style.color = `var(${token})`; return getComputedStyle(probe).color; };
+    const { backgroundColor, borderTopColor, color } = getComputedStyle(element);
+    const result = { used: [backgroundColor, borderTopColor, color], error: [read("--md-sys-color-error"), read("--md-sys-color-error-container"), read("--md-sys-color-on-error-container")] };
+    probe.remove();
+    return result;
+  });
+  for (const color of colors.error) expect(colors.used).not.toContain(color);
+  // Po wyniku na następne zadanie czeka ekran, nie odpowiedź.
+  failing = "/next";
+  await page.getByTestId("kid-retry").click();
+  await page.getByTestId("kid-next").click();
+  await expect(card).toBeVisible();
+  await expect(waits).toHaveCount(0);
+  failing = "attempts";
+  await page.getByTestId("kid-retry").click();
+  // „Nie pamiętam” porzuca wpisany tekst, więc on też nie czeka.
+  failing = "disclosures";
+  await page.getByTestId("kid-input").fill("rab");
+  await page.getByTestId("kid-not-remember").click();
+  await expect(card).toBeVisible();
+  await expect(waits).toHaveCount(0);
 });
 
 test("nieudane wysłanie: karta jest ogłaszana, a odpowiedź i fokus wracają po ponowieniu", async ({ page }) => {
@@ -215,7 +251,7 @@ test("nieudane wysłanie: karta jest ogłaszana, a odpowiedź i fokus wracają p
   await enter(page);
   await page.getByTestId("kid-input").fill("rabbit");
   await page.getByTestId("kid-submit").click();
-  await expect(page.getByTestId("kid-offline").getByRole("alert")).toHaveText("Nie ma internetu. Zaczekaj chwilę.");
+  await expect(page.getByTestId("kid-offline").getByRole("alert")).toHaveText("Nie ma internetu. Zaczekaj chwilę. Twoja odpowiedź czeka.");
   failure = "server";
   await page.getByTestId("kid-retry").click();
   await expect(page.getByTestId("kid-error").getByRole("alert")).toHaveText("Coś nie zadziałało. Spróbuj ponownie.");

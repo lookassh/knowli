@@ -22,7 +22,7 @@ const NO_OPTIONS: never[] = [];
  */
 export function LessonKeywordsView({ task, busy, dock, handlers, optionOutcomes }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_keywords" ? task.prompt : null;
-  const [selected, setSelected] = useAnswerDraft<readonly string[]>([]);
+  const [selected, setSelected] = useAnswerDraft<readonly string[]>([], (ids) => ids.length > 0);
   const options = prompt?.options ?? NO_OPTIONS;
   const maxSelected = prompt?.maxSelected ?? 0;
   const disabled = busy || dock !== undefined;

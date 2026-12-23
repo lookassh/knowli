@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { installKidUiFixture, type KidUiFixture } from "./kid-ui-fixture";
 
 const childId = "10000000-0000-4000-8000-000000000001";
@@ -9,6 +9,16 @@ const versionId = "10000000-0000-4000-8000-000000000004";
 const taskIds = ["10000000-0000-4000-8000-000000000005", "10000000-0000-4000-8000-000000000006"];
 const optionIds = ["10000000-0000-4000-8000-000000000008", "10000000-0000-4000-8000-000000000009"];
 const attemptIds = ["10000000-0000-4000-8000-000000000010", "10000000-0000-4000-8000-000000000011"];
+
+/** Znak wyniku na kafelku ze słowem zachodzi na samo słowo. */
+export function markCoversWord(option: Locator): Promise<boolean> {
+  return option.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element.querySelector("span")!);
+    const [word, mark] = [range.getBoundingClientRect(), element.querySelector("[data-testid='kid-outcome-correct']")!.getBoundingClientRect()];
+    return mark.left < word.right && mark.right > word.left && mark.top < word.bottom && mark.bottom > word.top;
+  });
+}
 
 export function pictureVocabularyFixture(): KidUiFixture {
   return {

@@ -46,7 +46,7 @@ export function PictureRecognitionView({ task, busy, mediaUrl, optionOutcomes, o
             disabled={busy}
             optionRefs={optionRefs}
             onChoose={handlers.onAnswerChoice}
-            itemClassName={(option) => feedbackAudio && optionOutcomes.get(option.id) === "correct" ? "kid-recognition-option" : undefined}
+            itemClassName={() => "kid-recognition-option"}
             afterOption={(gridOption) => {
               const option = options.find((candidate) => candidate.id === gridOption.id)!;
               const outcome = optionOutcomes.get(option.id);

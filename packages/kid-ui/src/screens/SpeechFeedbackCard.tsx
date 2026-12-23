@@ -31,6 +31,7 @@ export function SpeechFeedbackReferenceAction(props: SpeechFeedbackCardProps): R
   if (!props.audioAvailable) return null;
   return (
     <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-play-reference" disabled={props.busy} onClick={props.onPlay}>
+      <KidIcon name="volume" />
       {messages.kid.feedbackPlayReference}
     </ActionButton>
   );

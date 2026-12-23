@@ -13,7 +13,7 @@ import { wordLocale } from "./word-locale";
 
 /** Luki są jedynymi polami edycji; pełną odpowiedź ocenia istniejące Kid API. */
 export function LetterCompletionView({ task, busy, recording, handlers, dock }: ExerciseProps) {
-  const [letters, setLetters] = useAnswerDraft<Record<number, string>>({});
+  const [letters, setLetters] = useAnswerDraft<Record<number, string>>({}, (typed) => Object.values(typed).some((letter) => letter !== ""));
   const inputRefs = useRef<Record<number, HTMLInputElement | null>>({});
 
   const fragment = task.prompt.kind === "letter_completion" ? task.prompt.fragment : "";

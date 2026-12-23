@@ -6665,6 +6665,37 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     expect(harness.last().settled).toBe(true);
   });
 
+  it("głośnik w panelu powtarza całość: po ostatniej pomyłce komunikat i słowo, a „Dalej” to ucina", async () => {
+    const state = baseState();
+    state.attempts = [attemptDto({ taskId: "t1", modality: "choice", feedback: { kind: "incorrect", correctText: "czerwony" }, taskState: "answered" })];
+    const harness = await atTask([listening("t1"), recognition("t2")], { state });
+    void harness.controller.presentTask("t1");
+    await flush();
+    await harness.finish();
+    await harness.finish();
+    await harness.controller.answerChoice("o2");
+    await flush();
+    await harness.finish();
+    await harness.finish();
+    harness.plays.length = 0;
+    void harness.controller.playResultGuidance("incorrect");
+    await flush();
+    await harness.finish();
+    expect(harness.names()).toEqual(["voice:incorrect", "model"]);
+    await harness.finish();
+    // Inny komunikat nie dokłada słowa, a przerwany nie ma dalszego ciągu.
+    harness.plays.length = 0;
+    void harness.controller.playResultGuidance("retry");
+    await flush();
+    await harness.finish();
+    void harness.controller.playResultGuidance("incorrect");
+    await flush();
+    void harness.controller.continueLearning();
+    await flush();
+    expect(harness.names().slice(0, 2)).toEqual(["voice:retry", "voice:incorrect"]);
+    expect(harness.names()).not.toContain("model");
+  });
+
   it.each([
     { name: "dobre słowo, wymowa do poćwiczenia", speechResult: { recognition: "matched", pronunciation: "practice" }, kind: "content_matched", said: ["voice:incorrect", "reference-audio"] },
     { name: "dobre słowo", speechResult: { recognition: "matched", pronunciation: "good" }, kind: "great", said: ["voice:correct"] },

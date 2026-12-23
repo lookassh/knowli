@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { assertKidLayout, installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
-import { pictureVocabularyFixture } from "./helpers/picture-fixtures";
+import { markCoversWord, pictureVocabularyFixture } from "./helpers/picture-fixtures";
 import type { AttemptDto, TaskDto } from "@learning/contracts";
 
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -162,6 +162,47 @@ for (const optionCount of [3, 4] as const) {
       await page.screenshot({ path: testInfo.outputPath("recognition-feedback-360x740.png") });
     }
   });
+}
+
+// Głośnik i znak wyniku wchodzą na miejsce, które kafelek ma od początku: dziecko patrzy na słowo, które właśnie wybrało.
+for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 360, height: 740 }]) {
+  for (const options of [["elephant", "five", "seven", "three"], ["seventeen", "caterpillar", "red"]]) {
+    test(`głośnik przy poprawnym słowie nie rusza kafelków (${options.length} słowa, ${viewport.width}x${viewport.height})`, async ({ page }, testInfo) => {
+      const { fixture, task, audioAssetId, attempt } = pictureRecognitionLayoutFixture(3);
+      if (task.prompt.kind !== "picture_recognition") throw new Error("picture recognition fixture missing");
+      task.prompt.options = options.map((text, index) => ({ id: id(40 + index), text }));
+      await openRecognition(page, { ...fixture, attempts: [attempt(50, { kind: "incorrect", correctText: options[0]!, correctAudioAssetId: audioAssetId }, "issued")] }, task, viewport);
+      const tiles = page.getByTestId("kid-option");
+      const rects = () => tiles.evaluateAll((elements) => elements.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round);
+      }));
+      const labels = () => tiles.evaluateAll((elements) => elements.map((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element.querySelector("span")!);
+        return { lines: range.getClientRects().length, right: range.getBoundingClientRect().right };
+      }));
+      await expect(tiles).toHaveCount(options.length);
+      await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
+      const before = await rects();
+      expect((await labels()).map(({ lines }) => lines), "each word stays on one line").toEqual(options.map(() => 1));
+      await page.screenshot({ path: testInfo.outputPath("before.png") });
+      await tiles.nth(1).click();
+      const speaker = page.getByTestId("kid-option-audio");
+      await expect(speaker).toBeVisible();
+      await expect(page.getByTestId("kid-next")).toBeEnabled();
+      await expect.poll(rects, { message: "tiles after the result" }).toEqual(before);
+      await page.waitForTimeout(700); // wejście panelu i znaku wyniku
+      expect(await rects(), "tiles after the animations").toEqual(before);
+      const [box, tile] = [(await speaker.boundingBox())!, (await tiles.first().boundingBox())!];
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
+      expect(box.y, "speaker beside its word").toBeGreaterThanOrEqual(tile.y - 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(tile.y + tile.height + 1);
+      expect((await labels())[0]!.right, "speaker clear of the word").toBeLessThanOrEqual(box.x);
+      expect(await markCoversWord(tiles.first()), "mark clear of the word").toBe(false);
+      await page.screenshot({ path: testInfo.outputPath("result.png") });
+    });
+  }
 }
 
 test("cztery słowa mieszczą się na S10e bez przewijania", async ({ page }) => {

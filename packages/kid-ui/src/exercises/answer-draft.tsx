@@ -4,6 +4,8 @@ import { createContext, useContext, useEffect, useState, type Dispatch, type Rea
 export interface AnswerDraftSlot {
   readonly taskId: string | null;
   value?: unknown;
+  /** Dziecko coś już wpisało albo ułożyło. */
+  filled?: boolean;
 }
 
 const AnswerDraftContext = createContext<AnswerDraftSlot | null>(null);
@@ -15,13 +17,14 @@ export function AnswerDraftProvider({ slot, children }: { slot: AnswerDraftSlot;
 
 /**
  * Jak `useState`, ale po ponownym zamontowaniu widoku tego samego zadania stan
- * wraca. Jedno wywołanie na widok: slot ma jedną wartość, a jej typ zna widok.
+ * wraca. Jedno wywołanie na widok: slot ma jedną wartość, a jej typ (i to, czy
+ * jest w niej odpowiedź: `filled`) zna widok.
  */
-export function useAnswerDraft<T>(initial: T | (() => T)): [T, Dispatch<SetStateAction<T>>] {
+export function useAnswerDraft<T>(initial: T | (() => T), filled: (value: T) => boolean): [T, Dispatch<SetStateAction<T>>] {
   const slot = useContext(AnswerDraftContext);
   const [value, setValue] = useState<T>(slot?.value === undefined ? initial : slot.value as T);
   useEffect(() => {
-    if (slot) slot.value = value;
+    if (slot) Object.assign(slot, { value, filled: filled(value) });
   }, [slot, value]);
   return [value, setValue];
 }

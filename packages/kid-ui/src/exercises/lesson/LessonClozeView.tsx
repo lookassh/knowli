@@ -22,7 +22,7 @@ export function LessonClozeView({ task, busy, dock, handlers, optionOutcomes }: 
   const prompt = task.prompt.kind === "lesson_cloze" ? task.prompt : null;
   const gaps: LessonItem[] = (prompt?.segments ?? []).flatMap((segment, index) =>
     "gapId" in segment ? [{ id: segment.gapId, text: String(index) }] : []);
-  const [state, setState] = useAnswerDraft(() => matchState(gaps, prompt?.words ?? []));
+  const [state, setState] = useAnswerDraft(() => matchState(gaps, prompt?.words ?? []), ({ placed }) => placed.size > 0);
   const containerRef = useRef<HTMLDivElement>(null);
   useRetryReset(dock, () => {
     if (prompt) setState(matchState(gaps, prompt.words));
