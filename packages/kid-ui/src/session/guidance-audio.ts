@@ -9,7 +9,11 @@ export function createGuidanceAudio(
 ): { has(key: UiAudioAnyKey): boolean; play(key: UiAudioAnyKey, onStarted?: () => void): Promise<void>; stop(): void } {
   let generation = 0;
   let queue: Promise<void> = Promise.resolve();
-  const assetOf = (key: UiAudioAnyKey) => catalog.ready ? catalog.assets[key as UiAudioKey] ?? catalog.extraAssets?.[key] : undefined;
+  const assetOf = (key: UiAudioAnyKey): string | undefined => {
+    if (!catalog.ready) return undefined;
+    // Zanim worker nagra pytanie o angielskie słowo, gra dotychczasowe „Co to za słowo?”.
+    return catalog.assets[key as UiAudioKey] ?? catalog.extraAssets?.[key] ?? (key === "recall_question" ? catalog.assets.recall : undefined);
+  };
   return {
     has: (key) => assetOf(key) !== undefined,
     play(key, onStarted) {

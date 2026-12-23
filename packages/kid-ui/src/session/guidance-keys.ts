@@ -8,7 +8,7 @@ export function taskGuidanceKey(task: Pick<TaskDto, "prompt"> | null): UiAudioAn
     case "picture_exposure": return "exposure";
     case "picture_listening": return "listening";
     case "picture_speech": return "speech";
-    case "picture_recall": return "recall";
+    case "picture_recall": return "recall_question";
     case "picture_recognition": return "recognition";
     default: return null;
   }

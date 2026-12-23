@@ -6727,6 +6727,21 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     expect(harness.names()).toHaveLength(1);
   });
 
+  it.each([
+    { missing: [] as string[], played: "voice:recall_question" },
+    { missing: ["recall_question"], played: "voice:recall" },
+  ])("pytanie o angielskie słowo gra $played, gdy brakuje: $missing", async ({ missing, played }) => {
+    const harness = await atTask([recall("t1")], { missing });
+    void harness.controller.presentTask("t1");
+    await flush();
+    expect(harness.names()).toEqual([played]);
+    await harness.finish();
+    // Przycisk „?” gra to samo co głos.
+    void harness.controller.playGuidance("recall_question");
+    await flush();
+    expect(harness.names()).toEqual([played, played]);
+  });
+
   it("bez nowych nagrań nauka idzie dalej bez głośnika i bez błędu", async () => {
     const harness = await atTask([recognition("t1")], { missing: ["recognition", "end_question", "ask_parent_deck"] });
     void harness.controller.presentTask("t1");

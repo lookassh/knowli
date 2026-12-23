@@ -24,6 +24,7 @@ describe("katalog stałych wskazówek audio", () => {
       recognition: "Które słowo pasuje do obrazka?",
       end_question: "Kończymy na dziś?",
       ask_parent_deck: "Poproś rodzica o zestaw do nauki.",
+      recall_question: "Jak jest po angielsku?",
     });
     expect(isUiAudioAssetMetadata({
       purpose: "kid_ui_guidance", uiAudioKey: "end_question", text: UI_AUDIO_EXTRA_TEXTS.end_question,
