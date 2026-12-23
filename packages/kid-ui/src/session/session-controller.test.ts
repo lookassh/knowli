@@ -884,6 +884,27 @@ describe("LearningSessionController", () => {
     expect(harness.recorder.started).toBe(1);
   });
 
+  it.each(["exposure", "listening"] as const)("zadanie %s wczytane pod otwartym „Koniec” nie gra samo; po powrocie gra na żądanie", async (kind) => {
+    const state = baseState();
+    const next = kind === "exposure"
+      ? taskDto("quiet", { kind: "exposure", source: "kot", target: "cat", example: null, exampleAudioAssetId: null, audioAssetId: "quiet-audio", visualType: "none", imageAssetId: null })
+      : taskDto("quiet", { kind: "listening", audioAssetId: "quiet-audio", options: [{ id: "a", text: "kot" }, { id: "b", text: "pies" }] });
+    state.attempts = [attemptDto({ taskState: "answered", feedback: { kind: "great" } })];
+    const harness = await startAtTask(state, taskDto("first", { kind: "speech", text: "cat", visualType: "none", imageAssetId: null, audioAssetId: null }));
+    state.tasks = [next];
+    await harness.controller.skip();
+    const loading = harness.controller.continueLearning();
+    harness.controller.holdForEndConfirm();
+    await loading;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(harness.controller.getScreen()).toMatchObject({ task: { taskId: "quiet" }, busy: false });
+    expect(harness.media.playUrls).toEqual([]);
+    harness.controller.releaseEndConfirm();
+    await harness.controller.playTaskAudio();
+    expect(harness.media.playUrls).toHaveLength(1);
+    harness.controller.teardown();
+  });
+
   it("potwierdzenie „Koniec” bez nagrania tylko wycisza odtwarzanie", async () => {
     const state = baseState();
     const task = taskDto("speech", { kind: "speech", text: "apple", visualType: "none", imageAssetId: null, audioAssetId: null });
@@ -5210,6 +5231,39 @@ describe("LearningSessionController — „Posłuchaj i wybierz” (lesson_liste
       expect(screenOf(harness)).toMatchObject({ task: { taskId: "tl2" }, listenStimulus: { taskId: "tl2", state: "pending" } });
       expect(state.disclosures).toEqual([{ taskId: "tl", kind: "audio" }, { taskId: "tl2", kind: "audio" }]);
       expect(harness.plays).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("zadanie wczytane pod otwartym „Koniec” nie gra samo, a po powrocie da się je posłuchać i pominąć", async () => {
+    vi.useFakeTimers();
+    try {
+      const state = baseState();
+      state.attempts = [attemptDto({ taskId: "tl", modality: "choice", taskState: "answered", feedback: { kind: "great" } })];
+      const harness = await startListen(state, listen("tl"));
+      harness.plays[0]!.onStarted?.(2_000);
+      harness.plays[0]!.resolve();
+      await flush();
+      state.tasks = [listen("tl2")];
+      await harness.controller.answerChoice("o1");
+      await flush();
+      const loading = harness.controller.continueLearning();
+      harness.controller.holdForEndConfirm();
+      await loading;
+      await flush();
+      expect(screenOf(harness)).toMatchObject({ task: { taskId: "tl2" }, listenStimulus: { taskId: "tl2", state: "blocked", playing: false } });
+      expect(state.disclosures).toHaveLength(1);
+      expect(harness.plays).toHaveLength(1);
+      harness.controller.releaseEndConfirm();
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(stimulusOf(harness)?.state).toBe("unavailable");
+      void harness.controller.playListenStimulus();
+      await flush();
+      harness.plays[1]!.onStarted?.(2_000);
+      harness.plays[1]!.resolve();
+      await flush();
+      expect(stimulusOf(harness)?.state).toBe("open");
     } finally {
       vi.useRealTimers();
     }

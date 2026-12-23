@@ -1122,13 +1122,16 @@ export class LearningSessionController {
       // prezentacja od razu odtwarza wzorcową wymowę, a pytanie słuchowe
       // stanowi treść zadania (SPEC §12.1, §12.2); ograniczenia urządzenia
       // łapiemy cicho — pozostaje widoczny przycisk odsłuchu
-      if (task.exerciseType === "exposure" || task.exerciseType === "listening") {
+      // Pod otwartym „Koniec” nic nie gra samo: po powrocie do nauki zostaje przycisk odsłuchu.
+      const quiet = this.#endConfirmSessionId !== null;
+      if (!quiet && (task.exerciseType === "exposure" || task.exerciseType === "listening")) {
         void this.playTaskAudio().catch(() => undefined);
       }
       // „Posłuchaj i wybierz”: zdanie jest treścią zadania — gramy je raz od razu
       // (także zadanie z prefetchu; nie w kartkówce i nie przy pendingAttemptId).
       if (task.prompt.kind === "lesson_listen_choice" && this.#screen.session.mode !== "mock_test") {
-        void this.playListenStimulus({ auto: true }).catch(() => undefined);
+        if (quiet) void this.#listenResume(task.taskId)();
+        else void this.playListenStimulus({ auto: true }).catch(() => undefined);
         // Po powrocie z offline (`markOffline` → `retry`) zadanie zostaje — bez ponownego
         // pobrania i autoodtwarzania (spec §8); nieotwarty bodziec przechodzi w `blocked`.
         this.#setResume(this.#listenResume(task.taskId), true);
