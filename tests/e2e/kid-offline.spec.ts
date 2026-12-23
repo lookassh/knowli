@@ -284,6 +284,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
   });
 }
 
+const START_URL = `/kids/${childId}/learn?from=parent`;
+
 /** Strona, której skrypty nie doszły: żaden kod aplikacji nie działa, zostaje HTML z serwera i style. */
 for (const reducedMotion of [false, true]) {
   test(`utracony plik aplikacji przy starcie: „Chwilka…”, potem ponowienie${reducedMotion ? " (ograniczony ruch)" : ""}`, async ({ page }) => {
@@ -299,30 +301,48 @@ for (const reducedMotion of [false, true]) {
     }, { reducedMotion: false });
     await page.emulateMedia({ reducedMotion: reducedMotion ? "reduce" : "no-preference" });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
+    await page.goto(START_URL);
     expect(lost).toBe(1);
+    const entries = await page.evaluate(() => history.length);
     const pane = page.getByTestId("kid-screen-transition");
     await expect(pane.getByRole("status")).toContainText("Chwilka…");
     await expect(pane).toHaveCSS("opacity", "1");
-    const retry = page.getByRole("button", { name: "Spróbuj ponownie" });
+    const retry = page.getByRole("link", { name: "Spróbuj ponownie" });
+    const notice = page.getByRole("alert").filter({ hasText: "Coś długo się wczytuje." });
     await expect(retry).toBeHidden();
+    await expect(notice).toHaveCount(0);
     await expect(retry).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("Coś długo się wczytuje.")).toBeVisible();
+    await expect(notice).toBeVisible();
     const box = (await retry.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(54);
     await retry.click();
-    await expect(page.getByTestId("kid-profile")).toBeVisible();
+    // Adres wskazuje to dziecko, więc aplikacja otwiera od razu jego listę.
+    await expect(page.getByTestId("kid-deck-screen")).toBeVisible();
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(START_URL);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 }
 
-test("zwykły start: po wczytaniu aplikacji nie ma ukrytego ponowienia", async ({ page }) => {
+test("zwykły start: kropki „Chwilka…” się ruszają, a ukrytego ponowienia nie ma", async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   await open(page, []);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.route("**/api/v1/kid/profiles", async (route) => { await held; await route.fallback(); });
   await page.reload();
   await expect(page.getByRole("status")).toContainText("Chwilka…");
   await expect(page.getByTestId("kid-start-stalled")).toHaveCount(0);
+  for (const dot of await page.getByTestId("kid-loading-dots").locator("span").all()) {
+    const seen = await dot.evaluate(async (element) => {
+      const values = new Set<string>();
+      for (const until = performance.now() + 1_500; performance.now() < until;) {
+        values.add(getComputedStyle(element).opacity);
+        await new Promise(requestAnimationFrame);
+      }
+      return values.size;
+    });
+    expect(seen).toBeGreaterThan(5);
+  }
   release();
   await expect(page.getByTestId("kid-profile")).toBeVisible();
 });

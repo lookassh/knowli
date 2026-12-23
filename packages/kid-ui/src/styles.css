@@ -3680,7 +3680,8 @@
   }
 }
 
-.kid-ui .kid-start-stalled button {
+.kid-ui .kid-start-stalled a {
+  text-decoration: none;
   pointer-events: auto;
 }
 

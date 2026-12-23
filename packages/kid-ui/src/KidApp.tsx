@@ -21,7 +21,7 @@ import { KidThemeProvider } from "./theme/KidThemeProvider";
 import { LazyMotion, MotionConfig, domAnimation, m } from "motion/react";
 import { ScreenTransition } from "./motion/ScreenTransition";
 import { kidLoadingDotAnimate, kidLoadingDotTransition } from "./motion/kid-motion";
-import { ActionButton } from "./components/ActionButton";
+import { ActionButton, ActionLink } from "./components/ActionButton";
 import { KidScreen } from "./layout/KidScreen";
 
 export interface ParentLinkConfig {
@@ -101,17 +101,17 @@ function leaveInitError(exit: "decks" | "profiles", controller: LearningSessionC
 
 /**
  * Ponowienie dla strony z serwera, której skrypty nie doszły albo się nie uruchomiły: nie ma wtedy
- * żadnego kodu, więc pokazuje je sam CSS po 15 s (`.kid-start-stalled`), a formularz wczytuje stronę od nowa.
+ * żadnego kodu, więc pokazuje je sam CSS po 15 s (`.kid-start-stalled`), a odnośnik do tego samego adresu wczytuje stronę od nowa (bez nowego wpisu w historii).
  */
 function StartStalled() {
   return (
-    <form className="kid-start-stalled" data-testid="kid-start-stalled">
-      <p className="kid-hint">{messages.kid.startStalled}</p>
-      <ActionButton type="submit" className="kid-primary">
+    <div className="kid-start-stalled" data-testid="kid-start-stalled">
+      <p className="kid-hint" role="alert">{messages.kid.startStalled}</p>
+      <ActionLink href="">
         <KidIcon name="retry" />
         {messages.kid.offlineRetry}
-      </ActionButton>
-    </form>
+      </ActionLink>
+    </div>
   );
 }
 
@@ -170,7 +170,7 @@ function KidAppContent({
     case "loading":
       return (
         <KidPage mode="flow">
-          <ScreenTransition screenId={screen.kind}>
+          <ScreenTransition screenId={screen.kind} still={!started}>
             <KidScreen role="main" className="kid-screen">
               <KidScreen.Content><p className="kid-hint" role="status">{messages.kid.loading}<LoadingDots /></p></KidScreen.Content>
               {!started && <KidScreen.Actions><StartStalled /></KidScreen.Actions>}
