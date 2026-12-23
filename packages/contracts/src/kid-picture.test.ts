@@ -37,6 +37,16 @@ describe("kontrakty zestawu obrazkowego", () => {
     expect("KidValidationReasonSchema" in kid).toBe(true);
   });
 
+  it("pozostały czas sesji jest opcjonalny, a starszy klient odpowiedzi z nim nie odrzuca", () => {
+    const session = { sessionId: id, childId: id, deckId: id, deckVersionId: id, policyId: "learning-v1", microphoneEnabled: false, canRead: true,
+      vocabularyFormat: "standard", mode: "mock_test", state: "active", taskBudget: 12, tasksIssued: 0, assessedTasksIssued: 0,
+      startedAt: "2026-12-23T10:00:00.000Z", resumed: false };
+    expect(SessionDtoSchema.parse(session).timeRemainingSeconds).toBeUndefined();
+    expect(SessionDtoSchema.parse({ ...session, timeRemainingSeconds: 600 }).timeRemainingSeconds).toBe(600);
+    expect(SessionDtoSchema.safeParse({ ...session, timeRemainingSeconds: -1 }).success).toBe(false);
+    expect(SessionDtoSchema.omit({ timeRemainingSeconds: true }).safeParse({ ...session, timeRemainingSeconds: 600 }).success).toBe(true);
+  });
+
   it("akceptuje od dwóch do czterech opcji obrazkowych i odrzuca większą liczbę", () => {
     const options = [
       { id, labelPl: "jeden", visual: { kind: "number", count: 1 } },

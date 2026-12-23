@@ -482,6 +482,8 @@ export const SessionDtoSchema = z.object({
   tasksIssued: z.number().int().nonnegative(),
   assessedTasksIssued: z.number().int().nonnegative(),
   startedAt: InstantSchema,
+  /** Ile zostało do twardego limitu czasu w chwili odpowiedzi; brak = sesja bez twardego limitu albo starszy serwer. */
+  timeRemainingSeconds: z.number().int().nonnegative().optional(),
   /** True, gdy zwrócono istniejącą aktywną sesję zamiast tworzyć nową. */
   resumed: z.boolean(),
 });

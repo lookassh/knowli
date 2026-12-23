@@ -258,7 +258,7 @@ export async function openDeckScreen(page: Page, decks: KidDeckDto[], { siblings
   page.setDefaultTimeout(5_000);
   await installKidUiFixture(page, {
     profiles: [
-      { childId, displayName: "Szymon", avatarKey: "cat", recordingMode: "hold" },
+      { childId, displayName: "Szymon", avatarKey: "cat", recordingMode: "hold", todayActivitySeconds: 12 * 60 },
       ...(siblings ? [{ childId: secondChildId, displayName: "Ewa", avatarKey: "bear", recordingMode: "hold" as const }] : []),
     ],
     decks,

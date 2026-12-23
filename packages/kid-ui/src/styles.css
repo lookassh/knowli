@@ -1894,6 +1894,8 @@
 .kid-screen--mock-ready h1,
 .kid-screen--mock-summary h1 {
   margin: 0;
+  /* Fokus programowy tylko dla czytnika: nagłówek nie jest kontrolką. */
+  outline: none;
   font-family: var(--kid-font-display);
   font-weight: var(--kid-type-nav-title-weight);
 }
@@ -1984,10 +1986,11 @@
   flex-direction: column;
   gap: 10px;
   width: 100%;
+  margin-top: 8px;
   align-items: center;
 }
 
-.kid-actions button {
+.kid-actions > div {
   width: 100%;
   max-width: 320px;
 }

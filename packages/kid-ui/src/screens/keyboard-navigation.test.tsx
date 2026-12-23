@@ -902,7 +902,7 @@ describe("Keyboard Navigation & Focus Management", () => {
       expect(createdElements[0].focus).toHaveBeenCalledWith({ preventScroll: true });
     });
 
-    it("MockTestSummaryScreen sets initial focus on 'Ćwicz dalej' button", () => {
+    it("MockTestSummaryScreen sets initial focus on its heading", () => {
       const summary = {
         sessionId: "sess-mock-1",
         deckId: "deck-1",
@@ -922,6 +922,7 @@ describe("Keyboard Navigation & Focus Management", () => {
           onRetryDetails: vi.fn(),
           onPlay: vi.fn(),
           onPractice: vi.fn(),
+          onChooseDeck: vi.fn(),
           onSwitchProfile: vi.fn(),
         })
       );
@@ -929,7 +930,7 @@ describe("Keyboard Navigation & Focus Management", () => {
       expect(createdElements[0].focus).toHaveBeenCalledWith({ preventScroll: true });
     });
 
-    it("LessonMockTestSummaryScreen sets initial focus on practice button", () => {
+    it("LessonMockTestSummaryScreen sets initial focus on its heading", () => {
       const summary = {
         sessionId: "sess-lesson-mock-1",
         deckId: "deck-1",
@@ -948,6 +949,7 @@ describe("Keyboard Navigation & Focus Management", () => {
           detailsError: false,
           onRetryDetails: vi.fn(),
           onPractice: vi.fn(),
+          onChooseDeck: vi.fn(),
           onSwitchProfile: vi.fn(),
         })
       );
@@ -955,7 +957,7 @@ describe("Keyboard Navigation & Focus Management", () => {
       expect(createdElements[0].focus).toHaveBeenCalledWith({ preventScroll: true });
     });
 
-    it("SummaryScreen sets initial focus on 'Ucz się dalej' button", () => {
+    it("SummaryScreen sets initial focus on its heading", () => {
       const summary = {
         sessionId: "sess-sum-1",
         state: "completed",
@@ -971,7 +973,7 @@ describe("Keyboard Navigation & Focus Management", () => {
         SummaryScreen({
           summary,
           profiles: [],
-          onAgain: vi.fn(),
+          onChooseDeck: vi.fn(),
           onSwitchProfile: vi.fn(),
         })
       );

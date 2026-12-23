@@ -954,6 +954,126 @@ describe("LearningSessionController", () => {
     await controller.startMockTest(DECK.deckId); await controller.beginMockTest(); await controller.notRemember();
     expect(controller.getScreen()).toMatchObject({ kind: "learning", task: { taskId: "mock-2" }, reveal: null });
   });
+  describe("koniec sesji: ukończona czy przerwana", () => {
+    const recallTask = (remaining: number, remainingScreens?: number): TaskDto =>
+      ({ ...taskDto("t1", { kind: "recall", prompt: "czwartek" }, remaining), ...(remainingScreens === undefined ? {} : { remainingScreens }) });
+
+    it.each([
+      { name: "ostatnie zadanie", task: recallTask(1), finished: true },
+      { name: "ostatni ekran planu, choć budżet liczy więcej", task: recallTask(5, 1), finished: true },
+      { name: "ostatnie oceniane, ale są jeszcze ekrany", task: recallTask(1, 3), finished: false },
+      { name: "limit czasu przed końcem", task: recallTask(6), finished: false },
+    ])("$name → finished=$finished", async ({ task, finished }) => {
+      const harness = await startAtTask(baseState(), task);
+      await harness.controller.answerText("Thursday");
+      await harness.controller.continueLearning();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished });
+    });
+
+    it("ręczny koniec na ostatnim zadaniu nie jest ukończeniem, także po ponowieniu /end", async () => {
+      const state = baseState();
+      const harness = await startAtTask(state, recallTask(1));
+      state.endSessionError = new TypeError("fetch failed");
+      await harness.controller.endNow();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "learning", offline: true });
+      state.endSessionError = undefined;
+      await harness.controller.retry();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+    });
+
+    it("sesja zamknięta gdzie indziej, zanim dziecko zrobiło ostatnie zadanie, nie jest ukończeniem", async () => {
+      const harness = await startAtTask(baseState(), recallTask(1));
+      await harness.controller.refreshStep();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+    });
+
+    it("ponowienie po utracie sieci na zadaniu bez odpowiedzi nie jest ukończeniem", async () => {
+      const harness = await startAtTask(baseState(), recallTask(1));
+      harness.controller.markOffline();
+      await harness.controller.retry();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+    });
+
+    it("koniec od razu po starcie (np. po przeładowaniu) i sesja wygasła są nieznane → bez świętowania", async () => {
+      const state = baseState();
+      state.tasks = [];
+      const harness = makeHarness(state);
+      await harness.controller.start(); await harness.controller.selectProfile(PROFILE_A.childId);
+      await harness.controller.startLearning(DECK.deckId);
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+
+      const expired = await startAtTask(baseState(), recallTask(1));
+      const end = expired.api.endSession.bind(expired.api);
+      vi.spyOn(expired.api, "endSession").mockImplementation(async (id, report) => ({ ...(await end(id, report)), state: "ended" }));
+      await expired.controller.answerText("Thursday");
+      await expired.controller.continueLearning();
+      expect(expired.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+    });
+  });
+
+  describe.each([{ label: "słówek", deck: DECK, kind: "mockTestSummary" }, { label: "lekcji", deck: LESSON_DECK, kind: "lessonMockTestSummary" }])("czas kartkówki $label", ({ deck, kind }) => {
+    async function startMock(timeRemainingSeconds?: number) {
+      const state = baseState();
+      state.decks = [DECK, LESSON_DECK];
+      state.tasks = [taskDto("mock-1", { kind: "recall", prompt: "poniedziałek" })];
+      state.startSessionResponse = { mode: "mock_test", ...(timeRemainingSeconds === undefined ? {} : { timeRemainingSeconds }) };
+      const clock = { ms: 1_000_000, now() { return this.ms; } };
+      const harness = makeHarness(state, { activityClock: clock });
+      await harness.controller.start(); await harness.controller.selectProfile(PROFILE_A.childId);
+      await harness.controller.startMockTest(deck.deckId); await harness.controller.beginMockTest();
+      const errors: unknown[] = [];
+      harness.controller.subscribe(() => {
+        const screen = harness.controller.getScreen();
+        if (screen.kind === "learning" && (screen.error || screen.offline)) errors.push(screen.error);
+      });
+      return { ...harness, clock, errors };
+    }
+
+    it("odpowiedź w drodze po czasie (409) prowadzi prosto do omówienia, bez ekranu błędu", async () => {
+      const { controller, state, clock, errors } = await startMock(600);
+      clock.ms += 600_500;
+      state.submitError = new KidApiError("conflict", false);
+      await controller.answerText("Monday");
+      expect(controller.getScreen()).toMatchObject({ kind, timedOut: true });
+      expect(errors).toEqual([]);
+    });
+
+    it("odsłuch po czasie (409) też prowadzi prosto do omówienia", async () => {
+      const { controller, state, clock, errors } = await startMock(600);
+      state.tasks = [taskDto("mock-2", { kind: "listening", options: [], audioAssetId: "audio-1" })];
+      state.attempts = [attemptDto({ taskId: "mock-1", feedback: null, taskState: "answered" })];
+      await controller.answerText("Monday");
+      clock.ms += 600_500;
+      state.disclosureError = new KidApiError("conflict", false);
+      await controller.playTaskAudio();
+      expect(controller.getScreen()).toMatchObject({ kind, timedOut: true });
+      expect(errors).toEqual([]);
+    });
+
+    it("serwer kończy po czasie zamiast następnego zadania", async () => {
+      const { controller, state, clock } = await startMock(600);
+      clock.ms += 610_000;
+      state.attempts = [attemptDto({ taskId: "mock-1", feedback: null, taskState: "answered" })];
+      await controller.answerText("Monday");
+      expect(controller.getScreen()).toMatchObject({ kind, timedOut: true });
+    });
+
+    it("ręczne przerwanie, koniec przed czasem i starszy serwer nie mówią o czasie", async () => {
+      const manual = await startMock(600);
+      manual.clock.ms += 610_000;
+      await manual.controller.endNow();
+      expect(manual.controller.getScreen()).toMatchObject({ kind, timedOut: false });
+
+      for (const remaining of [600, undefined]) {
+        const other = await startMock(remaining);
+        other.clock.ms += remaining === undefined ? 610_000 : 60_000;
+        other.state.attempts = [attemptDto({ taskId: "mock-1", feedback: null, taskState: "answered" })];
+        await other.controller.answerText("Monday");
+        expect(other.controller.getScreen()).toMatchObject({ kind, timedOut: false });
+      }
+    });
+  });
+
   it("conflicting answer from another browser refreshes the task instead of resending stale knowledge", async () => {
     const state = baseState(); state.tasks = [taskDto("mock-1", { kind: "recall", prompt: "poniedziałek" }), taskDto("mock-2", { kind: "recall", prompt: "wtorek" })];
     const { controller } = makeHarness(state); await controller.start(); await controller.selectProfile(PROFILE_A.childId);

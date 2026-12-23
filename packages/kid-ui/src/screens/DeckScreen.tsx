@@ -68,7 +68,6 @@ export function DeckScreen({
   decks,
   childName,
   todayActivitySeconds,
-  todayActivityUnavailable = false,
   mediaUrl,
   microphone,
   micDenied,
@@ -83,7 +82,6 @@ export function DeckScreen({
   decks: KidDeckDto[];
   childName: string;
   todayActivitySeconds?: number;
-  todayActivityUnavailable?: boolean;
   mediaUrl?: (assetId: string) => string;
   microphone: boolean;
   micDenied: boolean;
@@ -99,23 +97,18 @@ export function DeckScreen({
   const groups = groupDecks(decks);
   const resolveMediaUrl = mediaUrl ?? ((id: string) => `/api/v1/media/${id}`);
   const firstButtonRef = useAutoFocus<HTMLButtonElement>(true);
-  const approvedSecondsToday = todayActivitySeconds ?? 0;
-  const approvedMinutes = Math.floor(approvedSecondsToday / 60);
-  const approvedRemainder = approvedSecondsToday % 60;
-  const approvedTime = approvedMinutes > 0
-    ? `${approvedMinutes} min${approvedRemainder ? ` ${approvedRemainder} s` : ""}`
-    : `${approvedRemainder} s`;
+  const minutesToday = Math.floor((todayActivitySeconds ?? 0) / 60);
+  const minutesPlural = new Intl.PluralRules("pl-PL").select(minutesToday);
   const rowsAreFirst = groups.recommended.length === 0;
 
   return (
     <KidScreen role="main" className="kid-screen kid-deck-screen" data-testid="kid-deck-screen">
       <KidScreen.Header variant="band">
         <header className="kid-top-bar">
-          <Chip icon="calendar" className="kid-daily-activity" data-testid="kid-daily-activity">
-            {todayActivityUnavailable || todayActivitySeconds === undefined
-              ? messages.kid.kidDailyActivityUnavailable
-              : format(messages.kid.kidDailyActivity, { time: approvedTime })}
-          </Chip>
+          {minutesToday > 0 && <Chip icon="calendar" className="kid-daily-activity" data-testid="kid-daily-activity">
+            {format(minutesPlural === "one" ? messages.kid.kidDailyActivityOne
+              : minutesPlural === "few" ? messages.kid.kidDailyActivityFew : messages.kid.kidDailyActivityMany, { n: minutesToday })}
+          </Chip>}
           <div className="kid-deck-screen__header-actions">
             {headerActions}
             <MicrophoneSettingsButton microphone={microphone} micDenied={micDenied} onToggleMicrophone={onToggleMicrophone} />

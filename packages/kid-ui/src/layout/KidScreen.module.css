@@ -69,6 +69,8 @@
 
 .secondary {
   min-height: 48px;
+  justify-content: center;
+  gap: 8px;
 }
 
 .primary,

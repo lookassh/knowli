@@ -83,14 +83,14 @@ describe("profile and deck screens", () => {
     expect(await screen.findByTestId("kid-mic-denied-hint")).toBeTruthy();
   });
 
-  it("distinguishes approved activity from unavailable data and preserves microphone callback", async () => {
+  it("shows today's learning only when it is known and preserves microphone callback", async () => {
     const onToggleMicrophone = vi.fn();
     const props: ComponentProps<typeof DeckScreen> = {
       decks: [deck(10)], childName: "Ola", todayActivitySeconds: 125, microphone: false,
       micDenied: false, onToggleMicrophone, onStart: vi.fn(),
     };
     const view = renderKid(<DeckScreen {...props} />);
-    expect(screen.getByTestId("kid-daily-activity").textContent).toContain("2 min 5 s");
+    expect(screen.getByTestId("kid-daily-activity").textContent).toBe("Dziś: 2 minuty nauki");
     const settings = screen.getByTestId("kid-mic-settings");
     expect(settings.closest("header")).toBeTruthy();
     expect(screen.queryByTestId("kid-mic-toggle")).toBeNull();
@@ -100,8 +100,8 @@ describe("profile and deck screens", () => {
     fireEvent.click(toggle);
     expect(onToggleMicrophone).toHaveBeenCalledWith(true);
     expect(screen.queryByTestId("kid-deck-microphone")).toBeNull();
-    view.rerender(<DeckScreen {...props} todayActivitySeconds={undefined} todayActivityUnavailable />);
-    expect(screen.getByTestId("kid-daily-activity").textContent).toContain("—");
+    view.rerender(<DeckScreen {...props} todayActivitySeconds={undefined} />);
+    expect(screen.queryByTestId("kid-daily-activity")).toBeNull();
   });
 
   it("renders an empty deck state and keeps a long title visible", () => {
@@ -116,7 +116,7 @@ describe("profile and deck screens", () => {
   });
 
   it("greets the child inside the band without an emoji", () => {
-    renderKid(<DeckScreen decks={[deck(10)]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
+    renderKid(<DeckScreen decks={[deck(10)]} childName="Ola" todayActivitySeconds={300} microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
     const band = document.querySelector('[data-kid-header="band"]')!;
     expect(band.querySelector(".kid-greeting")?.textContent).toBe("Cześć, Ola!");
     expect(band.querySelector("h1")?.textContent).toBe("Co dziś robimy?");

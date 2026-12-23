@@ -20,6 +20,7 @@ export function MockTestReadyScreen({ session, onStart, onCancel }: { session: S
   const taskPlural = new Intl.PluralRules("pl-PL").select(session.taskBudget);
   const taskUnit = taskPlural === "one" ? messages.kid.mockTestTaskOne
     : taskPlural === "few" ? messages.kid.mockTestTaskFew : messages.kid.mockTestTaskMany;
+  const minutes = session.timeRemainingSeconds ? Math.max(1, Math.round(session.timeRemainingSeconds / 60)) : null;
 
   return <KidScreen className="kid-screen kid-screen--mock-ready">
     <KidScreen.Header variant="band"><h1>{messages.kid.mockTest}</h1></KidScreen.Header>
@@ -29,32 +30,40 @@ export function MockTestReadyScreen({ session, onStart, onCancel }: { session: S
         <span className="kid-stat__value">{session.taskBudget}</span>{" "}
         <span className="kid-stat__label">{taskUnit}</span>
       </div>
-      <p className="kid-mock-info" data-testid="kid-mock-info">{messages.kid.mockTestInfo}</p>
+      <p className="kid-mock-info" data-testid="kid-mock-info">{minutes !== null && `${format(minutes === 1 ? messages.kid.mockTestTimeOne : messages.kid.mockTestTimeMany, { n: minutes })} `}{messages.kid.mockTestInfo}</p>
       {error && <p role="alert" className="kid-alert">{messages.kid.offlineMessage}</p>}
     </KidScreen.Content>
-    <KidScreen.Actions secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-end kid-flow-secondary" onClick={() => void onCancel().catch(() => setError(true))}>{messages.kid.end}</ActionButton>}>
+    <KidScreen.Actions secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-end kid-flow-secondary" onClick={() => void onCancel().catch(() => setError(true))}>{messages.kid.back}</ActionButton>}>
       <ActionButton ref={startRef} data-testid="kid-mock-confirm" onClick={() => void onStart().catch(() => setError(true))}>{messages.kid.mockTestStart}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;
 }
 
-export function MockTestSummaryScreen({ summary, activity, detailsLoading, detailsError, onRetryDetails, onPlay, onPractice, onSwitchProfile }: {
-  summary: MockTestSummaryDto; activity: SessionActivityResultDto | null; detailsLoading: boolean; detailsError: boolean; onRetryDetails: () => Promise<void>; onPlay: (taskId: string) => Promise<void>; onPractice: () => Promise<void>; onSwitchProfile: () => Promise<void>;
+/** Wyjścia obok „Poćwicz ten zestaw”; zmiana profilu jest najsłabsza i tylko przy wielu profilach. */
+export function MockTestExits({ onChooseDeck, onSwitchProfile }: { onChooseDeck: () => void; onSwitchProfile?: () => void }) {
+  return <>
+    <ActionButton priority="secondary" fullWidth={false} className="kid-flow-secondary" data-testid="kid-mock-choose-deck" onClick={onChooseDeck}>{messages.kid.chooseDeck}</ActionButton>
+    {onSwitchProfile && <ActionButton variant="text" fullWidth={false} data-testid="kid-switch-profile" onClick={onSwitchProfile}>{messages.kid.switchProfile}</ActionButton>}
+  </>;
+}
+
+export function MockTestSummaryScreen({ summary, timedOut = false, activity, detailsLoading, detailsError, onRetryDetails, onPlay, onPractice, onChooseDeck, onSwitchProfile }: {
+  summary: MockTestSummaryDto; timedOut?: boolean; activity: SessionActivityResultDto | null; detailsLoading: boolean; detailsError: boolean; onRetryDetails: () => Promise<void>; onPlay: (taskId: string) => Promise<void>; onPractice: () => Promise<void>; onChooseDeck: () => Promise<void>; onSwitchProfile?: () => Promise<void>;
 }) {
   const [error, setError] = useState(false);
-  const practiceRef = useAutoFocus<HTMLButtonElement>(true);
+  const titleRef = useAutoFocus<HTMLHeadingElement>(true);
 
   const run = (promise: Promise<void>) => { setError(false); void promise.catch(() => setError(true)); };
   const score = computeMockTestScore(summary.solutions);
   const tone = mockTestScoreTone(score);
   return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-mock-summary">
     <KidScreen.Header variant="band" className="kid-mock-band">
-      <h1>{messages.kid.mockTestFinished}</h1>
-      {!summary.complete && <p className="kid-mock-band__note">{messages.kid.mockTestPartial}</p>}
+      <h1 ref={titleRef} tabIndex={-1}>{messages.kid.mockTestFinished}</h1>
+      {!summary.complete && <p className="kid-mock-band__note">{timedOut ? messages.kid.mockTestTimedOut : messages.kid.mockTestPartial}</p>}
       <SessionActivityResultView activity={activity} />
       {score.total > 0 && <div className="kid-mock-score" data-testid="kid-mock-score" data-tone={tone}>
-        <p className="kid-mock-score__value">{format(messages.kid.mockTestScore, { correct: score.correct, total: score.total, percent: score.percent })}</p>
-        <ScoreStars stars={score.stars} label={format(messages.kid.mockTestStarsLabel, { n: score.stars })} />
+        <p className="kid-mock-score__value">{format(score.total === 1 ? messages.kid.mockTestScoreWordOne : messages.kid.mockTestScoreWordMany, { correct: score.correct, total: score.total })}</p>
+        {score.stars > 0 && <ScoreStars stars={score.stars} label={format(messages.kid.mockTestStarsLabel, { n: score.stars })} />}
       </div>}
     </KidScreen.Header>
     <KidScreen.Content>
@@ -81,8 +90,8 @@ export function MockTestSummaryScreen({ summary, activity, detailsLoading, detai
       })}</RowList>
       {error && <p role="alert" className="kid-alert">{messages.kid.offlineMessage}</p>}
     </KidScreen.Content>
-    <KidScreen.Actions secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-flow-secondary" onClick={() => run(onSwitchProfile())}>{messages.kid.profilesTitle}</ActionButton>}>
-      <ActionButton ref={practiceRef} data-testid="kid-mock-practice" onClick={() => run(onPractice())}>{messages.kid.mockTestPractice}</ActionButton>
+    <KidScreen.Actions secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
+      <ActionButton data-testid="kid-mock-practice" onClick={() => run(onPractice())}>{messages.kid.mockTestPractice}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;
 }

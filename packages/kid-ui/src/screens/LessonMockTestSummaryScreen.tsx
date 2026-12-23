@@ -5,6 +5,7 @@ import { ScoreStars } from "../components/ScoreStars";
 import { RowList, RowListItem } from "../components/RowList";
 import { KidScreen } from "../layout/KidScreen";
 import { format } from "../format";
+import { MockTestExits } from "./MockTestSummaryScreen";
 import { MockTestStatusChip, MockTestStatusTile } from "./MockTestStatusChip";
 import { computeLessonMockScore, lessonMockOutcomeStatus } from "./lesson-mock-score";
 import { mockTestScoreTone } from "./mock-test-score";
@@ -13,33 +14,35 @@ import { useAutoFocus } from "./useAutoFocus";
 /**
  * Omówienie próbnej kartkówki lekcji dla dziecka po zamknięciu (requirements
  * 9.4, SPEC §19.1). Lista rozwiązanych slotów z odpowiedzią dziecka i poprawną
- * odpowiedzią oraz prostym wynikiem per zadanie; wyjątek procentowy omówienia
- * jak w słówkach. Bez kategorii błędów i werdyktu modelu — te widzi rodzic.
+ * odpowiedzią oraz prostym wynikiem per zadanie, słowami i bez procentu jak
+ * w słówkach. Bez kategorii błędów i werdyktu modelu — te widzi rodzic.
  * Przedmiot szkolny dokłada gotową wskazówkę precyzji przy odpowiedzi otwartej
  * i listę „Warto powtórzyć” (design §8.2–8.3).
  */
-export function LessonMockTestSummaryScreen({ summary, activity, detailsLoading, detailsError, onRetryDetails, onPractice, onSwitchProfile }: {
+export function LessonMockTestSummaryScreen({ summary, timedOut = false, activity, detailsLoading, detailsError, onRetryDetails, onPractice, onChooseDeck, onSwitchProfile }: {
   summary: LessonMockTestSummaryDto;
+  timedOut?: boolean;
   activity: SessionActivityResultDto | null;
   detailsLoading: boolean;
   detailsError: boolean;
   onRetryDetails: () => Promise<void>;
   onPractice: () => Promise<void>;
-  onSwitchProfile: () => Promise<void>;
+  onChooseDeck: () => Promise<void>;
+  onSwitchProfile?: () => Promise<void>;
 }) {
-  const practiceRef = useAutoFocus<HTMLButtonElement>(true);
+  const titleRef = useAutoFocus<HTMLHeadingElement>(true);
 
   const score = computeLessonMockScore(summary.solutions);
   const tone = mockTestScoreTone(score);
   const run = (promise: Promise<void>) => { void promise.catch(() => undefined); };
   return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-lesson-mock-summary">
     <KidScreen.Header variant="band" className="kid-mock-band">
-      <h1>{messages.kid.mockTestFinished}</h1>
-      {!summary.complete && <p className="kid-mock-band__note">{messages.kid.mockTestPartial}</p>}
+      <h1 ref={titleRef} tabIndex={-1}>{messages.kid.mockTestFinished}</h1>
+      {!summary.complete && <p className="kid-mock-band__note">{timedOut ? messages.kid.mockTestTimedOut : messages.kid.mockTestPartial}</p>}
       <SessionActivityResultView activity={activity} />
       {score.total > 0 && <div className="kid-mock-score" data-testid="kid-lesson-mock-score" data-tone={tone}>
-        <p className="kid-mock-score__value">{format(messages.kid.mockTestScore, { correct: score.correct, total: score.total, percent: score.percent })}</p>
-        <ScoreStars stars={score.stars} label={format(messages.kid.mockTestStarsLabel, { n: score.stars })} />
+        <p className="kid-mock-score__value">{format(score.total === 1 ? messages.kid.mockTestScoreQuestionOne : messages.kid.mockTestScoreQuestionMany, { correct: score.correct, total: score.total })}</p>
+        {score.stars > 0 && <ScoreStars stars={score.stars} label={format(messages.kid.mockTestStarsLabel, { n: score.stars })} />}
       </div>}
     </KidScreen.Header>
     <KidScreen.Content>
@@ -73,8 +76,8 @@ export function LessonMockTestSummaryScreen({ summary, activity, detailsLoading,
         <ul className="kid-mock-review__list">{summary.reviewObjectives.map((objective) => <li key={objective.objectiveId}>{objective.titlePl}</li>)}</ul>
       </section>}
     </KidScreen.Content>
-    <KidScreen.Actions secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-flow-secondary" onClick={() => run(onSwitchProfile())}>{messages.kid.profilesTitle}</ActionButton>}>
-      <ActionButton ref={practiceRef} data-testid="kid-lesson-mock-practice" onClick={() => run(onPractice())}>{messages.kid.mockTestPractice}</ActionButton>
+    <KidScreen.Actions secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
+      <ActionButton data-testid="kid-lesson-mock-practice" onClick={() => run(onPractice())}>{messages.kid.mockTestPractice}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;
 }

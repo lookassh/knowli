@@ -14,18 +14,21 @@ import { useAutoFocus } from "./useAutoFocus";
 /** Ekran końca: odnosi się do faktycznych wyników, nie obiecuje opanowania. */
 export function SummaryScreen({
   summary,
+  finished = false,
   profiles,
-  onAgain,
+  onChooseDeck,
   onSwitchProfile,
   guidance,
 }: {
   summary: SessionSummaryDto;
+  /** Sesja doszła do końca planu; przerwana albo nieznana kończy się spokojnie, bez świętowania. */
+  finished?: boolean;
   profiles: KidProfileDto[];
-  onAgain: () => void;
+  onChooseDeck: () => void;
   onSwitchProfile: () => void;
   guidance?: ReactNode;
 }) {
-  const againRef = useAutoFocus<HTMLButtonElement>(true);
+  const titleRef = useAutoFocus<HTMLHeadingElement>(true);
 
   const { recall, spelling } = summary.independentSuccesses;
   const wordUnit = (n: number) => {
@@ -48,20 +51,18 @@ export function SummaryScreen({
     <KidScreen role="main" className="kid-screen kid-screen--summary">
       <KidScreen.Header variant="band">
         {guidance && <header className="kid-top-bar">{guidance}</header>}
-        <CelebrationBurst active={summary.tasksIssued > 0}><h1 data-testid="kid-summary">{messages.kid.summaryTitle}</h1></CelebrationBurst>
+        <CelebrationBurst active={finished}><h1 ref={titleRef} tabIndex={-1} data-testid="kid-summary">{finished ? messages.kid.summaryTitle : messages.kid.summaryTitleEnded}</h1></CelebrationBurst>
       </KidScreen.Header>
       <KidScreen.Content>
+      {(!finished || (recall === 0 && spelling === 0)) && (
+        <p className="kid-hint" data-testid="kid-summary-neutral">{messages.kid.summaryNeutral}</p>
+      )}
       {summary.activity !== undefined && <SessionActivityResultView activity={summary.activity} />}
       {(recall > 0 || spelling > 0) && (
         <div className="kid-summary-stats">
           {recall > 0 && stat("kid-summary-recall", messages.kid.summaryRecallLabel, recall, 1)}
           {spelling > 0 && stat("kid-summary-spelling", messages.kid.summarySpellingLabel, spelling, 2)}
         </div>
-      )}
-      {recall === 0 && spelling === 0 && (
-        <p className="kid-hint" data-testid="kid-summary-neutral">
-          {summary.tasksIssued === 0 ? messages.kid.summaryEmpty : messages.kid.summaryNeutral}
-        </p>
       )}
       {summary.objectives !== undefined && summary.objectives.length > 0 && (
         <section className="kid-summary-practice" aria-labelledby="kid-summary-objectives-title" data-testid="kid-summary-objectives">
@@ -100,9 +101,8 @@ export function SummaryScreen({
           {messages.kid.switchProfile}
         </ActionButton>
       )}>
-        <ActionButton ref={againRef} type="button" className="kid-primary" data-testid="kid-again" onClick={onAgain}>
-          <KidIcon name="retry" />
-          {messages.kid.again}
+        <ActionButton type="button" className="kid-primary" data-testid="kid-again" onClick={onChooseDeck}>
+          {messages.kid.chooseDeck}
         </ActionButton>
       </KidScreen.Actions>
     </KidScreen>

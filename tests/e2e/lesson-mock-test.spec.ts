@@ -137,7 +137,7 @@ test("child solves a lesson mock test with no feedback, then reviews per-task an
 
   // Omówienie po zamknięciu: wynik prosty + lista slotów z odpowiedzią dziecka i poprawną.
   await expect(page.getByTestId("kid-lesson-mock-summary")).toBeVisible();
-  await expect(page.getByTestId("kid-lesson-mock-score")).toContainText("1/2 · 50%");
+  await expect(page.getByTestId("kid-lesson-mock-score")).toContainText("Dobrze: 1 z 2 pytań");
   await expect(page.getByTestId("kid-lesson-mock-solution")).toHaveCount(2);
   await expect(page.locator('[data-testid="kid-lesson-mock-solution"][data-status="correct"]')).toHaveCount(1);
   await expect(page.locator('[data-testid="kid-lesson-mock-solution"][data-status="incorrect"]')).toHaveCount(1);

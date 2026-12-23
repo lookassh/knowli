@@ -31,8 +31,8 @@ test("written mock test keeps its three slots after errors, reload and transport
   await page.getByTestId("kid-not-remember").click();
   await expect(page.getByTestId("kid-mock-summary")).toBeVisible();
   await expect(page.getByTestId("kid-mock-solution")).toHaveCount(3);
-  await expect(page.getByTestId("kid-mock-score")).toContainText("0/3 · 0%");
-  await expect(page.getByTestId("kid-mock-score")).toContainText("☆☆☆☆☆☆");
+  await expect(page.getByTestId("kid-mock-score")).toContainText("Dobrze: 0 z 3 słów");
+  await expect(page.locator(".kid-mock-score__stars")).toHaveCount(0);
   await expect(page.getByTestId("kid-mock-score")).toHaveAttribute("data-tone", "low");
   await expect(page.locator('[data-testid="kid-mock-solution"][data-status="incorrect"]')).toHaveCount(3);
   await expect(page.locator('[data-testid="kid-mock-solution"][data-status="notAssessed"]')).toHaveCount(0);
@@ -62,7 +62,7 @@ test("fully correct attempt shows green rows, six stars and replays audio from r
     await expect(page.getByTestId("kid-mock-solution")).toHaveCount(0);
   }
   await expect(page.getByTestId("kid-mock-summary")).toBeVisible();
-  await expect(page.getByTestId("kid-mock-score")).toContainText("3/3 · 100%");
+  await expect(page.getByTestId("kid-mock-score")).toContainText("Dobrze: 3 z 3 słów");
   await expect(page.getByTestId("kid-mock-score")).toContainText("★★★★★★");
   await expect(page.getByTestId("kid-mock-score")).toHaveAttribute("data-tone", "good");
   await expect(page.locator('[data-testid="kid-mock-solution"][data-status="correct"]')).toHaveCount(3);
@@ -85,7 +85,7 @@ test("configured portion can exceed ten and ends after its thirteenth answer", a
   }
   await expect(page.getByTestId("kid-mock-summary")).toBeVisible();
   await expect(page.getByTestId("kid-mock-solution")).toHaveCount(13);
-  await expect(page.getByTestId("kid-mock-score")).toContainText("0/13 · 0%");
+  await expect(page.getByTestId("kid-mock-score")).toContainText("Dobrze: 0 z 13 słów");
 });
 
 test("two browsers resume the same test and stale answers refresh without extra slots", async ({ page, context }) => {

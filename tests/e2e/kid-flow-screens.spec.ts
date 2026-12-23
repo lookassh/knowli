@@ -152,7 +152,7 @@ test("mock-test ready screen styles start and cancel as clear actions", async ({
   const info = page.getByTestId("kid-mock-info");
   await expect(info).toContainText("Odpowiedzi omówimy na końcu.");
   await expectThemeToken(page, info);
-  const cancel = page.getByRole("button", { name: "Koniec" });
+  const cancel = page.getByRole("button", { name: "Wróć" });
   // Regresja kaskady: reset przycisku nie może kasować lokalnych
   // stylów przycisku drugorzędnego (ramka, wypełnienie, tło).
   const cancelStyle = await cancel.evaluate((element) => {
@@ -290,10 +290,11 @@ test("mock-test summary retains word outcomes and reachable follow-up actions", 
   await expect(page.getByTestId("kid-mock-summary")).toBeVisible();
   await expect(page.getByTestId("kid-mock-practice")).toHaveClass(/kid-action/);
   await expect(page.getByTestId("kid-mock-solution")).toHaveClass(/kid-mock-row/);
-  await expect(page.getByTestId("kid-mock-score")).toContainText("1/1");
+  await expect(page.getByTestId("kid-mock-score")).toContainText("Dobrze: 1 z 1 słowa");
   await expect(page.getByTestId("kid-mock-solution")).toHaveAttribute("data-status", "correct");
   await expect(page.getByTestId("kid-mock-practice")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Kto się dziś uczy?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Wybierz zestaw" })).toBeVisible();
+  await expect(page.getByTestId("kid-switch-profile")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Posłuchaj" }).locator("svg")).toBeVisible();
   await expectThemeToken(page, page.getByTestId("kid-mock-score"), "good-bg");
   await expectThemeToken(page, page.getByTestId("kid-mock-solution"), "good-bg");
@@ -367,8 +368,8 @@ test("mock-test summary rows, band and actions fit portrait, landscape, tablet a
     expect(layout.practice.right, `practice in viewport: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     await page.getByTestId("kid-mock-practice").scrollIntoViewIfNeeded();
     await expect(page.getByTestId("kid-mock-practice"), `practice reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
-    await page.getByRole("button", { name: "Kto się dziś uczy?" }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("button", { name: "Kto się dziś uczy?" }), `switch reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
+    await page.getByRole("button", { name: "Wybierz zestaw" }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("button", { name: "Wybierz zestaw" }), `decks reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
     if (viewport.width === 360) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await expect.poll(() => page.evaluate(() => [...document.querySelectorAll(".kid-mock-score__stars span")].every((star) => getComputedStyle(star).opacity === "1"))).toBe(true);
@@ -431,4 +432,94 @@ test("session conflict keeps scene, message and both actions inside narrow and l
     await expect(page.getByRole("button", { name: "Zakończ rozpoczętą sesję" }), `conflict close reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
     await page.evaluate(() => window.scrollTo(0, 0));
   }
+});
+
+const EXIT_VIEWPORTS: Viewport[] = [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 640 }];
+
+test("a session ended early says goodbye calmly and its main action opens the deck list", async ({ page }) => {
+  await setup(page, { profiles: [profile(), profile(otherChildId, "Maja")], tasks: [{ ...recallTask(), remainingAssessed: 6 }] });
+  await page.getByTestId("kid-profile").first().click();
+  await page.getByTestId("kid-deck").click();
+  await page.getByTestId("kid-end").click();
+  await page.getByTestId("kid-end-confirm").getByRole("button", { name: "Zakończ" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Na dziś koniec" })).toBeFocused();
+  await expect(page.getByTestId("kid-summary-neutral")).toHaveText("Do następnego razu!");
+  await expect(page.getByTestId("kid-celebration")).toHaveCount(0);
+  const choose = page.getByRole("button", { name: "Wybierz zestaw" });
+  for (const viewport of EXIT_VIEWPORTS) {
+    const name = `${viewport.width}x${viewport.height}`;
+    await resizeAndSettle(page, viewport);
+    const layout = await measure(page, { root: "[data-kid-screen]", band: "[data-kid-header='band']", hint: "[data-testid='kid-summary-neutral']",
+      choose: "[data-testid='kid-again']", switchProfile: "[data-testid='kid-switch-profile']" });
+    expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+    expect(layout.hint.top, `hint under the band: ${name}`).toBeGreaterThanOrEqual(layout.band.bottom - 1);
+    expect(layout.choose.top, `main action under the hint: ${name}`).toBeGreaterThanOrEqual(layout.hint.bottom);
+    expect(layout.choose.height, `main action height: ${name}`).toBeGreaterThanOrEqual(54);
+    expect(layout.choose.width, `main action is a wide target: ${name}`).toBeGreaterThanOrEqual(280);
+    expect(layout.choose.top - layout.hint.bottom, `the goodbye is not glued to the action: ${name}`).toBeGreaterThanOrEqual(12);
+    expect(layout.switchProfile.top, `actions apart: ${name}`).toBeGreaterThanOrEqual(layout.choose.bottom);
+    expect(layout.switchProfile.height, `secondary height: ${name}`).toBeGreaterThanOrEqual(48);
+    expect(layout.switchProfile.bottom, `everything without scrolling: ${name}`).toBeLessThanOrEqual(viewport.height);
+  }
+  await choose.click();
+  await expect(page.getByTestId("kid-deck-card")).toBeVisible();
+});
+
+test("mock-test exits fit side by side, with another profile as the weakest one", async ({ page }) => {
+  const mockSummary: MockTestSummaryDto = { sessionId, deckId, state: "ended", complete: false, taskBudget: 1, answeredCount: 0,
+    solutions: [{ taskId, source: "kot", target: "cat", audioAssetId: null, results: [{ skill: "recall", outcome: "not_tested" }] }] };
+  await setup(page, { profiles: [profile(), profile(otherChildId, "Maja")], decks: [deck({ mockTestAvailable: true })],
+    session: session("mock_test", { timeRemainingSeconds: 600 }), tasks: [recallTask()], mockSummary });
+  await page.getByTestId("kid-profile").first().click();
+  await page.getByTestId("kid-mock-start").click();
+  await expect(page.getByTestId("kid-mock-info")).toHaveText("Masz na to około 10 minut. Odpowiedzi omówimy na końcu.");
+  await page.getByTestId("kid-mock-confirm").click();
+  await page.getByTestId("kid-end").click();
+  await page.getByTestId("kid-end-confirm").getByRole("button", { name: "Zakończ" }).click();
+  await expect(page.getByText("Kartkówka przerwana. Reszta zadań jest niesprawdzona.")).toBeVisible();
+  await expect(page.getByTestId("kid-mock-score")).toContainText("Dobrze: 0 z 1 słowa");
+  await expect(page.locator(".kid-mock-score__stars")).toHaveCount(0);
+  for (const viewport of EXIT_VIEWPORTS) {
+    const name = `${viewport.width}x${viewport.height}`;
+    await resizeAndSettle(page, viewport);
+    const layout = await measure(page, { root: "[data-kid-screen]", practice: "[data-testid='kid-mock-practice']",
+      decks: "[data-testid='kid-mock-choose-deck']", switchProfile: "[data-testid='kid-switch-profile']" });
+    expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+    expect(layout.practice.height, `practice height: ${name}`).toBeGreaterThanOrEqual(54);
+    for (const [key, exit] of Object.entries({ decks: layout.decks, switchProfile: layout.switchProfile })) {
+      expectInsideRoot(exit, layout.root, `${key}: ${name}`);
+      expect(exit.top, `${key} under practice: ${name}`).toBeGreaterThanOrEqual(layout.practice.bottom);
+      expect(exit.height, `${key} height: ${name}`).toBeGreaterThanOrEqual(48);
+    }
+    const exitsCentre = (layout.decks.left + layout.switchProfile.right) / 2;
+    expect(Math.abs(exitsCentre - (layout.practice.left + layout.practice.right) / 2), `exits centred under practice: ${name}`).toBeLessThanOrEqual(1);
+    expect(layout.switchProfile.left, `exits apart: ${name}`).toBeGreaterThanOrEqual(layout.decks.right);
+    // Each label stays on one line.
+    for (const testId of ["kid-mock-choose-deck", "kid-switch-profile"]) {
+      expect(await page.getByTestId(testId).evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      }), `${testId} on one line: ${name}`).toBe(1);
+    }
+  }
+  await page.getByTestId("kid-mock-choose-deck").click();
+  await expect(page.getByTestId("kid-deck-card")).toBeVisible();
+});
+
+test("an answer sent after the mock test ran out of time leads to the review, not to an error", async ({ page }) => {
+  await page.clock.install();
+  const mockSummary: MockTestSummaryDto = { sessionId, deckId, state: "ended", complete: false, taskBudget: 1, answeredCount: 0,
+    solutions: [{ taskId, source: "kot", target: "cat", audioAssetId: null, results: [{ skill: "recall", outcome: "not_tested" }] }] };
+  await setup(page, { decks: [deck({ mockTestAvailable: true })], session: session("mock_test", { timeRemainingSeconds: 600 }), tasks: [recallTask()], mockSummary });
+  await page.route("**/api/v1/kid/tasks/*/attempts", (route) =>
+    route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "conflict", retryable: false }) }));
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-mock-start").click();
+  await page.getByTestId("kid-mock-confirm").click();
+  await page.getByTestId("kid-input").fill("cat");
+  await page.clock.fastForward(601_000);
+  await page.getByTestId("kid-submit").click();
+  await expect(page.getByText("Czas się skończył. Wcześniejsze odpowiedzi są zapisane.")).toBeVisible();
+  await expect(page.getByTestId("kid-error")).toHaveCount(0);
 });

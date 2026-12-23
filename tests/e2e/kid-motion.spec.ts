@@ -8,7 +8,9 @@ import { pictureChoiceLayoutFixture } from "./helpers/picture-fixtures";
 // task switch, tap feedback and feedback dock must keep the flow usable.
 test("animated task switch and feedback dock keep the session flow working", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await installKidUiFixture(page, pictureChoiceLayoutFixture(), { reducedMotion: false });
+  const fixture = pictureChoiceLayoutFixture();
+  // The listening task is the last one of the plan, so the session ends as finished and celebrates.
+  await installKidUiFixture(page, { ...fixture, tasks: fixture.tasks.map((task, index) => task && index === 1 ? { ...task, remainingAssessed: 1 } : task) }, { reducedMotion: false });
   await page.route("**/api/v1/media/10000000-0000-4000-8000-000000000012", (route) =>
     route.fulfill({ status: 200, contentType: "audio/wav", body: silentWavBuffer() }));
 
@@ -286,7 +288,7 @@ test.describe("a double tap acts once", () => {
   const currentTask = (page: Page) => page.locator("main[data-task-id]");
 
   // `profile`: a spot on a profile card where the deck list then shows a start button. `ending`: how many words to practise
-  // move the summary's „Jeszcze raz” under „Dalej”, and the height at which the two overlap.
+  // move the summary's „Wybierz zestaw” under „Dalej”, and the height at which the two overlap.
   for (const { viewport, profile, ending } of [
     { viewport: { width: 844, height: 390 }, profile: { index: 3, position: { x: 222, y: 27 } }, ending: { words: 2, y: 38 } },
     { viewport: { width: 390, height: 844 }, profile: { index: 1, position: { x: 137, y: 161 } }, ending: { words: 7, y: 16 } },
@@ -370,7 +372,7 @@ test.describe("a double tap acts once", () => {
           const tap = await doubleTap(page, page.getByTestId("kid-next"), gap, { y: ending.y });
           await expect(page.getByTestId("kid-summary")).toBeVisible();
           const again = (await page.getByTestId("kid-again").boundingBox())!;
-          expect(tap.y > again.y && tap.y < again.y + again.height, "„Jeszcze raz” is under the finger").toBe(true);
+          expect(tap.y > again.y && tap.y < again.y + again.height, "„Wybierz zestaw” is under the finger").toBe(true);
           expect(sessions, "no new session from the summary").toBe(1);
         });
 

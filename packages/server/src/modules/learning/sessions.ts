@@ -88,7 +88,7 @@ import { completeDisabledVoiceTask } from "./voice-task-lifecycle";
 import { beginSessionActivityReview, readSessionActivityResult } from "./session-activity";
 import type { SessionActivityReport } from "@learning/contracts";
 import { SKILL_PROJECTION_VERSION } from "./skill-projections";
-import { RESUME_WINDOW_MS, sessionTimeLimitMs } from "../../domain/session-limits";
+import { RESUME_WINDOW_MS, sessionTimeLimitMs, sessionTimeRemainingSeconds } from "../../domain/session-limits";
 import { isNonAssessedLessonTaskType, NON_ASSESSED_LESSON_TASK_TYPES } from "../../domain/lessons/session-task-types";
 import { withStoryCounters } from "./lessons/lesson-story-tasks";
 
@@ -229,7 +229,7 @@ async function sessionActivityAndCounts(
   };
 }
 
-async function sessionDto(tx: Tx, row: typeof learningSessions.$inferSelect, resumed: boolean): Promise<SessionDto> {
+async function sessionDto(tx: Tx, row: typeof learningSessions.$inferSelect, resumed: boolean, now: Date): Promise<SessionDto> {
   const counts = await taskCounts(tx, row.id);
   const snapshot = contextOf(row);
   return {
@@ -247,6 +247,8 @@ async function sessionDto(tx: Tx, row: typeof learningSessions.$inferSelect, res
     tasksIssued: counts.total,
     assessedTasksIssued: counts.assessed,
     startedAt: row.startedAt.toISOString(),
+    // Tylko kartkówka ma twardy limit; w nauce jest miękki (między zadaniami), więc go nie zapowiadamy.
+    ...(row.mode === "mock_test" ? { timeRemainingSeconds: sessionTimeRemainingSeconds(row.taskBudget, row.startedAt, now) } : {}),
     resumed,
   };
 }
@@ -334,7 +336,7 @@ export async function startSession(services: Services, input: SessionInput): Pro
         if ((activeContext.vocabularyFormat === "picture" || activeContext.supportsPictureVocabulary) && !valid.supportsPictureVocabulary) {
           throw new AppError("validation", { details: { reason: "picture_client_update_required" } });
         }
-        return sessionDto(tx, active, true);
+        return sessionDto(tx, active, true, now);
       }
       if (!stale) throw new AppError("conflict", { message: "Wróć do rozpoczętej sesji albo zakończ ją przed nową." });
       if (active.mode === "mock_test") {
@@ -455,16 +457,16 @@ export async function startSession(services: Services, input: SessionInput): Pro
       await tx.update(learningSessions).set({ trainingPlan: plan, taskBudget: plan.taskBudget })
         .where(eq(learningSessions.id, row!.id));
       const plannedSession = (await tx.select().from(learningSessions).where(eq(learningSessions.id, row!.id)))[0]!;
-      return sessionDto(tx, plannedSession, false);
+      return sessionDto(tx, plannedSession, false, now);
     }
     if (mode === "training" && deckKind === "lesson") {
       const plan = await createLessonTrainingSessionPlan(services, tx, row!, now);
       await tx.update(learningSessions).set({ trainingPlan: plan, taskBudget: plan.taskBudget })
         .where(eq(learningSessions.id, row!.id));
       const plannedSession = (await tx.select().from(learningSessions).where(eq(learningSessions.id, row!.id)))[0]!;
-      return sessionDto(tx, plannedSession, false);
+      return sessionDto(tx, plannedSession, false, now);
     }
-    return sessionDto(tx, row!, false);
+    return sessionDto(tx, row!, false, now);
   });
 }
 
@@ -1267,7 +1269,7 @@ export async function disableSessionMicrophone(services: Services, sessionId: st
       throw new AppError("validation");
     }
     if (session.state !== "active") throw new AppError("conflict", { message: "session is not active" });
-    if (!session.microphoneEnabled) return sessionDto(tx, session, true);
+    if (!session.microphoneEnabled) return sessionDto(tx, session, true, services.clock.now());
     const voiceTasks = await tx.select({ id: sessionTasks.id }).from(sessionTasks).where(and(
       eq(sessionTasks.sessionId, id), eq(sessionTasks.state, "issued"),
       inArray(sessionTasks.exerciseType, ["recall", "speech"]),
@@ -1279,7 +1281,7 @@ export async function disableSessionMicrophone(services: Services, sessionId: st
     }).where(eq(learningSessions.id, id));
     for (const task of voiceTasks) await completeDisabledVoiceTask(tx, id, task.id);
     const fresh = (await tx.select().from(learningSessions).where(eq(learningSessions.id, id)))[0]!;
-    return sessionDto(tx, fresh, true);
+    return sessionDto(tx, fresh, true, services.clock.now());
   });
 }
 
