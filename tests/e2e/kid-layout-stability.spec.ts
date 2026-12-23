@@ -267,6 +267,19 @@ for (const width of [320, 390]) {
   });
 }
 
+for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }]) {
+  test(`„Jeszcze N” does not touch the progress dots and the task stays where it was (${viewport.width}x${viewport.height})`, async ({ page }) => {
+    await openStuckAnswer(page, "mock_test", viewport);
+    const dots = (await page.getByTestId("kid-progress-pebbles").boundingBox())!;
+    const pill = (await page.getByTestId("kid-remaining").boundingBox())!;
+    expect(pill.y - dots.y - dots.height).toBeGreaterThanOrEqual(4);
+    // Pasek ma 56 px i to on wyznacza miejsce zadania: znacznik mieści się w środku.
+    const header = (await page.locator(".kid-header").boundingBox())!;
+    expect(header.height).toBe(56);
+    expect(pill.y + pill.height).toBeLessThanOrEqual(header.y + header.height);
+  });
+}
+
 test("on a poor network the next step says it is loading and the session can still be ended", async ({ page }, testInfo) => {
   await openStuckRecording(page, { width: 320, height: 640 });
   await page.clock.fastForward(8_000);
