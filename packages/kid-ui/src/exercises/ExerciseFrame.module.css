@@ -123,22 +123,20 @@
   min-width: 0;
 }
 
-/* Telefon: treść stoi pod poleceniem jak w zadaniu z wyborem, a nie na środku wolnego miejsca. Dzięki temu
-   kafelki nie uciekają spod palca, gdy układ rośnie, a obrazek do nazwania stoi tak samo z mikrofonem i bez. */
-@media (max-width: 599px) {
-  .root:is(
-    [data-action-layout="inline"],
-    [data-prompt-kind="lesson_order"],
-    [data-prompt-kind="lesson_group"],
-    [data-prompt-kind="lesson_match"],
-    [data-prompt-kind="lesson_cloze"],
-    [data-prompt-kind="lesson_notice"],
-    [data-prompt-kind="lesson_keywords"],
-    [data-prompt-kind="picture_recall"],
-    [data-prompt-kind="picture_recognition"]
-  ) .materialContent {
-    justify-content: flex-start;
-  }
+/* Treść stoi pod poleceniem jak w zadaniu z wyborem, a nie na środku wolnego miejsca. Dzięki temu kafelki
+   nie uciekają spod palca, gdy układ rośnie, a obrazek do nazwania stoi tak samo z mikrofonem i bez. */
+.root:is(
+  [data-action-layout="inline"],
+  [data-prompt-kind="lesson_order"],
+  [data-prompt-kind="lesson_group"],
+  [data-prompt-kind="lesson_match"],
+  [data-prompt-kind="lesson_cloze"],
+  [data-prompt-kind="lesson_notice"],
+  [data-prompt-kind="lesson_keywords"],
+  [data-prompt-kind="picture_recall"],
+  [data-prompt-kind="picture_recognition"]
+) .materialContent {
+  justify-content: flex-start;
 }
 
 /* Bardzo niskie okno: ciaśniej między treścią a „Sprawdź”, żeby przy dwóch wierszach odpowiedzi był cały w oknie. */

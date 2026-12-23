@@ -65,6 +65,8 @@ async function open(page: Page, viewport: { width: number; height: number }, tas
   await nextFrames(page);
 }
 const PHONE = { width: 390, height: 844 };
+const LAPTOP = { width: 1024, height: 768 };
+const TABLET = { width: 768, height: 1024 };
 
 test("letters: a letter typed into a filled gap replaces it after a tap, an arrow and a second try", async ({ page }) => {
   await open(page, PHONE, [letters, letters], [attempt(990, 911, { feedback: { kind: "incorrect" }, taskState: "issued" })]);
@@ -142,8 +144,8 @@ for (const { name, shown, box, moves } of [
   // One tap answers this task, so there is no half-done state to compare.
   { name: "pointing at a word", shown: notice, box: "kid-lesson-notice", moves: [] },
 ]) {
-  test(`${name}: the content stands under the instruction${moves.length > 0 ? " and keeps its place after a tap" : ""}`, async ({ page }) => {
-    await open(page, PHONE, [shown]);
+  for (const viewport of [PHONE, LAPTOP, TABLET]) test(`${name}: the content stands under the instruction${moves.length > 0 ? " and keeps its place after a tap" : ""} (${viewport.width}x${viewport.height})`, async ({ page }) => {
+    await open(page, viewport, [shown]);
     const top = async () => { await nextFrames(page); return (await page.getByTestId(box).first().boundingBox())!.y; };
     const instruction = (await page.getByTestId("kid-instruction-text").boundingBox())!;
     const start = await top();
@@ -309,7 +311,7 @@ test("a new task takes the focus: the instruction in a choice, the field in a wr
   expect(await page.evaluate(() => [window.scrollY, document.querySelector("[data-testid='kid-material']")!.scrollTop])).toEqual([0, 0]);
 });
 
-test("on a phone the content of a written task stands right under the instruction, like in a choice", async ({ page, context }) => {
+for (const viewport of [PHONE, LAPTOP, TABLET]) test(`the content of a written task stands right under the instruction, before and after the answer (${viewport.width}x${viewport.height})`, async ({ page, context }) => {
   const gapUnderInstruction = async (target: Page, content: string) => {
     const [instruction, first] = [(await target.getByTestId("kid-instruction-text").boundingBox())!, (await target.getByTestId(content).boundingBox())!];
     return first.y - instruction.y - instruction.height;
@@ -318,8 +320,15 @@ test("on a phone the content of a written task stands right under the instructio
   const choice = await gapUnderInstruction(page, "kid-word");
   for (const [shown, content] of [[recall(), "kid-source"], [letters, "kid-source"], [openAnswer, "kid-lesson-source"], [errorFix, "kid-lesson-source"]] as const) {
     const written = await context.newPage();
-    await open(written, PHONE, [shown]);
+    await open(written, viewport, [shown], [attempt(998, Number(shown.taskId.slice(-3)), shown.exerciseType.startsWith("lesson") ? { feedback: { kind: "incorrect", correctText: "Pająk ma osiem nóg.", hintPl: "Policz nogi." } } : {})]);
     expect(Math.abs(await gapUnderInstruction(written, content) - choice), shown.exerciseType).toBeLessThanOrEqual(1);
+    const top = async () => (await written.getByTestId(content).boundingBox())!.y;
+    const before = await top();
+    for (const field of await written.getByRole("textbox").all()) await field.fill("a");
+    await written.getByTestId(shown.exerciseType.startsWith("lesson") ? "kid-lesson-check" : "kid-submit").click();
+    await expect(written.getByTestId("kid-next")).toBeVisible();
+    await nextFrames(written);
+    expect(await top(), `${shown.exerciseType} after the answer`).toBe(before);
     await written.close();
   }
 });

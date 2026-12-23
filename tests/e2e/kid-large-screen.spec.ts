@@ -1189,13 +1189,14 @@ for (const row of MOUSE_CARD_SPACE_CASES) {
   });
 }
 
-// Where the free space is smaller (a laptop), the old limit stays: the variable is set, but 36vh of the window wins.
+// Where the free space is smaller (a low window), the old limit stays: the variable is set, but 36vh of the window wins.
 test("result card keeps 36vh where the free space is smaller", async ({ page }) => {
-  await openShortPromptAnswer(page, LAPTOP, 1, longSpellingHintFeedback);
+  const low = { width: 1366, height: 600 };
+  await openShortPromptAnswer(page, low, 1, longSpellingHintFeedback);
   await sendAndSettle(page);
   const state = await cardState(page);
   expect(state.variable, `the card limit is set: ${JSON.stringify(state)}`).toBeGreaterThan(0);
-  expect(Math.abs(state.card - 0.36 * LAPTOP.height), `the card keeps 36vh: ${JSON.stringify(state)}`).toBeLessThanOrEqual(1);
+  expect(Math.abs(state.card - 0.36 * low.height), `the card keeps 36vh: ${JSON.stringify(state)}`).toBeLessThanOrEqual(1);
 });
 
 // A change of the frame height alone is measured again (spec §3.1): 840 px wide windows keep scale 1 at every height,
