@@ -111,7 +111,6 @@
   --kid-type-label-sm-size: 0.95rem;
   --kid-type-label-sm-weight: 700;
   --kid-type-label-sm-line-height: 1.15;
-  --kid-type-label-xs-size: 0.8rem;
   --kid-type-label-size: 1rem;
   --kid-type-label-weight: 700;
   --kid-type-label-line-height: 1.35;
@@ -1957,10 +1956,9 @@
 .kid-spelling-row-label {
   width: 100%;
   text-align: center;
-  font-size: var(--kid-type-label-xs-size);
+  font-size: var(--kid-type-body-sm-size);
   font-weight: var(--kid-type-label-secondary-weight);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: normal;
   opacity: 0.7;
 }
 
@@ -3485,7 +3483,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--kid-type-label-xs-size);
+  font-size: var(--kid-type-body-sm-size);
 }
 
 .kid-segment-legend__item {
@@ -3513,20 +3511,20 @@
   list-style: none;
   justify-content: center;
   margin: 4px 0 0;
-  /* Bez `minmax(0, …)` najdłuższe słowo poszerza kolumnę poza panel. */
-  grid-template-columns: minmax(0, max-content);
   padding: 0;
   display: grid;
+  /* Bez `minmax(0, …)` najdłuższe słowo poszerza kolumnę poza panel. */
+  grid-template-columns: minmax(0, max-content);
   gap: 4px;
   font-size: var(--kid-type-title-md-size);
   line-height: 1.35;
   text-align: start;
-/* Druga strona schodzi w całości do nowego wiersza: bez zawijania obie się ściskały i słowa pękały w środku. */
 }
 
-  flex-wrap: wrap;
+/* Druga strona schodzi w całości do nowego wiersza: bez zawijania obie się ściskały i słowa pękały w środku. */
 .kid-solution__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0 8px;
   overflow-wrap: break-word;

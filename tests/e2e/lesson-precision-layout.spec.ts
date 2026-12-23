@@ -313,6 +313,11 @@ test("shorten: redundant and off-topic marks with a legend fit every form factor
   await expect(page.getByTestId("kid-spelling-pill")).toContainText("Liście są zielone przez chlorofil.");
   await expect(page.getByTestId("kid-spelling-offtopic")).toContainText("Wczoraj z kolegami graliśmy w piłkę");
   const legend = page.getByTestId("kid-segment-legend");
+  // Czytelne dla dziecka: nie mniejsze niż tekst pomocniczy i bez wersalików (#271).
+  for (const text of [legend, ...await page.locator(".kid-spelling-row-label").all()]) {
+    expect(await text.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(14.4);
+    await expect(text).toHaveCSS("text-transform", "none");
+  }
   await expect(legend).toBeVisible();
   await expect(legend).toContainText("zbędne");
   await expect(legend).toContainText("nie na temat");

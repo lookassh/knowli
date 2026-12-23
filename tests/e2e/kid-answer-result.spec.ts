@@ -380,6 +380,28 @@ test("a closed spelling mistake no longer asks for a correction, an open one sti
   await expect(page.getByTestId("kid-feedback")).not.toContainText("Popraw zapis");
 });
 
+/** Etykiety obok odpowiedzi czyta dziecko: zwykłe litery, nie mniejsze niż tekst pomocniczy (#271). */
+async function expectReadableLabels(page: Page, selector: string, count: number): Promise<void> {
+  const labels = page.locator(selector);
+  await expect(labels).toHaveCount(count);
+  for (const label of await labels.all()) {
+    const look = await label.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return { size: parseFloat(style.fontSize), transform: style.textTransform, spacing: style.letterSpacing, cut: node.scrollWidth - node.clientWidth };
+    });
+    expect(look).toMatchObject({ transform: "none", spacing: "normal" });
+    expect(look.size).toBeGreaterThanOrEqual(14.4);
+    expect(look.cut).toBeLessThanOrEqual(1);
+  }
+}
+
+const NARROW = { width: 320, height: 640 };
+test("on a small phone the labels of a spelling mistake are readable", async ({ page }) => {
+  await open(page, NARROW, recall, [attempt(spelling, "text", { taskState: "issued" })]);
+  await write(page, "rabit");
+  await expectReadableLabels(page, ".kid-spelling-row-label", 2);
+});
+
 const openAnswer = task({ kind: "lesson_open_answer", instructionPl: "Odpowiedz pełnym zdaniem.", prompt: "Czym pająk różni się od owada? Podaj dwie różnice w budowie ciała.", promptLocale: "pl-PL", answerLocale: "pl-PL" }, "lesson_open_answer");
 const LONG = "Pająk ma osiem nóg, a owad ma sześć nóg. Ciało pająka składa się z dwóch części, głowotułowia i odwłoka, a ciało owada z trzech: głowy, tułowia i odwłoka. Pająk nie ma czułków ani skrzydeł, a owad ma jedną parę czułków i najczęściej dwie pary skrzydeł. Pająk ma też kilka par oczu prostych.";
 
@@ -405,6 +427,13 @@ test("the text typed before „Nie pamiętam” stays visible above the solution
   await expect(page.getByTestId("kid-feedback")).toContainText("Pająk ma osiem nóg, a owad sześć.");
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue("Pająk ma osiem nóg");
   await expect(page.getByTestId("kid-lesson-input")).toBeInViewport({ ratio: 1 });
+});
+
+test("on a small phone the label of a marked answer is readable", async ({ page }) => {
+  await open(page, NARROW, openAnswer, [attempt({ kind: "lesson_hint", hintPl: "Usuń to, co nie odpowiada na pytanie.",
+    answerSegments: [{ text: "Pająk ma osiem nóg", state: "plain" }, { text: " i jest i jest", state: "pill" }, { text: " i się go boję", state: "offtopic" }, { text: ".", state: "plain" }] }, "text", { taskState: "issued" })]);
+  await write(page, "Pająk ma osiem nóg i jest i jest i się go boję.");
+  await expectReadableLabels(page, ".kid-spelling-row-label", 1);
 });
 
 test("a revealed word keeps its own title and size", async ({ page }) => {
