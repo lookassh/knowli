@@ -114,6 +114,7 @@ export function DeckScreen({
   // Dziecko ma najwyżej jedną aktywną sesję, więc jeden przycisk do oddania fokusu.
   const endButtonRef = useRef<HTMLButtonElement>(null);
   const guidanceKey = decks.length > 0 ? "deck_select" : hasGuidance("ask_parent_deck") ? "ask_parent_deck" : null;
+  const guidance = onGuidance && guidanceKey && <GuidanceButton audioKey={guidanceKey} onPlay={onGuidance} testId="kid-deck-guidance" />;
   const onAskEnd = onEndActive && ((deck: KidDeckDto) => { setAskedDeck(deck); void endVoice?.onPlay(); });
   const dismissEndQuestion = () => {
     setAskedDeck(null);
@@ -136,9 +137,11 @@ export function DeckScreen({
             {format(pluralForm(minutesToday, [messages.kid.kidDailyActivityOne, messages.kid.kidDailyActivityFew, messages.kid.kidDailyActivityMany]), { n: minutesToday })}
           </Chip>}
           <div className="kid-deck-screen__header-actions">
+            {/* Bez zestawów katalog nagrań bywa spóźniony: głośnik czeka na zajętym miejscu z lewej, więc nie rusza pozostałych ikon. */}
+            {decks.length === 0 && (guidance || <span className="kid-guidance-slot" />)}
             {headerActions}
             <MicrophoneSettingsButton microphone={microphone} micDenied={micDenied} onToggleMicrophone={onToggleMicrophone} />
-            {onGuidance && guidanceKey && <GuidanceButton audioKey={guidanceKey} onPlay={onGuidance} testId="kid-deck-guidance" />}
+            {decks.length > 0 && guidance}
           </div>
         </header>
         {(childName || onSwitchProfile) && (

@@ -118,6 +118,32 @@ test("empty decks and a denied microphone still offer recovery", async ({ page }
   await expect(page.getByTestId("kid-parent-link")).toBeVisible();
 });
 
+for (const viewport of [{ width: 320, height: 640 }, { width: 430, height: 932 }, { width: 844, height: 390 }]) {
+  test(`empty decks: a late audio catalogue adds the speaker without moving the other icons (${viewport.width}x${viewport.height})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    let release!: () => void;
+    const catalogue = new Promise<void>((resolve) => { release = resolve; });
+    await openDeckScreen(page, [], { beforeOpen: () => {
+      page.setDefaultTimeout(15_000); // start czeka na katalog kilka sekund, zanim pokaże profile bez niego
+      return page.route("**/api/v1/kid/ui-audio", async (route) => {
+        await catalogue;
+        await route.fulfill({ json: { ready: true, assets: {}, extraAssets: { ask_parent_deck: "20000000-0000-4000-8000-000000000101" } } });
+      });
+    } });
+    await expect(page.getByTestId("kid-no-decks")).toBeVisible();
+    const header = page.locator(".kid-top-bar").locator("[data-testid='kid-daily-activity'], [data-testid='kid-parent-link'], [data-testid='kid-mic-settings']");
+    await expect(header).toHaveCount(3);
+    const places = () => header.evaluateAll((elements) => elements.map((element) => { const { x, y, width, height } = element.getBoundingClientRect(); return [x, y, width, height].map(Math.round); }));
+    const before = await places();
+    release();
+    await expect(page.getByTestId("kid-deck-guidance")).toBeInViewport({ ratio: 1 });
+    expect(await places()).toEqual(before);
+    const speaker = (await page.getByTestId("kid-deck-guidance").boundingBox())!;
+    expect(Math.min(speaker.width, speaker.height)).toBeGreaterThanOrEqual(48);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
 test("deck cards and rows fit portrait, landscape, tablet and desktop", async ({ page }, testInfo) => {
   const longTitle = `Słownictwo ${"bardzo-długa-nazwa-".repeat(4)}`;
   const decks = [
