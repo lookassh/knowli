@@ -293,6 +293,25 @@ for (const { name, shown, text } of [
   });
 }
 
+// Większy obrazek tylko bez komunikatu o nagraniu; w obu stanach „Rozumiem” jest w oknie bez przewijania.
+for (const { width, height, picture: least } of [{ width: 844, height: 390, picture: 130 }, { width: 932, height: 430, picture: 170 }, { width: 667, height: 375, picture: 115 }, { width: 568, height: 320, picture: 64 }]) {
+  test(`a new word in a low window: the picture uses the free height (${width}x${height})`, async ({ page }, testInfo) => {
+    await open(page, { width, height }, [pictureExposure]);
+    const [picture, listen, done] = ["kid-illustration", "kid-play", "kid-done"].map((testId) => page.getByTestId(testId)) as [Locator, Locator, Locator];
+    expect((await picture.boundingBox())!.height).toBeGreaterThanOrEqual(least);
+    await expect(done).toBeInViewport({ ratio: 1 });
+    expect(await page.locator(".kid-page").evaluate((element) => element.scrollHeight - element.clientHeight), "nothing to scroll").toBeLessThanOrEqual(0);
+    await page.screenshot({ path: testInfo.outputPath("new-word.png") });
+    await page.route("**/api/v1/media/**", (route) => route.fulfill({ status: 500, body: "" }));
+    await listen.click();
+    await expect(page.getByTestId("kid-task-audio-error")).toBeVisible();
+    await nextFrames(page);
+    expect((await picture.boundingBox())!.height).toBe(height * 0.2);
+    // 568x320: komunikat z przyciskiem i cały panel nie mieszczą się razem.
+    if (height >= 375) await expect(done).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test("a new task takes the focus: the instruction in a choice, the field in a written task", async ({ page }) => {
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName);
   await open(page, PHONE, [reading(), recall(), reading(918)], [

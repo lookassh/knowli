@@ -1082,6 +1082,12 @@
   height: calc(20 * var(--kid-svh));
 }
 
+/* Nowe słowo: bez komunikatu o nagraniu obrazek bierze całą wysokość ponad „Rozumiem” (256px to reszta ekranu). */
+.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"] [data-prompt-kind="picture_exposure"] .kid-exposure-content > :first-child {
+  width: max(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - 256px));
+  height: max(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - 256px));
+}
+
 .kid-options {
   list-style: none;
   margin: 0;

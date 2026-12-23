@@ -81,7 +81,8 @@
   visibility: hidden;
 }
 
-.root[data-prompt-kind="exposure"] .secondary {
+.root[data-prompt-kind="exposure"] .secondary,
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-prompt-kind="picture_exposure"] .secondary {
   display: none;
 }
 
