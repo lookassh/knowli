@@ -118,6 +118,18 @@ describe("createBrowserNavigation", () => {
     expect(onGuard()).toBe(false);
   });
 
+  it("still answers Back after the page returned from the browser's cache in the middle of a Back", async () => {
+    const { navigation } = setup();
+    const back = vi.fn();
+    navigation.setBack(back);
+    const onRestore = () => window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    window.addEventListener("popstate", onRestore, { once: true });
+    await userBack();
+    expect(onGuard()).toBe(true);
+    await userBack();
+    expect(back).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the entry when the action fails", async () => {
     const { navigation } = setup();
     vi.stubGlobal("reportError", vi.fn());

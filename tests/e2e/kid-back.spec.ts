@@ -204,6 +204,39 @@ test("a failed start goes back to the deck list", async ({ page }) => {
   await expect(deckScreen(page)).toBeVisible();
 });
 
+test("a child whose decks did not load goes back to the profiles, not to the previous child's decks", async ({ page }) => {
+  await open(page, { profiles: [olaProfile, maja] });
+  const asked: string[] = [];
+  let offline = false;
+  await page.route("**/api/v1/kid/decks?*", (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get("childId")!);
+    return offline ? route.abort("internetdisconnected") : route.fallback();
+  });
+  await openDecks(page);
+  await page.getByTestId("kid-switch-profile").click();
+  offline = true;
+  await page.getByTestId("kid-profile").nth(1).click();
+  await expect(page.getByTestId("kid-init-error")).toBeVisible();
+  offline = false;
+  await page.goBack();
+  await expect(page.getByTestId("kid-profile")).toHaveCount(2);
+  expect(asked).toEqual([olaProfile.childId, maja.childId]);
+});
+
+test("with one profile and no network Back leaves the app instead of looping on the error", async ({ page }) => {
+  await open(page);
+  await openDecks(page);
+  await page.route("**/api/v1/kid/**", (route) => route.abort("internetdisconnected"));
+  await page.getByTestId("kid-deck").click();
+  await expect(page.getByTestId("kid-back-decks")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("kid-back-decks")).toHaveCount(0);
+  await expect(page.getByTestId("kid-init-error")).toBeVisible();
+  await expectGuard(page, false);
+  await page.goBack();
+  await expectLeft(page);
+});
+
 test("Back does nothing while the session or its task is loading", async ({ page }) => {
   await open(page, { profiles: [olaProfile, maja] });
   const gates: (() => void)[] = [];
@@ -312,13 +345,16 @@ test("after a visit in the parent zone Back works as before in both places", asy
 });
 
 test("a direct link to a profile adds its entry only after the first tap", async ({ page }) => {
-  await open(page, { profiles: [olaProfile, maja] }, `/kids/${childId}/learn`);
+  const { requests } = await open(page, { profiles: [olaProfile, maja] }, `/kids/${childId}/learn`);
   await expect(deckScreen(page)).toBeVisible();
   const before = await historyLength(page);
   await page.getByRole("heading", { level: 1 }).click();
   await expect.poll(() => historyLength(page)).toBe(before + 1);
   await page.goBack();
   await expect(page.getByTestId("kid-profile")).toHaveCount(2);
+  await expectGuard(page, false);
+  // The only dynamic route of the child's app: moving between its two entries fetches nothing.
+  expect(requests.navigation).toEqual([]);
   await page.goBack();
   await expectLeft(page);
 });

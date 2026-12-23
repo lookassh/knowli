@@ -79,9 +79,10 @@ function screenBack(screen: KidScreenState, controller: LearningSessionControlle
       return "hold";
     case "profile":
       return null;
-    case "initError":
-      // Bez profili nie ma do czego wracać, a akcja zamknęłaby dziecko na ekranie błędu.
-      return controller.hasProfiles() ? () => void controller.backToDecks() : null;
+    case "initError": {
+      const exit = controller.initErrorExit();
+      return exit && (() => leaveInitError(exit, controller));
+    }
     case "summary":
     case "mockTestSummary":
     case "lessonMockTestSummary":
@@ -92,6 +93,10 @@ function screenBack(screen: KidScreenState, controller: LearningSessionControlle
     case "sessionConflict":
       return undefined;
   }
+}
+
+function leaveInitError(exit: "decks" | "profiles", controller: LearningSessionController): void {
+  void (exit === "decks" ? controller.backToDecks() : controller.switchProfile());
 }
 
 /** Bouncing dots next to the loading message; the text stays the accessible status. */
@@ -154,10 +159,13 @@ function KidAppContent({
         </KidPage>
       );
     case "initError": {
-      const back = (
-        <ActionButton type="button" {...(screen.retryAndExit ? { variant: "outlined" as const } : { className: "kid-primary" })} data-testid="kid-back-decks" onClick={() => void controller.backToDecks()}>
-          <KidIcon name="close" />
-          {messages.kid.backToLearning}
+      const exit = controller.initErrorExit();
+      // Bez ponowienia zostaje tylko początek albo koniec sesji odrzucony przez serwer.
+      const canRetry = screen.offline || screen.retryAndExit || exit !== "decks";
+      const back = exit && (
+        <ActionButton type="button" {...(canRetry ? { variant: "outlined" as const } : { className: "kid-primary" })} data-testid={exit === "decks" ? "kid-back-decks" : "kid-switch-profile"} onClick={() => leaveInitError(exit, controller)}>
+          <KidIcon name={exit === "decks" ? "close" : "arrow-right"} />
+          {exit === "decks" ? messages.kid.backToLearning : messages.kid.switchProfile}
         </ActionButton>
       );
       return (
@@ -166,8 +174,8 @@ function KidAppContent({
             <KidScreen role="main" className="kid-screen kid-init-error-screen">
               {actions && <KidScreen.Header><header className="kid-top-bar">{actions}</header></KidScreen.Header>}
               <KidScreen.Content><p className="kid-hint" data-testid="kid-init-error" role="alert">{screen.message}</p></KidScreen.Content>
-              <KidScreen.Actions secondary={screen.retryAndExit ? back : undefined}>
-                {screen.offline || screen.retryAndExit ? (
+              <KidScreen.Actions secondary={canRetry ? back : undefined}>
+                {canRetry ? (
                   <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
                     <KidIcon name="retry" />
                     {messages.kid.offlineRetry}

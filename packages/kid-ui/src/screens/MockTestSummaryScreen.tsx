@@ -42,7 +42,7 @@ export function MockTestReadyScreen({ session, onStart, onCancel }: { session: S
       {error && <p role="alert" className="kid-alert">{messages.kid.offlineMessage}</p>}
     </KidScreen.Content>
     <KidScreen.Actions className="kid-mock-actions" secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-end kid-flow-secondary" onClick={cancel}>{messages.kid.back}</ActionButton>}>
-      <ActionButton ref={startRef} data-testid="kid-mock-confirm" onClick={() => void onStart().catch(() => setError(true))}>{messages.kid.mockTestStart}</ActionButton>
+      <ActionButton ref={startRef} data-testid="kid-mock-confirm" disabled={leaving} onClick={() => void onStart().catch(() => setError(true))}>{messages.kid.mockTestStart}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;
 }

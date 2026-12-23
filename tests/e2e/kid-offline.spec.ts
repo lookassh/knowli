@@ -235,3 +235,46 @@ test("brak internetu przy starcie sesji: ponowienie od razu otwiera ten zestaw",
   await page.getByTestId("kid-retry").click();
   await expect(page.getByTestId("kid-input")).toBeFocused();
 });
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 640 }]) {
+  test(`brak internetu poza zadaniem zostawia drogę wyjścia i nic nie zaczyna samo ${viewport.width}x${viewport.height}`, async ({ page }, info) => {
+    await open(page, [recall()], { profiles: ["Ola", "Maja"].map((displayName, index) => ({ childId: id(801 + index * 100), displayName, avatarKey: "fox", recordingMode: "hold" as const })) });
+    await page.setViewportSize(viewport);
+    let offline = false;
+    let starts = 0;
+    await page.route("**/api/v1/kid/sessions", (route) => { starts += 1; return offline ? route.abort("internetdisconnected") : route.fallback(); });
+    await page.route("**/api/v1/kid/decks?*", (route) => offline ? route.abort("internetdisconnected") : route.fallback());
+    const expectActions = async (exit: string, exitText: string) => {
+      await expect(page.getByTestId("kid-init-error")).toHaveText("Nie ma internetu. Zaczekaj chwilę.");
+      await expect(page.getByTestId(exit)).toHaveText(exitText);
+      for (const testId of ["kid-retry", exit]) {
+        const box = (await page.getByTestId(testId).boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+      }
+      await expect(page.locator(".kid-init-error-screen .kid-primary")).toHaveCount(1);
+      if (process.env.UMIEM_E2E_SCREENSHOTS === "1") await info.attach(`${exit}-${viewport.width}x${viewport.height}`, { body: await page.screenshot(), contentType: "image/png" });
+    };
+
+    await page.getByTestId("kid-profile").first().click();
+    await expect(page.getByTestId("kid-deck")).toBeVisible();
+    offline = true;
+    await page.getByTestId("kid-deck").click();
+    await expectActions("kid-back-decks", "Wróć do nauki");
+    offline = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForTimeout(300);
+    expect(starts).toBe(1);
+    await page.getByTestId("kid-back-decks").click();
+    await expect(page.getByTestId("kid-deck")).toBeVisible();
+
+    await page.getByTestId("kid-switch-profile").click();
+    offline = true;
+    await page.getByTestId("kid-profile").last().click();
+    await expectActions("kid-switch-profile", "Zmień profil");
+    await page.getByTestId("kid-switch-profile").click();
+    await expect(page.getByTestId("kid-profile")).toHaveCount(2);
+  });
+}

@@ -20,6 +20,7 @@ export function createBrowserNavigation(): PlatformNavigation & { attach(): () =
   let back: SystemBack = "hold";
   /** Od „Wstecz” albo naszego przejścia do zdarzenia, które je kończy: historia jest w drodze. */
   let moving = false;
+  let returning: ReturnType<typeof setTimeout> | undefined;
   /** Dziecko dotknęło już tej strony. */
   let touched = false;
 
@@ -48,7 +49,7 @@ export function createBrowserNavigation(): PlatformNavigation & { attach(): () =
     }
     moving = true;
     // Po zdarzeniu React pokazał już ekran po akcji, więc wiadomo, czy strażnik jest nadal potrzebny.
-    setTimeout(() => {
+    returning = setTimeout(() => {
       moving = false;
       if (back !== null) go(1);
     }, 0);
@@ -57,7 +58,9 @@ export function createBrowserNavigation(): PlatformNavigation & { attach(): () =
 
   function onPageShow(event: PageTransitionEvent): void {
     if (!event.persisted) return;
-    // Strona wróciła z pamięci przeglądarki: przejście przerwane jej opuszczeniem już się nie skończy.
+    // Strona wróciła z pamięci przeglądarki: przejście przerwane jej opuszczeniem już się nie skończy,
+    // a zaległy powrót na strażnika zostawiłby `moving` na stałe i połknął następne „Wstecz”.
+    clearTimeout(returning);
     moving = false;
     align();
   }

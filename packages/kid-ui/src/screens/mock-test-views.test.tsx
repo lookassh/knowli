@@ -38,6 +38,18 @@ describe("mock test screens", () => {
     expect(props.onCancel).toHaveBeenCalledOnce();
   });
 
+  it("does not start the mock test while it is being cancelled", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    const onStart = vi.fn(async () => {});
+    renderKid(<MockTestReadyScreen session={session} onStart={onStart} onCancel={() => new Promise((_resolve, reject) => { fail = reject; })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Wróć" }));
+    fireEvent.click(screen.getByTestId("kid-mock-confirm"));
+    expect(onStart).not.toHaveBeenCalled();
+    await act(async () => fail(new TypeError("Failed to fetch")));
+    fireEvent.click(screen.getByTestId("kid-mock-confirm"));
+    expect(onStart).toHaveBeenCalledOnce();
+  });
+
   it("declines the task unit with Polish plural rules for the budget", () => {
     const expected: Array<[number, string]> = [[1, "zadanie"], [2, "zadania"], [5, "zadań"], [12, "zadań"], [22, "zadania"]];
     for (const [taskBudget, unit] of expected) {
