@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, renderKid, screen, cleanup } from "../test/render-kid";
+import { act, fireEvent, renderKid, screen, cleanup } from "../test/render-kid";
 import type { SessionDto } from "@learning/contracts";
 import { LessonMockTestSummaryScreen } from "./LessonMockTestSummaryScreen";
 import { MockTestReadyScreen, MockTestSummaryScreen, SessionConflictScreen } from "./MockTestSummaryScreen";
@@ -200,12 +200,26 @@ describe("mock test screens", () => {
       expect(document.activeElement).toBe(info);
     });
 
-  it("wires conflict resume and close", () => {
+  it("locks both conflict actions while one is under way and opens them again after a failure", async () => {
+    let fail!: (error: Error) => void;
+    const onResume = vi.fn(async () => {});
+    renderKid(<SessionConflictScreen title="Dni tygodnia" mockTest={false} onResume={onResume} onClose={() => new Promise((_resolve, reject) => { fail = reject; })} />);
+    const buttons = ["kid-conflict-resume", "kid-conflict-close"].map((id) => screen.getByTestId<HTMLButtonElement>(id));
+    fireEvent.click(buttons[1]!);
+    expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
+    fireEvent.click(buttons[0]!);
+    expect(onResume).not.toHaveBeenCalled();
+    await act(async () => { fail(new TypeError("fetch failed")); });
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(buttons.map((button) => button.disabled)).toEqual([false, false]);
+  });
+
+  it("wires conflict resume and close", async () => {
     const onResume = vi.fn(async () => {});
     const onClose = vi.fn(async () => {});
     renderKid(<SessionConflictScreen title="Dni tygodnia" mockTest={false} onResume={onResume} onClose={onClose} />);
-    fireEvent.click(screen.getByRole("button", { name: "Wróć do niego" }));
-    fireEvent.click(screen.getByRole("button", { name: "Zakończ go i wybierz inny" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Wróć do niego" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Zakończ go i wybierz inny" })); });
     expect(onResume).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalledOnce();
   });

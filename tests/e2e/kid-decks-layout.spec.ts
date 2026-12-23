@@ -168,7 +168,7 @@ test("deck cards and rows fit portrait, landscape, tablet and desktop", async ({
         expect(button.height, `card ${index} ${button.testId} height: ${name}`).toBeGreaterThanOrEqual(48);
         expect(button.width, `card ${index} ${button.testId} width: ${name}`).toBeGreaterThanOrEqual(48);
         expect(button.right, `card ${index} ${button.testId} right: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
-        if (button.testId !== "kid-mock-start" && button.testId !== "kid-end-active-session") {
+        if (index < 2 && button.testId !== "kid-mock-start" && button.testId !== "kid-end-active-session") {
           expect(button.height, `card ${index} main action height: ${name}`).toBeGreaterThanOrEqual(54);
           const weaker = card.buttons.find((other) => other !== button);
           if (weaker) expect(button.height, `card ${index} main action is the bigger one: ${name}`).toBeGreaterThan(weaker.height);
@@ -191,6 +191,40 @@ test("deck cards and rows fit portrait, landscape, tablet and desktop", async ({
     await expect(last, `last deck reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
     await page.evaluate(() => window.scrollTo(0, 0));
   }
+});
+
+test("rows stay short: both actions share one line, and wrap on a narrow phone instead of squeezing", async ({ page }) => {
+  await openDeckScreen(page, Array.from({ length: 7 }, (_, index) => makeDeck(index, { recommended: false, testDate: null })));
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 360, height: 800 }, { width: 320, height: 640 }]) {
+    const name = `${viewport.width}x${viewport.height}`;
+    await resizeAndSettle(page, viewport);
+    const rows = await page.getByTestId("kid-deck-card").evaluateAll((cards) => cards.map((card) => {
+      const box = (selector: string) => card.querySelector(selector)!.getBoundingClientRect().toJSON() as DOMRect;
+      return { height: card.getBoundingClientRect().height, right: card.getBoundingClientRect().right, start: box("[data-testid='kid-deck']"), mock: box("[data-testid='kid-mock-start']") };
+    }));
+    for (const { height, right, start, mock } of rows) {
+      const oneLine = Math.abs(start.top - mock.top) <= 1;
+      if (viewport.width >= 390) {
+        expect(oneLine, `one line: ${name}`).toBe(true);
+        expect(height, `row height: ${name}`).toBeLessThanOrEqual(155);
+      }
+      const gap = oneLine ? mock.left - start.right : mock.top - start.bottom;
+      expect(gap, `actions apart: ${name}`).toBeGreaterThanOrEqual(8);
+      expect(Math.min(start.height, mock.height), `targets: ${name}`).toBeGreaterThanOrEqual(48);
+      expect(start.width, `start width: ${name}`).toBeGreaterThanOrEqual(130);
+      expect(mock.right, `mock inside the row: ${name}`).toBeLessThanOrEqual(right - 8);
+    }
+  }
+});
+
+test("a list left open past the resume window stops offering the session when the page comes back", async ({ page }) => {
+  const expired = makeDeck(1, { recommended: false });
+  await openDeckScreen(page, [makeDeck(0), { ...expired, activeSession: { sessionId, mode: "training" } }]);
+  await expect(page.getByTestId("kid-resume-session")).toBeVisible();
+  await page.route("**/api/v1/kid/decks**", (route) => route.fulfill({ json: [makeDeck(0), expired] }));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByTestId("kid-resume-session")).toHaveCount(0);
+  await expect(page.getByTestId("kid-deck")).toHaveCount(2);
 });
 
 test("a started deck is the first card, resumes and asks before ending, also for a reader", async ({ page }) => {

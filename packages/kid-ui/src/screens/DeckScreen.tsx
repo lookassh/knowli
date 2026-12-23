@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { messages, type KidDeckDto, type UiAudioAnyKey } from "@learning/contracts";
 import { GuidanceButton } from "../components/GuidanceButton";
 import { MicrophoneSettingsButton } from "../components/MicrophoneSettingsButton";
@@ -63,6 +63,11 @@ function DeckTestDate({ deck }: { deck: KidDeckDto }) {
   );
 }
 
+/** Z DOM, nie z refa: Motion podpina ref tylko przy montowaniu, więc przycisk, który dopiero stał się pierwszy, by go nie dostał. */
+function focusFirstMainAction(): void {
+  document.querySelector<HTMLElement>(".kid-deck-actions button")?.focus({ preventScroll: true });
+}
+
 /** Ekran wyboru zestawu: zaczęty i polecane jako duże karty, pozostałe w jednej liście z podziałem na wiersze. */
 export function DeckScreen({
   decks,
@@ -90,7 +95,7 @@ export function DeckScreen({
   onToggleMicrophone: (on: boolean) => void;
   onStart: (deckId: string) => void;
   onMockTest?: (deckId: string) => void;
-  onEndActive?: (deckId: string) => void;
+  onEndActive?: (deck: KidDeckDto) => void;
   /** Shown only when another profile exists: a mistaken profile tap must not force learning on a sibling's account. */
   onSwitchProfile?: () => void;
   headerActions?: ReactNode;
@@ -109,12 +114,17 @@ export function DeckScreen({
     { kind: "started", title: messages.kid.startedTitle, decks: groups.started },
     { kind: "recommended", title: messages.kid.recommendedTitle, decks: groups.recommended },
   ].filter((section) => section.decks.length > 0);
-  // Dziecko ma najwyżej jedną aktywną sesję, więc jedno pytanie i jeden przycisk do oddania fokusu.
-  const started = groups.started[0];
-  const [confirmingEnd, setConfirmingEnd] = useState(false);
+  // Pytanie pamięta swój zestaw: odświeżenie listy może w tym czasie zabrać mu zaczętą sesję.
+  const [askedDeck, setAskedDeck] = useState<KidDeckDto | null>(null);
+  // Dziecko ma najwyżej jedną aktywną sesję, więc jeden przycisk do oddania fokusu.
   const endButtonRef = useRef<HTMLButtonElement>(null);
-  const onAskEnd = onEndActive && (() => { setConfirmingEnd(true); void endVoice?.onPlay(); });
   const guidanceKey = decks.length > 0 ? "deck_select" : hasGuidance("ask_parent_deck") ? "ask_parent_deck" : null;
+  const onAskEnd = onEndActive && ((deck: KidDeckDto) => { setAskedDeck(deck); void endVoice?.onPlay(); });
+  // Zmiana zaczętej sesji przebudowuje karty: fokus z przycisku, który zniknął, przechodzi na pierwszą główną akcję.
+  const focusedBefore = typeof document === "undefined" ? null : document.activeElement;
+  useEffect(() => {
+    if (focusedBefore && !focusedBefore.isConnected) focusFirstMainAction();
+  }, [groups.started[0]?.activeSession?.sessionId]);
 
   return (
     <KidScreen role="main" className="kid-screen kid-deck-screen" data-testid="kid-deck-screen">
@@ -190,17 +200,20 @@ export function DeckScreen({
             )}
           </>
         )}
-        {started && (
-          <EndSessionConfirm
-            open={confirmingEnd}
-            mockTest={started.activeSession?.mode === "mock_test"}
-            busy={false}
-            onContinue={() => { setConfirmingEnd(false); onStart(started.deckId); }}
-            onEnd={() => { setConfirmingEnd(false); onEndActive?.(started.deckId); }}
-            onSpeak={endVoice?.onPlay}
-            onDismiss={() => { setConfirmingEnd(false); endVoice?.onStop(); endButtonRef.current?.focus({ preventScroll: true }); }}
-          />
-        )}
+        <EndSessionConfirm
+          open={askedDeck !== null}
+          mockTest={askedDeck?.activeSession?.mode === "mock_test"}
+          busy={false}
+          onContinue={() => { setAskedDeck(null); if (askedDeck) onStart(askedDeck.deckId); }}
+          onEnd={() => { setAskedDeck(null); if (askedDeck) onEndActive?.(askedDeck); }}
+          onSpeak={endVoice?.onPlay}
+          onDismiss={() => {
+            setAskedDeck(null);
+            endVoice?.onStop();
+            if (endButtonRef.current) endButtonRef.current.focus({ preventScroll: true });
+            else focusFirstMainAction();
+          }}
+        />
       </KidScreen.Content>
     </KidScreen>
   );
@@ -210,7 +223,7 @@ interface DeckActionProps {
   deck: KidDeckDto;
   onStart: (deckId: string) => void;
   onMockTest?: (deckId: string) => void;
-  onAskEnd?: () => void;
+  onAskEnd?: (deck: KidDeckDto) => void;
   buttonRef?: Ref<HTMLButtonElement>;
   endButtonRef?: Ref<HTMLButtonElement>;
 }
@@ -225,19 +238,19 @@ function startOnTap(start: () => void) {
   };
 }
 
-function DeckActions({ deck, onStart, onMockTest, onAskEnd, buttonRef, endButtonRef, mainVariant }: DeckActionProps & { mainVariant: "filled" | "tonal" }) {
+function DeckActions({ deck, onStart, onMockTest, onAskEnd, buttonRef, endButtonRef, inRow = false }: DeckActionProps & { inRow?: boolean }) {
   const started = isStartedDeck(deck);
   const startLabel = started ? messages.kid.resumeSession : messages.kid.deckStart;
   return (
     <div className="kid-deck-actions">
-      <ActionButton ref={buttonRef} variant={mainVariant} data-testid={started ? "kid-resume-session" : "kid-deck"} aria-label={`${startLabel}: ${deck.title}`} onClick={() => onStart(deck.deckId)}>
+      <ActionButton ref={buttonRef} variant={inRow ? "tonal" : "filled"} size={inRow ? "sm" : "lg"} fullWidth={!inRow} data-testid={started ? "kid-resume-session" : "kid-deck"} aria-label={`${startLabel}: ${deck.title}`} onClick={() => onStart(deck.deckId)}>
         {startLabel}
         <span className="kid-visually-hidden">{deck.title}</span>
         <KidIcon name="arrow-right" />
       </ActionButton>
       {started && onAskEnd && (
         <div className="kid-deck-secondary">
-          <ActionButton ref={endButtonRef} variant="tonal" size="sm" fullWidth={false} data-testid="kid-end-active-session" aria-label={`${messages.kid.endSession}: ${deck.title}`} onClick={onAskEnd}>
+          <ActionButton ref={endButtonRef} variant="tonal" size="sm" fullWidth={false} data-testid="kid-end-active-session" aria-label={`${messages.kid.endSession}: ${deck.title}`} onClick={() => onAskEnd(deck)}>
             <KidIcon name="close" />
             {messages.kid.endSession}
           </ActionButton>
@@ -281,13 +294,13 @@ export function DeckCard({ mediaUrl, index = 0, sectionLabel, sectionTestId, ...
             <DeckTestDate deck={deck} />
           </div>
         </div>
-        <DeckActions {...actions} mainVariant="filled" />
+        <DeckActions {...actions} />
       </article>
     </m.li>
   );
 }
 
-/** Wiersz zestawu z listy „Wszystkie zestawy”: te same akcje co na karcie, spokojniejszy główny przycisk. */
+/** Wiersz zestawu z listy „Wszystkie zestawy”: te same akcje co na karcie, ale niższe i obok siebie, żeby lista dała się przejrzeć. */
 export function DeckRow({ mediaUrl, ...actions }: DeckActionProps & { mediaUrl: (assetId: string) => string }) {
   const { deck, onStart } = actions;
   return (
@@ -308,7 +321,7 @@ export function DeckRow({ mediaUrl, ...actions }: DeckActionProps & { mediaUrl: 
           </div>
         </>
       }
-      actions={<DeckActions {...actions} mainVariant="tonal" />}
+      actions={<DeckActions {...actions} inRow />}
     />
   );
 }

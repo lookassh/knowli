@@ -98,6 +98,12 @@ export function MockTestSummaryScreen({ summary, timedOut = false, activity, det
 
 export function SessionConflictScreen({ title, mockTest, onResume, onClose }: { title: string; mockTest: boolean; onResume: () => Promise<void>; onClose: () => Promise<void> }) {
   const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const run = (action: () => Promise<void>) => {
+    setBusy(true);
+    setError(false);
+    void action().catch(() => setError(true)).finally(() => setBusy(false));
+  };
   // „Wróć do niego” samo nic nie znaczy: czytnik ekranu zaczyna od zdania z nazwą zestawu.
   const infoRef = useAutoFocus<HTMLParagraphElement>(true);
   return <KidScreen className="kid-screen kid-screen--conflict">
@@ -108,8 +114,8 @@ export function SessionConflictScreen({ title, mockTest, onResume, onClose }: { 
       </p>
       {error && <p role="alert" className="kid-alert">{messages.kid.offlineMessage}</p>}
     </KidScreen.Content>
-    <KidScreen.Actions className="kid-mock-actions" secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-flow-secondary" data-testid="kid-conflict-close" onClick={() => void onClose().catch(() => setError(true))}>{messages.kid.sessionClose}</ActionButton>}>
-      <ActionButton data-testid="kid-conflict-resume" onClick={() => void onResume().catch(() => setError(true))}>{messages.kid.sessionResume}</ActionButton>
+    <KidScreen.Actions className="kid-mock-actions" secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-flow-secondary" data-testid="kid-conflict-close" disabled={busy} onClick={() => run(onClose)}>{messages.kid.sessionClose}</ActionButton>}>
+      <ActionButton data-testid="kid-conflict-resume" disabled={busy} onClick={() => run(onResume)}>{messages.kid.sessionResume}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;
 }

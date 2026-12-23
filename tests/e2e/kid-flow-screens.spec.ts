@@ -467,6 +467,8 @@ for (const title of ["Dni tygodnia", `Słownictwo ${"bardzo-długa-nazwa-".repea
       expect(layout.resume.height, `conflict resume height: ${name}`).toBeGreaterThanOrEqual(54);
       expect(layout.close.height, `conflict close height: ${name}`).toBeGreaterThanOrEqual(48);
       for (const action of [resume, close]) {
+        // A phone on its side shows the whole choice at once; only smaller windows may scroll to it.
+        if (viewport.width === 844) await expect(action, `conflict action visible at once: ${name}`).toBeInViewport({ ratio: 1 });
         await action.scrollIntoViewIfNeeded();
         await expect(action, `conflict action reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
       }
