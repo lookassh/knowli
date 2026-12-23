@@ -178,6 +178,8 @@ test("text with gaps: wrong gaps are marked and the solution text points at the 
   expect(Number(look[0]!.weight)).toBeGreaterThan(Number(look[1]!.weight));
   expect(look[0]!.background).not.toBe(look[1]!.background);
   expect((await paintedContrast(fix)).text).toBeGreaterThanOrEqual(4.5);
+  // Tło kończy się tuż za słowem: szerszy margines wygląda jak spacja przed kropką („sześć .”).
+  expect(await fix.evaluate((node) => parseFloat(getComputedStyle(node).paddingInlineEnd))).toBeLessThanOrEqual(3);
 });
 
 test("key terms: only the child's picks are marked and all right terms are listed", async ({ page }) => {
@@ -253,13 +255,33 @@ const pictures: Extract<TaskDto["prompt"], { kind: "picture_listening" }>["optio
   { id: u(102), labelPl: "cztery", visual: { kind: "number", count: 4 } },
 ];
 
+const reading = task({ kind: "reading", text: "hamster", options: items(100, "chomik", "królik", "papuga") }, "reading", "target_to_source");
+
 test("in landscape the word stays readable while the child tries again", async ({ page }) => {
-  const reading = task({ kind: "reading", text: "hamster", options: items(100, "chomik", "królik", "papuga") }, "reading", "target_to_source");
   await open(page, LANDSCAPE, reading, [attempt({ kind: "incorrect", correctText: "chomik" }, "choice", { taskState: "issued" })]);
   await page.getByTestId("kid-option").nth(2).click();
   await settled(page);
   await expect(page.getByText("hamster", { exact: true })).toBeInViewport({ ratio: 0.75 }); // Bez zapasu kroju nad literami.
   await expectNoEmptyBand(page);
+});
+
+test("in landscape the word stays readable after the last try", async ({ page }) => {
+  await open(page, LANDSCAPE, reading, [attempt({ kind: "incorrect", correctText: "chomik" }, "choice")]);
+  await page.getByTestId("kid-option").nth(2).click();
+  await settled(page);
+  await expect(page.getByText(LATER)).toBeVisible();
+  await expect(page.getByText("hamster", { exact: true })).toBeInViewport({ ratio: 0.75 });
+  await expectNoEmptyBand(page);
+});
+
+test("in landscape a second try at spelling starts with the word and the field in view", async ({ page }) => {
+  await open(page, LANDSCAPE, recall, [attempt(spelling, "text", { taskState: "issued" })]);
+  await write(page, "rabit");
+  await page.getByTestId("kid-next").click();
+  await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
+  await nextFrames(page);
+  await expect(page.getByTestId("kid-source")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("kid-input")).toBeInViewport({ ratio: 1 });
 });
 
 test("in landscape the picture to name stays visible with the result", async ({ page }) => {
@@ -367,7 +389,15 @@ test("a closed lesson task is titled as a solution, in the language of the answe
 test("a short solution has no sign of more text", async ({ page }) => {
   await open(page, PHONE, recall, [attempt({ kind: "incorrect", correctText: "rabbit" }, "text")]);
   await write(page, "hamster");
-  expect(await page.locator(".kid-feedback-content").evaluate((node) => getComputedStyle(node).maskImage)).toBe("none");
+  const card = page.locator(".kid-feedback-content");
+  const mask = () => card.evaluate((node) => getComputedStyle(node).maskImage);
+  expect(await mask()).toBe("none");
+  // Kilka pikseli zapasu kroju pod ostatnim wierszem to jeszcze nie dalszy ciąg.
+  const cutBy = (px: number) => card.evaluate((node, cut) => { node.style.flex = "none"; node.style.height = ""; node.style.height = `${node.scrollHeight - cut}px`; }, px);
+  await cutBy(20);
+  await expect.poll(mask).toContain("gradient");
+  await cutBy(3);
+  await expect.poll(mask).toBe("none");
 });
 
 const calculation = task({ kind: "lesson_calculation", instructionPl: "Oblicz i wpisz wynik z jednostką.", prompt: "Na mapie w skali 1:25 000 odcinek między szkołą a rzeką ma 12,5 cm. Oblicz odległość w terenie w m." }, "lesson_calculation");

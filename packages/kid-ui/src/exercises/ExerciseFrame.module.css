@@ -125,6 +125,20 @@
   min-width: 0;
 }
 
+/* Bardzo niskie okno: panel stoi tuż pod odpowiedziami, żeby nad nimi zmieściło się słowo z pytania. */
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"]:has(.flowDock) {
+  gap: 4px;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"]:has(.flowDock) .materialContent {
+  gap: 4px;
+  padding-bottom: 0;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"] .actions:has(.flowDock) {
+  padding-top: 0;
+}
+
 /* Zwarty układ (spec 2026-10-30-kid-ui-large-screens §3.2, zmieniony przez spec
    2026-10-31-kid-ui-large-screens-followups §3.4–3.5): materiał nie rozciąga się
    na całą wysokość ramy, więc instrukcja, odpowiedzi i stopka (akcja albo panel

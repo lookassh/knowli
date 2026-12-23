@@ -3296,7 +3296,7 @@
 
 /* To, co poprawia błąd dziecka: zielone tło jak przy „Poprawnie” i grubszy krój. */
 .kid-solution__fix {
-  padding: 0 6px;
+  padding: 0 2px;
   border-radius: var(--kid-shape-s);
   background: var(--kid-color-success-container);
   color: var(--kid-color-on-success-container);

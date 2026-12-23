@@ -103,7 +103,8 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
   useEffect(() => {
     const content = contentRef.current;
     if (!content || typeof ResizeObserver === "undefined") return;
-    const update = () => { content.toggleAttribute("data-more", content.scrollHeight - content.clientHeight - content.scrollTop > 1); };
+    // Do 8 px to zapas kroju pod ostatnim wierszem, nie dalszy ciąg.
+    const update = () => { content.toggleAttribute("data-more", content.scrollHeight - content.clientHeight - content.scrollTop > 8); };
     const observer = new ResizeObserver(update);
     for (const element of [content, ...content.children]) observer.observe(element);
     content.addEventListener("scroll", update, { passive: true });
