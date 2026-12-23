@@ -166,7 +166,7 @@ export function expectRectsUnchanged(before: ScreenRect[], after: ScreenRect[], 
  * it) and `dockTop` the top edge of `.kid-feedback-overlay`, both in screen pixels; the other values are inner pixels.
  */
 export async function settledDockReserve(page: Page): Promise<{
-  inlineReserve: number; lineSnap: number; scrollTop: number; scrollHeight: number; clientHeight: number; contentBottom: number; dockTop: number;
+  inlineReserve: number; scrollTop: number; scrollHeight: number; clientHeight: number; contentBottom: number; dockTop: number;
 }> {
   return page.evaluate(async () => {
     const frame = () => new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });
@@ -177,8 +177,6 @@ export async function settledDockReserve(page: Page): Promise<{
       if (!overlay) throw new Error("settledDockReserve: no .kid-feedback-overlay (flow layout?)");
       return {
         inlineReserve: Number.parseFloat(content.style.paddingBottom) || 0,
-        // Extra scroll that takes a half-cut line of the question out of the top edge.
-        lineSnap: Number.parseFloat(content.style.marginBottom) || 0,
         scrollTop: material.scrollTop,
         scrollHeight: material.scrollHeight,
         clientHeight: material.clientHeight,

@@ -730,12 +730,10 @@ test("overlay dock reserve is exact", async ({ page }) => {
   expect(geometry.scrollTop, `correcting scroll ran: ${details}`).toBeGreaterThan(0);
   // The top offset gives way first (spec 2026-10-31 §3.4): once the material scrolls, none is left above the instruction.
   expect(await frameTopOffset(page), `no top offset once the material scrolls: ${details}`).toBeLessThanOrEqual(1);
-  // The correcting scroll leaves the answer 8 inner px above the dock (plus the rest of a line the top edge would cut,
-  // at most one line of the question): not under it, and not scrolled past it.
-  expect(geometry.lineSnap, `at most one line more: ${details}`).toBeLessThanOrEqual(48);
+  // The correcting scroll leaves the answer 8 inner px above the dock: not under it, and not scrolled past it.
   expect(geometry.contentBottom, `answer above the dock: ${details}`).toBeLessThanOrEqual(geometry.dockTop + 1);
   expect(geometry.contentBottom, `answer right above the dock: ${details}`)
-    .toBeGreaterThanOrEqual(geometry.dockTop - ((8 + geometry.lineSnap) * ULTRAWIDE_SCALE + 3));
+    .toBeGreaterThanOrEqual(geometry.dockTop - (8 * ULTRAWIDE_SCALE + 3));
 });
 
 // The offset gives way first (spec 2026-10-31 §3.4, `flex-shrink: 1000000`): content a little too tall for the full

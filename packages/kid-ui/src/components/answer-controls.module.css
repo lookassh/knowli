@@ -216,6 +216,11 @@
   width: 100%;
 }
 
+/* Text rows can be as low as 48px: the badge keeps to their middle. */
+.grid:not([data-visual-only="true"]) .outcome {
+  top: calc(50% - 20px);
+}
+
 /* Four short text options: 2×2 on compact widths. Medium and expanded keep
    the single choiceList column. The outcome badge sits in a reserved top band
    of the card (so it never covers the label and the card height does not change
@@ -371,6 +376,15 @@
 @container (min-width: 484px) and (max-height: 300px) {
   .grid[data-visual-only="true"] {
     --visual-choice-size: min(220px, calc((100cqw - (var(--visual-choice-count) - 1) * var(--visual-choice-gap)) / var(--visual-choice-count)), max(var(--kid-visual-choice-min-size), 100cqh));
+    grid-template-columns: repeat(var(--visual-choice-count), var(--visual-choice-size));
+  }
+}
+
+/* A very short page scrolls as a whole, so the material has no height to query (ExerciseFrame):
+   the same single row, with tiles low enough to stay above the result panel. */
+@container (min-width: 484px) {
+  :global(.kid-page[data-viewport-very-short="true"]) .grid[data-visual-only="true"] {
+    --visual-choice-size: min(150px, calc((100cqw - (var(--visual-choice-count) - 1) * var(--visual-choice-gap)) / var(--visual-choice-count)));
     grid-template-columns: repeat(var(--visual-choice-count), var(--visual-choice-size));
   }
 }

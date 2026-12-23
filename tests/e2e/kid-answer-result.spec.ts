@@ -56,7 +56,7 @@ async function write(page: Page, text: string): Promise<void> {
   await settled(page);
 }
 
-/** Wiersze tekstu przecięte krawędzią przewijanego okna: górną materiału albo, w bardzo niskim oknie, strony i karty wyniku. */
+/** Wiersze rozwiązania przecięte krawędzią karty wyniku (nad nią, przy przewijanej stronie, wiersz pytania może być lekko ucięty). */
 async function cutLines(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const cut: string[] = [];
@@ -75,13 +75,8 @@ async function cutLines(page: Page): Promise<string[]> {
         }
       }
     };
-    const pageScrolls = document.querySelector("[data-viewport-very-short='true']") !== null;
-    const material = document.querySelector(".kid-material")!;
-    if (pageScrolls) check(document.querySelector(".kid-learning")!, { top: 0, bottom: innerHeight });
-    else check(material, { top: material.getBoundingClientRect().top, bottom: -1000 });
-    // Dłuższą treść karty nad progiem niskiego okna przewija sama karta, więc jej dolny wiersz bywa ucięty.
-    const card = document.querySelector(".kid-feedback-content, .kid-speech-feedback__body");
-    if (card && pageScrolls) check(card, card.getBoundingClientRect());
+    const card = document.querySelector(".kid-feedback-content, .kid-speech-feedback__body")!;
+    check(card, card.getBoundingClientRect());
     return cut;
   });
 }
@@ -136,6 +131,8 @@ test("pairs: the child's pairs carry right and wrong marks and the mistakes are 
   await expect(page.getByRole("button", { name: "They, połączone z: sleeps a lot, źle" })).toHaveCount(1);
   await expect(solutionRows(page)).toHaveText(["They: are friends", "It: sleeps a lot"]);
   await expect(page.getByTestId("kid-feedback")).toContainText("Poprawna odpowiedź");
+  // Fokus stoi na tytule: rozwiązanie z wierszy należy do jego opisu.
+  await expect(page.locator("#kid-feedback-title")).toHaveAccessibleDescription(/They ?: are friends.*It ?: sleeps a lot/);
   for (const mark of ["kid-item-correct", "kid-item-wrong"]) {
     const tile = page.getByTestId("kid-lesson-match-left").filter({ has: page.getByTestId(mark) }).first();
     expect((await paintedContrast(tile)).text, `${mark} tile text`).toBeGreaterThanOrEqual(4.5);
@@ -175,6 +172,12 @@ test("text with gaps: wrong gaps are marked and the solution text points at the 
   await expect(page.getByRole("button", { name: "Luka 1: sześć, źle" })).toHaveCount(1);
   await expect(solutionRows(page)).toHaveText(["Pająk ma osiem nóg, a owad ma ich sześć. Pająk tka sieć."]);
   await expect(page.getByTestId("kid-solution-fix")).toHaveText(["osiem", "sześć"]);
+  // Poprawki odróżniają się od reszty tekstu tłem i grubością, z czytelnym kontrastem.
+  const fix = page.getByTestId("kid-solution-fix").first();
+  const look = await fix.evaluate((node) => [node, node.parentElement!].map((element) => ({ weight: getComputedStyle(element).fontWeight, background: getComputedStyle(element).backgroundColor })));
+  expect(Number(look[0]!.weight)).toBeGreaterThan(Number(look[1]!.weight));
+  expect(look[0]!.background).not.toBe(look[1]!.background);
+  expect((await paintedContrast(fix)).text).toBeGreaterThanOrEqual(4.5);
 });
 
 test("key terms: only the child's picks are marked and all right terms are listed", async ({ page }) => {
@@ -237,6 +240,67 @@ test("outcome icons sit in the middle of their badges and both answers stay read
   }
 });
 
+/** Pod przyciskiem i treścią (obok siebie albo jedno pod drugim) zostaje tylko zwykły margines panelu. */
+async function expectNoEmptyBand(page: Page): Promise<void> {
+  const [next, card, dock] = [(await page.getByTestId("kid-next").boundingBox())!, (await page.getByTestId("kid-feedback").boundingBox())!, (await page.getByTestId("kid-feedback-dock").boundingBox())!];
+  expect(next.y + next.height).toBeLessThanOrEqual(LANDSCAPE.height + 1);
+  expect(dock.y + dock.height - Math.max(next.y + next.height, card.y + card.height), "empty band under the action").toBeLessThanOrEqual(12);
+}
+
+const pictures: Extract<TaskDto["prompt"], { kind: "picture_listening" }>["options"] = [
+  { id: u(100), labelPl: "czerwony", visual: { kind: "color", color: "#ff0000" } },
+  { id: u(101), labelPl: "niebieski", visual: { kind: "color", color: "#0000ff" } },
+  { id: u(102), labelPl: "cztery", visual: { kind: "number", count: 4 } },
+];
+
+test("in landscape the word stays readable while the child tries again", async ({ page }) => {
+  const reading = task({ kind: "reading", text: "hamster", options: items(100, "chomik", "królik", "papuga") }, "reading", "target_to_source");
+  await open(page, LANDSCAPE, reading, [attempt({ kind: "incorrect", correctText: "chomik" }, "choice", { taskState: "issued" })]);
+  await page.getByTestId("kid-option").nth(2).click();
+  await settled(page);
+  await expect(page.getByText("hamster", { exact: true })).toBeInViewport({ ratio: 0.75 }); // Bez zapasu kroju nad literami.
+  await expectNoEmptyBand(page);
+});
+
+test("in landscape the picture to name stays visible with the result", async ({ page }) => {
+  const recognition = task({ kind: "picture_recognition", visual: { kind: "number", count: 4 }, source: "cztery", options: items(100, "four", "five", "seven", "three") }, "picture_recognition");
+  await open(page, LANDSCAPE, recognition, [attempt({ kind: "incorrect", correctText: "four" }, "choice")]);
+  await page.getByTestId("kid-option").nth(1).click();
+  await settled(page);
+  await expect(page.locator(".kid-recognition-prompt")).toBeInViewport({ ratio: 0.9 });
+  await expectNoEmptyBand(page);
+});
+
+test("in landscape the chosen and the right picture stay whole above the panel", async ({ page }) => {
+  await open(page, LANDSCAPE, task({ kind: "picture_listening", audioAssetId: u(900), options: pictures }, "listening"), [attempt({ kind: "incorrect", correctText: "czerwony" }, "choice")]);
+  await page.getByTestId("kid-option").nth(1).click();
+  await settled(page);
+  const dock = (await page.getByTestId("kid-feedback-dock").boundingBox())!;
+  for (const outcome of ["correct", "wrong"]) {
+    for (const part of [page.locator(`[data-testid='kid-option'][data-outcome='${outcome}']`), page.getByTestId(`kid-outcome-${outcome}`)]) {
+      const box = (await part.boundingBox())!;
+      expect(box.y, `${outcome} below the top edge`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `${outcome} above the panel`).toBeLessThanOrEqual(dock.y);
+    }
+  }
+  const later = page.getByText(LATER);
+  expect(await later.evaluate((node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects().length; }), "one row").toBe(1);
+  await expectNoEmptyBand(page);
+});
+
+test("in landscape the outcome badge sits in the middle of its row", async ({ page }) => {
+  await open(page, LANDSCAPE, choice, [attempt({ kind: "incorrect", correctText: "plays" }, "choice")]);
+  await page.getByTestId("kid-option").first().click();
+  await settled(page);
+  for (const outcome of ["correct", "wrong"]) {
+    const offset = await page.getByTestId(`kid-outcome-${outcome}`).evaluate((badge) => {
+      const [mark, row] = [badge.getBoundingClientRect(), badge.parentElement!.getBoundingClientRect()];
+      return Math.abs(mark.top + mark.bottom - row.top - row.bottom) / 2;
+    });
+    expect(offset, `${outcome} badge`).toBeLessThanOrEqual(1);
+  }
+});
+
 const recall = task({ kind: "recall", prompt: "królik" }, "recall", "source_to_target");
 const spelling: FeedbackDto = { kind: "spelling_hint", correctText: "rabbit", spellingDiff: {
   given: [{ text: "ra", state: "plain" }, { text: "b", state: "pill" }, { text: "it", state: "plain" }],
@@ -289,9 +353,21 @@ test("a closed lesson task is titled as a solution, in the language of the answe
   await write(page, "Pająk ma więcej nóg niż owad i nie ma skrzydeł.");
   await expect(page.locator("#kid-feedback-title")).toHaveText("Zobacz rozwiązanie");
   await expect(page.getByTestId("kid-lesson-correct")).toHaveAttribute("lang", "pl-PL");
-  // Rozwiązanie ma pierwszeństwo, ale odpowiedź dziecka zostaje cała, a żaden wiersz nie jest przecięty.
+  // Rozwiązanie ma pierwszeństwo, ale odpowiedź dziecka zostaje cała.
   await expect(page.getByTestId("kid-lesson-input")).toBeInViewport({ ratio: 1 });
-  expect(await cutLines(page)).toEqual([]);
+  // Karta pokazuje, że pod dolną krawędzią jest dalszy ciąg, dopóki jest co przewijać.
+  const card = page.locator(".kid-feedback-content");
+  const mask = () => card.evaluate((node) => getComputedStyle(node).maskImage);
+  expect(await card.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(1);
+  expect(await mask()).toContain("gradient");
+  await card.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+  await expect.poll(mask).toBe("none");
+});
+
+test("a short solution has no sign of more text", async ({ page }) => {
+  await open(page, PHONE, recall, [attempt({ kind: "incorrect", correctText: "rabbit" }, "text")]);
+  await write(page, "hamster");
+  expect(await page.locator(".kid-feedback-content").evaluate((node) => getComputedStyle(node).maskImage)).toBe("none");
 });
 
 const calculation = task({ kind: "lesson_calculation", instructionPl: "Oblicz i wpisz wynik z jednostką.", prompt: "Na mapie w skali 1:25 000 odcinek między szkołą a rzeką ma 12,5 cm. Oblicz odległość w terenie w m." }, "lesson_calculation");
@@ -331,6 +407,14 @@ test("the pronunciation legend is whole and its samples stay in one line", async
   for (const sample of await legend.locator(".kid-speech-feedback__legend-sample").all()) {
     expect(await sample.evaluate((node) => node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight))).toBeLessThan(1.6);
   }
+  // Próbki różnią się nie tylko kolorem: „dobrze” ma tło i gruby krój, „poćwicz” podkreślenie, „nie wiadomo” zwykły tekst bez tła.
+  const look = (verdict: string) => legend.locator(`.kid-fragment--${verdict}`).evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { filled: style.backgroundColor !== "rgba(0, 0, 0, 0)", underlined: style.textDecorationLine === "underline", bold: Number(style.fontWeight) >= 800 };
+  });
+  expect(await look("good")).toEqual({ filled: true, underlined: false, bold: true });
+  expect(await look("almost")).toMatchObject({ underlined: true, bold: false });
+  expect(await look("unknown")).toEqual({ filled: false, underlined: false, bold: false });
 });
 
 test("in landscape the pronunciation card shows its title and the word whole", async ({ page }) => {

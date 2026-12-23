@@ -1737,8 +1737,21 @@
 
 .kid-speech-feedback__word .kid-fragment--unknown,
 .kid-speech-feedback__legend .kid-fragment--unknown {
-  background: var(--kid-soft);
-  color: var(--kid-text);
+  background: none;
+  color: inherit;
+}
+
+/* Bez samego koloru: „dobrze” grubym krojem na tle, „poćwicz” z podkreśleniem, „nie wiadomo” zwykłym tekstem. */
+.kid-speech-feedback__word .kid-fragment--good,
+.kid-speech-feedback__legend .kid-fragment--good {
+  font-weight: var(--kid-type-display-weight);
+}
+
+.kid-speech-feedback__word .kid-fragment--almost,
+.kid-speech-feedback__legend .kid-fragment--almost,
+.kid-speech-feedback__word .kid-fragment--unknown,
+.kid-speech-feedback__legend .kid-fragment--unknown {
+  font-weight: var(--kid-type-body-weight);
 }
 
 .kid-speech-feedback__legend {
@@ -3281,8 +3294,14 @@
   height: 18px;
 }
 
+/* To, co poprawia błąd dziecka: zielone tło jak przy „Poprawnie” i grubszy krój. */
 .kid-solution__fix {
-  font-weight: var(--kid-type-answer-weight);
+  padding: 0 6px;
+  border-radius: var(--kid-shape-s);
+  background: var(--kid-color-success-container);
+  color: var(--kid-color-on-success-container);
+  font-weight: var(--kid-type-display-weight);
+  box-decoration-break: clone;
 }
 
 .kid-feedback-later {

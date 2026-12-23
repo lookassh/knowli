@@ -94,7 +94,7 @@ Ogólne `kind` zachowuje dotychczasowe reguły postępu i zamykania zadania. `pr
 - `errorType: null`, `None` lub `Mispronunciation` dopuszczają mapowanie po przejściu pozostałych bramek. `Omission`, `Insertion` oraz pozostałe nieobsługiwane/nieznane typy dają neutralny fallback. `Mispronunciation` samo oznacza trudność, nie brak użytecznych danych fonemów; nie wycinać oznaczeń partial tylko z tego powodu. [Definicje wyników Microsoft Learn](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-pronunciation-assessment#result-parameters).
 - Zachować oryginalny tekst, wielkość liter i znaki. Jeżeli bez utraty znaków nie potrafimy odtworzyć mapowania (np. apostrof, łącznik), wyświetlić neutralny cały tekst. Maksymalnie 6 fragmentów: scalać sąsiednie o tym samym werdykcie; jeśli nadal więcej, cały tekst neutralny.
 - Fragmenty dla `good | practice`, tylko wobec dokładnie ocenionego dopasowanego wariantu. `unreliable`, `unavailable`, `not_configured`, `not_applicable` bez lokalnych fragmentów.
-- Legenda tekstowa i dostępny opis fragmentów; żadnych score'ów lub IPA. „Poćwicz zaznaczony fragment” tylko gdy jest rzeczywisty fragment `almost`. Bez lokalizacji: „Posłuchaj wzorca i spróbuj ponownie”, jeśli zadanie nadal dopuszcza próbę.
+- Legenda tekstowa i dostępny opis fragmentów; żadnych score'ów lub IPA. „Poćwicz zaznaczony fragment” tylko gdy jest rzeczywisty fragment `almost`. Bez lokalizacji: „Posłuchaj wzorca i spróbuj ponownie”, jeśli zadanie nadal dopuszcza próbę. (Zmiana 2026-12-23: osobne zdanie „Poćwicz zaznaczony fragment” zastąpiła legenda z wpisem „poćwicz go” przy podkreślonym fragmencie.)
 
 ## 4. Karta wyniku i działania
 

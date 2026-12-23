@@ -73,7 +73,7 @@ function SolutionRows({ rows }: { rows: readonly SolutionRow[] }): ReactElement 
   const part = ({ text, lang, fix }: SolutionPart, index: number) =>
     <span key={index} lang={lang} {...(fix ? { className: "kid-solution__fix", "data-testid": "kid-solution-fix" } : {})}>{text}</span>;
   return (
-    <ul className="kid-solution" data-testid="kid-solution">
+    <ul className="kid-solution" id="kid-feedback-solution" data-testid="kid-solution">
       {rows.map((row) => (
         <li key={row.id} className="kid-solution__row" data-testid="kid-solution-row">
           {row.from && <>{part(row.from, 0)}<span className="kid-visually-hidden">: </span><KidIcon name="arrow-right" /></>}
@@ -98,6 +98,21 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
     titleRef.current?.focus({ preventScroll: true });
   }, [dto]);
 
+  // `data-more`: pod dolną krawędzią przewijanej karty jest dalszy ciąg (zanikanie w module doku).
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!content || typeof ResizeObserver === "undefined") return;
+    const update = () => { content.toggleAttribute("data-more", content.scrollHeight - content.clientHeight - content.scrollTop > 1); };
+    const observer = new ResizeObserver(update);
+    for (const element of [content, ...content.children]) observer.observe(element);
+    content.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      content.removeEventListener("scroll", update);
+    };
+  }, [dto]);
+
   const feedback = dto ?? { kind: "not_assessed" as const };
   const lesson = lessonFeedbackView(dto);
   const hint = lesson !== null && lesson.hint !== null && (
@@ -118,8 +133,8 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
       aria-labelledby="kid-feedback-title"
       aria-busy={busy}
     >
-      <div className="kid-feedback-content">
-        <m.h2 className="kid-feedback-text" id="kid-feedback-title" ref={titleRef} tabIndex={-1} initial={kidFeedbackTitleInitial} animate={kidFeedbackTitleAnimate} transition={kidFeedbackTitleTransition}>
+      <div ref={contentRef} className="kid-feedback-content">
+        <m.h2 className="kid-feedback-text" id="kid-feedback-title" aria-describedby={rows !== null ? "kid-feedback-solution" : undefined} ref={titleRef} tabIndex={-1} initial={kidFeedbackTitleInitial} animate={kidFeedbackTitleAnimate} transition={kidFeedbackTitleTransition}>
           {feedback.kind === "incorrect" && feedback.correctText ? (
             <>
               <span className="kid-feedback-answer-label">{messages.kid.feedbackCorrectAnswer}</span>

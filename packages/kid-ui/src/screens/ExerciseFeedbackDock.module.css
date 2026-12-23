@@ -314,6 +314,11 @@
   overscroll-behavior: contain;
 }
 
+/* Pod dolną krawędzią karty jest dalszy ciąg (atrybut ustawia AnswerFeedback): tekst przy niej blednie. */
+.content :global(.kid-feedback-content[data-more]) {
+  mask-image: linear-gradient(to top, transparent, var(--dock-fg) 32px);
+}
+
 .content :global(.kid-speech-feedback) {
   max-height: max(min(calc(36 * var(--kid-vh)), 300px), var(--kid-feedback-card-max, 0px));
   overflow-y: auto;
@@ -321,17 +326,22 @@
 }
 
 /* Bardzo niskie okno przewija całą stronę, więc karta nie ma własnego limitu: rozwiązanie stoi
-   w całości nad „Dalej”, a przewija się dopiero, gdy panel zająłby prawie całe okno.
-   `--kid-dock-tail` (feedback-dock-reveal.ts) wypycha przecięty wiersz nad panelem. */
+   w całości nad „Dalej”, a przewija się dopiero, gdy panel zająłby prawie całe okno. */
 :global(.kid-page[data-viewport-very-short="true"]) .dock {
   max-height: calc(100 * var(--kid-vh));
-  padding-bottom: calc(10px + var(--kid-dock-tail, 0px));
 }
 
 /* Nad kartą odpowiedzi zawsze zostaje skraj zadania: widać, że strona przewija się do odpowiedzi
    dziecka. Karta wymowy sama powtarza słowo, więc może zająć całe okno. */
 :global(.kid-page[data-viewport-very-short="true"]) .dock:has(:global(.kid-answer-feedback)) {
-  max-height: calc(100 * var(--kid-vh) - 48px + var(--kid-dock-tail, 0px));
+  max-height: calc(100 * var(--kid-vh) - 48px);
+}
+
+/* Obrazki w niskim oknie: węższe „Dalej”, żeby „Jeszcze to poćwiczymy.” stało w jednym wierszu, a kafelki nad panelem. */
+@media (min-width: 600px) {
+  :global(.kid-page[data-viewport-very-short="true"]) .compact:has(:global(.kid-feedback-later)) .actions {
+    width: 40%;
+  }
 }
 
 /* Długie rozwiązanie w niskim oknie: o stopień mniejszy krój, żeby zmieściło się bez przewijania karty. */
@@ -345,7 +355,6 @@
 }
 
 :global(.kid-page[data-viewport-very-short="true"]) .scroll {
-  flex: 0 1 auto;
   min-height: 0;
 }
 
