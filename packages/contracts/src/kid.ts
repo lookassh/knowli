@@ -887,6 +887,18 @@ export const AttemptInputSchema = z.discriminatedUnion("modality", [
 ]);
 export type AttemptInput = z.infer<typeof AttemptInputSchema>;
 
+/**
+ * Wynik jednego elementu odpowiedzi (✓/✕). Pary, grupy i luki: `itemId` to element (luka),
+ * `correct` ocenia przypisanie dziecka, a `correctTargetId` wskazuje właściwy cel. Pojęcia:
+ * wybrane przez dziecko oraz pominięte kluczowe; `correct` = pojęcie należy do rozwiązania.
+ */
+export const AttemptItemResultSchema = z.object({
+  itemId: UuidSchema,
+  correct: z.boolean(),
+  correctTargetId: UuidSchema.optional(),
+});
+export type AttemptItemResult = z.infer<typeof AttemptItemResultSchema>;
+
 export const AttemptDtoSchema = z.object({
   attemptId: UuidSchema,
   taskId: UuidSchema,
@@ -900,5 +912,7 @@ export const AttemptDtoSchema = z.object({
   stepId: z.string().min(1).nullable(),
   receivedAt: InstantSchema,
   completedAt: InstantSchema.nullable(),
+  /** Tylko trening, zamknięte zadanie i feedback, który już ujawnił rozwiązanie; liczone przy odczycie, nie zapisywane. */
+  itemResults: z.array(AttemptItemResultSchema).optional(),
 });
 export type AttemptDto = z.infer<typeof AttemptDtoSchema>;

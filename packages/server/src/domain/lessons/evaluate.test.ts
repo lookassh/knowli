@@ -12,6 +12,7 @@ import {
   countSentences,
   gradeFromSchoolVerdict,
   gradeFromVerdict,
+  itemResultsFor,
   validateSchoolVerdict,
   matchLessonAnswer,
   validateVerdict,
@@ -651,6 +652,59 @@ describe("evaluateAssignment (design szkoły §10.3)", () => {
     };
     expect(evaluateAssignment([{ itemId: "i1", targetId: "g1" }, { itemId: "i2", targetId: "g1" }, { itemId: "i3", targetId: "g2" }, { itemId: "i4", targetId: "g2" }], groupKey)).toBe(true);
     expect(evaluateAssignment([{ itemId: "i1", targetId: "g1" }, { itemId: "i2", targetId: "g2" }, { itemId: "i3", targetId: "g2" }, { itemId: "i4", targetId: "g2" }], groupKey)).toBe(false);
+  });
+});
+
+describe("itemResultsFor — wynik każdego elementu dziecka po zamknięciu zadania", () => {
+  const base = { objectiveId: "o", acceptedAnswers: [], focus: [] };
+  const match = {
+    ...base, exerciseType: "lesson_match" as const, answer: "a",
+    assignments: [{ itemId: "l1", targetId: "r1" }, { itemId: "l2", targetId: "r2" }],
+    targetIds: ["r1", "r2", "rx"], targetOnce: true,
+    itemValues: { l1: "I", l2: "She", r1: "am happy", r2: "watches TV", rx: "play tennis" },
+  };
+  const given = { assignments: [{ itemId: "l2", targetId: "rx" }, { itemId: "l1", targetId: "r1" }] };
+  const keywords = {
+    ...base, exerciseType: "lesson_keywords" as const, answer: "osiem nóg, czułki", correctOptionIds: ["o1", "o4"], minSelected: 2, maxSelected: 2,
+    optionValues: { o1: "osiem nóg", o2: "ogród", o4: "czułki" },
+  };
+
+  it("przypisania: wynik i właściwy cel w kolejności klucza", () => {
+    expect(itemResultsFor(given, match)).toEqual([
+      { itemId: "l1", correct: true, correctTargetId: "r1" },
+      { itemId: "l2", correct: false, correctTargetId: "r2" },
+    ]);
+  });
+
+  it("luki nie mają własnego tekstu, więc wystarczą teksty słów", () => {
+    const { l1: _l1, l2: _l2, ...words } = match.itemValues;
+    expect(itemResultsFor(given, { ...match, exerciseType: "lesson_cloze", itemValues: words })).toHaveLength(2);
+  });
+
+  it("pojęcia: wybrane przez dziecko i pominięte kluczowe, bez zdradzania pozostałych opcji", () => {
+    expect(itemResultsFor({ itemIds: ["o2", "o1"] }, keywords)).toEqual([
+      { itemId: "o2", correct: false }, { itemId: "o1", correct: true }, { itemId: "o4", correct: true },
+    ]);
+  });
+
+  it("starszy kształt odpowiedzi albo klucza daje brak pola zamiast zgadywania", () => {
+    for (const answer of [null, undefined, {}, { text: "x" }, { assignments: "l1" }, { assignments: [{ itemId: "l1" }, null] }, { assignments: [given.assignments[0]] }]) {
+      expect(itemResultsFor(answer, match)).toBeUndefined();
+    }
+    const { targetIds: _t, ...withoutTargets } = match;
+    const { itemValues: _v, ...withoutValues } = match;
+    expect(itemResultsFor(given, withoutTargets)).toBeUndefined();
+    expect(itemResultsFor(given, withoutValues)).toBeUndefined();
+    expect(itemResultsFor(given, { ...match, itemValues: { ...match.itemValues, r2: "" } })).toBeUndefined();
+    const { correctOptionIds: _c, ...withoutKeys } = keywords;
+    expect(itemResultsFor({ itemIds: ["o1", "o2"] }, withoutKeys)).toBeUndefined();
+    expect(itemResultsFor({ itemIds: ["o1", "o9"] }, keywords)).toBeUndefined();
+    const { optionValues: _o, ...withoutOptions } = keywords;
+    expect(itemResultsFor({ itemIds: ["o1", "o2"] }, withoutOptions)).toBeUndefined();
+  });
+
+  it("inne typy ćwiczeń nie mają wyniku elementów", () => {
+    expect(itemResultsFor({ itemIds: ["a", "b"] }, { ...base, answer: "a b", exerciseType: "lesson_order", itemIds: ["b", "a"] })).toBeUndefined();
   });
 });
 

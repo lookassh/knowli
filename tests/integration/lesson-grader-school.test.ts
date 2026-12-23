@@ -637,7 +637,8 @@ describe("trener precyzji: „Skróć odpowiedź” (integracja)", () => {
 });
 
 describe("trener precyzji: „Najpierw słowa kluczowe” (integracja)", () => {
-  it("po niepełnej odpowiedzi kolejna sesja wydaje wybór pojęć, a potem wspomaganą odpowiedź tej rodziny", async () => {
+  /** Pierwsza, niepełna odpowiedź → w następnej sesji zadanie z wyborem pojęć. */
+  async function reachKeywords() {
     const grader = new FakeAnswerGrader();
     const partialAnswer = "Roślina coś robi ze słońcem.";
     grader.onAnswer(partialAnswer, {
@@ -669,10 +670,29 @@ describe("trener precyzji: „Najpierw słowa kluczowe” (integracja)", () => {
     expect(keywordsTask).not.toBeNull();
     expect(keywordsTask!.prompt).toMatchObject({ kind: "lesson_keywords", prompt: "Co to jest fotosynteza?", minSelected: 2, maxSelected: 2 });
     expect(JSON.stringify(keywordsTask!.prompt)).not.toContain("keyOptionIds");
+    return { services, session, keywordsTask: keywordsTask! };
+  }
 
+  it("błędny wybór pojęć: wynik każdego wybranego i pominięte pojęcie kluczowe", async () => {
+    const { services, keywordsTask } = await reachKeywords();
+    const options = (keywordsTask.prompt as { options: { id: string }[] }).options.map((option) => option.id);
     const key = (await pool.query<{ answerKey: { correctOptionIds: string[] } }>(
-      `select answer_key as "answerKey" from learning_app.session_tasks where id = $1`, [keywordsTask!.taskId])).rows[0]!.answerKey;
-    const chosen = await submitAttempt(services, { taskId: keywordsTask!.taskId, clientAttemptId: randomUUID(), modality: "selection", itemIds: key.correctOptionIds });
+      `select answer_key as "answerKey" from learning_app.session_tasks where id = $1`, [keywordsTask.taskId])).rows[0]!.answerKey;
+    const [first, missed] = key.correctOptionIds;
+    const distractor = options.find((id) => !key.correctOptionIds.includes(id))!;
+    const result = await submitAttempt(services, { taskId: keywordsTask.taskId, clientAttemptId: randomUUID(), modality: "selection", itemIds: [distractor, first!] });
+    expect(result).toMatchObject({ taskState: "answered", feedback: { kind: "incorrect" } });
+    expect(result.itemResults).toHaveLength(3);
+    expect(result.itemResults).toEqual(expect.arrayContaining([
+      { itemId: distractor, correct: false }, { itemId: first, correct: true }, { itemId: missed, correct: true },
+    ]));
+  });
+
+  it("po niepełnej odpowiedzi kolejna sesja wydaje wybór pojęć, a potem wspomaganą odpowiedź tej rodziny", async () => {
+    const { services, session, keywordsTask } = await reachKeywords();
+    const key = (await pool.query<{ answerKey: { correctOptionIds: string[] } }>(
+      `select answer_key as "answerKey" from learning_app.session_tasks where id = $1`, [keywordsTask.taskId])).rows[0]!.answerKey;
+    const chosen = await submitAttempt(services, { taskId: keywordsTask.taskId, clientAttemptId: randomUUID(), modality: "selection", itemIds: key.correctOptionIds });
     expect(chosen.feedback!.kind).toBe("great");
 
     const paired = (await nextTask(services, session.sessionId))!;
@@ -682,8 +702,8 @@ describe("trener precyzji: „Najpierw słowa kluczowe” (integracja)", () => {
     const rows = await pool.query<{ task_id: string; independent: boolean; outcome: string }>(
       `select t.task_id, a.independent, a.outcome from learning_app.assessments a
          join learning_app.attempts t on t.id = a.attempt_id where t.task_id = any($1::uuid[])`,
-      [[keywordsTask!.taskId, paired.taskId]]);
-    expect(rows.rows.find((row) => row.task_id === keywordsTask!.taskId)?.independent).toBe(false);
+      [[keywordsTask.taskId, paired.taskId]]);
+    expect(rows.rows.find((row) => row.task_id === keywordsTask.taskId)?.independent).toBe(false);
     expect(rows.rows.find((row) => row.task_id === paired.taskId)?.independent).toBe(false);
     expect(rows.rows.find((row) => row.task_id === paired.taskId)?.outcome).toBe("correct");
   });

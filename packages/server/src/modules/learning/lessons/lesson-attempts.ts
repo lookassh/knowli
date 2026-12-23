@@ -33,6 +33,7 @@ import {
   evaluateChoice as evaluateLessonChoice,
   assignmentText,
   evaluateAssignment,
+  itemResultsFor,
   evaluateKeywordSelection,
   evaluateSequence,
   countSentences,
@@ -933,7 +934,7 @@ async function startLessonAttempt(
     // Kartkówka: idempotentny odczyt NIE ujawnia feedbacku (omówienie po końcu).
     if (session.mode !== "mock_test" && fresh.state === "completed" && fresh.feedback) {
       const stepId = await discloseLessonFeedback(tx, task, itemId, fresh.feedback as FeedbackDto, now);
-      return { kind: "dto", dto: dtoOf(fresh, state, stepId) };
+      return { kind: "dto", dto: { ...dtoOf(fresh, state, stepId), ...itemResultsOf(fresh.answer, task, state, fresh.feedback as FeedbackDto) } };
     }
     return { kind: "dto", dto: dtoOf(fresh, state) };
   }
@@ -1043,6 +1044,18 @@ function dtoOf(attempt: AttemptRow, taskState: string, stepId: string | null = n
     receivedAt: attempt.receivedAt.toISOString(),
     completedAt: attempt.completedAt?.toISOString() ?? null,
   };
+}
+
+/**
+ * ✓/✕ przy elementach odpowiedzi, liczone przy każdym wydaniu próby z zapisanej odpowiedzi
+ * i klucza. Tylko zamknięte zadanie i błąd, którego feedback pokazał już dokładnie rozwiązanie
+ * z klucza — pole nie ujawnia niczego ponad ten feedback. Kartkówka ma feedback `null`.
+ */
+function itemResultsOf(answer: unknown, task: TaskRow, taskState: string, feedback: FeedbackDto | null): Pick<AttemptDto, "itemResults"> {
+  const key = keyOf(task);
+  if (taskState === "issued" || feedback?.kind !== "incorrect" || feedback.correctText !== correctTextFor(key)) return {};
+  const itemResults = itemResultsFor(answer, key);
+  return itemResults ? { itemResults } : {};
 }
 
 async function rereadTaskState(tx: Tx, taskId: string): Promise<string> {
@@ -1303,6 +1316,7 @@ async function finalizeLessonAttempt(
     stepId,
     receivedAt: receivedAt.toISOString(),
     completedAt: receivedAt.toISOString(),
+    ...itemResultsOf(valid, task, finalTaskState, feedback),
   };
 }
 
@@ -1831,7 +1845,7 @@ export async function readLessonAttempt(services: Services, attempt: AttemptRow)
     const freshTask = (await tx.select().from(sessionTasks).where(eq(sessionTasks.id, task.id)))[0]!;
     if (session.mode !== "mock_test" && fresh.state === "completed" && fresh.feedback) {
       const stepId = await discloseLessonFeedback(tx, freshTask, itemId, fresh.feedback as FeedbackDto, now);
-      return dtoOf(fresh, freshTask.state, stepId);
+      return { ...dtoOf(fresh, freshTask.state, stepId), ...itemResultsOf(fresh.answer, freshTask, freshTask.state, fresh.feedback as FeedbackDto) };
     }
     return dtoOf(fresh, freshTask.state);
   });

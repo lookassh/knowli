@@ -232,6 +232,39 @@ export function evaluateAssignment(
   return given.every((entry) => expected.get(entry.itemId) === entry.targetId);
 }
 
+const selectionAnswerSchema = z.object({ itemIds: z.array(z.string()) });
+const assignmentAnswerSchema = z.object({ assignments: z.array(z.object({ itemId: z.string(), targetId: z.string() })) });
+
+/**
+ * Wynik każdego elementu zapisanej odpowiedzi (`attempts.answer`) względem klucza zadania.
+ * `undefined`, gdy typ ćwiczenia nie ma elementów albo zapis odpowiedzi lub klucza ma starszy
+ * kształt (także bez tekstów, z których powstało pokazane rozwiązanie): klient pokazuje wtedy sam tekst.
+ * Czy wynik wolno już pokazać dziecku, rozstrzyga wołający.
+ */
+export function itemResultsFor(
+  answer: unknown,
+  key: LessonAnswerKey & { readonly optionValues?: Readonly<Record<string, string>> },
+): { itemId: string; correct: boolean; correctTargetId?: string }[] | undefined {
+  if (key.exerciseType === "lesson_keywords") {
+    const stored = selectionAnswerSchema.safeParse(answer);
+    const values = key.optionValues ?? {};
+    if (!stored.success || ![...stored.data.itemIds, ...(key.correctOptionIds ?? [])].every((id) => values[id])) return undefined;
+    const { itemIds } = stored.data;
+    if (evaluateKeywordSelection(itemIds, key) === null) return undefined;
+    const correct = new Set(key.correctOptionIds ?? []);
+    return [...new Set([...itemIds, ...correct])].map((itemId) => ({ itemId, correct: correct.has(itemId) }));
+  }
+  if (key.exerciseType !== "lesson_match" && key.exerciseType !== "lesson_group" && key.exerciseType !== "lesson_cloze") return undefined;
+  const stored = assignmentAnswerSchema.safeParse(answer);
+  if (!stored.success || evaluateAssignment(stored.data.assignments, key) === null) return undefined;
+  const values = key.itemValues ?? {};
+  const expected = key.assignments ?? [];
+  // Luka nie ma własnego tekstu; element pary i grupy musi go mieć.
+  if (!expected.every((entry) => values[entry.targetId] && (key.exerciseType === "lesson_cloze" || values[entry.itemId]))) return undefined;
+  const given = new Map(stored.data.assignments.map((entry) => [entry.itemId, entry.targetId] as const));
+  return expected.map(({ itemId, targetId }) => ({ itemId, correct: given.get(itemId) === targetId, correctTargetId: targetId }));
+}
+
 /**
  * Tekst przypisań do feedbacku, omówienia i raportów (design szkoły §10.3).
  * Pary: `element → cel` w kolejności `itemOrder` (domyślnie kolejność wejścia),

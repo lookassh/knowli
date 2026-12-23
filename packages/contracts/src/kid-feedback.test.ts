@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FeedbackDtoSchema } from "./kid";
+import { AttemptDtoSchema, FeedbackDtoSchema } from "./kid";
 
 const diff = {
   given: [{ text: "We", state: "plain" }, { text: "nd", state: "pill" }, { text: "esday", state: "plain" }],
@@ -113,5 +113,23 @@ describe("wyjaśnienie ćwiczenia lekcji w feedbacku (spec 2026-11-01 §4.5)", (
     expect(FeedbackDtoSchema.safeParse({ kind: "not_assessed", hintPl }).success).toBe(false);
     expect(FeedbackDtoSchema.safeParse({ kind: "lesson_almost", correctText: "plays", hintPl }).success).toBe(false);
     expect(FeedbackDtoSchema.safeParse({ kind: "lesson_hint", correctText: "plays" }).success).toBe(false);
+  });
+});
+
+describe("wynik elementów odpowiedzi (itemResults)", () => {
+  const attempt = {
+    attemptId: "10000000-0000-4000-8000-000000000001", taskId: "10000000-0000-4000-8000-000000000002", state: "completed",
+    modality: "assignment", feedback: { kind: "incorrect", correctText: "I → am" }, taskState: "answered", stepId: "s1",
+    receivedAt: "2026-12-23T10:00:00.000Z", completedAt: "2026-12-23T10:00:00.000Z",
+  };
+  const itemResults = [{ itemId: "10000000-0000-4000-8000-000000000003", correct: false, correctTargetId: "10000000-0000-4000-8000-000000000004" }];
+
+  it("nowy klient czyta pole, a odpowiedź bez niego nadal jest poprawna", () => {
+    expect(AttemptDtoSchema.parse({ ...attempt, itemResults }).itemResults).toEqual(itemResults);
+    expect(AttemptDtoSchema.parse(attempt).itemResults).toBeUndefined();
+  });
+
+  it("starszy klient (schemat bez pola) przyjmuje odpowiedź i pomija nieznane pole", () => {
+    expect(AttemptDtoSchema.omit({ itemResults: true }).parse({ ...attempt, itemResults })).toEqual(attempt);
   });
 });
