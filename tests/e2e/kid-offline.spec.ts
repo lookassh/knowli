@@ -265,8 +265,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await expectActions("kid-back-decks", "Wróć do nauki");
     offline = false;
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(page.getByTestId("kid-deck")).toBeVisible();
     await page.waitForTimeout(300);
     expect(starts).toBe(1);
+    offline = true;
+    await page.getByTestId("kid-deck").click();
+    await expectActions("kid-back-decks", "Wróć do nauki");
+    offline = false;
     await page.getByTestId("kid-back-decks").click();
     await expect(page.getByTestId("kid-deck")).toBeVisible();
 

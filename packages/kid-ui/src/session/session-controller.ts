@@ -2788,9 +2788,12 @@ export class LearningSessionController {
     this.#setLearning({ offline: true });
   }
 
-  /** Powrót sieci bez dotknięcia: sesji, której start się nie udał, nie zaczyna sam (głos i zegar ruszyłyby bez dziecka). */
+  /**
+   * Powrót sieci bez dotknięcia: sesji, której start się nie udał, nie zaczyna sam (głos i zegar ruszyłyby
+   * bez dziecka), tylko wraca na listę. Jeśli serwer zdążył ją zacząć, czeka tam z „Wznów naukę”.
+   */
   async reconnect(): Promise<void> {
-    if (this.#screen.kind === "initError" && this.#initFailure?.step === "start") return;
+    if (this.#screen.kind === "initError" && this.#initFailure?.step === "start") return this.backToDecks();
     await this.retry(false);
   }
 

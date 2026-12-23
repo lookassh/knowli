@@ -1548,19 +1548,39 @@ describe("LearningSessionController", () => {
       }
     });
 
-    it("powrót sieci nie zaczyna sam nauki, której start się nie udał; robi to dopiero dotknięcie", async () => {
+    it.each(["training", "mock_test"] as const)("powrót sieci po nieudanym starcie (%s) wraca na listę i niczego nie zaczyna ani nie wznawia", async (mode) => {
       const state = baseState();
       const { controller, api } = makeHarness(state);
       await controller.start();
       await controller.selectProfile(PROFILE_A.childId);
       const startSession = vi.spyOn(api, "startSession").mockRejectedValueOnce(new TypeError("fetch failed"));
-      await controller.startLearning(DECK.deckId);
+      await controller.startLearning(DECK.deckId, mode);
+      expect(controller.getScreen()).toEqual(OFFLINE);
+      // Serwer zdążył zacząć sesję, zginęła tylko odpowiedź.
+      const activeSession = { sessionId: "88888888-8888-4888-8888-888888888888", mode };
+      state.decks = [{ ...DECK, activeSession }];
       await controller.reconnect();
       expect(startSession).toHaveBeenCalledTimes(1);
-      expect(controller.getScreen()).toEqual(OFFLINE);
-      await controller.retry();
-      expect(startSession).toHaveBeenCalledTimes(2);
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId, decks: [{ deckId: DECK.deckId, activeSession }] });
       controller.teardown();
+    });
+
+    it("powrót sieci razem z dotknięciem „Spróbuj ponownie” daje jedną akcję, tę pierwszą", async () => {
+      for (const first of ["online", "tap"] as const) {
+        const state = baseState();
+        const { controller, api } = makeHarness(state);
+        await controller.start();
+        await controller.selectProfile(PROFILE_A.childId);
+        const startSession = vi.spyOn(api, "startSession").mockRejectedValueOnce(new TypeError("fetch failed"));
+        await controller.startLearning(DECK.deckId);
+        state.listDeckRequests = [];
+        await Promise.all(first === "online" ? [controller.reconnect(), controller.retry()] : [controller.retry(), controller.reconnect()]);
+        // Ta sesja nie ma zadań, więc zaczęta nauka dochodzi od razu do podsumowania.
+        expect(controller.getScreen().kind, first).toBe(first === "online" ? "deck" : "summary");
+        expect(startSession, first).toHaveBeenCalledTimes(first === "online" ? 1 : 2);
+        expect(state.listDeckRequests, first).toHaveLength(first === "online" ? 1 : 0);
+        controller.teardown();
+      }
     });
 
     it.each(["profile", "lista"])("powrót sieci wczytuje listę (przerwane: %s), ale nie wznawia sam kartkówki", async (failed) => {

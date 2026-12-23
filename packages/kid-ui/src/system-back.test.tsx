@@ -251,13 +251,16 @@ describe("system Back in the child's app", () => {
     expect(listDecks.mock.calls.map(([child]) => child)).toEqual([ola.childId, maja.childId, maja.childId]);
   });
 
-  it("offers after an offline start the same way back as a button, and the network alone starts nothing", async () => {
+  it("offers after an offline start the same way back as a button, and the network alone takes it without starting anything", async () => {
     const app = await openDecks({ startSession: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) });
     await tap("kid-deck");
     await screen.findByTestId("kid-init-error");
-    await act(async () => { window.dispatchEvent(new Event("online")); });
-    expect(app.api.startSession).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Wróć do nauki" }));
     await screen.findByTestId("kid-deck-screen");
+    await tap("kid-deck");
+    await screen.findByTestId("kid-init-error");
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    await screen.findByTestId("kid-deck-screen");
+    expect(app.api.startSession).toHaveBeenCalledTimes(2);
   });
 });
