@@ -40,3 +40,39 @@ export async function expectReadableOnDarkContainer(element: Locator): Promise<v
   expect(contrast.ratio, JSON.stringify(contrast)).toBeGreaterThanOrEqual(4.5);
   expect(contrast.backgroundLuminance, `light container in the night theme: ${JSON.stringify(contrast)}`).toBeLessThan(0.2);
 }
+
+/**
+ * WCAG contrast as painted: translucent colors and the element's `opacity` are composited over the surfaces behind it.
+ * `text` is the text against its own fill, `border` the edge against the surface around the control.
+ */
+export async function paintedContrast(element: Locator): Promise<{ text: number; border: number }> {
+  return element.evaluate((node) => {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const over = (base: number[], color: string): number[] => {
+      context.fillStyle = `rgb(${base.join(" ")})`;
+      context.fillRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const chain: Element[] = [];
+    for (let parent = node.parentElement; parent !== null; parent = parent.parentElement) chain.unshift(parent);
+    const around = chain.reduce((base, parent) => over(base, getComputedStyle(parent).backgroundColor), [255, 255, 255]);
+    const style = getComputedStyle(node);
+    const fade = (color: number[]) => color.map((value, index) => value * Number(style.opacity) + around[index]! * (1 - Number(style.opacity)));
+    const fill = over(around, style.backgroundColor);
+    const luminance = (color: number[]) => {
+      const [red, green, blue] = color.map((value) => {
+        const channel = value / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return red! * 0.2126 + green! * 0.7152 + blue! * 0.0722;
+    };
+    const ratio = (left: number[], right: number[]) => {
+      const [a, b] = [luminance(left), luminance(right)];
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
+    const edge = style.borderTopStyle === "none" || parseFloat(style.borderTopWidth) === 0 ? fill : over(fill, style.borderTopColor);
+    return { text: ratio(fade(over(fill, style.color)), fade(fill)), border: ratio(fade(edge), around) };
+  });
+}

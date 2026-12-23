@@ -65,7 +65,8 @@
   --kid-state-focus-opacity: 0.1;
   --kid-state-pressed-opacity: 0.1;
   --kid-color-disabled-container: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
-  --kid-color-disabled-content: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+  /* M3 uses 38%, which stays under 3:1 here; a child still has to read the label. */
+  --kid-color-disabled-content: color-mix(in srgb, var(--md-sys-color-on-surface) 55%, transparent);
   /* M3 scrim: black at 32% under modal surfaces (not a generated scheme role). */
   --kid-color-scrim: color-mix(in srgb, #000000 32%, transparent);
   --kid-shadow-level1:0 1px 3px 1px rgb(0 0 0 / 15%), 0 1px 2px rgb(0 0 0 / 30%);
@@ -319,8 +320,7 @@
 }
 
 .kid-ui .kid-screen,
-.kid-ui .kid-card,
-.kid-ui .kid-options button {
+.kid-ui .kid-card {
   color: var(--kid-text);
 }
 
@@ -1258,14 +1258,34 @@
   width: min(100%, 360px);
   min-width: 0;
   min-height: 64px;
+  padding: 8px 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
+  border: 2px solid var(--action-border);
+  border-radius: var(--kid-shape-l);
+  background: var(--action-bg);
+  color: var(--action-fg);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* Listening: the color of the "recording" signal below, so the state does not rest on the label. */
+.kid-ui .kid-record-button[data-phase="recording"] {
+  --action-bg: var(--md-sys-color-error-container);
+  --action-border: var(--md-sys-color-error);
+  --action-fg: var(--md-sys-color-on-error-container);
+}
+
+/* Waiting (permission, saving, checking): quiet, but still the same button. */
+.kid-ui .kid-record-button:disabled {
+  --action-bg: var(--kid-color-disabled-container);
+  --action-border: var(--md-sys-color-outline);
+  --action-fg: var(--md-sys-color-on-surface-variant);
+  cursor: default;
 }
 
 .kid-record-button:focus-visible {
@@ -1275,6 +1295,8 @@
 
 .kid-record-status {
   margin: 0;
+  /* Two lines fill the reserved 40px row exactly. */
+  line-height: 1.25;
   text-align: center;
 }
 
@@ -2516,6 +2538,10 @@
   }
 }
 
+.kid-ui .kid-lesson-notice__word:where(:disabled) {
+  color: var(--kid-color-disabled-content);
+}
+
 .kid-ui .kid-lesson-notice__word:active {
   background: var(--md-sys-color-surface-container-highest);
 }
@@ -2642,6 +2668,11 @@
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
   cursor: pointer;
+}
+
+/* Placed and selected blocks (below) keep their colors: they are the child's answer. */
+.kid-ui .kid-lesson-block:where(:disabled) {
+  color: var(--kid-color-disabled-content);
 }
 
 .kid-ui .kid-lesson-block:active {

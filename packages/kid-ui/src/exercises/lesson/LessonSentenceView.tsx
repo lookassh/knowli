@@ -4,7 +4,7 @@ import { ListenButton } from "../../components/ListenButton";
 import { ActionButton } from "../../components/ActionButton";
 import { AnswerField, AnswerTextArea } from "../../components/AnswerField";
 import { ExerciseFrame } from "../ExerciseFrame";
-import { SpeechRecordButton } from "../SpeechRecordButton";
+import { MicDeniedNotice, SpeechRecordButton } from "../SpeechRecordButton";
 import { useRetryReset } from "../useRetryReset";
 import { useDictationField } from "./useDictation";
 import type { ExerciseProps } from "../types";
@@ -142,6 +142,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
               onCancel={handlers.onCancelRecording}
             />
           )}
+          {!micAvailable && <MicDeniedNotice notice={recordingNotice} />}
           {hasAudio && (
             <ListenButton
               data-testid="kid-lesson-listen"

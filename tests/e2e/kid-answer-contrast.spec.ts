@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { installKidUiFixture } from "./helpers/kid-ui-fixture";
 import { pictureVocabularyFixture } from "./helpers/picture-fixtures";
-import { kidTokenColor, ownColorContrast } from "./helpers/contrast";
+import { kidTokenColor, ownColorContrast, paintedContrast } from "./helpers/contrast";
 import { resizeAndSettle } from "./helpers/kid-layout";
 
 async function expectReadable(control: Locator) {
@@ -178,4 +178,39 @@ test("focused answer field and primary slot stay in the viewport on a short scre
   await expect(input).toBeFocused();
   await expect(input).toBeInViewport();
   await expect(page.getByTestId("kid-primary-slot")).toBeInViewport();
+});
+
+test("a disabled main action stays legible and looks inactive", async ({ page }) => {
+  await openWrittenRecall(page, { width: 390, height: 844 });
+  const check = page.getByTestId("kid-submit");
+  await expect(check).toBeDisabled();
+  const fill = () => check.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const contrast = await paintedContrast(check);
+  expect(contrast.text, JSON.stringify(contrast)).toBeGreaterThanOrEqual(3);
+  const disabledFill = await fill();
+  await page.getByTestId("kid-input").fill("cat");
+  await expect(check).toBeEnabled();
+  expect(await fill()).not.toBe(disabledFill);
+});
+
+test("locked answers stay legible but quieter than the active ones", async ({ page }) => {
+  const fixture = pictureVocabularyFixture();
+  fixture.profiles[0]!.canRead = true;
+  fixture.session.canRead = true;
+  fixture.tasks = [{ ...fixture.tasks[0]!, exerciseType: "reading", direction: null, prompt: { kind: "reading", text: "leg", options: [
+    { id: "10000000-0000-4000-8000-000000000081", text: "noga" },
+    { id: "10000000-0000-4000-8000-000000000082", text: "ręka" },
+  ] } }];
+  await installKidUiFixture(page, fixture);
+  await page.route("**/api/v1/kid/tasks/*/attempts", () => undefined); // odpowiedź w drodze: opcje są zablokowane
+  await page.goto("/");
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-deck").first().click();
+  const other = page.getByTestId("kid-option").nth(1);
+  const active = await paintedContrast(other);
+  await page.getByTestId("kid-option").first().click();
+  await expect(other).toBeDisabled();
+  const locked = await paintedContrast(other);
+  expect(locked.text, JSON.stringify(locked)).toBeGreaterThanOrEqual(3);
+  expect(locked.text).toBeLessThan(active.text);
 });

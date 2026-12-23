@@ -76,7 +76,7 @@
   font-family: var(--kid-font-display);
 }
 
-/* M3 disabled: container at 12% and content at 38% of on-surface. */
+/* Disabled: container and content tints of on-surface (tokens in styles.css). */
 :global(.kid-ui) .action:disabled {
   cursor: default;
   border-color: transparent;
@@ -393,6 +393,8 @@
 
 .option:disabled {
   cursor: default;
+  color: var(--kid-color-disabled-content);
+  border-color: var(--kid-color-disabled-container);
 }
 
 .option[data-outcome="pending"] {
@@ -429,11 +431,6 @@
 
 .option[data-selected="true"]:hover:not(:disabled) {
   background: color-mix(in srgb, var(--md-sys-color-on-secondary-container) calc(var(--kid-state-hover-opacity) * 100%), var(--md-sys-color-secondary-container));
-}
-
-.grid[data-selection="multiple"] .option:disabled {
-  color: var(--kid-color-disabled-content);
-  border-color: var(--kid-color-disabled-container);
 }
 
 .selectMark {

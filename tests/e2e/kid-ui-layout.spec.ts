@@ -1,6 +1,7 @@
-import { expect as baseExpect, test } from "@playwright/test";
+import { expect as baseExpect, test, type Locator } from "@playwright/test";
 import { assertKidLayout, installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
-import { expectReadableOnDarkContainer, kidTokenColor } from "./helpers/contrast";
+import { expectReadableOnDarkContainer, kidTokenColor, paintedContrast } from "./helpers/contrast";
+import { installFakeMicrophone, releaseMicrophone } from "./helpers/fake-microphone";
 import { recallFixture, taskFor, taskId } from "./helpers/kid-fixtures";
 
 const expect = baseExpect.configure({ timeout: 1_500 });
@@ -49,6 +50,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(status).toHaveAccessibleName("Mikrofon niedostępny");
     await expect(page.getByTestId("kid-mic-denied")).toBeHidden();
     await expect(page.getByTestId("kid-record")).toHaveCount(0);
+    await expect(page.getByTestId("kid-mic-denied-notice")).toHaveText("Nie udało się włączyć mikrofonu. Możesz uczyć się bez nagrywania.");
+    await expect(page.getByTestId("kid-mic-denied-notice")).toBeInViewport();
     await expect(page.getByTestId("kid-input")).toHaveValue("cat");
     await assertKidLayout(page);
     await page.screenshot({ path: testInfo.outputPath(`microphone-${colorScheme}.png`) });
@@ -553,6 +556,139 @@ for (const recordingMode of ["hold", "toggle"] as const) {
       await expect(recordButton).toContainText("Nagraj");
     }
   });
+}
+
+type MicrophoneOptions = NonNullable<Parameters<typeof installFakeMicrophone>[1]>;
+
+/** Wysokość samego tekstu: pole statusu ma stałą wysokość, więc jego prostokąt nie pokazałby wylania. */
+const textHeight = (element: Locator) => element.evaluate((node) => {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  const lines = [...range.getClientRects()].map((rect) => rect.top);
+  return new Set(lines).size * parseFloat(getComputedStyle(node).lineHeight);
+});
+
+/** Zadanie „Powiedz na głos” z mikrofonem, o który aplikacja jeszcze nie prosiła. */
+async function openSpeech(page: Parameters<typeof installKidUiFixture>[0], recordingMode: "hold" | "toggle", microphone: MicrophoneOptions = {}, task = taskFor("speech")) {
+  await installFakeMicrophone(page, { permission: "prompt", ...microphone });
+  const fixture = recallFixture(recordingMode);
+  fixture.session.microphoneEnabled = true;
+  await installKidUiFixture(page, { ...fixture, tasks: [task] });
+  await page.goto("/");
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-deck").click();
+  // Świeży panel przez chwilę nie przyjmuje dotknięć (useTapGuard).
+  await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
+}
+
+for (const recordingMode of ["hold", "toggle"] as const) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 640 }]) {
+    test(`the record control looks like a button in every phase (${recordingMode}, ${viewport.width}x${viewport.height})`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await openSpeech(page, recordingMode, { hold: true });
+      const record = page.getByTestId("kid-record");
+      const status = page.getByTestId("kid-record-status");
+      const fill = () => record.evaluate((element) => getComputedStyle(element).backgroundColor);
+      const expectButton = async (phase: string) => {
+        await record.scrollIntoViewIfNeeded();
+        const contrast = await paintedContrast(record);
+        expect(contrast.border, `${phase} edge`).toBeGreaterThanOrEqual(3);
+        expect(contrast.text, `${phase} text`).toBeGreaterThanOrEqual(4.5);
+        const box = (await record.boundingBox())!;
+        expect(box.height, `${phase} height`).toBeGreaterThanOrEqual(54);
+        expect(box.x, `${phase} left`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `${phase} right`).toBeLessThanOrEqual(viewport.width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${phase} overflow`).toBeLessThanOrEqual(0);
+        await page.screenshot({ path: testInfo.outputPath(`record-${phase}.png`) });
+      };
+      // Tekst pod przyciskiem mieści się w zarezerwowanym wierszu, więc nie nachodzi na wskaźnik nagrywania.
+      const expectStatus = async (text: string) => {
+        await expect(status).toHaveText(text);
+        expect(await textHeight(status), text).toBeLessThanOrEqual(40);
+      };
+      const press = async () => {
+        if (recordingMode === "toggle") return record.click();
+        const box = (await record.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+      };
+
+      await expectStatus(recordingMode === "hold" ? "Przytrzymaj, żeby włączyć mikrofon." : "Dotknij, żeby włączyć mikrofon.");
+      await expectButton("not-ready");
+
+      await press();
+      await expect(record).toHaveAttribute("data-phase", "preparing");
+      await expectStatus(recordingMode === "hold"
+        ? "Włącz mikrofon, a potem przytrzymaj przycisk i powiedz słowo."
+        : "Włącz mikrofon, a potem dotknij przycisku i powiedz słowo.");
+      await expectButton("preparing");
+
+      await releaseMicrophone(page);
+      await expect(record).toHaveAttribute("data-ready", "true");
+      await page.mouse.up();
+      await expectStatus(recordingMode === "hold" ? "Mikrofon działa. Przytrzymaj i powiedz." : "Mikrofon działa. Dotknij i powiedz.");
+      await expectButton("ready");
+      const resting = await fill();
+
+      await press();
+      await expect(record).toHaveAttribute("data-phase", "recording");
+      await expectButton("recording");
+      expect(await fill(), "recording differs from rest by more than text").not.toBe(resting);
+      if (recordingMode === "hold") await page.mouse.up(); else await record.click();
+      await expectStatus(recordingMode === "hold" ? "Za krótko. Przytrzymaj i powiedz całe słowo." : "Za krótko. Dotknij i powiedz całe słowo.");
+    });
+  }
+}
+
+for (const recordingMode of ["hold", "toggle"] as const) {
+  test(`silence after an automatic recording says what to do next (${recordingMode})`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openSpeech(page, recordingMode, { permission: "granted", level: 0 });
+    const record = page.getByTestId("kid-record");
+    await expect(record).toHaveAttribute("data-phase", "recording", { timeout: 10_000 });
+    await record.click();
+    const status = page.getByTestId("kid-record-status");
+    await expect(status).toHaveText(recordingMode === "hold"
+      ? "Nie słychać słowa. Przytrzymaj i powiedz jeszcze raz."
+      : "Nie słychać słowa. Dotknij i powiedz jeszcze raz.");
+    expect(await textHeight(status)).toBeLessThanOrEqual(40);
+  });
+}
+
+for (const kind of ["speech", "picture_speech"] as const) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    for (const path of ["denied", "off"] as const) {
+      test(`${kind} without a microphone continues with the main action (${path}, ${viewport.width}x${viewport.height})`, async ({ page }, testInfo) => {
+        await page.setViewportSize(viewport);
+        const task = taskFor(kind);
+        if (task.prompt.kind === "picture_speech") task.prompt.audioAssetId = "10000000-0000-4000-8000-000000000006";
+        if (path === "denied") {
+          await openSpeech(page, "hold", { deny: true }, task);
+          await page.getByTestId("kid-record").click();
+          await expect(page.getByTestId("kid-mic-denied-notice")).toHaveText("Nie udało się włączyć mikrofonu. Możesz uczyć się bez nagrywania.");
+          await expect(page.getByTestId("kid-mic-denied-notice")).toBeInViewport({ ratio: 1 });
+        } else {
+          await openTask(page, task);
+          await expect(page.getByTestId("kid-technical-next")).toBeVisible();
+          await expect(page.getByTestId("kid-mic-denied-notice")).toHaveCount(0);
+        }
+        await expect(page.getByTestId("kid-record")).toHaveCount(0);
+        await expect(page.getByText("Powiedz na głos")).toHaveCount(1);
+        const next = page.getByTestId("kid-technical-next");
+        await expect(next).toHaveAttribute("data-variant", "filled");
+        // Obrazek w niskim oknie: przewija się cała strona, więc akcja jest osiągalna przewinięciem.
+        await next.scrollIntoViewIfNeeded();
+        await expect(next).toBeInViewport({ ratio: 0.99 });
+        const [button, slot, play] = [(await next.boundingBox())!, (await page.getByTestId("kid-primary-slot").boundingBox())!, (await page.getByTestId("kid-play").boundingBox())!];
+        expect(button.height).toBeGreaterThanOrEqual(54);
+        expect(Math.abs(button.width - slot.width), "full-width main action").toBeLessThanOrEqual(1);
+        expect(Math.min(play.width, play.height)).toBeGreaterThanOrEqual(48);
+        expect(play.y + play.height, "listen button above the main action").toBeLessThanOrEqual(button.y);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        await page.screenshot({ path: testInfo.outputPath(`${kind}-${path}.png`) });
+      });
+    }
+  }
 }
 
 test("a long written answer remains fully available after viewport shrink", async ({ page }) => {

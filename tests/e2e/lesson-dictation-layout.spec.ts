@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import type { AttemptDto, DictationDto, TaskDto } from "@learning/contracts";
 import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
 import { expectFrameFillsViewport } from "./helpers/kid-frame";
+import { installFakeMicrophone } from "./helpers/fake-microphone";
+import { paintedContrast } from "./helpers/contrast";
 
 /**
  * Dyktowanie odpowiedzi otwartej w interfejsie dziecka (Etap 3 przedmiotów
@@ -76,60 +78,6 @@ function fixture(tasks: TaskDto[], attempts: AttemptDto[] = []): KidUiFixture {
 }
 
 interface DictationCall { path: string; contentType: string; body: string }
-
-/**
- * Deterministyczny mikrofon (jak w speech-recording-ux): zgoda nadana, strumień
- * liczy zatrzymane ścieżki, MediaRecorder oddaje krótki WebM, a Web Audio
- * dekoduje go do 2 s ciszy — bez zależności od urządzenia hosta CI.
- */
-async function installFakeMicrophone(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const state = window as unknown as { __microphoneTrackStops?: number };
-    state.__microphoneTrackStops = 0;
-    Object.defineProperty(navigator, "permissions", {
-      configurable: true,
-      value: { query: async () => ({ state: "granted" }) },
-    });
-    const track = { kind: "audio", stop: () => { state.__microphoneTrackStops = (state.__microphoneTrackStops ?? 0) + 1; }, addEventListener: () => undefined };
-    const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
-    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => stream } });
-    class FakeMediaRecorder {
-      static isTypeSupported(type: string): boolean { return type.includes("webm"); }
-      state = "inactive";
-      ondataavailable: ((event: { data: Blob }) => void) | null = null;
-      onstop: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      start(): void { this.state = "recording"; }
-      stop(): void {
-        this.state = "inactive";
-        const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67]);
-        queueMicrotask(() => {
-          this.ondataavailable?.({ data: new Blob([webm]) });
-          this.onstop?.();
-        });
-      }
-    }
-    (window as unknown as { MediaRecorder: typeof FakeMediaRecorder }).MediaRecorder = FakeMediaRecorder;
-    const decoded = (length: number, sampleRate: number) => ({
-      duration: length / sampleRate, length, sampleRate, numberOfChannels: 1, getChannelData: () => new Float32Array(length),
-    });
-    class FakeAudioContext {
-      readonly state = "running";
-      async decodeAudioData(): Promise<AudioBuffer> { return decoded(96_000, 48_000) as unknown as AudioBuffer; }
-      createMediaStreamSource() { return { connect: () => undefined }; }
-      createAnalyser() { return { fftSize: 256, getFloatTimeDomainData: (samples: Float32Array) => samples.fill(0.05), disconnect: () => undefined }; }
-      async close(): Promise<void> {}
-    }
-    class FakeOfflineAudioContext {
-      readonly destination = {};
-      constructor(readonly channels: number, readonly length: number, readonly sampleRate: number) {}
-      createBufferSource() { return { buffer: null as AudioBuffer | null, connect: () => undefined, start: () => undefined }; }
-      async startRendering(): Promise<AudioBuffer> { return decoded(this.length, this.sampleRate) as unknown as AudioBuffer; }
-    }
-    Object.defineProperty(window, "AudioContext", { configurable: true, value: FakeAudioContext });
-    Object.defineProperty(window, "OfflineAudioContext", { configurable: true, value: FakeOfflineAudioContext });
-  });
-}
 
 async function microphoneTrackStops(page: Page): Promise<number> {
   return page.evaluate(() => (window as unknown as { __microphoneTrackStops?: number }).__microphoneTrackStops ?? 0);
@@ -206,7 +154,7 @@ async function expectReachable(page: Page, viewport: { width: number; height: nu
 const FIELD_TARGETS: Target[] = [
   { testId: "kid-lesson-source" },
   { testId: "kid-lesson-input", minHeight: 48 },
-  { testId: "kid-record", minHeight: 48 },
+  { testId: "kid-record", minHeight: 54 },
   { testId: "kid-lesson-check", minHeight: 54 },
 ];
 
@@ -334,7 +282,7 @@ test("open answer: failed dictations leave the field untouched and point to typi
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue("Moja odpowiedź");
 });
 
-test("open answer: dictation texts name the answer, an interrupted recording says so, the waiting text has no „nagranie”", async ({ page }) => {
+test("open answer: dictation texts name the answer, an interrupted recording says so, the waiting text has no „nagranie”", async ({ page }, testInfo) => {
   const done = attempt("10000000-0000-4000-8000-000000000723", openTaskId);
   const processing: AttemptDto = { ...done, state: "processing", feedback: null, taskState: "issued", stepId: null, completedAt: null };
   const calls = await open(page, fixture([openTask], [processing, processing, done]), []);
@@ -346,10 +294,16 @@ test("open answer: dictation texts name the answer, an interrupted recording say
     await expect(record).toHaveAttribute("data-ready", "true");
   }
   await expect(record).toHaveText("Powiedz odpowiedź");
+  await expect(status).toHaveText("Mikrofon działa. Dotknij i powiedz.");
+  const ready = await paintedContrast(record);
+  expect(ready.border, JSON.stringify(ready)).toBeGreaterThanOrEqual(3);
+  expect(ready.text, JSON.stringify(ready)).toBeGreaterThanOrEqual(4.5);
+  await page.screenshot({ path: testInfo.outputPath("dictation-ready.png") });
   await record.click();
   await expect(record).toHaveAttribute("data-phase", "recording");
   // w trakcie nagrania widać, jak skończyć; najdłuższa etykieta mieści się w przycisku
   await expect(record).toHaveText("Dotknij, gdy skończysz");
+  await page.screenshot({ path: testInfo.outputPath("dictation-recording.png") });
   await expect(page.getByTestId("kid-record-controls")).not.toContainText(/nagraj|przytrzymaj|słowo/i);
   for (const viewport of [VIEWPORTS[0]!, VIEWPORTS[2]!]) {
     await page.setViewportSize(viewport);

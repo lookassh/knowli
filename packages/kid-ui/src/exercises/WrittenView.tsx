@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { messages } from "@learning/contracts";
-import { SpeechRecordButton } from "./SpeechRecordButton";
+import { MicDeniedNotice, SpeechRecordButton } from "./SpeechRecordButton";
 import { ExerciseFrame } from "./ExerciseFrame";
 import { useAnswerDraft } from "./answer-draft";
 import { useRetryReset } from "./useRetryReset";
@@ -75,6 +75,7 @@ export function WrittenView({ task, busy, recording, recordingPhase, microphoneR
               onCancel={handlers.onCancelRecording}
             />
           )}
+          {!micAvailable && <MicDeniedNotice notice={recordingNotice} />}
         </>
       )}
       actions={(

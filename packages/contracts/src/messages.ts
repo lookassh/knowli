@@ -671,12 +671,17 @@ export const messages = {
     recordingHoldActive: "Słucham — mów teraz",
     recordingListen: "Słucham — mów teraz",
     recordingEnableMic: "Włącz mikrofon",
-    recordingPrepare: "Włącz mikrofon, a potem przytrzymaj przycisk i powiedz słowo.",
+    // Teksty z `hold`/`toggle` zależą od trybu nagrywania: przytrzymanie albo dotknięcie.
+    recordingPrepare: {
+      hold: "Włącz mikrofon, a potem przytrzymaj przycisk i powiedz słowo.",
+      toggle: "Włącz mikrofon, a potem dotknij przycisku i powiedz słowo.",
+    },
     recordingStarting: "Włączam mikrofon…",
     recordingFinishing: "Kończę nagrywanie…",
-    recordingPermission: "Przytrzymaj przycisk, aby włączyć mikrofon i zacząć.",
+    recordingPermission: { hold: "Przytrzymaj, żeby włączyć mikrofon.", toggle: "Dotknij, żeby włączyć mikrofon." },
+    // Pierwszy gest tylko włączył mikrofon: nic się jeszcze nie nagrało.
+    recordingMicReady: { hold: "Mikrofon działa. Przytrzymaj i powiedz.", toggle: "Mikrofon działa. Dotknij i powiedz." },
     recordingLevel: "Poziom głosu",
-    sayIt: "Powiedz na głos",
     processing: "Sprawdzam nagranie…",
     /** Odpowiedź otwarta lekcji (pisana albo podyktowana): oceniany jest tekst, nie nagranie. */
     processingAnswer: "Sprawdzam odpowiedź…",
@@ -758,9 +763,15 @@ export const messages = {
     microphonePendingHint: "W zadaniu z nagrywaniem naciśnij przycisk mikrofonu, aby go włączyć.",
     recordingUnavailable: "Nie udało się uruchomić mikrofonu. Spróbuj ponownie albo ucz się bez nagrywania.",
     recordingStartCancelled: "Przytrzymaj, aż zobaczysz „Słucham”.",
-    recordingTooShort: "Przytrzymaj przycisk i powiedz całe słowo.",
+    recordingTooShort: {
+      hold: "Za krótko. Przytrzymaj i powiedz całe słowo.",
+      toggle: "Za krótko. Dotknij i powiedz całe słowo.",
+    },
     // Auto-nagrywanie z VAD (quick 261021-lsw): cisza nie tworzy próby (SPEC §15).
-    autoCaptureNoSpeech: "Nie usłyszałem słowa. Dotknij mikrofonu i powiedz je jeszcze raz.",
+    autoCaptureNoSpeech: {
+      hold: "Nie słychać słowa. Przytrzymaj i powiedz jeszcze raz.",
+      toggle: "Nie słychać słowa. Dotknij i powiedz jeszcze raz.",
+    },
     // PR #109, P1 #2: automat bez sprawnego nasłuchu poziomów nie nagrywa —
     // próba należy do świadomego przycisku (działa bez analizatora).
     autoCaptureListenUnavailable: "Nie udało się nasłuchiwać mowy. Nagraj przyciskiem.",

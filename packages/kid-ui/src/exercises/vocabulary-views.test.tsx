@@ -128,11 +128,11 @@ describe("vocabulary views preserve exercise behavior", () => {
 
   it("picture recall without a primary action renders no empty primary slot, with or without the dock", () => {
     const task = base("picture_recall", { kind: "picture_recall", visual: { kind: "color", color: "#123456" } });
-    const { unmount } = renderKid(<PictureRecallView {...makeExerciseProps(task)} />);
+    const { unmount } = renderKid(<PictureRecallView {...makeExerciseProps(task, { micAvailable: true })} />);
     expect(screen.queryByTestId("kid-primary-slot")).toBeNull();
     expect(screen.getByTestId("kid-secondary-slot").textContent).toContain("Nie pamiętam");
     unmount();
-    renderKid(<PictureRecallView {...makeExerciseProps(task, { dock: <p>Świetnie!</p> })} />);
+    renderKid(<PictureRecallView {...makeExerciseProps(task, { micAvailable: true, dock: <p>Świetnie!</p> })} />);
     expect(screen.queryByTestId("kid-primary-slot")).toBeNull();
     expect(screen.getByTestId("kid-secondary-slot")).toBeTruthy();
   });

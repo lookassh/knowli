@@ -5,7 +5,7 @@ import { ActionButton } from "../../components/ActionButton";
 import { AnswerTextArea } from "../../components/AnswerField";
 import { AnswerSegments } from "../../components/AnswerSegments";
 import { ExerciseFrame } from "../ExerciseFrame";
-import { SpeechRecordButton } from "../SpeechRecordButton";
+import { MicDeniedNotice, SpeechRecordButton } from "../SpeechRecordButton";
 import { useRetryReset } from "../useRetryReset";
 import { useDictationField } from "./useDictation";
 import type { ExerciseProps } from "../types";
@@ -95,6 +95,7 @@ export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAva
               onCancel={handlers.onCancelRecording}
             />
           )}
+          {!micAvailable && <MicDeniedNotice notice={recordingNotice} />}
         </div>
       )}
       actions={(

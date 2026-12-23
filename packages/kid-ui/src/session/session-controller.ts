@@ -1970,7 +1970,11 @@ export class LearningSessionController {
       if (!isCurrent()) return;
       this.#micDenied = false;
       this.#storage.remove(MIC_DENIED_KEY);
-      this.#setLearning({ microphoneReady: true, recordingPhase: "idle", micDenied: false, recordingNotice: null, technicalRecordingIssue: false });
+      this.#setLearning({ microphoneReady: true, recordingPhase: "idle", micDenied: false, technicalRecordingIssue: false,
+        // Gest dziecka tylko włączył mikrofon; dyktowanie zawsze działa na dotknięcie.
+        recordingNotice: options.automatic ? null
+          : messages.kid.recordingMicReady[this.#dictationLimitMs(screen) !== null ? "toggle" : screen.recordingMode],
+      });
     } catch (error) {
       if (!isCurrent()) return;
       const denied = (error as { name?: unknown } | null)?.name === "NotAllowedError" ||
@@ -2136,7 +2140,7 @@ export class LearningSessionController {
         // auto anuluje nagrywanie z komunikatem i zostawia przycisk; realna
         // wypowiedź (także ręczna) idzie normalną ścieżką stopRecording
         if (this.#autoCaptureActive && this.#vad?.speechDetected === false) {
-          this.cancelRecording(messages.kid.autoCaptureNoSpeech, true);
+          this.cancelRecording(messages.kid.autoCaptureNoSpeech[screen.recordingMode], true);
         } else {
           void this.stopRecording();
         }
@@ -2225,7 +2229,7 @@ export class LearningSessionController {
     // Każdy sposób zakończenia automatycznej próby musi respektować VAD,
     // także przycisk i klawiatura: sama cisza nigdy nie jest próbą dziecka.
     if (this.#autoCaptureActive && !this.#vad?.speechDetected) {
-      this.cancelRecording(messages.kid.autoCaptureNoSpeech, true);
+      this.cancelRecording(messages.kid.autoCaptureNoSpeech[screen.recordingMode], true);
       return;
     }
     const epoch = this.#epoch;
@@ -2247,7 +2251,7 @@ export class LearningSessionController {
     if (Date.now() - this.#recordingStartedAt < 300) {
       this.#recorder = null;
       recorder.cancel();
-      this.#setLearning({ recordingPhase: "idle", recordingNotice: dictation ? messages.kid.dictationNotHeard : messages.kid.recordingTooShort, technicalRecordingIssue: false });
+      this.#setLearning({ recordingPhase: "idle", recordingNotice: dictation ? messages.kid.dictationNotHeard : messages.kid.recordingTooShort[screen.recordingMode], technicalRecordingIssue: false });
       return;
     }
     try {

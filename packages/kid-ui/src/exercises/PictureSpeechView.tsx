@@ -2,24 +2,24 @@ import { messages } from "@learning/contracts";
 import { ListenButton } from "../components/ListenButton";
 import { ExerciseFrame } from "./ExerciseFrame";
 import { MeaningVisualView } from "../visuals/MeaningVisualView";
-import { SpeechRecordButton } from "./SpeechRecordButton";
+import { MicDeniedNotice, SpeechRecordButton } from "./SpeechRecordButton";
 import type { ExerciseProps } from "./types";
-import { ActionButton } from "../components/ActionButton";
+import { TechnicalNextButton } from "./TechnicalNextButton";
 
 export function PictureSpeechView(props: ExerciseProps) {
   const { task, busy, mediaUrl, micAvailable, recordingPhase, automaticRecording, microphoneReady, inputLevel, recordingNotice, technicalRecordingIssue, recordingMode, dock, handlers } = props;
   if (task.prompt.kind !== "picture_speech") return null;
-  const captureBlocksActions = recordingPhase !== "idle" && !automaticRecording;
+  const captureBlocksActions = busy || (recordingPhase !== "idle" && !automaticRecording);
   return <ExerciseFrame
       dock={dock}
     task={task}
     content={<>
       <MeaningVisualView visual={task.prompt.visual} mediaUrl={mediaUrl} />
       {/* Odsłuch pod obrazkiem, jak w PictureRecallView; panel wyniku go blokuje. */}
-      {task.prompt.audioAssetId && <ListenButton size="lg" data-testid="kid-play" disabled={busy || captureBlocksActions || dock !== undefined} onClick={handlers.onPlay} aria-label={messages.kid.listen} />}
-      <p className="kid-hint">{messages.kid.sayIt}</p>
-      {micAvailable && <SpeechRecordButton phase={recordingPhase} ready={microphoneReady} disabled={busy} level={inputLevel} notice={recordingNotice} mode={recordingMode} onPrepare={handlers.onPrepareRecording} onStart={handlers.onRecord} onStop={handlers.onStopRecording} onCancel={handlers.onCancelRecording} />}
+      {task.prompt.audioAssetId && <ListenButton size="lg" data-testid="kid-play" disabled={captureBlocksActions || dock !== undefined} onClick={handlers.onPlay} aria-label={messages.kid.listen} />}
+      {micAvailable ? <SpeechRecordButton phase={recordingPhase} ready={microphoneReady} disabled={busy} level={inputLevel} notice={recordingNotice} mode={recordingMode} onPrepare={handlers.onPrepareRecording} onStart={handlers.onRecord} onStop={handlers.onStopRecording} onCancel={handlers.onCancelRecording} /> : <MicDeniedNotice notice={recordingNotice} />}
     </>}
-    secondaryActions={(!micAvailable || technicalRecordingIssue) && <div className="kid-secondary-actions"><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-technical-next" disabled={busy || captureBlocksActions} onClick={handlers.onSkip}>{messages.kid.feedbackNext}</ActionButton></div>}
+    actions={!micAvailable && <TechnicalNextButton disabled={captureBlocksActions} onSkip={handlers.onSkip} />}
+    secondaryActions={micAvailable && technicalRecordingIssue && <div className="kid-secondary-actions"><TechnicalNextButton secondary disabled={captureBlocksActions} onSkip={handlers.onSkip} /></div>}
   />;
 }

@@ -83,11 +83,13 @@ describe("SpeechRecordButton", () => {
     it.each([
       ["hold, gotowy", { mode: "hold", phase: "idle", ready: true }, "Przytrzymaj i powiedz", null],
       ["toggle, gotowy", { mode: "toggle", phase: "idle", ready: true }, "Nagraj", null],
-      ["hold, przed zgodą", { mode: "hold", phase: "idle", ready: false }, "Włącz mikrofon", "Przytrzymaj przycisk, aby włączyć mikrofon i zacząć."],
+      ["hold, przed zgodą", { mode: "hold", phase: "idle", ready: false }, "Włącz mikrofon", "Przytrzymaj, żeby włączyć mikrofon."],
       ["hold, zgoda w toku", { mode: "hold", phase: "preparing", ready: false }, "Przytrzymaj i powiedz", "Włącz mikrofon, a potem przytrzymaj przycisk i powiedz słowo."],
+      ["toggle, przed zgodą", { mode: "toggle", phase: "idle", ready: false }, "Włącz mikrofon", "Dotknij, żeby włączyć mikrofon."],
+      ["toggle, zgoda w toku", { mode: "toggle", phase: "preparing", ready: false }, "Nagraj", "Włącz mikrofon, a potem dotknij przycisku i powiedz słowo."],
       ["toggle, nagrywanie", { mode: "toggle", phase: "recording", ready: true }, "Słucham — mów teraz", "Słucham — mów teraz"],
       ["toggle, kończenie", { mode: "toggle", phase: "stopping", ready: true }, "Nagraj", "Kończę nagrywanie…"],
-    ] as const)("ćwiczenie słówek bez zmian — %s (AC-25)", (_name, props, label, line) => {
+    ] as const)("ćwiczenie słówek — %s (AC-25)", (_name, props, label, line) => {
       renderControl(props);
       expect(button()).toBe(label);
       expect(status()).toBe(line);

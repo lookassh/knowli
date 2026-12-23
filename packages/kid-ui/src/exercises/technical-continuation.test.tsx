@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
-import type { TaskDto } from "@learning/contracts";
+import { messages, type TaskDto } from "@learning/contracts";
 import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
 import { makeExerciseProps } from "../test/exercise-fixtures";
 import { ExerciseView } from "./ExerciseView";
@@ -25,11 +25,32 @@ it("offers neutral continuation when the microphone is unavailable", () => {
 });
 
 it("does not offer technical continuation when the microphone is available", () => {
-  renderKid(<ExerciseView {...makeExerciseProps(task, { micAvailable: true, recordingNotice: "Przytrzymaj przycisk i powiedz całe słowo." })} />);
+  renderKid(<ExerciseView {...makeExerciseProps(task, { micAvailable: true, recordingNotice: "Za krótko. Przytrzymaj i powiedz całe słowo." })} />);
   expect(screen.queryByTestId("kid-technical-next")).toBeNull();
 });
 
 it("offers continuation after a technical recording problem", () => {
   renderKid(<ExerciseView {...makeExerciseProps(task, { micAvailable: true, technicalRecordingIssue: true })} />);
   expect(screen.getByTestId("kid-technical-next")).toBeTruthy();
+});
+
+const visual = { kind: "color" as const, color: "#ff0000" };
+const spokenTasks: Array<[string, TaskDto]> = [
+  ["speech", task],
+  ["picture_speech", { ...task, prompt: { kind: "picture_speech", visual, audioAssetId: null } }],
+  ["picture_recall", { ...task, exerciseType: "recall", prompt: { kind: "picture_recall", visual } }],
+];
+
+it.each(spokenTasks)("%s: a denied microphone is explained and the next step is the main action", (_kind, spoken) => {
+  renderKid(<ExerciseView {...makeExerciseProps(spoken, { micAvailable: false, recordingNotice: messages.kid.micDenied })} />);
+  expect(screen.getByTestId("kid-mic-denied-notice").textContent).toBe(messages.kid.micDenied);
+  expect(screen.getByTestId("kid-primary-slot").contains(screen.getByTestId("kid-technical-next"))).toBe(true);
+});
+
+it.each([true, false])("says „Powiedz na głos” once (microphone: %s)", (micAvailable) => {
+  for (const [kind, spoken] of spokenTasks.slice(0, 2)) {
+    renderKid(<ExerciseView {...makeExerciseProps(spoken, { micAvailable })} />);
+    expect(screen.getAllByText("Powiedz na głos"), kind).toHaveLength(1);
+    cleanup();
+  }
 });

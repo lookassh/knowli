@@ -32,6 +32,11 @@ function keyOwner(key: string): GestureOwner | null {
   return null;
 }
 
+/** Takes the place of the record control once the microphone is gone: says why it disappeared. */
+export function MicDeniedNotice({ notice }: { notice: string | null }) {
+  return notice === null ? null : <p className="kid-record-status" role="alert" data-testid="kid-mic-denied-notice">{notice}</p>;
+}
+
 /** Shared hold-to-speak control with an accessible click/toggle alternative. */
 export function SpeechRecordButton({ phase, ready, disabled, level, notice = null, mode, dictation = false, dictateAgain = false, onPrepare, onStart, onStop, onCancel }: SpeechRecordButtonProps) {
   const [gesture, dispatch] = useReducer(
@@ -92,11 +97,11 @@ export function SpeechRecordButton({ phase, ready, disabled, level, notice = nul
   const levelValue = level === null ? null : Math.round(Math.max(0, Math.min(1, level)) * 100);
   const active = phase === "starting" || phase === "recording" || phase === "stopping";
   const nativeDisabled = disabled || (phase !== "idle" && phase !== "recording" && phase !== "starting");
-  const status = phase === "preparing" ? dictation ? messages.kid.dictationPrepare : messages.kid.recordingPrepare
+  const status = phase === "preparing" ? dictation ? messages.kid.dictationPrepare : messages.kid.recordingPrepare[mode]
     : phase === "starting" ? messages.kid.recordingStarting
           : phase === "recording" ? messages.kid.recordingListen
         : phase === "stopping" ? dictation ? messages.kid.dictationRecognizing : messages.kid.recordingFinishing
-          : ready || dictation ? null : messages.kid.recordingPermission;
+          : ready || dictation ? null : messages.kid.recordingPermission[mode];
   const wordLabel = mode === "hold" ? messages.kid.recordHold
     : phase === "starting" ? messages.kid.recordingStarting : messages.kid.record;
   const dictationLabel = phase === "starting" ? messages.kid.recordingStarting

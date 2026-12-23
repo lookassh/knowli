@@ -573,7 +573,7 @@ test("cisza bez wykrytej mowy anuluje automatyczne nagrywanie bez próby", async
   // SPEC §15: limit 15 s w trybie auto anuluje nagrywanie — bez próby, z krótkim
   // komunikatem; przycisk wraca jako fallback do ręcznej próby
   await expect(button).toHaveAttribute("data-phase", "idle", { timeout: 25_000 });
-  await expect(page.getByTestId("kid-record-status")).toContainText("Nie usłyszałem słowa");
+  await expect(page.getByTestId("kid-record-status")).toContainText("Nie słychać słowa. Dotknij i powiedz jeszcze raz.");
   await expect(button).toHaveAttribute("aria-pressed", "false");
   expect(await query<{ modality: string }>(
     "select modality from learning_app.attempts where task_id = $1", [taskId],

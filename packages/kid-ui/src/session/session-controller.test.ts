@@ -2121,6 +2121,27 @@ describe("LearningSessionController", () => {
     expect(harness.recorder.cancelled).toBe(1);
   });
 
+  it.each([
+    ["hold", "Mikrofon działa. Przytrzymaj i powiedz.", "Za krótko. Przytrzymaj i powiedz całe słowo."],
+    ["toggle", "Mikrofon działa. Dotknij i powiedz.", "Za krótko. Dotknij i powiedz całe słowo."],
+  ] as const)("pierwsze użycie mikrofonu mówi, co dalej w trybie %s", async (recordingMode, ready, tooShort) => {
+    const state = baseState();
+    state.profiles = [{ ...PROFILE_A, recordingMode }];
+    const harness = await startAtTask(state, taskDto("t1", { kind: "recall", prompt: "czwartek" }));
+    await harness.controller.prepareMicrophone();
+    expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "idle", recordingNotice: ready });
+    await harness.controller.startRecording();
+    expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "recording", recordingNotice: null });
+    await harness.controller.stopRecording();
+    expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "idle", recordingNotice: tooShort });
+  });
+
+  it("dyktowanie po włączeniu mikrofonu każe dotknąć, także przy profilu „przytrzymaj”", async () => {
+    const harness = await startAtTask(baseState(), taskDto("t1", { kind: "lesson_open_answer", instructionPl: "Odpowiedz.", prompt: "Dlaczego?", speechInput: { maxSeconds: 30 } }));
+    await harness.controller.prepareMicrophone();
+    expect(harness.controller.getScreen()).toMatchObject({ recordingNotice: "Mikrofon działa. Dotknij i powiedz." });
+  });
+
   it("anuluje intent startu, gdy rejestrator odpowie po puszczeniu", async () => {
     let releaseStart!: () => void;
     const startGate = new Promise<void>((resolve) => { releaseStart = resolve; });
@@ -3106,7 +3127,7 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
     expect(harness.state.speechSubmissions).toHaveLength(0);
     expect(harness.controller.getScreen()).toMatchObject({
       recordingPhase: "idle",
-      recordingNotice: messages.kid.autoCaptureNoSpeech,
+      recordingNotice: "Nie słychać słowa. Przytrzymaj i powiedz jeszcze raz.",
     });
   });
 
@@ -3212,7 +3233,7 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
       await harness.controller.prepareMicrophone();
       await harness.controller.autoCaptureSpeech();
       harness.recorder.hitLimit();
-      expect(harness.controller.getScreen()).toMatchObject({ recordingNotice: messages.kid.autoCaptureNoSpeech, technicalRecordingIssue: true });
+      expect(harness.controller.getScreen()).toMatchObject({ recordingNotice: "Nie słychać słowa. Przytrzymaj i powiedz jeszcze raz.", technicalRecordingIssue: true });
       // przycisk pozostaje fallbackiem: ręczna próba po auto-anulowaniu
       await harness.controller.startRecording();
       await vi.advanceTimersByTimeAsync(301);
@@ -3532,7 +3553,7 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
       expect(harness.state.speechSubmissions).toHaveLength(0);
       expect(harness.controller.getScreen()).toMatchObject({
         recordingPhase: "idle",
-        recordingNotice: messages.kid.autoCaptureNoSpeech,
+        recordingNotice: "Nie słychać słowa. Przytrzymaj i powiedz jeszcze raz.",
       });
     } finally {
       vi.useRealTimers();
