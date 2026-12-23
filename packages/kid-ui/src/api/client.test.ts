@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createKidApiClient, KidApiError } from "./client";
+import { createKidApiClient, isNetworkError, KidApiError, KidTimeoutError } from "./client";
 
 // Skan plików modułu przez Vite (transform zastępuje glob w teście) — pakiet
 // kompiluje się bez typów Node (tsconfig „types”: []), więc node:fs odpada.
@@ -110,7 +110,8 @@ describe("Kid API picture support transport", () => {
       const settled = vi.fn();
       void createKidApiClient({ fetchImpl }).listProfiles().catch(settled);
       await vi.advanceTimersByTimeAsync(30_000);
-      expect(settled).toHaveBeenCalledExactlyOnceWith(expect.any(TypeError));
+      expect(settled).toHaveBeenCalledExactlyOnceWith(expect.any(KidTimeoutError));
+      expect(isNetworkError(settled.mock.calls[0]?.[0])).toBe(true);
       expect(fetchImpl.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
     } finally { vi.useRealTimers(); }
   });

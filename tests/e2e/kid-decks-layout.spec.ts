@@ -298,6 +298,9 @@ test.describe("touch", () => {
         const starts = await countStarts(page);
         const mock = page.getByTestId("kid-mock-start");
         await mock.scrollIntoViewIfNeeded();
+        // The mouse lifts the card, and the button with it: measure where the clicks will find it.
+        await mock.hover();
+        if (recommended) await expect(page.getByRole("listitem").filter({ has: mock })).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, -4)");
         const box = (await mock.boundingBox())!;
         const [x, y] = await centre(mock);
         for (const point of [[box.x - 7, y], [box.x + box.width + 7, y], [x, box.y - 7], [x, box.y + box.height + 7]] as const) {

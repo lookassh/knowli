@@ -438,7 +438,7 @@ export function LearnScreen({
 
       {offline ? (
         <section className="kid-card kid-offline" data-testid="kid-offline">
-          <p role="alert">{messages.kid.offlineMessage}</p>
+          <p role="alert">{screen.timedOut ? messages.kid.requestTimedOut : messages.kid.offlineMessage}</p>
           <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
             <KidIcon name="retry" />
             {messages.kid.offlineRetry}

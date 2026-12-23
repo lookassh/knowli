@@ -56,6 +56,9 @@ export function isNetworkError(error: unknown): boolean {
   return error instanceof TypeError;
 }
 
+/** Serwer nie zdążył odpowiedzieć: obsługa jak przy braku sieci, ale dziecko nie czyta „Nie ma internetu”. */
+export class KidTimeoutError extends TypeError {}
+
 export interface KidClientOptions {
   /** Współdzielone pochodzenie domyślnie; host Capacitor poda własne. */
   baseUrl?: string;
@@ -91,7 +94,7 @@ export function createKidApiClient(options: KidClientOptions = {}): KidApi {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        reject(new TypeError("Kid API request timed out"));
+        reject(new KidTimeoutError("Kid API request timed out"));
         controller.abort();
       }, timeoutMs);
     });

@@ -19,7 +19,7 @@ import {
 } from "@learning/contracts";
 import { format } from "../format";
 import type { KidApi } from "../api/KidApi";
-import { isNetworkError, KidApiError } from "../api/client";
+import { isNetworkError, KidApiError, KidTimeoutError } from "../api/client";
 import { LevelMonitorUnavailableError, SLOW_PLAYBACK_RATE, type MicrophonePermission, type PlatformMedia, type RecorderOptions, type SpeechRecorder } from "../media/platform";
 import { createSpeechVad, type SpeechVad } from "../media/vad";
 import { MIC_DENIED_KEY, type LocalPreferences } from "../storage";
@@ -106,6 +106,8 @@ export interface LearningScreen {
   /** Ujawniona podpowiedź czekająca na potwierdzenie dziecka. */
   reveal: { target: string; visual?: import("@learning/contracts").MeaningVisual; audioAssetId?: string } | null;
   offline: boolean;
+  /** Przy `offline`: sieć jest, ale serwer nie zdążył odpowiedzieć. */
+  timedOut?: boolean;
   busy: boolean;
   micDenied: boolean;
   microphoneReady: boolean;
@@ -207,7 +209,7 @@ const SLOW_RECORDING_MS = 8_000;
 /** Dłużej niż limit modelu oceniającego (8 s): inaczej „Dalej” mignęłoby tuż przed „nieocenione”, które można powtórzyć. */
 const SLOW_ANSWER_MS = 12_000;
 const CHECKING_NOTICE_MS = 500;
-/** Najdłuższe czekanie startu nauki na zaległy raport: dłuższe wyglądałoby dla dziecka jak awaria. */
+/** Najdłuższe czekanie na coś, bez czego można ruszyć (zaległy raport, katalog instrukcji): dłuższe wyglądałoby dla dziecka jak awaria. */
 const DELIVERY_WAIT_MS = 5_000;
 const REMAINING_BANNER_FROM = 3;
 /** „Posłuchaj i wybierz”: bez startu odtwarzania po tym czasie od żądania autoryzacji — „Pomiń”. */
@@ -591,7 +593,7 @@ export class LearningSessionController {
       const catalog = await this.#api.readUiAudio();
       this.#guidance = catalog.ready ? createGuidanceAudio(catalog, this.#media.player, (id) => this.#api.mediaUrl(id)) : null;
     } catch {
-      this.#guidance = null;
+      // Zostaje poprzedni katalog: spóźniona porażka nie może skasować nowszego.
     }
   }
 
@@ -887,12 +889,20 @@ export class LearningSessionController {
     if (this.#disposed) this.#hidden = false;
     this.#disposed = false;
     const epoch = this.#epoch;
+    let late = false;
+    const guidance = this.#loadGuidance().then(() => {
+      // Ekran listy pyta o nagranie przy rysowaniu, więc o spóźnionym trzeba mu powiedzieć.
+      if (!late || this.#disposed || this.#screen.kind !== "deck") return;
+      this.#screen = { ...this.#screen };
+      this.#emit();
+    });
     try {
       const profiles = await this.#api.listProfiles();
       if (this.#disposed || epoch !== this.#epoch) return;
       this.#profiles = profiles;
       this.#resumePendingActivityResults();
-      await this.#loadGuidance();
+      await Promise.race([guidance, sleep(DELIVERY_WAIT_MS)]);
+      late = true;
       if (this.#disposed || epoch !== this.#epoch) return;
       if (this.#initialChildId !== undefined) {
         const requestedProfile = this.#profiles.find((profile) => profile.childId === this.#initialChildId);
@@ -922,7 +932,7 @@ export class LearningSessionController {
     this.#initFailure = { step, retry };
     // Brak nagrań poleceń ma własny tekst w zadaniu („albo zakończ”); tu nie ma czego zakończyć.
     const message = error instanceof KidApiError && error.reason === "picture_guidance_unavailable" ? messages.errors.internal! : messageForError(error);
-    this.#screen = { kind: "initError", message: offline ? messages.kid.offlineMessage : message, offline,
+    this.#screen = { kind: "initError", message: error instanceof KidTimeoutError ? messages.kid.requestTimedOut : offline ? messages.kid.offlineMessage : message, offline,
       ...(retryAndExit ? { retryAndExit } : {}) };
     // Bez katalogu cisza: jego brak mógł być częścią tej samej awarii.
     if (retryAndExit && this.#guidance) void this.#speak("retry");
@@ -2787,15 +2797,16 @@ export class LearningSessionController {
     if (this.#learning() === null) return;
     this.#stopPlayback();
     this.#activity?.pause("offline");
-    this.#setLearning({ offline: true });
+    this.#setLearning({ offline: true, timedOut: false });
   }
 
   /**
    * Powrót sieci bez dotknięcia: sesji, której start się nie udał, nie zaczyna sam (głos i zegar ruszyłyby
    * bez dziecka), tylko wraca na listę. Jeśli serwer zdążył ją zacząć, czeka tam z „Wznów naukę”.
+   * Startu odrzuconego przez serwer sieć nie naprawi: jego komunikat zostaje.
    */
   async reconnect(): Promise<void> {
-    if (this.#screen.kind === "initError" && this.#initFailure?.step === "start") return this.backToDecks();
+    if (this.#screen.kind === "initError" && this.#initFailure?.step === "start") return this.#screen.offline ? this.backToDecks() : undefined;
     await this.retry(false);
   }
 
@@ -2928,7 +2939,7 @@ export class LearningSessionController {
     this.#clearSlowResult();
     if (isNetworkError(error)) {
       this.#stopPlayback();
-      this.#screen = { ...this.#screen, offline: true, busy: false, transitioning: false };
+      this.#screen = { ...this.#screen, offline: true, timedOut: error instanceof KidTimeoutError, busy: false, transitioning: false };
     } else {
       this.#screen = { ...this.#screen, error: messageForError(error), busy: false, transitioning: false };
     }
