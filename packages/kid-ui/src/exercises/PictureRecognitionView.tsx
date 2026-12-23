@@ -1,4 +1,6 @@
 import { messages } from "@learning/contracts";
+import { ActionButton } from "../components/ActionButton";
+import { KidIcon } from "../components/KidIcon";
 import { ListenButton } from "../components/ListenButton";
 import { AnswerGrid } from "../components/AnswerGrid";
 import { ExerciseFrame } from "./ExerciseFrame";
@@ -10,9 +12,10 @@ import { MeaningVisualView } from "../visuals/MeaningVisualView";
  * Obrazek → wybór angielskiego słowa (SPEC §12.4a): prompt to wizualizacja
  * znaczenia z małym polskim podpisem, odpowiedź to wybór 1 z 2–4 słów.
  * Prompt nie niesie audio (A07) — odsłuch poprawnej opcji pojawia się
- * dopiero w feedbackzie, przy podświetlonej poprawnej odpowiedzi.
+ * dopiero w feedbackzie, przy podświetlonej poprawnej odpowiedzi. „Nie pamiętam”
+ * kończy zadanie bez wcześniejszej podpowiedzi i pokazuje to samo.
  */
-export function PictureRecognitionView({ task, busy, mediaUrl, optionOutcomes, dock, feedbackAudio, handlers }: ExerciseProps) {
+export function PictureRecognitionView({ task, busy, mediaUrl, optionOutcomes, optionRevealed = false, dock, feedbackAudio, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "picture_recognition" ? task.prompt : null;
   const options = prompt ? prompt.options : [];
   const optionRefs = useChoiceKeyboard({
@@ -39,6 +42,7 @@ export function PictureRecognitionView({ task, busy, mediaUrl, optionOutcomes, d
             optionLang="en-GB"
             options={options.map((option) => ({ id: option.id, label: option.text, content: null }))}
             outcomes={optionOutcomes}
+            celebrate={!optionRevealed}
             disabled={busy}
             optionRefs={optionRefs}
             onChoose={handlers.onAnswerChoice}
@@ -62,6 +66,12 @@ export function PictureRecognitionView({ task, busy, mediaUrl, optionOutcomes, d
         </>
       )}
       dock={dock}
+      secondaryActions={<div className="kid-secondary-actions">
+        <ActionButton priority="secondary" fullWidth={false} size="sm" data-testid="kid-not-remember" disabled={busy} onClick={handlers.onNotRemember}>
+          <KidIcon name="question" />
+          {messages.kid.mockTestNotRemember}
+        </ActionButton>
+      </div>}
     />
   );
 }

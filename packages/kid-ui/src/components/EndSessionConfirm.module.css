@@ -29,6 +29,13 @@
   box-shadow: var(--kid-shadow-level2);
 }
 
+.heading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
 .title,
 .body {
   text-align: center;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { messages, type UiAudioKey } from "@learning/contracts";
+import { messages, type UiAudioAnyKey } from "@learning/contracts";
 import { ExerciseView } from "../exercises/ExerciseView";
 import { AnswerDraftProvider, type AnswerDraftSlot } from "../exercises/answer-draft";
 import type { ExerciseHandlers } from "../exercises/types";
@@ -18,6 +18,7 @@ import { SpeechFeedbackActions, SpeechFeedbackContent, SpeechFeedbackReferenceAc
 import { lessonFeedbackView } from "./lesson-feedback-view";
 import { lessonQuestion, solutionLocale } from "./lesson-solution";
 import { describeSpeechFeedback } from "./speech-feedback-view";
+import { feedbackGuidanceKey, taskGuidanceKey } from "../session/guidance-keys";
 import { isLessonTask, questionAudioOf, type FeedbackRecording, type LearningSessionController, type LearningScreen as LearningScreenState, type SentenceRate } from "../session/session-controller";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
 import { frameGuidance, paneMountEffect, questionAudioPresentation, streakAttemptFor } from "./learn-screen-state";
@@ -112,18 +113,12 @@ export function LearnScreen({
   // Leaving the session screen with the panel open must not keep auto-capture held.
   useEffect(() => () => controller.releaseEndConfirm(), [controller]);
   const remaining = controller.remainingFor(task);
-  const taskGuidanceKey: UiAudioKey | null = task?.prompt.kind === "picture_exposure" ? "exposure"
-    : task?.prompt.kind === "picture_listening" ? "listening"
-      : task?.prompt.kind === "picture_speech" ? "speech"
-        : task?.prompt.kind === "picture_recall" ? "recall" : null;
   const feedback = screen.feedback;
-  const feedbackGuidanceKey: UiAudioKey | null = feedback === null ? null
-    : feedback.modality === "skip" ? "skip"
-      : feedback.modality === "dont_remember" ? "dont_remember"
-        : feedback.dto?.kind === "great" || feedback.dto?.kind === "capitalization_hint" || feedback.dto?.kind === "content_matched" || feedback.dto?.kind === "lesson_precision_hint" ? "correct"
-          : feedback.dto?.kind === "almost" || feedback.dto?.kind === "spelling_hint" || feedback.dto?.kind === "lesson_almost" || feedback.dto?.kind === "lesson_hint" ? "partial"
-            : feedback.dto?.kind === "incorrect" ? "incorrect" : "unevaluated";
-  const instructionAudioKey = feedbackGuidanceKey ?? taskGuidanceKey;
+  // Dziecko, które nie czyta: głos gra sam (`presentTask`), a przyciski mówią to samo.
+  const canRead = screen.session.canRead !== false;
+  const guidanceKey: UiAudioAnyKey | null = feedback !== null ? feedbackGuidanceKey(feedback, task?.exerciseType ?? "", canRead) : taskGuidanceKey(task);
+  // Nagranie dodane po wdrożeniu może jeszcze nie istnieć: wtedy bez głośnika.
+  const instructionAudioKey = guidanceKey === "recognition" && !controller.hasGuidance(guidanceKey) ? null : guidanceKey;
   // Odczyt pełnego zdania w doku lekcji (zwykłe tempo i żółw); obok niego
   // komunikat dostaje „?”, nie drugi głośnik — tak samo zawsze przy głośniku
   // polecenia „Posłuchaj i wybierz” (także po „Pomiń”, gdy feedback nie ma odczytu).
@@ -131,6 +126,7 @@ export function LearnScreen({
   const sentenceReadback = feedback !== null && feedback.modality !== "audio" && isLessonTask(task) && feedback.dto?.correctAudioAssetId !== undefined;
   // „Posłuchaj i wybierz”: odczyt zdania odtwarza przycisk w poleceniu (bez drugiego głośnika w doku).
   const listenChoice = task?.prompt.kind === "lesson_listen_choice";
+  const listenTask = screen.listenStimulus != null;
   const sentenceAudio: FeedbackDockSentenceAudio | null = sentenceReadback && !listenChoice && feedback !== null
     ? {
         playing: feedback.sentencePlaying ?? null,
@@ -205,6 +201,11 @@ export function LearnScreen({
           "options" in task.prompt ? task.prompt.options : [],
         )
       : EMPTY_OUTCOMES;
+  const optionRevealed = feedback?.modality === "dont_remember" && task?.prompt.kind === "picture_recognition";
+  if (optionRevealed && task?.prompt.kind === "picture_recognition") {
+    const shown = task.prompt.options.find((option) => option.text === feedback?.dto?.correctText);
+    if (shown) outcomes = new Map([[shown.id, "correct"]]);
+  }
   if (feedback?.itemResults) {
     outcomes = new Map(feedback.itemResults.map((entry) => [entry.itemId, entry.correct ? "correct" : "wrong"]));
   }
@@ -276,6 +277,10 @@ export function LearnScreen({
     // Nowe zadanie: pole albo polecenie dostaje fokus, jeśli nikt go nie ma.
     focusLostRef.current = true;
     restoreFocus();
+    if (!canRead) {
+      void controller.presentTask(mountedTaskId);
+      return;
+    }
     const effect = paneMountEffect(task, mountedTaskId);
     if (effect === "capture_speech") {
       void controller.autoCaptureSpeech();
@@ -410,7 +415,7 @@ export function LearnScreen({
         {screen.slowResult && !offline ? (
           <div className="kid-notice kid-slow-result" data-testid="kid-slow-result">
             <p>{messages.kid.processingSlow}</p>
-            <ActionButton fullWidth={false} size="sm" type="button" data-testid="kid-slow-next" onClick={() => void controller.skip()}>{messages.kid.feedbackNext}</ActionButton>
+            <ActionButton fullWidth={false} size="sm" type="button" data-testid="kid-slow-next" onClick={() => void controller.skip()}>{messages.kid.feedbackNext}{!canRead && <KidIcon name="arrow-right" />}</ActionButton>
           </div>
         ) : (screen.processing || screen.checkingAnswer) && (
           <p className="kid-notice" data-testid="kid-processing">
@@ -420,15 +425,16 @@ export function LearnScreen({
         {busy && screen.awaiting === "next" && <p className="kid-notice" data-testid="kid-loading-next">{messages.kid.loading}</p>}
         {screen.guidanceError && instructionAudioKey && <div className="kid-notice" data-testid="kid-guidance-error"><p>{messages.errors.picture_guidance_unavailable}</p><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" onClick={() => void controller.playGuidance(instructionAudioKey).catch(() => undefined)}>{messages.errors.picture_audio_retry}</ActionButton><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-guidance-error-end" aria-haspopup="dialog" aria-expanded={endConfirmOpen} disabled={endBlocked} onClick={openEndConfirm}>{messages.kid.end}</ActionButton></div>}
         {questionAudioError && <div className="kid-notice" role="alert" data-testid="kid-question-audio-error"><p>{questionAudio?.errorText}</p><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-question-audio-retry" onClick={() => void controller.playQuestionAudio()}>{questionAudio?.retryText}</ActionButton></div>}
-        {/* „Posłuchaj i wybierz”: sam komunikat — ponawia głośnik w poleceniu, a „Pomiń” jest w zadaniu. */}
-        {screen.taskAudioError && listenChoice && <div className="kid-notice" role="alert" data-testid="kid-task-audio-error"><p>{messages.kid.listenStimulusFailed}</p></div>}
-        {screen.taskAudioError && !listenChoice && <div className="kid-notice" role="alert" data-testid="kid-task-audio-error"><p>{screen.taskAudioError === "blocked" ? messages.errors.picture_audio_blocked : messages.errors.picture_audio_unavailable}</p><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-task-audio-retry" onClick={() => void controller.playTaskAudio()}>{messages.errors.picture_audio_retry}</ActionButton><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-task-audio-end" aria-haspopup="dialog" aria-expanded={endConfirmOpen} disabled={endBlocked} onClick={openEndConfirm}>{messages.kid.end}</ActionButton></div>}
+        {/* „Posłuchaj i wybierz”: sam komunikat — ponowienie i przejście dalej są w zadaniu. */}
+        {screen.taskAudioError && listenTask && <div className="kid-notice" role="alert" data-testid="kid-task-audio-error"><p>{messages.kid.listenStimulusFailed}</p></div>}
+        {screen.taskAudioError && !listenTask && <div className="kid-notice" role="alert" data-testid="kid-task-audio-error"><p>{screen.taskAudioError === "blocked" ? messages.errors.picture_audio_blocked : messages.errors.picture_audio_unavailable}</p><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-task-audio-retry" onClick={() => void controller.playTaskAudio()}>{messages.errors.picture_audio_retry}</ActionButton><ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-task-audio-end" aria-haspopup="dialog" aria-expanded={endConfirmOpen} disabled={endBlocked} onClick={openEndConfirm}>{messages.kid.end}</ActionButton></div>}
       </div>
 
       {offline ? (
         <section className="kid-card kid-offline" data-testid="kid-offline">
           <p role="alert">{messages.kid.offlineMessage}</p>
           <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
+            <KidIcon name="retry" />
             {messages.kid.offlineRetry}
           </ActionButton>
         </section>
@@ -436,6 +442,7 @@ export function LearnScreen({
         <section className="kid-card kid-error" data-testid="kid-error">
           <p role="alert">{screen.error}</p>
           <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
+            <KidIcon name="retry" />
             {messages.kid.offlineRetry}
           </ActionButton>
         </section>
@@ -475,13 +482,14 @@ export function LearnScreen({
                 dictation={screen.dictation?.taskId === task.taskId ? screen.dictation : null}
                 mediaUrl={(assetId) => controller.mediaUrl(assetId)}
                 optionOutcomes={outcomes}
+                optionRevealed={optionRevealed}
                 dock={screen.reveal === null ? dock : undefined}
                 keepDraftOnRetry={hasFeedback && feedback !== null && (correction || feedback.dto === null || feedback.dto.kind === "not_assessed")}
                 correction={correcting ? correctionRef.current : null}
                 listenStimulus={screen.listenStimulus?.taskId === task.taskId ? screen.listenStimulus : null}
                 feedbackAudio={hasFeedback && feedback !== null && listenChoice && feedback.dto?.correctAudioAssetId !== undefined
                   ? { assetId: feedback.dto.correctAudioAssetId, onPlay: () => void controller.playSentenceAudio() }
-                  : hasFeedback && feedback !== null && feedback.chosenOptionId !== undefined && feedback.dto?.correctAudioAssetId !== undefined
+                  : hasFeedback && feedback !== null && (feedback.chosenOptionId !== undefined || optionRevealed) && feedback.dto?.correctAudioAssetId !== undefined
                     ? { assetId: feedback.dto.correctAudioAssetId, onPlay: () => void controller.playCorrectOptionAudio() }
                     : null}
                 handlers={handlers}
@@ -506,6 +514,7 @@ export function LearnScreen({
         busy={endBlocked}
         onContinue={closeEndConfirm}
         onEnd={confirmEnd}
+        {...(!canRead && controller.hasGuidance("end_question") ? { onSpeak: () => controller.speakEndQuestion() } : {})}
       />
     </main>
   );

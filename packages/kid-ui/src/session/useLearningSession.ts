@@ -40,6 +40,8 @@ export function useLearningSession(deps: {
 
   useEffect(() => {
     void controller.start();
+    // Karta otwarta w tle: głos nie odzywa się, zanim dziecko na nią wejdzie.
+    if (document.visibilityState === "hidden") controller.pauseActivity("background");
     // opuszczenie widoku zatrzymuje mikrofon i odtwarzanie (RF5)
     return () => controller.teardown();
   }, [controller]);

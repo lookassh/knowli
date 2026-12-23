@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { readTestRunConfig } from "../test-run-config";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { endSessionFromHeader } from "./helpers/kid-session";
+import { playSilentRecordings } from "./helpers/kid-ui-fixture";
 import { createDatabase } from "@learning/server";
 import { TaskDtoSchema } from "@learning/contracts";
 import { expectReadableOnDarkContainer } from "./helpers/contrast";
@@ -11,6 +12,8 @@ import { E2E_SETUP_TOKEN } from "./helpers/parent-session";
 
 // Kid-flow obejmuje krótkotrwałe testowe audio; nie zapisujemy trace, HAR ani video.
 test.use({ trace: "off" });
+
+test.beforeEach(({ page }) => playSilentRecordings(page));
 
 /**
  * Pełny przepływ dziecka (zadanie 9): ekran profilu/zestawu/nauki/końca,
@@ -275,6 +278,8 @@ async function settled(page: Page): Promise<void> {
     await page.waitForFunction(
       () => {
         if (document.querySelector('[data-testid="kid-record"][data-phase="recording"]') !== null) return true;
+        // Obrazki do usłyszanego słowa otwiera pierwszy odsłuch, a czytającemu dziecku słowo nie gra samo.
+        document.querySelector<HTMLElement>('[data-testid="kid-play"][data-attention="true"]')?.click();
         const disabled = [...document.querySelectorAll("[data-testid][disabled]")];
         const input = document.querySelector('[data-testid="kid-input"]');
         if (input !== null && !input.hasAttribute("disabled")) {
@@ -643,6 +648,8 @@ test("odpowiedź obrazkowa pokazuje oba wyniki i czyści je po ponowieniu", asyn
   if ((await play.count()) > 0) {
     const audioAssetId = ((await taskRow(taskId)).public_prompt as { audioAssetId?: string | null }).audioAssetId ?? null;
     expect(audioAssetId).toBeTruthy();
+    // Odpowiedzi otwiera pierwszy udany odsłuch; komunikat przy aktywnych opcjach daje dopiero nieudane ponowienie.
+    await expect(options.first()).toBeEnabled();
     await page.route(`**/api/v1/media/${audioAssetId}`, (route) => route.fulfill({ status: 500, contentType: "text/plain", body: "forced audio failure" }));
     await play.click();
     await expect(audioError).toBeVisible();
@@ -920,6 +927,7 @@ test("błąd sieci pokazuje brak połączenia i nie dopisuje sukcesu", async ({ 
   // raz — bez dublowania próby (A20)
   await page.context().setOffline(false);
   await expect(page.getByTestId("kid-option").first()).toBeVisible({ timeout: 30_000 });
+  await settled(page);
   await page
     .getByTestId("kid-option")
     .filter({ hasText: new RegExp(`^\\s*${escapeRegex(correct)}\\s*$`) })

@@ -50,6 +50,8 @@ export interface ExerciseProps {
   mediaUrl: (assetId: string) => string;
   /** Podświetlenia opcji po próbie wyboru; puste poza feedbackiem. */
   optionOutcomes: ReadonlyMap<string, OptionOutcome>;
+  /** Poprawną opcję pokazano po „Nie pamiętam”: bez świętowania. */
+  optionRevealed?: boolean;
   /**
    * Odsłuch poprawnego słowa w feedbacku `picture_recognition`: identyfikator
    * ujawniony serwerowo dopiero wraz z oceną (audio_issued przed HTTP).

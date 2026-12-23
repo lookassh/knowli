@@ -64,6 +64,8 @@ export interface AnswerGridProps {
   selection?: AnswerGridSelection;
   /** Accessible name of the option list. */
   listLabel?: string;
+  /** `false`: poprawną opcję pokazano, dziecko jej nie wybrało. */
+  celebrate?: boolean;
 }
 
 export function AnswerGrid({
@@ -85,11 +87,12 @@ export function AnswerGrid({
   optionLang,
   selection,
   listLabel,
+  celebrate = true,
 }: AnswerGridProps) {
   // After a wrong choice the server's correct option is also lit green to
   // show the answer; that reveal must never look like praise, so only a
   // tile the child chose correctly (no wrong outcome anywhere) celebrates.
-  const choseCorrectly = !Array.from(outcomes.values()).includes("wrong");
+  const choseCorrectly = celebrate && !Array.from(outcomes.values()).includes("wrong");
   const selectionFull = selection !== undefined && selection.selectedIds.size >= selection.maxSelected;
   return (
     <ul className={[classes.grid, choiceList ? classes.choiceList : undefined, compactChoiceGrid ? classes.compactChoiceGrid : undefined, shortChoiceGrid ? classes.shortChoiceGrid : undefined, className].filter(Boolean).join(" ")} data-visual-only={visualOnly || undefined} data-testid={listTestId}

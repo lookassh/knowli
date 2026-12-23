@@ -1,5 +1,5 @@
 import { useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
-import { messages, type KidDeckDto, type UiAudioKey } from "@learning/contracts";
+import { messages, type KidDeckDto, type UiAudioAnyKey } from "@learning/contracts";
 import { GuidanceButton } from "../components/GuidanceButton";
 import { MicrophoneSettingsButton } from "../components/MicrophoneSettingsButton";
 import { KidIcon } from "../components/KidIcon";
@@ -78,6 +78,8 @@ export function DeckScreen({
   onSwitchProfile,
   headerActions,
   onGuidance,
+  hasGuidance = () => false,
+  endVoice,
 }: {
   decks: KidDeckDto[];
   childName: string;
@@ -92,7 +94,11 @@ export function DeckScreen({
   /** Shown only when another profile exists: a mistaken profile tap must not force learning on a sibling's account. */
   onSwitchProfile?: () => void;
   headerActions?: ReactNode;
-  onGuidance?: (key: UiAudioKey) => Promise<void>;
+  onGuidance?: (key: UiAudioAnyKey) => Promise<void>;
+  /** Czy jest nagranie dodane po pierwszym wdrożeniu; bez niego nie ma głośnika. */
+  hasGuidance?: (key: UiAudioAnyKey) => boolean;
+  /** Pytanie o koniec na głos, tylko dla dziecka, które nie czyta. */
+  endVoice?: { onPlay: () => Promise<void>; onStop: () => void };
 }) {
   const groups = groupDecks(decks);
   const resolveMediaUrl = mediaUrl ?? ((id: string) => `/api/v1/media/${id}`);
@@ -107,7 +113,8 @@ export function DeckScreen({
   const started = groups.started[0];
   const [confirmingEnd, setConfirmingEnd] = useState(false);
   const endButtonRef = useRef<HTMLButtonElement>(null);
-  const onAskEnd = onEndActive && (() => setConfirmingEnd(true));
+  const onAskEnd = onEndActive && (() => { setConfirmingEnd(true); void endVoice?.onPlay(); });
+  const guidanceKey = decks.length > 0 ? "deck_select" : hasGuidance("ask_parent_deck") ? "ask_parent_deck" : null;
 
   return (
     <KidScreen role="main" className="kid-screen kid-deck-screen" data-testid="kid-deck-screen">
@@ -120,7 +127,7 @@ export function DeckScreen({
           <div className="kid-deck-screen__header-actions">
             {headerActions}
             <MicrophoneSettingsButton microphone={microphone} micDenied={micDenied} onToggleMicrophone={onToggleMicrophone} />
-            {onGuidance && <GuidanceButton audioKey="deck_select" onPlay={onGuidance} testId="kid-deck-guidance" />}
+            {onGuidance && guidanceKey && <GuidanceButton audioKey={guidanceKey} onPlay={onGuidance} testId="kid-deck-guidance" />}
           </div>
         </header>
         {(childName || onSwitchProfile) && (
@@ -139,7 +146,7 @@ export function DeckScreen({
         {decks.length === 0 ? (
           <div className="kid-deck-empty">
             <EmptyScene className="kid-deck-empty__scene" />
-            <p className="kid-hint" data-testid="kid-no-decks">{messages.kid.noDecks}</p>
+            <p className="kid-hint" data-testid="kid-no-decks"><KidIcon name="book" />{messages.kid.noDecksAskParent}</p>
           </div>
         ) : (
           <>
@@ -190,7 +197,8 @@ export function DeckScreen({
             busy={false}
             onContinue={() => { setConfirmingEnd(false); onStart(started.deckId); }}
             onEnd={() => { setConfirmingEnd(false); onEndActive?.(started.deckId); }}
-            onDismiss={() => { setConfirmingEnd(false); endButtonRef.current?.focus({ preventScroll: true }); }}
+            onSpeak={endVoice?.onPlay}
+            onDismiss={() => { setConfirmingEnd(false); endVoice?.onStop(); endButtonRef.current?.focus({ preventScroll: true }); }}
           />
         )}
       </KidScreen.Content>
@@ -230,6 +238,7 @@ function DeckActions({ deck, onStart, onMockTest, onAskEnd, buttonRef, endButton
       {started && onAskEnd && (
         <div className="kid-deck-secondary">
           <ActionButton ref={endButtonRef} variant="tonal" size="sm" fullWidth={false} data-testid="kid-end-active-session" aria-label={`${messages.kid.endSession}: ${deck.title}`} onClick={onAskEnd}>
+            <KidIcon name="close" />
             {messages.kid.endSession}
           </ActionButton>
         </div>

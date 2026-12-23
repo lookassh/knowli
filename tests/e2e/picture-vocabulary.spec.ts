@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { assertKidLayout, installKidUiFixture } from "./helpers/kid-ui-fixture";
 import { pictureVocabularyFixture } from "./helpers/picture-fixtures";
 
@@ -81,74 +81,176 @@ test("mówione instrukcje prowadzą od profilu przez ćwiczenia i feedback do po
   const keys = ["profile_select", "deck_select", "exposure", "listening", "speech", "recall", "correct", "partial", "incorrect", "unevaluated", "skip", "dont_remember", "end", "retry", "mic_unavailable", "audio_unavailable", "summary"] as const;
   const audioIds = Object.fromEntries(keys.map((key, index) => [key, `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`]));
   fixture.uiAudio = { ready: true, assets: audioIds };
+  const requested = recordMedia(page);
+  await installKidUiFixture(page, fixture);
+  await page.goto("/");
+  const heard = async (...ids: string[]) => { await expect.poll(() => requested).toEqual(ids); };
+
+  // Wybór profilu mówi tylko na prośbę: dziecko może nie być tym, które nie czyta.
+  await expect(page.getByTestId("kid-profile")).toBeVisible();
+  await heard();
+  await page.getByTestId("kid-profile-guidance").click();
+  const spoken = [audioIds.profile_select!];
+  await heard(...spoken);
+
+  await page.getByTestId("kid-profile").click();
+  spoken.push(audioIds.deck_select!);
+  await heard(...spoken);
+  await page.getByTestId("kid-deck").first().click();
+  spoken.push(audioIds.exposure!);
+  await heard(...spoken);
+  await page.getByTestId("kid-done").click();
+  // Najpierw polecenie, potem słowo; dopiero po słowie da się wybrać.
+  spoken.push(audioIds.listening!, word);
+  await heard(...spoken);
+  await expect(page.getByTestId("kid-instruction").getByTestId("kid-guidance-play")).toHaveCount(1);
+  await page.getByTestId("kid-option").first().click();
+  spoken.push(audioIds.correct!);
+  await heard(...spoken);
+  // Przycisk w panelu wyniku powtarza ten sam komunikat.
+  await expect(page.getByTestId("kid-instruction").getByTestId("kid-guidance-play")).toHaveCount(0);
+  await page.getByTestId("kid-feedback-dock").getByTestId("kid-guidance-play").click();
+  spoken.push(audioIds.correct!);
+  await heard(...spoken);
+  await page.getByTestId("kid-next").click();
+  spoken.push(audioIds.recall!);
+  await heard(...spoken);
+  await page.getByTestId("kid-technical-next").click();
+  spoken.push(audioIds.skip!);
+  await heard(...spoken);
+  await page.getByTestId("kid-next").click();
+  await expect(page.getByTestId("kid-summary")).toBeVisible();
+  spoken.push(audioIds.summary!);
+  await heard(...spoken);
+});
+
+const word = "10000000-0000-4000-8000-000000000012";
+const recognitionTaskId = "10000000-0000-4000-8000-000000000019";
+const extra = { recognition: "20000000-0000-4000-8000-000000000201", end_question: "20000000-0000-4000-8000-000000000202", ask_parent_deck: "20000000-0000-4000-8000-000000000203" };
+
+/** Kolejność pobranych nagrań. Zadanie bez obrazków, więc każde `/media/` to głos. */
+function recordMedia(page: Page): string[] {
   const requested: string[] = [];
-  let completedPlaybackCount = 0;
   page.on("request", (request) => {
     const match = request.url().match(/\/api\/v1\/media\/([^/?]+)/);
     if (match) requested.push(match[1]!);
   });
-  // Kid UI fixture serwuje krótki, dekodowalny WAV; przeglądarka sama go
-  // pobiera, dekoduje i emituje rzeczywiste zdarzenie `ended`.
-  await page.addInitScript(() => {
-    const play = HTMLAudioElement.prototype.play;
-    HTMLAudioElement.prototype.play = function () {
-      this.addEventListener("ended", () => {
-        const count = Number(sessionStorage.getItem("test.guidanceEnded") ?? "0");
-        sessionStorage.setItem("test.guidanceEnded", String(count + 1));
-      }, { once: true });
-      return play.call(this);
-    };
+  return requested;
+}
+
+/** Akcja ma ikonę, pełny cel dotykowy i da się do niej dojść na ekranie. */
+async function expectIconAction(page: Page, testId: string, name: string): Promise<void> {
+  const action = page.getByTestId(testId);
+  await action.scrollIntoViewIfNeeded();
+  await expect(action).toBeInViewport({ ratio: 0.99 });
+  await expect(action.locator("svg").first()).toHaveAttribute("data-icon", name);
+  const box = (await action.boundingBox())!;
+  expect(box.height, testId).toBeGreaterThanOrEqual(48);
+  expect(box.width, testId).toBeGreaterThanOrEqual(48);
+}
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  const at = `(${viewport.width}x${viewport.height})`;
+
+  test(`„Nie pamiętam” przy obrazku i słowach pokazuje i odtwarza poprawne słowo bez wcześniejszej podpowiedzi ${at}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const fixture = pictureVocabularyFixture();
+    fixture.tasks = [{ ...fixture.tasks[0]!, taskId: recognitionTaskId, exerciseType: "picture_recognition",
+      prompt: { kind: "picture_recognition", visual: { kind: "number", count: 4 }, source: "cztery", options: [
+        { id: "10000000-0000-4000-8000-000000000008", text: "five" }, { id: "10000000-0000-4000-8000-000000000009", text: "seventeen" }] } }, null];
+    fixture.attempts = [{ ...fixture.attempts![0]!, taskId: recognitionTaskId, modality: "dont_remember", feedback: { kind: "incorrect", correctText: "seventeen", correctAudioAssetId: word } }];
+    fixture.uiAudio = { ready: true, assets: { dont_remember: "20000000-0000-4000-8000-000000000102" }, extraAssets: extra };
+    const requested = recordMedia(page);
+    await installKidUiFixture(page, fixture);
+    const posts: string[] = [];
+    page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/tasks/")) posts.push(`${new URL(request.url()).pathname.split("/").at(-1)} ${request.postData() ?? ""}`); });
+    await page.goto("/");
+    await page.getByTestId("kid-profile").click();
+    await page.getByTestId("kid-deck").first().click();
+    await expect.poll(() => requested).toEqual([extra.recognition]);
+    await expectIconAction(page, "kid-not-remember", "question");
+    await assertKidLayout(page);
+    await page.getByTestId("kid-not-remember").click();
+    await expect(page.getByTestId("kid-option").nth(1).getByTestId("kid-outcome-correct")).toBeVisible();
+    await expect(page.getByTestId("kid-option-audio")).toBeVisible();
+    const gap = await page.getByTestId("kid-option").nth(1).evaluate((option) => {
+      const range = document.createRange();
+      range.selectNodeContents(option.querySelector("span")!);
+      return option.querySelector("[data-testid='kid-outcome-correct']")!.getBoundingClientRect().left - range.getBoundingClientRect().right;
+    });
+    expect(gap, "znak wyniku nie zasłania słowa").toBeGreaterThanOrEqual(0);
+    await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0);
+    await expect(page.getByTestId("kid-feedback-dock")).not.toContainText("Świetnie");
+    // Słowo gra dopiero po wyniku, a żądanie ujawnienia podpowiedzi w ogóle nie wychodzi.
+    await expect.poll(() => requested).toEqual([extra.recognition, "20000000-0000-4000-8000-000000000102", word]);
+    expect(posts.some((post) => post.startsWith("disclosures"))).toBe(false);
+    expect(posts.filter((post) => post.startsWith("attempts")).map((post) => JSON.parse(post.slice("attempts ".length)))).toMatchObject([{ modality: "dont_remember" }]);
+    await expect(page.getByTestId("kid-next")).toBeInViewport({ ratio: 0.99 });
   });
-  await installKidUiFixture(page, fixture);
-  await page.goto("/");
-  const waitForCompletedPlayback = async () => {
-    completedPlaybackCount += 1;
-    await expect.poll(() => page.evaluate(() => Number(sessionStorage.getItem("test.guidanceEnded") ?? "0")))
-      .toBe(completedPlaybackCount);
-  };
 
-  await page.getByTestId("kid-profile-guidance").click();
-  await expect.poll(() => requested).toContain(audioIds.profile_select);
-  await waitForCompletedPlayback();
-  await page.getByTestId("kid-profile").click();
-  await page.getByTestId("kid-deck-guidance").click();
-  await expect.poll(() => requested).toContain(audioIds.deck_select);
-  await waitForCompletedPlayback();
-  await page.getByTestId("kid-deck").first().click();
+  test(`„Posłuchaj i wybierz” z nieudanym nagraniem: ponowienie albo „Dalej”, bez zgadywania ${at}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const fixture = pictureVocabularyFixture();
+    fixture.tasks = [fixture.tasks[1]!, null];
+    fixture.attempts = [{ ...fixture.attempts![0]!, modality: "skip", feedback: { kind: "not_assessed" } }];
+    await installKidUiFixture(page, fixture);
+    let broken = true;
+    await page.route(`**/api/v1/media/${word}`, (route) => broken ? route.fulfill({ status: 500, body: "" }) : route.fallback());
+    await page.goto("/");
+    await page.getByTestId("kid-profile").click();
+    await page.getByTestId("kid-deck").first().click();
+    await expectIconAction(page, "kid-listen-retry", "volume");
+    await expectIconAction(page, "kid-technical-next", "arrow-right");
+    await expect(page.getByTestId("kid-task-audio-retry")).toHaveCount(0);
+    for (const option of await page.getByTestId("kid-option").all()) await expect(option).toBeDisabled();
+    await assertKidLayout(page);
 
-  await page.getByTestId("kid-guidance-play").click();
-  await expect.poll(() => requested).toContain(audioIds.exposure);
-  await waitForCompletedPlayback();
-  await page.getByTestId("kid-done").click();
-  // Odsłuch zadania stoi w wierszu instrukcji; po odpowiedzi przechodzi do panelu wyniku.
-  await expect(page.getByTestId("kid-guidance-play")).toHaveCount(1);
-  await expect(page.getByTestId("kid-instruction").getByTestId("kid-guidance-play")).toHaveCount(1);
-  await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
-  await page.getByTestId("kid-guidance-play").click();
-  await expect.poll(() => requested).toContain(audioIds.listening);
-  await waitForCompletedPlayback();
-  await page.getByTestId("kid-option").first().click();
-  await expect(page.getByTestId("kid-feedback-dock")).toBeVisible();
-  await expect(page.getByTestId("kid-guidance-play")).toHaveCount(1);
-  await expect(page.getByTestId("kid-feedback-dock").getByTestId("kid-guidance-play")).toHaveCount(1);
-  await expect(page.getByTestId("kid-instruction").getByTestId("kid-guidance-play")).toHaveCount(0);
-  await page.getByTestId("kid-guidance-play").click();
-  await expect.poll(() => requested).toContain(audioIds.correct);
-  await waitForCompletedPlayback();
-  await page.getByTestId("kid-next").click();
+    broken = false;
+    await page.getByTestId("kid-listen-retry").click();
+    await expect(page.getByTestId("kid-option").first()).toBeEnabled();
+    await expect(page.getByTestId("kid-listen-retry")).toHaveCount(0);
 
-  await page.getByTestId("kid-guidance-play").click();
-  await expect.poll(() => requested).toContain(audioIds.recall);
-  await waitForCompletedPlayback();
-  await page.getByTestId("kid-technical-next").click();
-  await page.getByTestId("kid-guidance-play").click();
-  await expect.poll(() => requested).toContain(audioIds.skip);
-  await waitForCompletedPlayback();
-  await page.getByTestId("kid-next").click();
-  await page.getByTestId("kid-summary-guidance").click();
-  await expect.poll(() => requested).toContain(audioIds.summary);
-  await waitForCompletedPlayback();
-});
+    broken = true;
+    await page.reload();
+    await page.getByTestId("kid-profile").click();
+    await page.getByTestId("kid-deck").first().click();
+    const skipped = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/attempts"));
+    await page.getByTestId("kid-technical-next").click();
+    expect((await skipped).postDataJSON()).toMatchObject({ modality: "skip" });
+  });
+
+  test(`koniec, pusta lista i błąd startu dają się obsłużyć bez czytania ${at}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const fixture = pictureVocabularyFixture();
+    fixture.uiAudio = { ready: true, assets: {}, extraAssets: extra };
+    const requested = recordMedia(page);
+    await installKidUiFixture(page, fixture);
+    let failStart = true;
+    await page.route("**/api/v1/kid/sessions", (route) => failStart
+      ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" }) : route.fallback());
+    await page.goto("/");
+    await page.getByTestId("kid-profile").click();
+    await page.getByTestId("kid-deck").first().click();
+    await expect(page.getByTestId("kid-init-error")).toBeVisible();
+    await expectIconAction(page, "kid-retry", "retry");
+    await expectIconAction(page, "kid-back-decks", "close");
+    failStart = false;
+    await page.getByTestId("kid-retry").click();
+    await expect(page.getByTestId("kid-exercise")).toBeVisible();
+
+    await page.getByTestId("kid-end").click();
+    await expect.poll(() => requested).toEqual([extra.end_question]);
+    await expectIconAction(page, "kid-end-continue", "arrow-right");
+    await expectIconAction(page, "kid-end-confirm-end", "close");
+    await expectIconAction(page, "kid-end-voice", "volume");
+
+    fixture.decks = [];
+    await page.reload();
+    await page.getByTestId("kid-profile").click();
+    await expect(page.getByTestId("kid-no-decks")).toHaveText("Poproś rodzica o zestaw do nauki.");
+    await expect.poll(() => requested).toEqual([extra.end_question, extra.ask_parent_deck]);
+  });
+}
 
 test("karta odsłonięcia po „Nie pamiętam” odtwarza polecenie zadania, nie komunikat wyniku", async ({ page }) => {
   const fixture = pictureVocabularyFixture();
@@ -283,12 +385,13 @@ test("dwa komunikaty błędu audio nie odcinają akcji ćwiczenia mowy na niskim
   fixture.attempts = [{ ...attempt, taskId, modality: "skip" }];
   fixture.disclosure = { taskId, stepId: "audio-disclosure-step", kind: "audio", reveal: null, audioAssetId };
   await installKidUiFixture(page, fixture);
+  await page.route(`**/api/v1/media/${audioAssetId}`, (route) => route.fulfill({ status: 500, body: "" }));
   await page.goto("/");
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").first().click();
   await expect(page.getByTestId("kid-exercise")).toHaveAttribute("data-prompt-kind", "picture_speech");
 
-  // nagranie zadania: media bez uiAudio wracają jako SVG, więc dekodowanie pada
+  // nagranie zadania pada na serwerze
   await page.getByTestId("kid-play").click();
   await expect(page.getByTestId("kid-task-audio-error")).toBeVisible();
   // instrukcja głosowa: katalog ui-audio niegotowy → guidanceError

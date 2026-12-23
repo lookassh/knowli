@@ -9,8 +9,7 @@ import {
   type KidDeckDto,
   type KidProfileDto,
   type KidValidationReason,
-  type UiAudioCatalogDto,
-  type UiAudioKey,
+  type UiAudioAnyKey,
   type RecordingModeDto,
   type SessionActivityResultDto,
   type SessionActivityReport,
@@ -26,6 +25,7 @@ import { createSpeechVad, type SpeechVad } from "../media/vad";
 import { MIC_DENIED_KEY, type LocalPreferences } from "../storage";
 import { randomUUID } from "./uuid";
 import { createGuidanceAudio } from "./guidance-audio";
+import { feedbackGuidanceKey, taskGuidanceKey } from "./guidance-keys";
 import { SessionActivityReporter, type ActivityClock } from "./activity-report";
 import { createMemoryActivityDraftStore, type PendingActivityResult, type SessionActivityDraftStore } from "./activity-draft-store";
 
@@ -130,9 +130,9 @@ export interface LearningScreen {
   guidanceError?: boolean;
   taskAudioError?: "blocked" | "failed" | null;
   /**
-   * Bodziec „Posłuchaj i wybierz” (`lesson_listen_choice`) wydanego zadania: `pending` — czeka na
-   * pierwszy odsłuch, `blocked` — autoodtwarzanie zablokowane, `unavailable` — nagranie niedostępne
-   * (dziecko może pominąć), `open` — odsłuchano, opcje aktywne. Brak = zadanie bez bodźca.
+   * Bodziec zadania „Posłuchaj i wybierz” (słówka, obrazki i lekcja): `pending` — czeka na pierwszy
+   * odsłuch, `blocked` — zagra dopiero po dotknięciu głośnika, `unavailable` — nagranie niedostępne
+   * (dziecko może iść dalej), `open` — odsłuchano, opcje aktywne. Brak = zadanie bez bodźca.
    */
   listenStimulus?: { taskId: string; state: "pending" | "blocked" | "unavailable" | "open"; playing: boolean } | null;
   /** „Posłuchaj pytania” nie odtworzyło nagrania (komunikat w pasku statusu, nie w wierszu instrukcji). */
@@ -152,8 +152,11 @@ export type KidScreen =
   | { kind: "lessonMockTestSummary"; childId: string; summary: LessonMockTestSummaryDto; timedOut?: boolean; detailsLoading?: boolean; detailsError?: boolean }
   | { kind: "sessionConflict"; active: KidDeckDto; childId: string }
   | { kind: "loading" }
-  /** `offline`: brak sieci poza zadaniem; `retry()` (przycisk albo powrót sieci) powtarza nieudany krok. */
-  | { kind: "initError"; message: string; offline: boolean }
+  /**
+   * `offline`: brak sieci poza zadaniem; `retry()` (przycisk albo powrót sieci) powtarza nieudany krok.
+   * `retryAndExit`: dziecko nie przeczyta powodu, więc ma obie drogi: jeszcze raz i wyjście.
+   */
+  | { kind: "initError"; message: string; offline: boolean; retryAndExit?: boolean }
   | { kind: "profile"; profiles: KidProfileDto[] }
   | {
       kind: "deck";
@@ -220,6 +223,12 @@ export function messageForError(error: unknown): string {
     return messages.errors[error.code] ?? messages.errors.internal!;
   }
   return messages.errors.internal!;
+}
+
+/** Zadanie, w którym nagranie jest pytaniem: bez odsłuchu wybór byłby zgadywaniem. */
+function isListenTask(task: TaskDto | null | undefined): boolean {
+  const kind = task?.prompt.kind;
+  return kind === "listening" || kind === "picture_listening" || kind === "lesson_listen_choice";
 }
 
 function sleep(ms: number): Promise<void> {
@@ -374,8 +383,16 @@ export class LearningSessionController {
   #sentenceRun = 0;
   /** Rośnie z każdym błędem ręcznego odsłuchu zdania (`sentenceAudioError.seq`). */
   #sentenceErrorSeq = 0;
-  #uiAudio: UiAudioCatalogDto = { ready: false, assets: {} };
+  /** null = katalog nagrań niewczytany albo niegotowy. */
   #guidance: ReturnType<typeof createGuidanceAudio> | null = null;
+  /** Karta w tle: głos nie odzywa się sam. */
+  #hidden = false;
+  /** Polecenia, które w tej sesji już zagrały same. */
+  readonly #instructed = new Set<UiAudioAnyKey>();
+  /** Wczytanie zadania, które już się odezwało (StrictMode montuje panel dwa razy). */
+  #presentedLoad: number | null = null;
+  /** Powód zmiany zadania, którego dziecko nie przeczyta: gra przed następnym zadaniem. */
+  #pendingNotice: UiAudioAnyKey | null = null;
   /** Lokalny pomiar aktywności bieżącej sesji; powstaje przy pierwszym zadaniu. */
   #activity: SessionActivityReporter | null = null;
   #activitySessionId: string | null = null;
@@ -499,7 +516,7 @@ export class LearningSessionController {
    */
   #patchListenStimulus(taskId: string, patch: Partial<Omit<ListenStimulus, "taskId">>): void {
     const screen = this.#learning();
-    if (!screen || screen.task?.taskId !== taskId || screen.task.prompt.kind !== "lesson_listen_choice") return;
+    if (!screen || screen.task?.taskId !== taskId || !isListenTask(screen.task)) return;
     const current: ListenStimulus = screen.listenStimulus?.taskId === taskId
       ? screen.listenStimulus
       : { taskId, state: "pending", playing: false };
@@ -532,7 +549,7 @@ export class LearningSessionController {
   #markListenPlaying(generation: number, taskId: string): void {
     if (generation !== this.#playbackGeneration) return;
     const task = this.#learning()?.task;
-    if (task?.taskId !== taskId || task.prompt.kind !== "lesson_listen_choice") return;
+    if (task?.taskId !== taskId || !isListenTask(task)) return;
     this.#listenPlayingGeneration = generation;
     this.#patchListenStimulus(taskId, { playing: true });
   }
@@ -565,25 +582,132 @@ export class LearningSessionController {
     }
   }
 
-  async playGuidance(key: UiAudioKey): Promise<void> {
+  async #loadGuidance(): Promise<void> {
+    try {
+      const catalog = await this.#api.readUiAudio();
+      this.#guidance = catalog.ready ? createGuidanceAudio(catalog, this.#media.player, (id) => this.#api.mediaUrl(id)) : null;
+    } catch {
+      this.#guidance = null;
+    }
+  }
+
+  /** Czy jest nagranie komunikatu; bez niego ekran nie pokazuje głośnika. */
+  hasGuidance(key: UiAudioAnyKey): boolean {
+    return this.#guidance?.has(key) === true;
+  }
+
+  /** Dziecko nie czyta, więc ekran sam mówi, co robić. */
+  #voiceLed(childId = this.#childId): boolean {
+    const screen = this.#learning();
+    if (screen) return screen.session.canRead === false && screen.session.mode !== "mock_test";
+    return this.#profiles.find((profile) => profile.childId === childId)?.canRead === false;
+  }
+
+  /**
+   * Cichy głos dla dziecka, które nie czyta: brak nagrania, zablokowany autoplay i błąd pliku nie są
+   * błędem nauki. `false` znaczy, że coś go przerwało i dalszy ciąg (wzorzec, nagrywanie) nie może ruszyć.
+   */
+  async #speak(key: UiAudioAnyKey, onStarted?: () => void): Promise<boolean> {
+    if (this.#disposed || this.#hidden) return false;
+    const generation = this.#beginPlayback();
+    const epoch = this.#epoch;
+    const current = () => !this.#disposed && generation === this.#playbackGeneration && epoch === this.#epoch;
+    const guidance = this.#guidance;
+    if (!guidance) {
+      // Nieudany odczyt katalogu nadrabiamy w tle: następny ekran już się odezwie.
+      void this.#loadGuidance();
+      return current();
+    }
+    if (!guidance.has(key)) return current();
+    const noStart = setTimeout(() => { if (current()) guidance.stop(); }, LISTEN_NO_START_MS);
+    try {
+      await guidance.play(key, () => {
+        clearTimeout(noStart);
+        if (current()) onStarted?.();
+      });
+    } catch {
+      // Zostaje przycisk.
+    } finally {
+      clearTimeout(noStart);
+    }
+    return current();
+  }
+
+  #announce(key: UiAudioAnyKey): void {
+    if (this.#voiceLed()) void this.#speak(key);
+  }
+
+  /** „Kończymy na dziś?” na głos: samo po otwarciu pytania i z przycisku. */
+  async speakEndQuestion(): Promise<void> {
+    if (this.#voiceLed()) await this.#speak("end_question");
+  }
+
+  /**
+   * Zadanie odzywa się samo po zamontowaniu panelu (`LearnScreen.handlePaneMount`), raz na wczytanie:
+   * polecenie (pierwsze zadanie danego typu w sesji), wzorzec, na końcu auto-nagrywanie, więc mikrofon
+   * nie nagra polecenia. Tylko dla dziecka, które nie czyta; pozostałym wzorzec gra `#loadNext`.
+   */
+  async presentTask(taskId: string, { capture = true }: { capture?: boolean } = {}): Promise<void> {
+    const screen = this.#learning();
+    const task = screen?.task;
+    if (this.#disposed || this.#hidden || !screen || task?.taskId !== taskId || !this.#voiceLed() ||
+        this.#presentedLoad === this.#loadGeneration) return;
+    if (this.#endConfirmSessionId !== null) {
+      void this.#listenResume(taskId)();
+      return;
+    }
+    if (screen.offline || screen.busy || screen.feedback !== null || screen.recordingPhase !== "idle") return;
+    this.#presentedLoad = this.#loadGeneration;
+    const notice = this.#pendingNotice;
+    this.#pendingNotice = null;
+    if (notice !== null && !await this.#speak(notice)) return;
+    const instruction = taskGuidanceKey(task);
+    if (instruction !== null && !this.#instructed.has(instruction) &&
+        !await this.#speak(instruction, () => this.#instructed.add(instruction))) return;
+    if (task.exerciseType === "exposure") await this.playTaskAudio({ auto: true });
+    else if (isListenTask(task)) await this.playListenStimulus({ auto: true });
+    else if (task.prompt.kind === "lesson_story") await this.autoPlayStoryAudio(taskId);
+    else if (capture) await this.autoCaptureSpeech();
+  }
+
+  /** Wynik mówi sam za siebie, a po ostatniej pomyłce gra ujawnione słowo, jeśli jest nagranie. */
+  async #speakResult(): Promise<void> {
+    const screen = this.#learning();
+    const task = screen?.task;
+    const feedback = screen?.feedback;
+    if (!screen || !task || !feedback) return;
+    const key = feedbackGuidanceKey(feedback, task.exerciseType, screen.session.canRead !== false);
+    if (!await this.#speak(key)) return;
+    if (isLessonTask(task)) {
+      if (feedback.dto?.correctAudioAssetId !== undefined) await this.#playSentence("normal", { manual: false });
+      return;
+    }
+    if (key !== "incorrect" && key !== "dont_remember") return;
+    if (feedback.dto?.correctAudioAssetId !== undefined) await this.playCorrectOptionAudio();
+    else if (isListenTask(task)) await this.#playWord(audioAssetOf(task));
+    else await this.playFeedbackAudio({ auto: true });
+  }
+
+  /** Cichy odsłuch słowa przy wyniku; awaria pliku nie psuje feedbacku. */
+  async #playWord(assetId: string | null | undefined): Promise<void> {
+    if (!assetId) return;
+    this.#beginPlayback();
+    await this.#playCountedAudio(this.#api.mediaUrl(assetId), assetId).catch(() => undefined);
+  }
+
+  async playGuidance(key: UiAudioAnyKey): Promise<void> {
     if (this.#autoCaptureActive) this.cancelRecording();
     const screen = this.#learning();
     if (screen && (screen.offline || screen.busy || screen.processing || screen.recordingPhase !== "idle")) return;
     this.#stopPlayback();
+    // Przerwany pierwszy odsłuch zadania: wyróżniony głośnik zamiast cichej blokady opcji.
+    this.#interruptListenStimulus();
     const playbackGeneration = this.#playbackGeneration;
     const epoch = this.#epoch;
     try {
-      if (!this.#guidance || !this.#uiAudio?.ready || !this.#uiAudio.assets[key]) {
-        try {
-          this.#uiAudio = await this.#api.readUiAudio();
-          this.#guidance = createGuidanceAudio(this.#uiAudio, this.#media.player, (id) => this.#api.mediaUrl(id));
-        } catch {
-          this.#uiAudio = { ready: false, assets: {} };
-          this.#guidance = null;
-        }
-      }
+      if (!this.hasGuidance(key)) await this.#loadGuidance();
       if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch) return;
-      if (!this.#guidance || !this.#uiAudio?.ready || !this.#uiAudio.assets[key]) throw new Error("UI audio unavailable");
+      if (!this.#guidance?.has(key)) throw new Error("UI audio unavailable");
       await this.#guidance.play(key);
       if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch) return;
       this.#setLearning({ guidanceError: false });
@@ -749,19 +873,14 @@ export class LearningSessionController {
   async start(): Promise<void> {
     // React StrictMode może ponownie uruchomić efekt z tym samym kontrolerem.
     this.#disposed = false;
+    this.#hidden = false;
     const epoch = this.#epoch;
     try {
       const profiles = await this.#api.listProfiles();
       if (this.#disposed || epoch !== this.#epoch) return;
       this.#profiles = profiles;
       this.#resumePendingActivityResults();
-      try {
-        this.#uiAudio = await this.#api.readUiAudio();
-        this.#guidance = createGuidanceAudio(this.#uiAudio, this.#media.player, (id) => this.#api.mediaUrl(id));
-      } catch {
-        this.#uiAudio = { ready: false, assets: {} };
-        this.#guidance = null;
-      }
+      await this.#loadGuidance();
       if (this.#disposed || epoch !== this.#epoch) return;
       if (this.#initialChildId !== undefined) {
         const requestedProfile = this.#profiles.find((profile) => profile.childId === this.#initialChildId);
@@ -785,11 +904,13 @@ export class LearningSessionController {
     this.#emit();
   }
 
-  /** Nieudany krok poza sesją; brak sieci zapamiętuje, co powtórzyć. */
-  #showInitError(error: unknown, retry: () => Promise<void>): void {
+  /** Nieudany krok poza sesją; brak sieci i dziecko, które nie czyta, zapamiętują, co powtórzyć. */
+  #showInitError(error: unknown, retry: () => Promise<void>, childId = this.#childId): void {
     const offline = isNetworkError(error);
-    this.#initRetry = offline ? retry : null;
-    this.#screen = { kind: "initError", message: offline ? messages.kid.offlineMessage : messageForError(error), offline };
+    const retryAndExit = this.#voiceLed(childId);
+    this.#initRetry = offline || retryAndExit ? retry : null;
+    this.#screen = { kind: "initError", message: offline ? messages.kid.offlineMessage : messageForError(error), offline,
+      ...(retryAndExit ? { retryAndExit } : {}) };
   }
 
   async selectProfile(childId: string): Promise<void> {
@@ -871,11 +992,12 @@ export class LearningSessionController {
       };
     } catch (error) {
       if (epoch !== this.#epoch) return;
-      this.#showInitError(error, () => this.selectProfile(childId));
+      this.#showInitError(error, () => this.selectProfile(childId), childId);
     }
     if (epoch !== this.#epoch) return;
     this.#emit();
     if (this.#screen.kind === "deck" && this.#screen.childId === childId) {
+      this.#announce(this.#screen.decks.length === 0 ? "ask_parent_deck" : "deck_select");
       void this.refreshProfiles().then(() => {
         if (epoch !== this.#epoch || this.#screen.kind !== "deck" || this.#screen.childId !== childId) return;
         this.#recordingMode = this.#profiles.find((profile) => profile.childId === childId)?.recordingMode ?? "hold";
@@ -928,6 +1050,7 @@ export class LearningSessionController {
 
   async startLearning(deckId: string, mode: "training" | "mock_test" = "training"): Promise<void> {
     if (this.#screen.kind !== "deck") return;
+    this.#stopPlayback();
     const deckScreen = this.#screen;
     const startingEpoch = this.#epoch;
     const microphone = mode !== "mock_test" && deckScreen.microphone && this.#storage.read(MIC_DENIED_KEY) !== "1";
@@ -953,6 +1076,8 @@ export class LearningSessionController {
     this.#emit();
     // nowa sesja nie dziedziczy wyboru z poprzedniej (np. przerwanego awarią)
     this.#pendingChoice = null;
+    this.#instructed.clear();
+    this.#pendingNotice = null;
     const requestedAtMs = this.#activityClock.now();
     try {
       const session = await this.#api.startSession({ childId, deckId, microphoneEnabled: mode === "mock_test" ? false : microphone, mode, supportsPictureVocabulary: true, supportsPictureRecognition: true });
@@ -1069,6 +1194,7 @@ export class LearningSessionController {
       }
       this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary, finished: false };
       this.#emit();
+      this.#announce("summary");
       void this.refreshProfiles();
     } catch (error) {
       if (epoch !== this.#epoch) return;
@@ -1140,7 +1266,8 @@ export class LearningSessionController {
       this.#autoCaptureTaskId = null;
       this.#abandonedTaskId = null;
       // Powrót z tła albo sieci wczytuje to samo zadanie: wynik dyktowania, także nieudanego, ma dotrwać do dziecka.
-      const keptNotice = this.#screen.task?.taskId === task.taskId && this.#dictationLimitMs(this.#screen) !== null
+      const sameTask = this.#screen.task?.taskId === task.taskId;
+      const keptNotice = sameTask && this.#dictationLimitMs(this.#screen) !== null
         ? this.#screen.recordingNotice : null;
       this.#screen = {
         ...this.#screen,
@@ -1162,8 +1289,9 @@ export class LearningSessionController {
         taskAudioError: null,
         questionAudioError: false,
         storyAudioPlaying: null,
-        // „Posłuchaj i wybierz”: opcje czekają na pierwszy odsłuch nowego zadania.
-        listenStimulus: task.prompt.kind === "lesson_listen_choice" ? { taskId: task.taskId, state: "pending", playing: false } : null,
+        // „Posłuchaj i wybierz”: opcje czekają na pierwszy odsłuch nowego zadania; raz otwarte przetrwają powrót z tła.
+        listenStimulus: isListenTask(task)
+          ? { taskId: task.taskId, state: sameTask && this.#screen.listenStimulus?.state === "open" ? "open" : "pending", playing: false } : null,
       };
       this.#emit();
       // Pierwsze otrzymane zadanie uruchamia lokalny pomiar (design §2) — także
@@ -1184,14 +1312,19 @@ export class LearningSessionController {
       // łapiemy cicho — pozostaje widoczny przycisk odsłuchu
       // Pod otwartym „Koniec” nic nie gra samo: po powrocie do nauki zostaje przycisk odsłuchu.
       const quiet = this.#endConfirmSessionId !== null;
-      if (!quiet && (task.exerciseType === "exposure" || task.exerciseType === "listening")) {
-        void this.playTaskAudio().catch(() => undefined);
-      }
-      // „Posłuchaj i wybierz”: zdanie jest treścią zadania — gramy je raz od razu
-      // (także zadanie z prefetchu; nie w kartkówce i nie przy pendingAttemptId).
-      if (task.prompt.kind === "lesson_listen_choice" && this.#screen.session.mode !== "mock_test") {
-        if (quiet) void this.#listenResume(task.taskId)();
+      const voiceLed = this.#voiceLed();
+      if (voiceLed) {
+        // Nowe zadanie odezwie się po zamontowaniu panelu; to samo (powrót z tła) nie montuje go od nowa.
+        if (sameTask) void this.presentTask(task.taskId, { capture: false });
+      } else if (task.exerciseType === "exposure") {
+        if (!quiet) void this.playTaskAudio().catch(() => undefined);
+      } else if (isListenTask(task) && !(task.prompt.kind === "lesson_listen_choice" && this.#screen.session.mode === "mock_test")) {
+        // „Posłuchaj i wybierz”: nagranie jest treścią zadania — gramy je raz od razu (także zadanie
+        // z prefetchu; nie przy pendingAttemptId). Obrazki dziecko, które czyta, odsłuchuje samo.
+        if (quiet || task.prompt.kind === "picture_listening") void this.#listenResume(task.taskId)();
         else void this.playListenStimulus({ auto: true }).catch(() => undefined);
+      }
+      if (task.prompt.kind === "lesson_listen_choice" && this.#screen.session.mode !== "mock_test") {
         // Po powrocie z offline (`markOffline` → `retry`) zadanie zostaje — bez ponownego
         // pobrania i autoodtwarzania (spec §8); nieotwarty bodziec przechodzi w `blocked`.
         this.#setResume(this.#listenResume(task.taskId), true);
@@ -1258,7 +1391,10 @@ export class LearningSessionController {
         const finished = end === "task_done" && summary.state === "completed" &&
           lastTask !== null && (lastTask.remainingScreens ?? lastTask.remainingAssessed) <= 1;
         this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary, finished };
+        // Sesja mogła się skończyć pod otwartym pytaniem: zamykany panel nie może uciszyć podsumowania.
+        this.#endConfirmSessionId = null;
         this.#emit();
+        this.#announce("summary");
         void this.refreshProfiles();
         return;
       }
@@ -1366,11 +1502,14 @@ export class LearningSessionController {
     }
     this.#stopPlayback();
     this.#interruptListenStimulus();
+    void this.speakEndQuestion();
   }
 
-  /** Zamknięcie potwierdzenia „Koniec”: znosi blokadę auto-startu, niczego nie uruchamia. */
+  /** Zamknięcie potwierdzenia „Koniec”: ucisza pytanie i znosi blokadę auto-startu, niczego nie uruchamia. */
   releaseEndConfirm(): void {
+    if (this.#endConfirmSessionId === null) return;
     this.#endConfirmSessionId = null;
+    this.stopGuidance();
   }
 
   async completePresentation(): Promise<void> {
@@ -1399,10 +1538,9 @@ export class LearningSessionController {
   }
 
   async answerChoice(optionId: string): Promise<void> {
-    // „Posłuchaj i wybierz”: bez odsłuchu odpowiedź byłaby nieoceniona — opcje czekają na `open`.
-    // Kartkówka nigdy nie dostaje tego typu (serwer go wyklucza), więc strażnik jej nie blokuje.
+    // „Posłuchaj i wybierz”: bez odsłuchu odpowiedź byłaby zgadywaniem — opcje czekają na `open`.
     const screen = this.#learning();
-    if (screen?.task?.prompt.kind === "lesson_listen_choice" &&
+    if (screen?.task && isListenTask(screen.task) &&
         (screen.listenStimulus?.taskId !== screen.task.taskId || screen.listenStimulus.state !== "open")) return;
     await this.#submitAnswer({ modality: "choice", optionId });
   }
@@ -1434,8 +1572,9 @@ export class LearningSessionController {
   async notRemember(): Promise<void> {
     const screen = this.#learning();
     if (!screen?.task || screen.busy || screen.offline) return;
-    // Przy poprawce („Pokaż odpowiedź”) wynik sam niesie rozwiązanie: bez karty podpowiedzi przed nim.
-    if (screen.session.mode === "mock_test" || this.#correctableTaskId === screen.task.taskId) { await this.#submitAnswer({ modality: "dont_remember" }); return; }
+    // Przy poprawce („Pokaż odpowiedź”) i przy wyborze słowa do obrazka wynik sam niesie rozwiązanie:
+    // bez karty podpowiedzi przed nim.
+    if (screen.session.mode === "mock_test" || this.#correctableTaskId === screen.task.taskId || screen.task.prompt.kind === "picture_recognition") { await this.#submitAnswer({ modality: "dont_remember" }); return; }
     const epoch = this.#epoch;
     const taskId = screen.task.taskId;
     const task = screen.task;
@@ -1493,7 +1632,7 @@ export class LearningSessionController {
     const taskId = screen.task.taskId;
     // Komunikat o audio zadania gaśnie przy odpowiedzi tylko w „Posłuchaj i wybierz” (nie wisi nad
     // feedbackiem pominięcia); w pozostałych typach zostaje, żeby układ był stabilny do werdyktu.
-    const clearTaskAudioError = screen.task.prompt.kind === "lesson_listen_choice";
+    const clearTaskAudioError = isListenTask(screen.task);
     this.#setLearning({ busy: true, transitioning: true, questionAudioError: false,
       awaiting: this.#abandonedTaskId === taskId ? "next" : "result",
       ...(clearTaskAudioError ? { taskAudioError: null } : {}),
@@ -1646,7 +1785,9 @@ export class LearningSessionController {
     // Lekcja: feedback z rozwiązaniem niesie nagranie pełnego zdania — gramy je
     // raz od razu (design odczytu zdania §7). Zablokowane autoodtwarzanie i błąd
     // pliku są ciche; zostaje przycisk „Posłuchaj zdania” w doku.
-    if (sentenceReadback && this.#endConfirmSessionId === null) {
+    if (this.#endConfirmSessionId !== null) return;
+    if (this.#voiceLed()) void this.#speakResult();
+    else if (sentenceReadback) {
       void this.#playSentence("normal", { manual: false });
     }
   }
@@ -1748,7 +1889,7 @@ export class LearningSessionController {
   }
 
   /** Odtwarza wzorzec wskazany przez serwer dla nadal widocznej karty wyniku. */
-  async playFeedbackAudio(): Promise<void> {
+  async playFeedbackAudio({ auto = false }: { auto?: boolean } = {}): Promise<void> {
     const screen = this.#learning();
     const feedback = screen?.feedback;
     if (!screen || !screen.task || !feedback?.dto?.referenceAudioAvailable || screen.offline ||
@@ -1772,7 +1913,7 @@ export class LearningSessionController {
           afterPlay.task?.taskId !== taskId || afterPlay.feedback?.attemptId !== attemptId) return;
     } catch {
       const current = this.#learning();
-      if (playbackGeneration === this.#playbackGeneration && epoch === this.#epoch && current?.task?.taskId === taskId && current.feedback?.attemptId === attemptId) {
+      if (!auto && playbackGeneration === this.#playbackGeneration && epoch === this.#epoch && current?.task?.taskId === taskId && current.feedback?.attemptId === attemptId) {
         this.#setLearning({ feedback: { ...current.feedback, audioError: true } });
       }
     }
@@ -1810,11 +1951,11 @@ export class LearningSessionController {
    * pisowni/ćwiczeniu wymowy wymaga zgody serwera PRZED odtworzeniem, także
    * gdy plik jest już w cache przeglądarki (arch §9.2).
    */
-  async playTaskAudio(): Promise<void> {
+  async playTaskAudio({ auto = false }: { auto?: boolean } = {}): Promise<void> {
     if (this.#autoCaptureActive) this.cancelRecording();
     const screen = this.#learning();
     if (!screen?.task || screen.offline || screen.recordingPhase !== "idle" || screen.processing) return;
-    if (screen.task.prompt.kind === "lesson_listen_choice") {
+    if (isListenTask(screen.task)) {
       await this.playListenStimulus();
       return;
     }
@@ -1863,14 +2004,6 @@ export class LearningSessionController {
       await this.#playCountedAudio(this.#api.mediaUrl(assetId), assetId);
       const current = this.#learning();
       if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch || !current || current.offline || current.recordingPhase !== "idle" || current.task?.taskId !== task.taskId) return;
-      if (task.exerciseType === "listening") {
-        // liczba odsłuchów pytania jest zapisywana jako obserwacja (§13.2);
-        // tylko faktycznie rozpoczęte odtwarzanie — zablokowany autoplay
-        // nie jest odsłuchem
-        void this.#api
-          .recordObservation({ taskId: task.taskId, clientEventId: randomUUID(), kind: "audio_played" })
-          .catch(() => undefined);
-      }
     } catch (error) {
       // Rozróżniamy blokadę autoplay od uszkodzonego/niedostępnego pliku.
       const current = this.#learning();
@@ -1878,7 +2011,9 @@ export class LearningSessionController {
       if (isNetworkError(error)) {
         this.#handleFailure(error);
       } else {
-        this.#setLearning({ taskAudioError: (error as { name?: unknown } | null)?.name === "NotAllowedError" ? "blocked" : "failed" });
+        const blocked = (error as { name?: unknown } | null)?.name === "NotAllowedError";
+        // Zablokowany głos dziecka, które nie czyta, jest cichy: komunikatu nie przeczyta, a głośnik działa.
+        if (!blocked || !auto) this.#setLearning({ taskAudioError: blocked ? "blocked" : "failed" });
       }
     }
   }
@@ -1900,8 +2035,9 @@ export class LearningSessionController {
 
   /**
    * Wznowienie zadania słuchowego po powrocie z offline: bez autoodtwarzania. Bodziec, który
-   * nie był otwarty (`pending` albo już `blocked`), przechodzi w `blocked` — status i wyróżniony głośnik — a po
-   * 6 s bez naciśnięcia w `unavailable` („Pomiń”), jak przy zablokowanym autoodtwarzaniu.
+   * nie był otwarty (`pending` albo już `blocked`), przechodzi w `blocked` — status i wyróżniony głośnik. W lekcji po
+   * 6 s bez naciśnięcia w `unavailable` („Pomiń”), jak przy zablokowanym autoodtwarzaniu; w słówkach
+   * czeka na dotknięcie, bo nic się jeszcze nie zepsuło.
    */
   #listenResume(taskId: string): () => Promise<void> {
     return async () => {
@@ -1909,6 +2045,7 @@ export class LearningSessionController {
       if (stimulus?.taskId !== taskId || (stimulus.state !== "pending" && stimulus.state !== "blocked")) return;
       // Także już zablokowany bodziec: #stopPlayback skasował jego licznik, więc uzbrajamy go od nowa.
       this.#patchListenStimulus(taskId, { state: "blocked", playing: false });
+      if (this.#learning()?.task?.prompt.kind !== "lesson_listen_choice") return;
       const epoch = this.#epoch;
       this.#listenTimers.push(setTimeout(() => {
         const current = this.#learning();
@@ -1931,13 +2068,17 @@ export class LearningSessionController {
    * `unavailable` — cicho przy autoodtwarzaniu, z komunikatem przy ręcznym naciśnięciu. Błąd sieci: zwykła
    * ścieżka offline, a ponowienie niczego samo nie odtwarza. Po odpowiedzi nic nie
    * robi — odczyt zdania z feedbacku gra `playSentenceAudio`.
+   *
+   * Słówka i obrazki (`listening`, `picture_listening`) mają nagranie wprost w zadaniu, więc zgodę bierze
+   * tylko kartkówka. Zablokowane czekają na dotknięcie, a nieudane od razu pokazują komunikat i „Dalej”.
    */
   async playListenStimulus(options: { auto?: boolean } = {}): Promise<void> {
     const auto = options.auto === true;
     const screen = this.#learning();
     const task = screen?.task;
-    if (!screen || !task || task.prompt.kind !== "lesson_listen_choice" || screen.feedback !== null ||
+    if (!screen || !task || !isListenTask(task) || screen.feedback !== null ||
         screen.offline || screen.busy || screen.processing || screen.recordingPhase !== "idle") return;
+    const lesson = task.prompt.kind === "lesson_listen_choice";
     const taskId = task.taskId;
     const epoch = this.#epoch;
     const generation = this.#beginPlayback();
@@ -1963,7 +2104,7 @@ export class LearningSessionController {
       if (isNetworkError(error)) {
         this.#clearListenTimers();
         // Ponowienie po powrocie sieci zostawia zadanie i przycisk — bez autoodtwarzania.
-        this.#setResume(this.#listenResume(taskId), true);
+        this.#setResume(lesson ? this.#listenResume(taskId) : () => this.playListenStimulus(), true);
         this.#handleFailure(error);
         return;
       }
@@ -1972,6 +2113,7 @@ export class LearningSessionController {
         // Zablokowane autoodtwarzanie: status i wyróżniony głośnik. Licznik 6 s biegnie dalej,
         // więc bez naciśnięcia pojawia się „Pomiń”. Gdy licznik już wygasł (spóźniona autoryzacja),
         // „Pomiń” zostaje — powrót do `blocked` nie miałby już licznika.
+        if (!lesson) this.#clearListenTimers();
         const expired = this.#learning()?.listenStimulus?.state === "unavailable";
         this.#patchListenStimulus(taskId, { state: expired ? "unavailable" : "blocked", playing: false });
         return;
@@ -1979,16 +2121,29 @@ export class LearningSessionController {
       // Ręczne naciśnięcie zablokowane albo błąd: „Pomiń” od razu, a przy ręcznym widoczny komunikat.
       this.#clearListenTimers();
       this.#patchListenStimulus(taskId, { state: "unavailable", playing: false });
-      if (!auto) this.#setLearning({ taskAudioError: blocked ? "blocked" : "failed" });
+      if (!auto || !lesson) this.#setLearning({ taskAudioError: blocked ? "blocked" : "failed" });
     };
-    let assetId: string;
-    try {
-      const authorization = await this.#api.authorizeDisclosure(taskId, "audio");
-      if (stale()) return;
-      if (!authorization.audioAssetId) throw new Error("Listen stimulus unavailable");
-      assetId = authorization.audioAssetId;
-    } catch (error) {
-      if (!stale()) fail(error);
+    let assetId = audioAssetOf(task);
+    const mockTest = screen.session.mode === "mock_test";
+    if (lesson || mockTest) {
+      try {
+        const authorization = await this.#api.authorizeDisclosure(taskId, "audio");
+        if (stale()) return;
+        if (lesson) assetId = authorization.audioAssetId ?? null;
+      } catch (error) {
+        if (stale()) return;
+        if (mockTest && error instanceof KidApiError && error.code === "conflict") {
+          if (this.#timeIsUp()) { await this.#loadNext(epoch, screen.session.sessionId); return; }
+          this.#setResume(() => this.#loadNext(epoch, screen.session.sessionId));
+          this.#handleFailure(error);
+          return;
+        }
+        fail(error);
+        return;
+      }
+    }
+    if (!assetId) {
+      fail(new Error("Listen stimulus unavailable"));
       return;
     }
     try {
@@ -2010,6 +2165,13 @@ export class LearningSessionController {
     if (stale()) return;
     this.#clearListenTimers();
     this.#patchListenStimulus(taskId, { state: "open", playing: false });
+    if (task.exerciseType === "listening") {
+      // liczba odsłuchów pytania jest zapisywana jako obserwacja (§13.2);
+      // tylko odtworzone nagranie — zablokowany autoplay nie jest odsłuchem
+      void this.#api
+        .recordObservation({ taskId, clientEventId: randomUUID(), kind: "audio_played" })
+        .catch(() => undefined);
+    }
   }
 
   /**
@@ -2549,6 +2711,7 @@ export class LearningSessionController {
       if (current?.session.sessionId !== session.sessionId) return;
       const closedVoiceTask = current.task?.prompt.kind === "picture_recall" || current.task?.prompt.kind === "picture_speech";
       this.#setLearning({ session: updated, error: null });
+      this.#pendingNotice = "mic_unavailable";
       if (closedVoiceTask || continueAfterDisable) await this.#loadNext(this.#epoch, session.sessionId);
     } catch {
       const current = this.#learning();
@@ -2731,6 +2894,7 @@ export class LearningSessionController {
    * raport idzie wyłącznie na koniec sesji (spec client-reward-time).
    */
   pauseActivity(reason: "background" | "blur" | "offline" = "background"): void {
+    if (reason === "background") this.#hidden = true;
     this.#stopPlayback();
     // Offline wznawia bodziec po „Spróbuj ponownie” (#listenResume).
     if (reason !== "offline") this.#interruptListenStimulus();
@@ -2740,6 +2904,7 @@ export class LearningSessionController {
 
   /** Powrót do widoku: sam fakt widoczności NIE wznawia pomiaru — dopiero działanie. */
   resumeActivity(): void {
+    this.#hidden = false;
     // Celowo bez wznowienia: wznowienie wymaga interakcji albo odsłuchu.
   }
 

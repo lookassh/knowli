@@ -66,6 +66,21 @@ export function silentWavBuffer(): Buffer {
   audio.writeUInt32LE(audio.length - 44, 40);
   return audio;
 }
+
+/**
+ * Real specs: the fake TTS returns bytes that no browser decodes, while the answers of a listening task wait for
+ * a finished playback. The server still authorises and serves the recording; only its content becomes silence.
+ */
+export async function playSilentRecordings(page: Page): Promise<void> {
+  await page.route("**/api/v1/media/**", async (route) => {
+    if (route.request().resourceType() === "image") { await route.continue(); return; }
+    // A recording may still load when the test ends.
+    const response = await route.fetch().catch(() => null);
+    if (response === null) return;
+    await route.fulfill(response.ok() ? { status: 200, contentType: "audio/wav", body: silentWavBuffer() } : { response });
+  });
+}
+
 export async function installKidUiFixture(page: Page, fixture: KidUiFixture, options: { reducedMotion?: boolean } = {}): Promise<void> {
   // Geometry specs measure a static layout: Motion honours reduced motion,
   // so the whole mocked Kid UI runs without animation unless a spec opts out.
@@ -177,7 +192,9 @@ export async function installKidUiFixture(page: Page, fixture: KidUiFixture, opt
     return missing("no matching fixture route");
   });
   await page.route("**/api/v1/media/**", async (route) => {
-    if (fixture.uiAudio?.ready) {
+    // Nagranie pobiera `fetch`, obraz przeglądarka. Opcje „Posłuchaj i wybierz” czekają na udany odsłuch,
+    // więc nagrania grają. Jawne `uiAudio.ready: false` daje zamiast nich obrazek, którego nie da się zdekodować.
+    if (route.request().resourceType() !== "image" && fixture.uiAudio?.ready !== false) {
       // Krótki, prawidłowy WAV ciszy używany wyłącznie do sprawdzenia pobrania,
       // dekodowania i zdarzenia ended. Nie jest dowodem jakości TTS.
       const samples = 80;

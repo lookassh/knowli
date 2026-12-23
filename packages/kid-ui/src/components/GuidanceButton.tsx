@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { messages, type UiAudioKey } from "@learning/contracts";
+import { messages, type UiAudioAnyKey } from "@learning/contracts";
 import { ActionButton } from "./ActionButton";
 import { IconActionButton } from "./IconActionButton";
 import { KidIcon } from "./KidIcon";
@@ -19,8 +19,8 @@ export function GuidanceButton({
   placement = "dock",
   icon,
 }: {
-  audioKey: UiAudioKey;
-  onPlay: (key: UiAudioKey) => Promise<void>;
+  audioKey: UiAudioAnyKey;
+  onPlay: (key: UiAudioAnyKey) => Promise<void>;
   testId: string;
   showError?: boolean;
   placement?: "instruction" | "dock";

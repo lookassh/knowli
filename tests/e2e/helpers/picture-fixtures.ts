@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { installKidUiFixture, silentWavBuffer, type KidUiFixture } from "./kid-ui-fixture";
+import { installKidUiFixture, type KidUiFixture } from "./kid-ui-fixture";
 
 const childId = "10000000-0000-4000-8000-000000000001";
 const deckId = "10000000-0000-4000-8000-000000000002";
@@ -98,22 +98,18 @@ export function wrongThenCorrectAttempts(fixture: KidUiFixture, correctText: str
 
 /**
  * Installs the fixture and walks profile -> deck -> "Gotowe" to the picture listening task. It does not set the window:
- * the caller sets the viewport first. The instruction recording `…0012` is stubbed with a silent WAV unless
- * `stubInstructionAudio` is false; without it the session shows an "audio unavailable" notice that takes ~87 px of the material.
+ * the caller sets the viewport first. The word recording plays (a silent WAV), so the tiles open.
  */
 export async function openPictureChoice(
   page: Page,
   fixture: KidUiFixture = pictureChoiceLayoutFixture(),
-  { stubInstructionAudio = true }: { stubInstructionAudio?: boolean } = {},
 ): Promise<void> {
   await installKidUiFixture(page, fixture);
-  if (stubInstructionAudio) {
-    await page.route("**/api/v1/media/10000000-0000-4000-8000-000000000012", (route) =>
-      route.fulfill({ status: 200, contentType: "audio/wav", body: silentWavBuffer() }));
-  }
   await page.goto("/");
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").first().click();
   await page.getByTestId("kid-done").click();
   await expect(page.getByTestId("kid-exercise")).toHaveAttribute("data-prompt-kind", "picture_listening");
+  // Kafelki czekają na pierwszy udany odsłuch.
+  await expect(page.getByTestId("kid-option").first()).toBeEnabled();
 }

@@ -581,12 +581,10 @@ describe("Keyboard Navigation & Focus Management", () => {
     });
 
     it("Space key replays audio and does NOT select any option even when an option is focused", () => {
-      const mockOptionButton = createMockElement();
-      mockDocumentActiveElement = mockOptionButton;
-
-      renderWithHooks(() =>
-        ListeningView(createExerciseProps({ task: listeningTask }))
+      const { createdElements } = renderWithHooks(() =>
+        ListeningView(createExerciseProps({ task: listeningTask, listenStimulus: { state: "open", playing: false } }))
       );
+      mockDocumentActiveElement = createdElements[1];
 
       const event = triggerWindowKeyDown({ key: " ", code: "Space" });
       expect(event.preventDefault).toHaveBeenCalled();
@@ -609,7 +607,7 @@ describe("Keyboard Navigation & Focus Management", () => {
       } as unknown as TaskDto;
 
       const { createdElements } = renderWithHooks(() =>
-        PictureListeningView(createExerciseProps({ task }))
+        PictureListeningView(createExerciseProps({ task, listenStimulus: { state: "open", playing: false } }))
       );
 
       // Initial focus on kid-play button

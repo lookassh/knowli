@@ -302,7 +302,7 @@ Dziecko nieczytające w zestawie obrazkowym widzi zatwierdzoną wizualizację zn
 
 Prompt celowo nie zawiera nagrania angielskiego słowa — ćwiczenie pozostaje czystym rozpoznawaniem wzrokowym. Odsłuch poprawnego słowa jest częścią feedbacku: serwer ujawnia identyfikator gotowego nagrania dopiero wraz z oceną próby (z pieczęcią ekspozycji przed odpowiedzią HTTP), a kid-ui pokazuje głośniczek przy podświetlonej poprawnej opcji.
 
-Typ dostają wyłącznie profile `canRead=false` w zestawach `picture`; czytający dzieci nie otrzymują go wcale. Klient deklaruje obsługę nową flagą zdolności przy starcie sesji; klient bez flagi nie dostaje tego typu zadań (graceful). Dystraktory pochodzą ze wspólnego mechanizmu opcji: unikalne teksty, cel zarezerwowany dla należnego sprawdzenia recall/pisowni nigdy nie jest opcją ani dystraktorem, a ekspozycje wszystkich pokazanych słów są zapisane i zamknięte przed wysłaniem treści. Brak jednoznacznego wizualu lub zbyt mała pula pomija typ — sesja trwa innymi zadaniami, bez wymuszania losowej odpowiedzi. Standardowa maszyna stanów: pomyłka daje drugą próbę, druga pomyłka prowadzi do wsparcia, „Nie pamiętam” jest trudnością.
+Typ dostają wyłącznie profile `canRead=false` w zestawach `picture`; czytający dzieci nie otrzymują go wcale. Klient deklaruje obsługę nową flagą zdolności przy starcie sesji; klient bez flagi nie dostaje tego typu zadań (graceful). Dystraktory pochodzą ze wspólnego mechanizmu opcji: unikalne teksty, cel zarezerwowany dla należnego sprawdzenia recall/pisowni nigdy nie jest opcją ani dystraktorem, a ekspozycje wszystkich pokazanych słów są zapisane i zamknięte przed wysłaniem treści. Brak jednoznacznego wizualu lub zbyt mała pula pomija typ — sesja trwa innymi zadaniami, bez wymuszania losowej odpowiedzi. Standardowa maszyna stanów: pomyłka daje drugą próbę, druga pomyłka prowadzi do wsparcia, „Nie pamiętam” jest trudnością. Od 2026-12-23 ekran ma przycisk „Nie pamiętam” (znak zapytania): kończy zadanie bez wcześniejszej podpowiedzi, zapisuje samodzielną trudność i pokazuje poprawne słowo z nagraniem, bez świętowania. Angielskie słowo nadal nie gra przed odpowiedzią.
 
 ### 12.5. Samodzielne przypominanie — Recall
 
@@ -976,6 +976,8 @@ Zmiana `canRead` nie usuwa ani nie przepisuje wcześniejszych prób, ocen lub wy
 
 Rozszerzenie (2026-10-19): w zestawach obrazkowych dziecko nieczytające dostaje dodatkowo ćwiczenie §12.4a — obrazek z polskim podpisem i wybór pasującego angielskiego słowa. Ćwiczenie uczy skojarzenia obrazka z pisanym wyrazem i zalicza rozpoznawanie tekstu (`reading`), ale gwiazdki i kryteria §18 dla nieczytających nadal liczą listening/recall. Nowy typ `picture_recognition` wydaje wyłącznie klientowi, który zadeklarował odpowiednią flagę zdolności przy starcie sesji; starsi klienci nie otrzymują go wcale (graceful, wzorzec §35). Odsłuch poprawnego słowa odbywa się tylko w feedbackzie. `learning-overview` v1, MCP i skill Hermesa pozostają bez zmian.
 
+Uzupełnienie (2026-12-23) — głos prowadzi dziecko, które nie czyta. Polecenie gra samo przy pierwszym zadaniu danego typu w sesji, potem z przycisku; lista zestawów, podsumowanie i pytanie „Kończymy na dziś?” grają raz po wejściu, wybór profilu tylko z przycisku. Wynik gra sam: pochwała wyłącznie po poprawnej odpowiedzi, przy możliwej drugiej próbie zachęta do ponowienia, po ostatniej informacja o wyniku i ujawnione słowo, jeśli ma nagranie. Dotknięcie odpowiedzi lub mikrofonu, zmiana zadania i wyjście zatrzymują głos, a automatyczne nagrywanie czeka na jego koniec. Gdy przeglądarka blokuje samo odtwarzanie albo nagrania brakuje, ekran milczy i działa dalej. Akcje na ścieżce tego dziecka mają ikony. Dziecko czytające nie słyszy niczego nowego.
+
 ## 35. Wizualne słuchanie w zwykłych zestawach (2026-10-17)
 
 W zwykłym zestawie profil czytający może otrzymać wybór zatwierdzonych ilustracji po usłyszeniu słowa. Dla każdego słowa warianty listening naprzemiennie używają `picture_listening` i dotychczasowego tekstowego `listening`, zaczynając od wizualnego, jeśli istnieją co najmniej dwie bezpieczne, jednoznaczne opcje. Gdy ilustracji brakuje, są niejednoznaczne albo dystraktory są zarezerwowane, scheduler używa zwykłego tekstowego listening. Wspierany klient deklaruje istniejącą flagę `supportsPictureVocabulary`; klient jej nieobsługujący dostaje prompt tekstowy.
@@ -996,6 +998,8 @@ Dziecko widzi jeden licznik punktów na profilu i „Zdobyto N pkt” po trening
 ### Uzupełnienie 2026-10-28 — akcje dziecka
 
 Ekrany dziecka nie oferują zwykłego przycisku „Pomiń”. W formularzach przycisk „Nie pamiętam” znajduje się obok „Sprawdź”; jego znaczenie i zasady ujawniania pozostają takie same. W razie przeszkody technicznej dziecko może ponowić próbę lub wybrać neutralne „Dalej”, które nie oznacza błędnej wiedzy. Wynik `skip` pozostaje w kontrakcie i historii. Usunięto wyłącznie komunikat przejścia, zachowując blokadę wielokrotnej odpowiedzi. API, MCP oraz skill Hermesa nie wymagają zmian.
+
+W „Posłuchaj i wybierz” (2026-12-23) odpowiedzi czekają na pierwszy udany odsłuch, bo bez niego wybór byłby zgadywaniem. Gdy nagranie się nie uda, dziecko widzi „Posłuchaj jeszcze raz” i neutralne „Dalej”.
 
 ## 37. Lekcja „Angielski — rozdział” (2026-10-30)
 

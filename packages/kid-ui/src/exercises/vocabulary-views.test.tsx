@@ -51,7 +51,7 @@ describe("vocabulary views preserve exercise behavior", () => {
     ["picture_recognition", { kind: "picture_recognition", visual: { kind: "color", color: "#123456" }, source: "kolor", options }],
   ] as const)("%s sends option id immediately, with shared answer controls", (_kind, prompt) => {
     const task = base(prompt.kind, prompt as TaskDto["prompt"]);
-    const props = makeExerciseProps(task);
+    const props = makeExerciseProps(task, prompt.kind === "listening" ? { listenStimulus: { state: "open", playing: false } } : {});
     const View = prompt.kind === "listening" ? ListeningView : prompt.kind === "picture_recognition" ? PictureRecognitionView : ReadingView;
     renderKid(<View {...props} />);
     fireEvent.click(screen.getAllByTestId("kid-option")[1]!);

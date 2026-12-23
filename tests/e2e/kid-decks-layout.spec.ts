@@ -108,7 +108,7 @@ test("long deck titles and actions remain available", async ({ page }) => {
 test("empty decks and a denied microphone still offer recovery", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("umiem.micDenied", "1"));
   await openDeckScreen(page, []);
-  await expect(page.getByText("Nie masz jeszcze zestawów do nauki.")).toBeVisible();
+  await expect(page.getByText("Poproś rodzica o zestaw do nauki.")).toBeVisible();
   await page.getByTestId("kid-mic-settings").click();
   await expect(page.getByTestId("kid-mic-denied-hint")).toBeVisible();
   const micBottom = await page.getByTestId("kid-mic-toggle").boundingBox();

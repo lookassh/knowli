@@ -11,6 +11,8 @@ import {
 } from "../motion/kid-motion";
 import { useTapGuard } from "../motion/useTapGuard";
 import { ActionButton } from "./ActionButton";
+import { KidIcon } from "./KidIcon";
+import { ListenButton } from "./ListenButton";
 import classes from "./EndSessionConfirm.module.css";
 
 export interface EndSessionConfirmProps {
@@ -22,6 +24,8 @@ export interface EndSessionConfirmProps {
   onEnd: () => void;
   /** Escape i dotknięcie tła; domyślnie `onContinue`. Na liście zestawów tylko zamykają pytanie. */
   onDismiss?: () => void;
+  /** „Kończymy na dziś?” na głos; podany tylko dziecku, które nie czyta, i tylko z nagraniem. */
+  onSpeak?: () => Promise<void>;
 }
 
 /**
@@ -33,7 +37,7 @@ export function EndSessionConfirm(props: EndSessionConfirmProps): ReactElement {
   return <AnimatePresence>{props.open && <EndSessionSheet key="end-confirm" {...props} />}</AnimatePresence>;
 }
 
-function EndSessionSheet({ mockTest, busy, onContinue, onEnd, onDismiss = onContinue }: EndSessionConfirmProps): ReactElement {
+function EndSessionSheet({ mockTest, busy, onContinue, onEnd, onDismiss = onContinue, onSpeak }: EndSessionConfirmProps): ReactElement {
   const titleId = useId();
   const bodyId = useId();
   const sheetRef = useRef<HTMLElement>(null);
@@ -103,15 +107,20 @@ function EndSessionSheet({ mockTest, busy, onContinue, onEnd, onDismiss = onCont
         exit={{ ...kidSheetExit, transition: kidSheetExitTransition }}
         transition={kidSheetTransition}
       >
-        <h2 id={titleId} className={classes.title}>{messages.kid.endConfirmTitle}</h2>
+        <div className={classes.heading}>
+          <h2 id={titleId} className={classes.title}>{messages.kid.endConfirmTitle}</h2>
+          {onSpeak && <ListenButton data-testid="kid-end-voice" aria-label={messages.kid.listen} onClick={() => void onSpeak()} />}
+        </div>
         <p id={bodyId} className={classes.body}>
           {mockTest ? messages.kid.endConfirmMockTest : messages.kid.endConfirmSaved}
         </p>
         <div className={classes.actions}>
           <ActionButton ref={continueRef} variant="filled" data-testid="kid-end-continue" onClick={onContinue}>
             {messages.kid.endConfirmContinue}
+            <KidIcon name="arrow-right" />
           </ActionButton>
           <ActionButton variant="outlined" data-testid="kid-end-confirm-end" disabled={busy} onClick={onEnd}>
+            <KidIcon name="close" />
             {messages.kid.endConfirmEnd}
           </ActionButton>
         </div>

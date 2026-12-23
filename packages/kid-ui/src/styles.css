@@ -1164,16 +1164,16 @@
    audio pojawia się tylko przy podświetlonej poprawnej odpowiedzi. */
 .kid-recognition-option {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 
-.kid-recognition-option > button:not(.kid-option-audio) {
-  flex: 1;
-}
-
-.kid-ui .kid-option-audio {
-  margin-inline-end: 44px;
+/* Znak wyniku stoi z boku, więc słowo ma na niego miejsce. Długie słowo zostaje całe, a głośnik schodzi pod nie. */
+.kid-ui ul.kid-options .kid-recognition-option > button:not(.kid-option-audio) {
+  flex: 1 1 max-content;
+  width: auto;
+  padding-inline-end: 52px;
 }
 
 .kid-written {
@@ -2418,6 +2418,12 @@
   padding-top: 16px;
 }
 
+.kid-deck-empty .kid-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .kid-profile-empty__scene,
 .kid-deck-empty__scene {
   width: min(100%, 240px);
@@ -3621,6 +3627,11 @@
 /* Status bodźca pod opcjami: zawsze zamontowany, pusty bez marginesów nie zabiera wysokości. */
 .kid-ui .kid-listen-status {
   margin: 0;
+}
+
+/* Pusty żywy region zostaje w drzewie, ale nie zabiera kafelkom odstępu siatki. */
+.kid-ui .kid-listen-status:empty {
+  position: absolute;
 }
 
 /* Głośnik polecenia wyróżniony wypełnieniem (wariant filled, nie obrys jak fokus), gdy przeglądarka

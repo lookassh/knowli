@@ -389,9 +389,13 @@ for (const { viewport, scale, bound, notice = false, minTile = 0, rootFont, very
     const fixture = fourPictureTilesFixture();
     fixture.attempts = wrongThenCorrectAttempts(fixture, "Kolor 1");
     await page.setViewportSize(viewport);
-    // No `uiAudio` in the fixture: the media stub answers the instruction recording with an SVG, which cannot be decoded,
-    // so it fails and the notice appears (the silent WAV stub of `openPictureChoice` keeps it away).
-    await openPictureChoice(page, fixture, { stubInstructionAudio: !notice });
+    await openPictureChoice(page, fixture);
+    if (notice) {
+      // The tiles open with the first playback, so only a failed replay can show the notice above active tiles.
+      await expect(page.getByTestId("kid-option").first()).toBeEnabled();
+      await page.route("**/api/v1/media/10000000-0000-4000-8000-000000000012", (route) => route.fulfill({ status: 500, body: "" }));
+      await page.getByTestId("kid-play").click();
+    }
     if (rootFont) await page.addStyleTag({ content: `html { font-size: ${rootFont}; }` });
     await expect(page.getByTestId("kid-option")).toHaveCount(4);
     await waitForKidScale(page, scale);

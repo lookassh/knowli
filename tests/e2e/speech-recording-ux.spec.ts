@@ -4,11 +4,12 @@ import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { createDatabase } from "@learning/server";
 import { readTestRunConfig } from "../test-run-config";
-import { installKidUiFixture } from "./helpers/kid-ui-fixture";
+import { installKidUiFixture, playSilentRecordings } from "./helpers/kid-ui-fixture";
 import { pictureVocabularyFixture } from "./helpers/picture-fixtures";
 import { E2E_SETUP_TOKEN } from "./helpers/parent-session";
 
 test.use({ trace: "off", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+test.beforeEach(({ page }) => playSilentRecordings(page));
 
 interface StableBox {
   x: number;

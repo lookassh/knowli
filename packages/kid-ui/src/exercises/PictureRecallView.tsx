@@ -1,4 +1,5 @@
 import { messages } from "@learning/contracts";
+import { KidIcon } from "../components/KidIcon";
 import { ListenButton } from "../components/ListenButton";
 import { ExerciseFrame } from "./ExerciseFrame";
 import { MeaningVisualView } from "../visuals/MeaningVisualView";
@@ -23,7 +24,7 @@ export function PictureRecallView({ task, busy, mediaUrl, micAvailable, micDenie
     </>}
     actions={!mockTest && !micAvailable && <TechnicalNextButton disabled={busy || recordingPhase !== "idle"} onSkip={handlers.onSkip} />}
     secondaryActions={<div className="kid-secondary-actions">
-      <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={busy || recordingPhase !== "idle"} onClick={handlers.onNotRemember}>{messages.kid.mockTestNotRemember}</ActionButton>
+      <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={busy || recordingPhase !== "idle"} onClick={handlers.onNotRemember}><KidIcon name="question" />{messages.kid.mockTestNotRemember}</ActionButton>
       {!mockTest && micAvailable && technicalRecordingIssue && <TechnicalNextButton secondary disabled={busy || recordingPhase !== "idle"} onSkip={handlers.onSkip} />}
     </div>} />;
 }

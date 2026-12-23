@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { messages, type UiAudioKey } from "@learning/contracts";
+import { messages, type UiAudioAnyKey } from "@learning/contracts";
 import type { KidApi } from "./api/KidApi";
 import type { PlatformMedia } from "./media/platform";
 import { DeckScreen } from "./screens/DeckScreen";
@@ -14,6 +14,7 @@ import { useLearningSession } from "./session/useLearningSession";
 import type { LocalPreferences } from "./storage";
 import { KidPage } from "./layout/KidPage";
 import { GuidanceButton } from "./components/GuidanceButton";
+import { KidIcon } from "./components/KidIcon";
 import { KidThemeProvider } from "./theme/KidThemeProvider";
 import { LazyMotion, MotionConfig, domAnimation, m } from "motion/react";
 import { ScreenTransition } from "./motion/ScreenTransition";
@@ -122,28 +123,32 @@ function KidAppContent({
           </ScreenTransition>
         </KidPage>
       );
-    case "initError":
+    case "initError": {
+      const back = (
+        <ActionButton type="button" {...(screen.retryAndExit ? { variant: "outlined" as const } : { className: "kid-primary" })} data-testid="kid-back-decks" onClick={() => void controller.backToDecks()}>
+          <KidIcon name="close" />
+          {messages.kid.backToLearning}
+        </ActionButton>
+      );
       return (
         <KidPage mode="flow">
           <ScreenTransition screenId={screen.kind}>
             <KidScreen role="main" className="kid-screen kid-init-error-screen">
               {actions && <KidScreen.Header><header className="kid-top-bar">{actions}</header></KidScreen.Header>}
               <KidScreen.Content><p className="kid-hint" data-testid="kid-init-error" role="alert">{screen.message}</p></KidScreen.Content>
-              <KidScreen.Actions>
-                {screen.offline ? (
+              <KidScreen.Actions secondary={screen.retryAndExit ? back : undefined}>
+                {screen.offline || screen.retryAndExit ? (
                   <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
+                    <KidIcon name="retry" />
                     {messages.kid.offlineRetry}
                   </ActionButton>
-                ) : (
-                  <ActionButton type="button" className="kid-primary" data-testid="kid-back-decks" onClick={() => void controller.backToDecks()}>
-                    {messages.kid.backToLearning}
-                  </ActionButton>
-                )}
+                ) : back}
               </KidScreen.Actions>
             </KidScreen>
           </ScreenTransition>
         </KidPage>
       );
+    }
     case "profile":
       return (
         <KidPage mode="flow">
@@ -152,7 +157,7 @@ function KidAppContent({
               profiles={screen.profiles}
               onSelect={(childId) => void controller.selectProfile(childId)}
               headerActions={actions}
-              onGuidance={(key: UiAudioKey) => controller.playGuidance(key)}
+              onGuidance={(key: UiAudioAnyKey) => controller.playGuidance(key)}
             />
           </ScreenTransition>
         </KidPage>
@@ -175,7 +180,10 @@ function KidAppContent({
               onEndActive={(deckId) => void controller.endActiveSession(deckId)}
               onSwitchProfile={screen.profiles.length > 1 ? () => void controller.switchProfile() : undefined}
               headerActions={actions}
-              onGuidance={(key: UiAudioKey) => controller.playGuidance(key)}
+              onGuidance={(key: UiAudioAnyKey) => controller.playGuidance(key)}
+              hasGuidance={(key) => controller.hasGuidance(key)}
+              {...(screen.profiles.find((profile) => profile.childId === screen.childId)?.canRead === false && controller.hasGuidance("end_question")
+                ? { endVoice: { onPlay: () => controller.speakEndQuestion(), onStop: () => controller.stopGuidance() } } : {})}
             />
           </ScreenTransition>
         </KidPage>

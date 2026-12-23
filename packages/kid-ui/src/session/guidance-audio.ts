@@ -1,4 +1,4 @@
-import type { UiAudioCatalogDto, UiAudioKey } from "@learning/contracts";
+import type { UiAudioAnyKey, UiAudioCatalogDto, UiAudioKey } from "@learning/contracts";
 import type { AudioPlayer } from "../media/platform";
 
 /** Serializuje krótkie, stałe instrukcje interfejsu; stop unieważnia też kolejkę. */
@@ -6,17 +6,19 @@ export function createGuidanceAudio(
   catalog: UiAudioCatalogDto,
   player: AudioPlayer,
   mediaUrl: (assetId: string) => string,
-): { play(key: UiAudioKey): Promise<void>; stop(): void } {
+): { has(key: UiAudioAnyKey): boolean; play(key: UiAudioAnyKey, onStarted?: () => void): Promise<void>; stop(): void } {
   let generation = 0;
   let queue: Promise<void> = Promise.resolve();
+  const assetOf = (key: UiAudioAnyKey) => catalog.ready ? catalog.assets[key as UiAudioKey] ?? catalog.extraAssets?.[key] : undefined;
   return {
-    play(key) {
+    has: (key) => assetOf(key) !== undefined,
+    play(key, onStarted) {
       const ticket = generation;
-      const assetId = catalog.ready ? catalog.assets[key] : undefined;
+      const assetId = assetOf(key);
       if (!assetId) return Promise.reject(new Error("UI audio unavailable"));
       const playback = queue.then(async () => {
         if (ticket !== generation) return;
-        await player.play(mediaUrl(assetId));
+        await player.play(mediaUrl(assetId), onStarted);
       });
       queue = playback.catch(() => undefined);
       return playback;

@@ -81,9 +81,7 @@
   visibility: hidden;
 }
 
-.root[data-prompt-kind="exposure"] .secondary,
-.root[data-prompt-kind="picture_listening"] .secondary,
-.root[data-prompt-kind="picture_recognition"] .secondary {
+.root[data-prompt-kind="exposure"] .secondary {
   display: none;
 }
 

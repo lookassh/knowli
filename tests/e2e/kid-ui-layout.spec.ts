@@ -794,9 +794,12 @@ test(`${kind} choice keeps the highlighted option and readable success action in
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").click();
   if (kind === "listening") {
-    // Autoodtwarzanie w tym fixturze zawsze pada (media bez uiAudio wracają
-    // jako SVG): komunikat z akcjami ma rozpychać pasek statusu i nie może
-    // przykrywać celu dotykowego odpowiedzi (regresja dłuższego tekstu PR #145).
+    // Pierwszy odsłuch otwiera odpowiedzi, powtórny pada: komunikat ma rozpychać
+    // pasek statusu i nie może przykrywać celu dotykowego odpowiedzi (regresja
+    // dłuższego tekstu PR #145).
+    await expect(page.getByTestId("kid-option").first()).toBeEnabled();
+    await page.route("**/api/v1/media/**", (route) => route.fulfill({ status: 500, body: "" }));
+    await page.getByTestId("kid-play").click();
     const notice = page.getByTestId("kid-task-audio-error");
     await expect(notice).toBeVisible();
     const noticeBox = await notice.boundingBox();
