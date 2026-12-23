@@ -920,7 +920,9 @@ export class LearningSessionController {
     const offline = isNetworkError(error);
     const retryAndExit = this.#voiceLed();
     this.#initFailure = { step, retry };
-    this.#screen = { kind: "initError", message: offline ? messages.kid.offlineMessage : messageForError(error), offline,
+    // Brak nagrań poleceń ma własny tekst w zadaniu („albo zakończ”); tu nie ma czego zakończyć.
+    const message = error instanceof KidApiError && error.reason === "picture_guidance_unavailable" ? messages.errors.internal! : messageForError(error);
+    this.#screen = { kind: "initError", message: offline ? messages.kid.offlineMessage : message, offline,
       ...(retryAndExit ? { retryAndExit } : {}) };
     // Bez katalogu cisza: jego brak mógł być częścią tej samej awarii.
     if (retryAndExit && this.#guidance) void this.#speak("retry");

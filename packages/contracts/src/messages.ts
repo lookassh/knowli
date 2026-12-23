@@ -31,8 +31,8 @@ export const messages = {
     picture_client_update_required: "Zaktualizuj aplikację, aby otworzyć ten zestaw.",
     vocabulary_requires_reading: "Ten zestaw wymaga umiejętności czytania.",
     non_reader_mock_test_unavailable: "Kartkówka nie jest dostępna dla tego zestawu.",
-    picture_guidance_unavailable: "Instrukcje głosowe są chwilowo niedostępne. Spróbuj ponownie lub zakończ naukę.",
-    picture_audio_unavailable: "Nagranie jest chwilowo niedostępne. Spróbuj ponownie lub zakończ naukę.",
+    picture_guidance_unavailable: "Nie słychać polecenia. Spróbuj jeszcze raz albo zakończ.",
+    picture_audio_unavailable: "Nie słychać nagrania. Spróbuj jeszcze raz albo zakończ.",
     picture_audio_blocked: "Naciśnij ikonę głośnika, aby odtworzyć nagranie.",
     picture_microphone_disable_failed: "Nie udało się przełączyć nauki na ćwiczenia bez mikrofonu. Spróbuj ponownie.",
     picture_audio_retry: "Odtwórz instrukcję ponownie",
@@ -545,6 +545,7 @@ export const messages = {
   kid: {
     mockTest: "Próbna kartkówka",
     backToLearning: "Wróć do nauki",
+    failedGoBack: "Coś nie zadziałało. Wróć i spróbuj jeszcze raz.",
     mockTestInfo: "Odpowiedzi omówimy na końcu.",
     // Po „około” zawsze dopełniacz: „1 minuty”, „2 minut”.
     mockTestTimeOne: "Masz na to około {n} minuty.",

@@ -311,7 +311,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await page.getByTestId("kid-deck").first().click();
     await expect(page.getByTestId("kid-init-error")).toBeVisible();
     await expectIconAction(page, "kid-retry", "retry");
-    await expectIconAction(page, "kid-back-decks", "close");
+    await expectIconAction(page, "kid-back-decks", "chevron-left");
     failStart = false;
     await page.getByTestId("kid-retry").click();
     await expect(page.getByTestId("kid-exercise")).toBeVisible();
@@ -370,9 +370,14 @@ test("awaria pliku dźwiękowego pokazuje ponowienie i wymaga potwierdzenia zako
   await page.goto("/");
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").first().click();
-  await expect(page.getByTestId("kid-task-audio-error")).toContainText("Nagranie jest chwilowo niedostępne");
-  await expect(page.getByTestId("kid-task-audio-error")).toContainText("Spróbuj ponownie lub zakończ naukę.");
+  await expect(page.getByTestId("kid-task-audio-error")).toContainText("Nie słychać nagrania. Spróbuj jeszcze raz albo zakończ.");
   await expect(page.getByTestId("kid-task-audio-retry")).toHaveText("Posłuchaj jeszcze raz");
+  await expectIconAction(page, "kid-task-audio-retry", "volume");
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const testId of ["kid-task-audio-retry", "kid-task-audio-end"]) {
+    await expect(page.getByTestId(testId)).toBeInViewport({ ratio: 1 });
+    expect(await page.getByTestId(testId).evaluate((button) => button.scrollWidth - button.clientWidth)).toBeLessThanOrEqual(1);
+  }
   const requestsBeforeRetry = badAudioRequests;
   await page.getByTestId("kid-task-audio-end").click();
   await expect(page.getByTestId("kid-end-confirm")).toBeVisible();

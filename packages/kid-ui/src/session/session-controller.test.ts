@@ -608,8 +608,8 @@ describe("LearningSessionController", () => {
     expect(messageForError(new KidApiError("validation", false, "picture_client_update_required"))).toContain("Zaktualizuj aplikację");
     expect(messageForError(new KidApiError("validation", false, "vocabulary_requires_reading"))).toContain("wymaga umiejętności czytania");
     expect(messageForError(new KidApiError("validation", false, "non_reader_mock_test_unavailable"))).toContain("Kartkówka nie jest dostępna");
-    expect(messageForError(new KidApiError("validation", false, "picture_guidance_unavailable"))).toContain("Instrukcje głosowe");
-    expect(messageForError(new KidApiError("validation", false, "picture_audio_unavailable"))).toContain("Nagranie jest chwilowo niedostępne");
+    expect(messageForError(new KidApiError("validation", false, "picture_guidance_unavailable"))).toContain("Nie słychać polecenia");
+    expect(messageForError(new KidApiError("validation", false, "picture_audio_unavailable"))).toContain("Nie słychać nagrania");
     expect(messageForError(new KidApiError("validation", false))).toBe(messages.errors.validation);
   });
   it("autoryzuje wzorzec z bieżącego wyniku przed odtworzeniem", async () => {

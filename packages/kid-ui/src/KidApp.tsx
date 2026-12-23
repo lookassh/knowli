@@ -182,9 +182,10 @@ function KidAppContent({
       const exit = controller.initErrorExit();
       // Bez ponowienia zostaje tylko początek albo koniec sesji odrzucony przez serwer.
       const canRetry = screen.offline || screen.retryAndExit || exit !== "decks";
+      const message = !canRetry && screen.message === messages.errors.internal ? messages.kid.failedGoBack : screen.message;
       const back = exit && (
         <ActionButton type="button" {...(canRetry ? { variant: "outlined" as const } : { className: "kid-primary" })} data-testid={exit === "decks" ? "kid-back-decks" : "kid-switch-profile"} onClick={() => leaveInitError(exit, controller)}>
-          <KidIcon name={exit === "decks" ? "close" : "arrow-right"} />
+          <KidIcon name={exit === "decks" ? "chevron-left" : "arrow-right"} />
           {exit === "decks" ? messages.kid.backToLearning : messages.kid.switchProfile}
         </ActionButton>
       );
@@ -193,7 +194,7 @@ function KidAppContent({
           <ScreenTransition screenId={screen.kind}>
             <KidScreen role="main" className="kid-screen kid-init-error-screen">
               {actions && <KidScreen.Header><header className="kid-top-bar">{actions}</header></KidScreen.Header>}
-              <KidScreen.Content><p className="kid-hint" data-testid="kid-init-error" role="alert">{screen.message}</p></KidScreen.Content>
+              <KidScreen.Content><p className="kid-hint" data-testid="kid-init-error" role="alert">{message}</p></KidScreen.Content>
               <KidScreen.Actions secondary={canRetry ? back : undefined}>
                 {canRetry ? (
                   <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>

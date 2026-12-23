@@ -218,6 +218,26 @@ describe("system Back in the child's app", () => {
     await screen.findByTestId("kid-deck-screen");
   });
 
+  it.each([
+    ["internal", new KidApiError("internal", false)],
+    ["no voice recordings", new KidApiError("validation", false, "picture_guidance_unavailable")],
+  ])("tells a child who can only go back to go back, not to retry (%s)", async (_name, error) => {
+    await openDecks({ startSession: vi.fn().mockRejectedValue(error) });
+    await tap("kid-deck");
+    expect((await screen.findByTestId("kid-init-error")).textContent).toBe("Coś nie zadziałało. Wróć i spróbuj jeszcze raz.");
+    expect(screen.queryByTestId("kid-retry")).toBeNull();
+    // ✕ oznacza gdzie indziej „Zakończ”, a tu się wraca.
+    expect(screen.getByRole("button", { name: "Wróć do nauki" }).querySelector("svg")?.getAttribute("data-icon")).toBe("chevron-left");
+  });
+
+  it("keeps the retry message where a retry button stands, also without voice recordings", async () => {
+    await openDecks({ listProfiles: async () => [{ ...ola, canRead: false }],
+      startSession: vi.fn().mockRejectedValue(new KidApiError("validation", false, "picture_guidance_unavailable")) });
+    await tap("kid-deck");
+    expect((await screen.findByTestId("kid-init-error")).textContent).toBe("Coś nie zadziałało. Spróbuj ponownie.");
+    expect(screen.getByTestId("kid-retry")).toBeTruthy();
+  });
+
   it("leaves the app from a failed deck list with one profile, also after a failed start, instead of looping", async () => {
     const offline = async () => { throw new TypeError("Failed to fetch"); };
     const listDecks = vi.fn(async () => [deck]);
