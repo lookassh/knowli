@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages, UiAudioExtraKeySchema, UiAudioKeySchema } from "@learning/contracts";
-import { createKidApiClient, KidApiError } from "../api/client";
+import { createKidApiClient, KidApiError, KidTimeoutError } from "../api/client";
 import type {
   AttemptDto,
   DisclosureDto,
@@ -668,6 +668,77 @@ describe("LearningSessionController", () => {
     expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "recording" });
     await harness.controller.playGuidance("recall");
     expect(harness.media.playUrls).toEqual([]);
+    harness.controller.teardown();
+  });
+
+  it("wiszący katalog instrukcji nie zatrzymuje profili, a spóźniony działa od razu", async () => {
+    vi.useFakeTimers();
+    try {
+      const state = baseState();
+      const harness = makeHarness(state, { initialChildId: PROFILE_A.childId });
+      let arrive!: (catalog: Awaited<ReturnType<KidApi["readUiAudio"]>>) => void;
+      const read = vi.spyOn(harness.api, "readUiAudio").mockReturnValueOnce(new Promise((resolve) => { arrive = resolve; }));
+      void harness.controller.start();
+      expect(read, "razem z profilami, nie po nich").toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(harness.controller.getScreen().kind).toBe("loading");
+      await vi.advanceTimersByTimeAsync(1);
+      const shown = harness.controller.getScreen();
+      expect(shown.kind).toBe("deck");
+
+      arrive({ ready: true, assets: {}, extraAssets: { ask_parent_deck: "asset-guidance" } });
+      await vi.advanceTimersByTimeAsync(0);
+      // Ekran dowiaduje się o nagraniu: pusta lista pokazuje wtedy głośnik.
+      expect(harness.controller.getScreen()).not.toBe(shown);
+      expect(harness.controller.getScreen()).toEqual(shown);
+      await harness.controller.playGuidance("ask_parent_deck");
+      expect(harness.media.playUrls).toEqual(["https://media.test/asset-guidance"]);
+      expect(read).toHaveBeenCalledTimes(1);
+      harness.controller.teardown();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("szybki katalog instrukcji jest gotowy razem z profilami, bez czekania", async () => {
+    vi.useFakeTimers();
+    try {
+      const state = baseState();
+      state.uiAudioReady = true;
+      const harness = makeHarness(state);
+      void harness.controller.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(harness.controller.getScreen().kind).toBe("profile");
+      expect(harness.controller.hasGuidance("recall")).toBe(true);
+      expect(state.uiAudioReadCalls).toBe(1);
+      harness.controller.teardown();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("spóźniona porażka pierwszego odczytu nie kasuje katalogu pobranego po dotknięciu", async () => {
+    vi.useFakeTimers();
+    try {
+      const state = baseState();
+      state.uiAudioReady = true;
+      const harness = makeHarness(state);
+      let fail!: (error: Error) => void;
+      vi.spyOn(harness.api, "readUiAudio").mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+      void harness.controller.start();
+      await vi.advanceTimersByTimeAsync(5_000);
+      await harness.controller.playGuidance("recall");
+      fail(new TypeError("fetch failed"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(harness.controller.hasGuidance("recall")).toBe(true);
+      harness.controller.teardown();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("w zadaniu przekroczony czas żądania pokazuje ponowienie bez „Nie ma internetu”", async () => {
+    const state = baseState();
+    const harness = await startAtTask(state, taskDto("timeout-in-task", { kind: "recall", prompt: "czwartek" }));
+    state.submitError = new KidTimeoutError();
+    await harness.controller.answerText("Thursday");
+    expect(harness.controller.getScreen()).toMatchObject({ offline: true, timedOut: true });
+    harness.controller.markOffline();
+    expect(harness.controller.getScreen()).toMatchObject({ offline: true, timedOut: false });
     harness.controller.teardown();
   });
 
@@ -1562,6 +1633,33 @@ describe("LearningSessionController", () => {
       await controller.reconnect();
       expect(startSession).toHaveBeenCalledTimes(1);
       expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId, decks: [{ deckId: DECK.deckId, activeSession }] });
+      controller.teardown();
+    });
+
+    it("powrót sieci nie zdejmuje komunikatu, gdy start odrzucił serwer", async () => {
+      const state = baseState();
+      const { controller, api } = makeHarness(state);
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      const startSession = vi.spyOn(api, "startSession").mockRejectedValueOnce(new KidApiError("internal", false));
+      await controller.startLearning(DECK.deckId);
+      const rejected = controller.getScreen();
+      expect(rejected).toEqual({ kind: "initError", message: messages.errors.internal, offline: false });
+      state.listDeckRequests = [];
+      await controller.reconnect();
+      expect(controller.getScreen()).toBe(rejected);
+      expect(state.listDeckRequests).toEqual([]);
+      expect(startSession).toHaveBeenCalledTimes(1);
+      controller.teardown();
+    });
+
+    it("przekroczony czas żądania nie udaje braku internetu, a ponowienie i wyjście zostają", async () => {
+      const { controller, api } = makeHarness(baseState());
+      vi.spyOn(api, "listProfiles").mockRejectedValueOnce(new KidTimeoutError());
+      await controller.start();
+      expect(controller.getScreen()).toEqual({ kind: "initError", message: messages.kid.requestTimedOut, offline: true });
+      await controller.retry();
+      expect(controller.getScreen().kind).toBe("profile");
       controller.teardown();
     });
 

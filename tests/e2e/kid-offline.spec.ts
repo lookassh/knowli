@@ -126,6 +126,21 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
     });
   }
 
+  test("serwer, który nie zdążył odpowiedzieć, nie udaje braku internetu", async ({ page }) => {
+    await page.clock.install();
+    await open(page, [recall(), recall()]);
+    await enter(page);
+    await page.getByTestId("kid-input").fill("rabbit");
+    await page.route("**/api/v1/kid/tasks/*/attempts", () => new Promise(() => {}));
+    const sent = page.waitForRequest("**/api/v1/kid/tasks/*/attempts");
+    await page.getByTestId("kid-submit").click();
+    await sent;
+    await page.clock.fastForward(30_000);
+    await expect(page.getByTestId("kid-offline").getByRole("alert")).toHaveText("To trwa za długo. Spróbuj ponownie.");
+    await page.getByTestId("kid-retry").click();
+    await expect(page.getByTestId("kid-input")).toHaveValue("rabbit");
+  });
+
   test("szkic nie trafia do pamięci przeglądarki", async ({ page }) => {
     await open(page, [recall(), recall()]);
     await enter(page);

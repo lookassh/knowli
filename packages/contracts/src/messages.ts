@@ -793,6 +793,7 @@ export const messages = {
     autoCaptureListenUnavailable: "Nie udało się nasłuchiwać mowy. Nagraj przyciskiem.",
     loading: "Chwilka…",
     startStalled: "Coś długo się wczytuje.",
+    requestTimedOut: "To trwa za długo. Spróbuj ponownie.",
     lessonNext: "Dalej",
     lessonCheck: "Sprawdź",
     lessonUndo: "Cofnij",
