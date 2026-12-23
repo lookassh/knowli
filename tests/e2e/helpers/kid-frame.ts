@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { Viewport } from "./kid-layout";
 
 /**
@@ -390,8 +390,13 @@ export async function expectSolutionInView(page: Page): Promise<void> {
 /** Koniec animacji wejścia panelu wyniku: zrzut i pomiar bez półprzezroczystego ani przesuniętego doku. */
 export async function expectDockSettled(page: Page): Promise<void> {
   await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(1);
-  await expect.poll(() => page.getByTestId("kid-feedback-dock").evaluate((dock) => {
-    const style = getComputedStyle(dock);
+  await expectAtRest(page.getByTestId("kid-feedback-dock"));
+}
+
+/** Koniec animacji wejścia: elementy już są, a żaden nie jest półprzezroczysty, przesunięty ani zmniejszony. */
+export async function expectAtRest(target: Locator): Promise<void> {
+  await expect.poll(() => target.evaluateAll((elements) => elements.length > 0 && elements.every((element) => {
+    const style = getComputedStyle(element);
     return style.opacity === "1" && (style.transform === "none" || style.transform === "matrix(1, 0, 0, 1, 0, 0)");
-  })).toBe(true);
+  }))).toBe(true);
 }

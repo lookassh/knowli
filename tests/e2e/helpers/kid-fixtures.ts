@@ -1,5 +1,6 @@
 import type { FeedbackDto, KidDeckDto, TaskDto } from "@learning/contracts";
 import type { Page } from "@playwright/test";
+import { expectAtRest } from "./kid-frame";
 import { installKidUiFixture, type KidUiFixture } from "./kid-ui-fixture";
 import { lessonAudioFixture } from "./lesson-audio";
 
@@ -253,7 +254,7 @@ export function makeDeck(index: number, options: Partial<KidDeckDto> = {}): KidD
 
 export const secondChildId = "10000000-0000-4000-8000-000000000a05";
 
-/** Opens the deck screen of Szymon with the given decks (no task is issued); `siblings` adds a second profile. */
+/** Opens the deck screen of Szymon with the given decks (no task is issued) and waits for the end of its entry from 0.98 scale; `siblings` adds a second profile. */
 export async function openDeckScreen(page: Page, decks: KidDeckDto[], { siblings = false }: { siblings?: boolean } = {}) {
   page.setDefaultTimeout(5_000);
   await installKidUiFixture(page, {
@@ -270,4 +271,5 @@ export async function openDeckScreen(page: Page, decks: KidDeckDto[], { siblings
   });
   await page.goto("/");
   await page.getByTestId("kid-profile").filter({ hasText: "Szymon" }).click();
+  await expectAtRest(page.locator("[data-testid='kid-screen-transition']:has([data-testid='kid-deck-screen'])"));
 }
