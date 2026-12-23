@@ -395,7 +395,7 @@ export function LearnScreen({
       ) : (
         task !== null && (
           <div className="kid-task">
-            <TaskTransition taskId={task.taskId} onPaneMount={handlePaneMount}>
+            <TaskTransition taskId={task.taskId} guardKey={`${feedback?.attemptId ?? ""}|${screen.reveal !== null}|${endConfirmOpen}`} onPaneMount={handlePaneMount}>
             <ExerciseGuidanceProvider value={frameGuidance({ guidanceInDock, instruction: instructionGuidanceButton, question: questionAudioButton })}>
             {screen.reveal !== null ? (
               <ExerciseFrame task={task} content={(

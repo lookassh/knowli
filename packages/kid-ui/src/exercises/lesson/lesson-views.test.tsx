@@ -103,37 +103,25 @@ describe("lesson exercise views", () => {
   });
 
   it("story view next completes the presentation", () => {
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    try {
-      const props = makeExerciseProps(task(story("asset-story")));
-      renderKid(<LessonStoryView {...props} />);
-      act(() => { vi.advanceTimersByTime(300); });
-      fireEvent.click(screen.getByTestId("kid-lesson-next"));
-      expect(props.handlers.onComplete).toHaveBeenCalledOnce();
-      expect(props.handlers.onAnswerChoice).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
+    const props = makeExerciseProps(task(story("asset-story")));
+    renderKid(<LessonStoryView {...props} />);
+    fireEvent.click(screen.getByTestId("kid-lesson-next"));
+    expect(props.handlers.onComplete).toHaveBeenCalledOnce();
+    expect(props.handlers.onAnswerChoice).not.toHaveBeenCalled();
   });
 
-  it("story view next ignores activation during the cooldown after mount", () => {
+  it("story view next ignores keys during the cooldown after mount", () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     try {
       const props = makeExerciseProps(task(story()));
       renderKid(<LessonStoryView {...props} />);
       const next = screen.getByTestId("kid-lesson-next");
-      // Drugie dotknięcie podwójnego dotyku „Dalej” poprzedniego wyniku trafia w nowy przycisk.
-      expect(next.getAttribute("aria-disabled")).toBe("true");
-      fireEvent.click(next);
-      fireEvent.keyDown(next, { key: "Enter" });
-      act(() => { vi.advanceTimersByTime(200); });
-      fireEvent.click(next);
+      // `false`: the key press was cancelled, so the browser fires no click. Touches: `useTapGuard` (kid-motion.spec.ts).
+      expect(fireEvent.keyDown(next, { key: "Enter" })).toBe(false);
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(fireEvent.keyDown(next, { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(next, { key: "Enter" })).toBe(true);
       expect(props.handlers.onComplete).not.toHaveBeenCalled();
-
-      act(() => { vi.advanceTimersByTime(100); });
-      expect(next.getAttribute("aria-disabled")).toBeNull();
-      fireEvent.click(next);
-      expect(props.handlers.onComplete).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }

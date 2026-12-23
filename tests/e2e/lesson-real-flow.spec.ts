@@ -270,14 +270,14 @@ async function answerGuided(page: Page, task: TaskDto): Promise<{ attempt: Attem
     const option = page.getByRole("button", { name: text!, exact: true });
     await expect(option).toBeVisible();
     await expect(option).toBeEnabled();
-    await option.click({ force: true, noWaitAfter: true });
+    await option.click();
   } else if (task.prompt.kind === "lesson_notice") {
     const text = task.prompt.segments.flat().find((segment) => segment.id === correctOptionId)?.text;
     expect(text).toBeTruthy();
     const option = page.getByTestId("kid-lesson-notice-word").getByText(text!, { exact: true });
     await expect(option).toBeVisible();
     await expect(option).toBeEnabled();
-    await option.click({ force: true, noWaitAfter: true });
+    await option.click();
   } else {
     throw new Error(`Nieobsługiwane ćwiczenie guided: ${task.prompt.kind}`);
   }
@@ -299,7 +299,7 @@ async function advanceLessonCard(page: Page, task: TaskDto): Promise<TaskDto> {
   const nextButton = page.getByTestId("kid-lesson-next");
   await expect(nextButton).toBeVisible();
   await expect(nextButton).toBeEnabled();
-  await nextButton.click({ force: true, noWaitAfter: true });
+  await nextButton.click();
   expect((await completion).ok()).toBe(true);
   const nextTask = TaskDtoSchema.parse(await (await next).json());
   expect(nextTask.taskId).not.toBe(task.taskId);

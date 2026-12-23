@@ -9,6 +9,7 @@ import {
   kidSheetInitial,
   kidSheetTransition,
 } from "../motion/kid-motion";
+import { useTapGuard } from "../motion/useTapGuard";
 import { ActionButton } from "./ActionButton";
 import classes from "./EndSessionConfirm.module.css";
 
@@ -36,6 +37,7 @@ function EndSessionSheet({ mockTest, busy, onContinue, onEnd }: EndSessionConfir
   const sheetRef = useRef<HTMLElement>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
   const isPresent = useIsPresent();
+  const guarded = useTapGuard("");
   const continueAction = useRef(onContinue);
   continueAction.current = onContinue;
 
@@ -80,6 +82,7 @@ function EndSessionSheet({ mockTest, busy, onContinue, onEnd }: EndSessionConfir
       exit={{ opacity: 0, transition: kidSheetExitTransition }}
       transition={kidScrimTransition}
       inert={!isPresent}
+      data-tap-guard={guarded || undefined}
       onClick={(event) => {
         if (event.target === event.currentTarget) onContinue();
       }}

@@ -70,6 +70,15 @@ export async function installKidUiFixture(page: Page, fixture: KidUiFixture, opt
   // Geometry specs measure a static layout: Motion honours reduced motion,
   // so the whole mocked Kid UI runs without animation unless a spec opts out.
   await page.emulateMedia({ reducedMotion: options.reducedMotion === false ? "no-preference" : "reduce" });
+  // They also skip the 500 ms tap guard (`useTapGuard`): waiting it out on every click made the kid specs over four
+  // times longer. The guard itself is covered with motion on (`kid-motion.spec.ts`) and stays on in `real` specs.
+  if (options.reducedMotion !== false) {
+    await page.addInitScript(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync("[data-testid=kid-end-confirm-scrim], [data-tap-guard] :is(button, a, input, textarea, select, summary) { pointer-events: auto !important; }");
+      document.adoptedStyleSheets = [sheet];
+    });
+  }
   KidProfileDtoSchema.array().parse(fixture.profiles);
   KidDeckDtoSchema.array().parse(fixture.decks);
   SessionDtoSchema.parse(fixture.session);

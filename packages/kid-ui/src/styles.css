@@ -3265,3 +3265,8 @@
   --action-fg: var(--md-sys-color-on-primary);
   --action-border: var(--md-sys-color-primary);
 }
+
+/* A freshly shown pane ignores taps for a moment (`motion/useTapGuard.ts`): only its controls, so it still scrolls. */
+[data-tap-guard] :is(button, a, input, textarea, select, summary) {
+  pointer-events: none;
+}

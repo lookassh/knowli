@@ -1,47 +1,29 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { shouldIgnoreKeyboardShortcut } from "../exercises/useChoiceKeyboard";
 
-/** Czas po zamontowaniu (albo zmianie `deps`), w którym przycisk ignoruje aktywację. */
+/** Czas po zamontowaniu (albo zmianie `deps`), w którym przycisk ignoruje klawisze. */
 export const FEEDBACK_COOLDOWN_MS = 300;
 
 /**
  * Obsługa fokusu, cooldownu (300 ms) i ochrony przed event.repeat dla przycisków
- * w ekranach feedbacku i ujawnienia.
- *
- * `guardPointer` rozciąga cooldown na kliknięcia i dotyk: `onClick` ignoruje
- * aktywację w czasie cooldownu, a `coolingDown` (do `aria-disabled`) pokazuje
- * ją technologiom asystującym i Playwrightowi. Chroni przycisk, który pojawia
- * się w miejscu poprzedniego „Dalej” — drugie dotknięcie podwójnego dotyku nie
- * przeskakuje nowego ekranu (historyjka lekcji).
+ * w ekranach feedbacku i ujawnienia. Dotyk chroni osobno `useTapGuard` panelu.
  */
 export function useFeedbackCooldown<T extends HTMLButtonElement = HTMLButtonElement>(
   onAction: () => void,
   deps: unknown[] = [],
   autoFocus = false,
-  guardPointer = false,
 ) {
   const buttonRef = useRef<T>(null);
   const mountTimeRef = useRef<number>(Date.now());
-  const [coolingDown, setCoolingDown] = useState(guardPointer);
 
   useEffect(() => {
     mountTimeRef.current = Date.now();
     if (autoFocus) {
       buttonRef.current?.focus({ preventScroll: true });
     }
-    if (!guardPointer) return undefined;
-    setCoolingDown(true);
-    const timer = setTimeout(() => setCoolingDown(false), FEEDBACK_COOLDOWN_MS);
-    return () => clearTimeout(timer);
   }, deps);
 
   const inCooldown = () => Date.now() - mountTimeRef.current < FEEDBACK_COOLDOWN_MS;
-
-  /** Kliknięcie przycisku: przy `guardPointer` ignorowane w czasie cooldownu. */
-  const onClick = () => {
-    if (guardPointer && inCooldown()) return;
-    onAction();
-  };
 
   // Obsługa Enter i Space na poziomie przycisku: blokada repeat i cooldownu < 300 ms
   const onKeyDown = (event: React.KeyboardEvent<T>) => {
@@ -82,5 +64,5 @@ export function useFeedbackCooldown<T extends HTMLButtonElement = HTMLButtonElem
     return () => window.removeEventListener("keydown", handleWindowKeyDown);
   }, [onAction, ...deps]);
 
-  return { buttonRef, onKeyDown, onClick, coolingDown };
+  return { buttonRef, onKeyDown };
 }

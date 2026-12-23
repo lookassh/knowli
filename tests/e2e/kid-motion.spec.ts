@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
-import type { TaskDto } from "@learning/contracts";
-import { installKidUiFixture, silentWavBuffer } from "./helpers/kid-ui-fixture";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { AttemptDto, TaskDto } from "@learning/contracts";
+import { installKidUiFixture, silentWavBuffer, type KidUiFixture } from "./helpers/kid-ui-fixture";
 import { lessonAudioFixture, openLessonTask } from "./helpers/lesson-audio";
 import { pictureChoiceLayoutFixture } from "./helpers/picture-fixtures";
 
@@ -21,6 +21,8 @@ test("animated task switch and feedback dock keep the session flow working", asy
   await expect(page.getByTestId("kid-exercise")).toHaveAttribute("data-prompt-kind", "picture_exposure");
 
   // Task switch animates (exit + enter); the next task must land and work.
+  // The tap guard of the fresh task has to end first, or the click would wait past the sampling window.
+  await page.getByTestId("kid-done").click({ trial: true });
   // Sample every frame of the switch: the panes must move sideways, and that
   // motion must never give the material scroller a horizontal range.
   const switchSamples = page.evaluate(() => new Promise<{ maxShift: number; overflowFrames: number }>((resolve) => {
@@ -221,4 +223,143 @@ test("a failed sentence replay wobbles the turtle icon", async ({ page }) => {
   await expect(slow).toHaveAttribute("data-audio-failed", "2");
   expect(stillTransforms.length).toBeGreaterThan(0);
   expect(stillTransforms.every((transform) => transform === "none"), `icon transforms under reduced motion: ${JSON.stringify(stillTransforms)}`).toBe(true);
+});
+
+// A child often taps twice. The second tap lands on whatever has just replaced the tapped control, so it must
+// neither answer the next task nor skip a screen (`useTapGuard`, 500 ms). Raw touches, not `locator.tap()`:
+// a locator waits for the guard to end, a finger does not.
+test.describe("a double tap acts once", () => {
+  test.use({ isMobile: true, hasTouch: true });
+  const uid = (n: number) => `30000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const options = ["chomik", "królik", "papuga"].map((text, index) => ({ id: uid(100 + index), text }));
+  const base = { sessionId: uid(3), ordinal: 1, state: "issued", remainingAssessed: 5 } as const;
+  const reading = (n: number): TaskDto => ({ ...base, taskId: uid(n), exerciseType: "reading", direction: "target_to_source",
+    prompt: { kind: "reading", text: "hamster", options } });
+  const exposure = (n: number): TaskDto => ({ ...base, taskId: uid(n), exerciseType: "exposure", direction: null,
+    prompt: { kind: "exposure", source: "królik", target: "rabbit", example: "The rabbit is eating a carrot.",
+      audioAssetId: uid(900), exampleAudioAssetId: null, imageAssetId: null, visualType: "none" } });
+  const recall: TaskDto = { ...base, taskId: uid(10), exerciseType: "recall", direction: "source_to_target",
+    prompt: { kind: "recall", prompt: "królik" } };
+  const wrong = (n: number, taskState: "answered" | "issued" = "answered"): AttemptDto => ({ attemptId: uid(200 + n), taskId: uid(n),
+    state: "completed", modality: "choice", taskState, stepId: "s1", receivedAt: "2026-12-23T10:00:01.000Z",
+    completedAt: "2026-12-23T10:00:02.000Z", feedback: { kind: "incorrect", correctText: "chomik" } });
+
+  /** Opens the profile screen; `sent` lists the task ids of every answer and closed presentation. */
+  async function boot(page: Page, fixture: Partial<KidUiFixture>): Promise<string[]> {
+    const sent: string[] = [];
+    page.on("request", (request) => {
+      const taskId = /\/tasks\/([^/]+)\/(?:attempts|complete-presentation)$/.exec(new URL(request.url()).pathname)?.[1];
+      if (request.method() === "POST" && taskId !== undefined) sent.push(taskId);
+    });
+    await installKidUiFixture(page, {
+      profiles: ["Ola", "Jan", "Ewa", "Iga"].map((displayName, index) => ({ childId: uid(index === 0 ? 1 : 30 + index), displayName,
+        avatarKey: "fox", recordingMode: "hold" })),
+      decks: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ deckId: uid(20 + n), title: `Zwierzęta ${n}`, itemCount: 12, independentlyRecalledCount: 5, testDate: null,
+        recommended: false, mockTestAvailable: false, activeSession: null })),
+      session: { mode: "training", sessionId: uid(3), childId: uid(1), deckId: uid(21), deckVersionId: uid(5), policyId: "default",
+        microphoneEnabled: false, state: "active", taskBudget: 8, tasksIssued: 1, assessedTasksIssued: 1,
+        startedAt: "2026-12-23T10:00:00.000Z", resumed: false },
+      tasks: [], uiAudio: { ready: true, assets: {} }, ...fixture,
+    }, { reducedMotion: false });
+    await page.goto("/");
+    return sent;
+  }
+  async function enter(page: Page): Promise<void> {
+    await page.getByTestId("kid-profile").first().tap();
+    await page.getByTestId("kid-deck").first().tap();
+    await expect(page.getByTestId("kid-exercise")).toBeVisible();
+  }
+  /** Two raw touches of the same point (the middle of `target` by default); the final wait lets a wrongly accepted second one take effect. */
+  async function doubleTap(page: Page, target: Locator, gap: number, position?: { x: number; y: number }): Promise<void> {
+    await target.tap({ trial: true });
+    const box = (await target.boundingBox())!;
+    const point = [box.x + (position?.x ?? box.width / 2), box.y + (position?.y ?? box.height / 2)] as const;
+    await page.touchscreen.tap(...point);
+    await page.waitForTimeout(gap);
+    await page.touchscreen.tap(...point);
+    await page.waitForTimeout(900);
+  }
+  const currentTask = (page: Page) => page.locator("main[data-task-id]");
+
+  // `profile`: a spot on a profile card where the deck list then shows a start button.
+  for (const { viewport, profile } of [
+    { viewport: { width: 844, height: 390 }, profile: { index: 3, position: { x: 222, y: 27 } } },
+    { viewport: { width: 390, height: 844 }, profile: { index: 1, position: { x: 137, y: 161 } } },
+  ]) {
+    for (const gap of [180, 450]) {
+      test.describe(`${viewport.width}x${viewport.height}, ${gap} ms apart`, () => {
+        test.use({ viewport });
+
+        test("„Dalej” does not answer the next task", async ({ page }) => {
+          const sent = await boot(page, { tasks: [reading(4), reading(6), reading(7)], attempts: [wrong(4), wrong(6)] });
+          await enter(page);
+          await page.getByTestId("kid-option").nth(1).tap();
+          await doubleTap(page, page.getByTestId("kid-next"), gap);
+          await expect(currentTask(page)).toHaveAttribute("data-task-id", uid(6));
+          expect(sent).toEqual([uid(4)]);
+          // The first deliberate touch of the new task still answers it.
+          await page.getByTestId("kid-option").nth(1).tap();
+          await expect(page.getByTestId("kid-feedback-dock")).toBeVisible();
+          expect(sent).toEqual([uid(4), uid(6)]);
+        });
+
+        test("an answer option does not skip its own result", async ({ page }) => {
+          const sent = await boot(page, { tasks: [reading(4), reading(6)], attempts: [wrong(4), wrong(6)] });
+          await enter(page);
+          await doubleTap(page, page.getByTestId("kid-option").nth(2), gap);
+          await expect(currentTask(page)).toHaveAttribute("data-task-id", uid(4));
+          await expect(page.getByTestId("kid-feedback-dock")).toBeVisible();
+          expect(sent).toEqual([uid(4)]);
+        });
+
+        test("„Rozumiem” does not skip the next new word", async ({ page }) => {
+          const sent = await boot(page, { tasks: [exposure(4), exposure(6), reading(7)],
+            presentation: { taskId: uid(4), state: "completed", completedAt: "2026-12-23T10:00:02.000Z" } });
+          await enter(page);
+          await doubleTap(page, page.getByTestId("kid-done"), gap);
+          await expect(currentTask(page)).toHaveAttribute("data-task-id", uid(6));
+          expect(sent).toEqual([uid(4)]);
+        });
+
+        // The same guard behind the other actions: the longer gap alone is enough.
+        if (gap < 450) return;
+
+        test("„Spróbuj jeszcze raz” does not answer the reopened task", async ({ page }) => {
+          const sent = await boot(page, { tasks: [reading(4), reading(6)], attempts: [wrong(4, "issued"), wrong(4)] });
+          await enter(page);
+          await page.getByTestId("kid-option").nth(1).tap();
+          await doubleTap(page, page.getByTestId("kid-next"), gap);
+          await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
+          await expect(currentTask(page)).toHaveAttribute("data-task-id", uid(4));
+          expect(sent).toEqual([uid(4)]);
+        });
+
+        test("„Nie pamiętam” keeps the revealed word and the focus on its action", async ({ page }) => {
+          await boot(page, { tasks: [recall, reading(6)], disclosure: { taskId: uid(10), stepId: "hint", kind: "hint", reveal: { target: "rabbit" } } });
+          await enter(page);
+          await doubleTap(page, page.getByTestId("kid-not-remember"), gap);
+          await expect(page.getByTestId("kid-reveal")).toBeVisible();
+          await expect(page.getByTestId("kid-next")).toBeFocused();
+        });
+
+        test("„Koniec” keeps its question open and „Ćwiczę dalej” does not act on the task below", async ({ page }) => {
+          const sent = await boot(page, { tasks: [exposure(4), exposure(6)],
+            presentation: { taskId: uid(4), state: "completed", completedAt: "2026-12-23T10:00:02.000Z" } });
+          await enter(page);
+          await doubleTap(page, page.getByTestId("kid-end"), gap);
+          await expect(page.getByTestId("kid-end-confirm")).toBeVisible();
+          await doubleTap(page, page.getByTestId("kid-end-continue"), gap);
+          await expect(page.getByTestId("kid-end-confirm")).toHaveCount(0);
+          expect(sent).toEqual([]);
+        });
+
+        test("a profile does not start a deck", async ({ page }) => {
+          await boot(page, { tasks: [reading(4)] });
+          await doubleTap(page, page.getByTestId("kid-profile").nth(profile.index), gap, profile.position);
+          await expect(page.getByTestId("kid-deck-screen")).toBeVisible();
+          await expect(currentTask(page)).toHaveCount(0);
+        });
+      });
+    }
+  }
 });

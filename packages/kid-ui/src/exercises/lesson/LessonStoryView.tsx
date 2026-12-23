@@ -12,15 +12,12 @@ import type { ExerciseProps } from "../types";
  * `complete-presentation` (nie jest oceniana, nie zużywa budżetu). Układ jak
  * karta lekcji: „Posłuchaj historyjki” w nagłówku za tytułem, ale kolumna
  * odsłuchu stoi zawsze — także pusta — żeby brak nagrania nie przesuwał tytułu.
- * Nagranie gra samo raz po zamontowaniu panelu (kontroler sesji). „Dalej”
- * ignoruje aktywację przez krótki cooldown po zamontowaniu: drugie dotknięcie
- * podwójnego dotyku „Dalej” wyniku poprzedniego zadania (ten sam obszar stopki)
- * nie przeskakuje historyjki.
+ * Nagranie gra samo raz po zamontowaniu panelu (kontroler sesji).
  */
 export function LessonStoryView({ task, busy, dock, handlers }: ExerciseProps) {
   const titleId = useId();
   const listen = useExerciseGuidance();
-  const next = useFeedbackCooldown<HTMLButtonElement>(handlers.onComplete, [task.taskId], true, true);
+  const next = useFeedbackCooldown<HTMLButtonElement>(handlers.onComplete, [task.taskId], true);
 
   if (task.prompt.kind !== "lesson_story") return null;
   const { story, contentLocale } = task.prompt;
@@ -48,9 +45,8 @@ export function LessonStoryView({ task, busy, dock, handlers }: ExerciseProps) {
           className="kid-primary"
           data-testid="kid-lesson-next"
           disabled={busy}
-          aria-disabled={next.coolingDown || undefined}
           onKeyDown={next.onKeyDown}
-          onClick={next.onClick}
+          onClick={handlers.onComplete}
         >
           {messages.kid.lessonNext}
         </ActionButton>
