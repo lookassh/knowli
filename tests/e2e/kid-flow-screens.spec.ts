@@ -58,7 +58,8 @@ async function setup(page: Parameters<typeof installKidUiFixture>[0], options: {
     decks: options.decks ?? [deck()],
     session: options.session ?? session(),
     tasks: options.tasks ?? [],
-    summary: options.summary ?? summary(),
+    // Jak serwer: /end i szczegóły kartkówki mówią o tym samym stanie.
+    summary: options.summary ?? { ...summary(), state: options.mockSummary?.state ?? "completed" },
     mockSummary: options.mockSummary,
   });
   await page.goto("/");

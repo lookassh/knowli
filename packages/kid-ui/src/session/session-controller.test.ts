@@ -255,6 +255,8 @@ interface ApiState {
   /** Zamrożone raporty aktywności dostarczone przy końcu sesji. */
   endReports: import("@learning/contracts").SessionActivityReport[];
   endSessionError?: unknown;
+  /** Stan z /end; serwer zamyka przerwaną kartkówkę jako `ended`. Domyślnie `completed`. */
+  endState?: SessionSummaryDto["state"];
   endActivityResult?: import("@learning/contracts").SessionActivityResultDto;
   activityResults: Array<import("@learning/contracts").SessionActivityResultDto | Error>;
   activityResultCalls: string[];
@@ -344,7 +346,7 @@ function makeApi(state: ApiState): KidApi {
       if (state.endSessionError !== undefined) throw state.endSessionError;
       state.endedSessions.push(sessionId);
       if (activityReport !== undefined) state.endReports.push(activityReport);
-      return { sessionId, state: "completed", tasksIssued: 3, assessedTasksIssued: 2, endedAt: "2026-10-07T16:05:00.000Z",
+      return { sessionId, state: state.endState ?? "completed", tasksIssued: 3, assessedTasksIssued: 2, endedAt: "2026-10-07T16:05:00.000Z",
         independentSuccesses: { recall: 0, spelling: 0 }, practiceItems: [],
         ...(state.endActivityResult === undefined ? {} : { activity: state.endActivityResult }) };
     },
@@ -972,6 +974,42 @@ describe("LearningSessionController", () => {
       controller.teardown();
     });
 
+    it("z ekranu błędu prowadzi do listy, zamiast znów wznawiać kartkówkę, której serwer nie otwiera", async () => {
+      const state = baseState();
+      state.decks = [{ ...DECK, activeSession: { sessionId: "88888888-8888-4888-8888-888888888888", mode: "mock_test" } }];
+      const { controller, api } = makeHarness(state);
+      const startSession = vi.spyOn(api, "startSession").mockRejectedValue(new KidApiError("internal", true));
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      expect(controller.getScreen()).toMatchObject({ kind: "initError", offline: false });
+      expect(startSession).toHaveBeenCalledTimes(1);
+      const opening = controller.backToDecks();
+      expect(controller.getScreen()).toEqual({ kind: "loading" });
+      await opening;
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId });
+      expect(startSession).toHaveBeenCalledTimes(1);
+      controller.teardown();
+    });
+
+    it("dostarcza zaległy raport aktywności", async () => {
+      const state = baseState();
+      const drafts = createMemoryActivityDraftStore();
+      const { controller } = makeHarness(state, { activityDrafts: drafts });
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      const sessionId = "88888888-8888-4888-8888-888888888888";
+      const finalPayload = { version: 1 as const, elapsedMs: 1, activeMs: 0, compacted: false, tasks: [] };
+      drafts.save({ sessionId, childId: PROFILE_A.childId, savedAtMs: Date.now(), state: {
+        version: 1, startedAtMs: 0, lastActivityAtMs: 0, lastEventAtMs: 0, activeStartMs: null, openPlayback: null,
+        pendingPause: null, currentTaskId: null, compacted: false, incomplete: undefined, tasks: [],
+      }, finalPayload });
+      await controller.backToDecks();
+      expect(state.endedSessions).toEqual([sessionId]);
+      expect(state.endReports).toEqual([finalPayload]);
+      expect(drafts.load(sessionId)).toBeNull();
+      controller.teardown();
+    });
+
     it("nieudana lista daje wyjście: ponowienie bez sieci i powrót po błędzie serwera", async () => {
       const { controller, state } = await atSummary();
       state.listDecksError = new TypeError("fetch failed");
@@ -1045,10 +1083,11 @@ describe("LearningSessionController", () => {
   });
 
   describe.each([{ label: "słówek", deck: DECK, kind: "mockTestSummary" }, { label: "lekcji", deck: LESSON_DECK, kind: "lessonMockTestSummary" }])("czas kartkówki $label", ({ deck, kind }) => {
-    async function startMock(timeRemainingSeconds?: number) {
+    async function startMock(timeRemainingSeconds?: number, tasks = [taskDto("mock-1", { kind: "recall", prompt: "poniedziałek" })]) {
       const state = baseState();
       state.decks = [DECK, LESSON_DECK];
-      state.tasks = [taskDto("mock-1", { kind: "recall", prompt: "poniedziałek" })];
+      state.tasks = [...tasks];
+      if (tasks.length === 0) state.mockSummaryGate = state.lessonMockSummaryGate = new Promise<void>(() => undefined);
       state.startSessionResponse = { mode: "mock_test", ...(timeRemainingSeconds === undefined ? {} : { timeRemainingSeconds }) };
       const clock = { ms: 1_000_000, now() { return this.ms; } };
       const harness = makeHarness(state, { activityClock: clock });
@@ -1091,16 +1130,18 @@ describe("LearningSessionController", () => {
       expect(controller.getScreen()).toMatchObject({ kind, timedOut: true });
     });
 
-    it("przerwana jest przerwana od pierwszej klatki, zanim dojdą szczegóły, choć serwer zamyka ją jako ukończoną", async () => {
-      const manual = await startMock(600);
-      const seen: boolean[] = [];
-      manual.controller.subscribe(() => {
-        const screen = manual.controller.getScreen();
-        if ((screen.kind === "mockTestSummary" || screen.kind === "lessonMockTestSummary") && screen.detailsLoading) seen.push(screen.summary.complete);
-      });
-      await manual.controller.endNow();
-      expect(seen.length).toBeGreaterThan(0);
-      expect(seen).not.toContain(true);
+    it.each([
+      { name: "przerwana ręcznie", endState: "ended" as const, resumed: false, complete: false },
+      { name: "ukończona, choć po wznowieniu nie ma już zadania", endState: "completed" as const, resumed: true, complete: true },
+    ])("pierwsza klatka omówienia, przed szczegółami: $name", async ({ endState, resumed, complete }) => {
+      const { controller, state } = await startMock(600, resumed ? [] : undefined);
+      if (!resumed) {
+        state.endState = endState;
+        state.mockSummaryGate = state.lessonMockSummaryGate = new Promise<void>(() => undefined);
+        await controller.endNow();
+      }
+      expect(controller.getScreen()).toMatchObject({ kind, detailsLoading: true, summary: { state: endState, complete } });
+      controller.teardown();
     });
 
     it("ręczne przerwanie, koniec przed czasem i starszy serwer nie mówią o czasie", async () => {

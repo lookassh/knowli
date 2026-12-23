@@ -790,6 +790,11 @@ export class LearningSessionController {
   }
 
   async selectProfile(childId: string): Promise<void> {
+    await this.#showDecks(childId);
+    await this.#resumeMockFromDecks();
+  }
+
+  async #showDecks(childId: string): Promise<void> {
     this.#epoch += 1;
     const epoch = this.#epoch;
     this.#teardownRecording();
@@ -798,7 +803,6 @@ export class LearningSessionController {
     this.#emit();
     await this.#openDeckScreen(childId);
     await this.#deliverPendingActivity(childId, epoch);
-    await this.#resumeMockFromDecks();
   }
 
   /** Redelivers an exact final report left by a closed tab; no new evaluation is made. */
@@ -909,8 +913,9 @@ export class LearningSessionController {
     await this.startLearning(deckId, "mock_test");
   }
 
+  /** Bez wznawiania kartkówki: z ekranu błędu wracałoby się w ten sam błąd. */
   async backToDecks(): Promise<void> {
-    if (this.#childId !== null) return this.selectProfile(this.#childId);
+    if (this.#childId !== null) return this.#showDecks(this.#childId);
     this.#epoch += 1;
     this.#teardownRecording(); this.#stopPlayback();
     this.#screen = { kind: "loading" };
@@ -1205,11 +1210,11 @@ export class LearningSessionController {
       } else if (report !== undefined) {
         this.#activityDrafts.remove(sessionId);
       }
-      const finished = end === "task_done" && summary.state === "completed" &&
-        lastTask !== null && (lastTask.remainingScreens ?? lastTask.remainingAssessed) <= 1;
       if (mode !== "mock_test") {
         this.#teardownRecording();
         this.#stopPlayback();
+        const finished = end === "task_done" && summary.state === "completed" &&
+          lastTask !== null && (lastTask.remainingScreens ?? lastTask.remainingAssessed) <= 1;
         this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary, finished };
         this.#emit();
         void this.refreshProfiles();
@@ -1220,7 +1225,7 @@ export class LearningSessionController {
         this.#teardownRecording();
         this.#stopPlayback();
         const pendingSummary: LessonMockTestSummaryDto = {
-          sessionId, deckId: this.#screen.session.deckId, state: summary.state, complete: finished,
+          sessionId, deckId: this.#screen.session.deckId, state: summary.state, complete: summary.state === "completed",
           taskBudget: this.#screen.session.taskBudget, answeredCount: summary.assessedTasksIssued, solutions: [],
         };
         this.#screen = { kind: "lessonMockTestSummary", childId, summary: pendingSummary, timedOut, detailsLoading: true, detailsError: false };
@@ -1231,7 +1236,7 @@ export class LearningSessionController {
       this.#teardownRecording();
       this.#stopPlayback();
       const pendingSummary: MockTestSummaryDto = {
-        sessionId, deckId: this.#screen.session.deckId, state: summary.state, complete: finished,
+        sessionId, deckId: this.#screen.session.deckId, state: summary.state, complete: summary.state === "completed",
         taskBudget: this.#screen.session.taskBudget, answeredCount: summary.assessedTasksIssued, solutions: [],
       };
       this.#screen = { kind: "mockTestSummary", childId, summary: pendingSummary, timedOut, detailsLoading: true, detailsError: false };
