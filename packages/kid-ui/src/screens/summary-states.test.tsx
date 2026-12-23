@@ -86,6 +86,8 @@ describe("summary screen states", () => {
     expect(document.querySelector(".kid-stat")).toBeNull();
     expect(screen.getByTestId("kid-summary-neutral").textContent).toBe("Do następnego razu!");
     expect(screen.getByRole("main").textContent).not.toContain("0");
+    // Najpierw wynik, potem pożegnanie.
+    expect(screen.getByRole("main").textContent).toContain("Ćwiczone słowa: 6Do następnego razu!");
   });
 
   it("only says goodbye when no word was practised or the summary was frozen without the counts", () => {
@@ -99,7 +101,7 @@ describe("summary screen states", () => {
     expect([...document.querySelectorAll(".kid-stat__figure")].map(figure => figure.textContent)).toEqual([text, text, text]);
   });
 
-  it.each([[1, "Jeszcze do niego wrócimy."], [3, "Jeszcze do nich wrócimy."]])("promises to come back to %i word(s)", (n, text) => {
+  it.each([[1, "Wrócimy do tego słowa."], [3, "Wrócimy do tych słów."]])("promises to come back to %i word(s)", (n, text) => {
     results({ practiceItems: Array.from({ length: n }, (_, i) => ({ itemId: `10000000-0000-4000-8000-00000000010${i}`, target: `word-${i}`, skills: ["recall" as const] })) });
     expect(screen.getByTestId("kid-summary-practice").querySelector("p")?.textContent).toBe(text);
   });

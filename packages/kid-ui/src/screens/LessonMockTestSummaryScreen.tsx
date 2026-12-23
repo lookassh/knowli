@@ -76,7 +76,7 @@ export function LessonMockTestSummaryScreen({ summary, timedOut = false, activit
         <ul className="kid-mock-review__list">{summary.reviewObjectives.map((objective) => <li key={objective.objectiveId}>{objective.titlePl}</li>)}</ul>
       </section>}
     </KidScreen.Content>
-    <KidScreen.Actions className="kid-mock-actions" secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
+    <KidScreen.Actions className="kid-mock-actions kid-sticky-actions" secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
       <ActionButton data-testid="kid-lesson-mock-practice" onClick={() => run(onPractice())}>{messages.kid.mockTestPractice}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;

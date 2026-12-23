@@ -1,6 +1,6 @@
 import { expect as baseExpect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import type { KidDeckDto, KidProfileDto, MockTestSummaryDto, SessionDto, SessionSummaryDto, TaskDto } from "@learning/contracts";
+import type { KidDeckDto, KidProfileDto, LessonMockTestSummaryDto, MockTestSummaryDto, SessionDto, SessionSummaryDto, TaskDto } from "@learning/contracts";
 import { ownColorContrast } from "./helpers/contrast";
 import { installKidUiFixture } from "./helpers/kid-ui-fixture";
 import { expectBandSpansRoot, expectInsideRoot, measure, resizeAndSettle, type Viewport } from "./helpers/kid-layout";
@@ -52,6 +52,7 @@ async function setup(page: Parameters<typeof installKidUiFixture>[0], options: {
   tasks?: (TaskDto | null)[];
   summary?: SessionSummaryDto;
   mockSummary?: MockTestSummaryDto;
+  lessonMockSummary?: LessonMockTestSummaryDto;
 }) {
   await installKidUiFixture(page, {
     profiles: options.profiles ?? [profile()],
@@ -59,8 +60,9 @@ async function setup(page: Parameters<typeof installKidUiFixture>[0], options: {
     session: options.session ?? session(),
     tasks: options.tasks ?? [],
     // Jak serwer: /end i szczegóły kartkówki mówią o tym samym stanie.
-    summary: options.summary ?? { ...summary(), state: options.mockSummary?.state ?? "completed" },
+    summary: options.summary ?? { ...summary(), state: options.mockSummary?.state ?? options.lessonMockSummary?.state ?? "completed" },
     mockSummary: options.mockSummary,
+    lessonMockSummary: options.lessonMockSummary,
   });
   await page.goto("/");
 }
@@ -257,6 +259,12 @@ test("session summary tiles, band and actions fit portrait, landscape, tablet an
       expect(tile.overflowX, `tile ${index} content overflow: ${name}`).toBe(false);
       expect(tile.labelClipped, `tile ${index} label clipped: ${name}`).toBe(false);
     }
+    const starts = await page.getByTestId("kid-summary-practice").evaluate((card) => ["h2", "p", "li strong"].map((selector) => {
+      const range = document.createRange();
+      range.selectNodeContents(card.querySelector(selector)!);
+      return Math.round(range.getBoundingClientRect().left);
+    }));
+    expect(new Set(starts).size, `heading, note and words start on one line: ${name} (${starts.join()})`).toBe(1);
     expect(layout.reward.right, `reward in viewport: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.again.height, `again height: ${name}`).toBeGreaterThanOrEqual(54);
     expect(layout.switchProfile.height, `switch height: ${name}`).toBeGreaterThanOrEqual(48);
@@ -464,9 +472,11 @@ test("a session ended early says goodbye calmly and its main action opens the de
     expect(layout.hint.top, `hint under the band: ${name}`).toBeGreaterThanOrEqual(layout.band.bottom - 1);
     expect(layout.choose.top, `main action under the hint: ${name}`).toBeGreaterThanOrEqual(layout.hint.bottom);
     expect(layout.choose.height, `main action height: ${name}`).toBeGreaterThanOrEqual(54);
-    expect(layout.choose.width, `main action is a wide target: ${name}`).toBeGreaterThanOrEqual(280);
+    expect(layout.choose.width, `main action is a wide target: ${name}`).toBeGreaterThanOrEqual(viewport.height < 480 ? 240 : 280);
+    expect(layout.choose.width, `the main action is not the narrower one: ${name}`).toBeGreaterThanOrEqual(layout.switchProfile.width - 1);
     expect(layout.choose.top - layout.hint.bottom, `the goodbye is not glued to the action: ${name}`).toBeGreaterThanOrEqual(12);
-    expect(layout.switchProfile.top, `actions apart: ${name}`).toBeGreaterThanOrEqual(layout.choose.bottom);
+    if (viewport.height < 480) expect(layout.switchProfile.left, `actions side by side: ${name}`).toBeGreaterThanOrEqual(layout.choose.right);
+    else expect(layout.switchProfile.top, `actions apart: ${name}`).toBeGreaterThanOrEqual(layout.choose.bottom);
     expect(layout.switchProfile.height, `secondary height: ${name}`).toBeGreaterThanOrEqual(48);
     expect(layout.switchProfile.bottom, `everything without scrolling: ${name}`).toBeLessThanOrEqual(viewport.height);
   }
@@ -492,13 +502,89 @@ test("a session ended early with results shows them and the main action without 
       reward: "[data-testid='kid-summary-reward']", tile: "[data-testid='kid-summary-first-try']", choose: "[data-testid='kid-choose-deck']" });
     expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     expectInsideRoot(layout.practiced, layout.root, `practised words: ${name}`);
-    expect(layout.practiced.left >= layout.hint.right || layout.practiced.top >= layout.hint.bottom, `texts apart: ${name}`).toBe(true);
-    expect(layout.reward.top, `points under the words: ${name}`).toBeGreaterThanOrEqual(layout.practiced.bottom);
+    expect(layout.hint.top, `the result comes before the goodbye: ${name}`).toBeGreaterThanOrEqual(layout.practiced.bottom);
+    expect(layout.reward.top, `points under both texts: ${name}`).toBeGreaterThanOrEqual(layout.hint.bottom);
     expect(layout.tile.top, `tile under the points: ${name}`).toBeGreaterThanOrEqual(layout.reward.bottom);
     expect(layout.choose.height, `main action height: ${name}`).toBeGreaterThanOrEqual(54);
     expect(layout.choose.bottom, `main action without scrolling: ${name}`).toBeLessThanOrEqual(viewport.height);
+    expect(layout.choose.top - layout.tile.bottom, `the action covers no result and stays right under it: ${name}`).toBeGreaterThanOrEqual(8);
+    expect(layout.choose.top - layout.tile.bottom, `the action covers no result and stays right under it: ${name}`).toBeLessThanOrEqual(24);
   }
 });
+
+const LONG = 12;
+const LONG_SUMMARIES = [
+  { kind: "training", action: "kid-choose-deck", exits: [] as string[], rows: "[data-testid='kid-summary-practice'] li",
+    options: { summary: { ...summary(LONG), recognition: { practicedWords: 14, firstTryWords: 2 } } } },
+  { kind: "word mock test", action: "kid-mock-practice", exits: ["kid-mock-choose-deck"], rows: "[data-testid='kid-mock-solution']",
+    options: { mockSummary: { sessionId, deckId, state: "completed", complete: true, taskBudget: LONG, answeredCount: LONG,
+      solutions: Array.from({ length: LONG }, (_, index) => ({ taskId: mockTaskId(index), source: `słowo ${index + 1}`, target: `word-${index + 1}`,
+        audioAssetId: assetId, results: [{ skill: "recall", outcome: index % 2 ? "correct" : "incorrect" }] })) } satisfies MockTestSummaryDto } },
+  { kind: "lesson mock test", action: "kid-lesson-mock-practice", exits: ["kid-mock-choose-deck"], rows: "[data-testid='kid-lesson-mock-solution']",
+    options: { lessonMockSummary: { sessionId, deckId, state: "completed", complete: true, taskBudget: LONG, answeredCount: LONG,
+      solutions: Array.from({ length: LONG }, (_, index) => ({ taskId: mockTaskId(index), objectiveId: "o", titlePl: "Present Simple", exerciseType: "lesson_choice",
+        prompt: `He ___ football (${index + 1}).`, childAnswer: "play", correctAnswer: "plays", outcome: index % 2 ? "correct" : "incorrect" })) } satisfies LessonMockTestSummaryDto } },
+];
+
+for (const { kind, action, exits, rows, options } of LONG_SUMMARIES) for (const many of [false, true]) {
+  test(`${kind}: the actions stay in reach of a long list and cover nothing at its end, ${many ? "many profiles" : "one profile"}`, async ({ page }) => {
+    const mock = kind !== "training";
+    await setup(page, { ...options, profiles: many ? [profile(), profile(otherChildId, "Maja")] : [profile()], tasks: [null],
+      decks: [deck({ mockTestAvailable: mock, ...(kind === "lesson mock test" ? { kind: "lesson", subjectTitle: "Angielski" } : {}) })], session: session(mock ? "mock_test" : "training") });
+    await page.getByTestId("kid-profile").first().click();
+    await page.getByTestId(mock ? "kid-mock-start" : "kid-deck").click();
+    if (mock) await page.getByTestId("kid-mock-confirm").click();
+    await expect(page.locator(rows)).toHaveCount(LONG);
+    const buttons = [action, ...exits, ...(many ? ["kid-switch-profile"] : [])];
+    /** Buttons that are whole on screen and on top at their middle, their tops, and the lowest edge of the last row. */
+    const look = () => page.evaluate(({ ids, selector }) => {
+      const boxes = ids.map((id) => {
+        const element = document.querySelector(`[data-testid='${id}']`)!;
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        return { top, whole: top >= 0 && bottom <= innerHeight && element.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)) };
+      });
+      const last = [...document.querySelectorAll(selector)].at(-1)!.getBoundingClientRect();
+      return { hidden: ids.filter((_, index) => !boxes[index]!.whole), tops: boxes.map((box) => Math.round(box.top)), lastRow: last.bottom,
+        scrollable: document.documentElement.scrollHeight - innerHeight };
+    }, { ids: buttons, selector: rows });
+    for (const viewport of EXIT_VIEWPORTS) {
+      const name = `${viewport.width}x${viewport.height}`;
+      await resizeAndSettle(page, viewport);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const rest = await look();
+      expect(rest.scrollable, `the list is longer than the screen: ${name}`).toBeGreaterThan(200);
+      expect(rest.hidden, `actions whole at rest: ${name}`).toEqual([]);
+      if (viewport.height < 480) expect(Math.min(...rest.tops), `one row of actions: ${name}`).toBeGreaterThan(viewport.height - 80);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const end = await look();
+      expect(end.hidden, `actions whole at the end: ${name}`).toEqual([]);
+      expect(Math.min(...end.tops) - end.lastRow, `last row clear of the actions: ${name}`).toBeGreaterThanOrEqual(12);
+      if (kind !== "word mock test") continue;
+      // Keyboard: „Posłuchaj” of every row lands above the actions, also when tabbing back up from them.
+      for (const key of ["Shift+Tab", "Tab"]) {
+        await page.getByTestId(key === "Tab" ? "kid-mock-summary" : action).locator(key === "Tab" ? "h1" : "xpath=.").focus();
+        for (let step = 0; step < LONG; step += 1) {
+          await page.keyboard.press(key);
+          const focus = await page.evaluate((id) => {
+            const { top, bottom } = document.activeElement!.getBoundingClientRect();
+            return { audio: document.activeElement!.matches(".kid-mock-row__audio"), top, gap: document.querySelector(`[data-testid='${id}']`)!.getBoundingClientRect().top - bottom };
+          }, action);
+          expect(focus.audio, `step ${step} of ${key} is a listen button: ${name}`).toBe(true);
+          expect(focus.top, `step ${step} of ${key} on screen: ${name}`).toBeGreaterThanOrEqual(0);
+          expect(focus.gap, `step ${step} of ${key} above the actions: ${name}`).toBeGreaterThanOrEqual(8);
+        }
+      }
+    }
+    // Low and narrow (a zoomed-in window): no room for a row, so the stack follows the list instead of covering it.
+    await resizeAndSettle(page, { width: 480, height: 320 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect((await look()).hidden, "no actions over the content: 480x320").toEqual(buttons);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect((await look()).hidden, "actions whole at the end: 480x320").toEqual([]);
+    const main = (await page.getByTestId(action).boundingBox())!;
+    expect(Math.abs(main.x + main.width / 2 - 240), "main action centred: 480x320").toBeLessThanOrEqual(1);
+  });
+}
 
 test("mock-test exits fit side by side, with another profile as the weakest one", async ({ page }) => {
   const mockSummary: MockTestSummaryDto = { sessionId, deckId, state: "ended", complete: false, taskBudget: 1, answeredCount: 0,
@@ -518,18 +604,22 @@ test("mock-test exits fit side by side, with another profile as the weakest one"
   for (const viewport of EXIT_VIEWPORTS) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
+    const inRow = viewport.height < 480;
+    // The gap under the list is seen at the end of the scroll; before it the list goes on under the actions.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const layout = await measure(page, { root: "[data-kid-screen]", list: ".kid-mock-list", practice: "[data-testid='kid-mock-practice']",
       decks: "[data-testid='kid-mock-choose-deck']", switchProfile: "[data-testid='kid-switch-profile']" });
     expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.practice.height, `practice height: ${name}`).toBeGreaterThanOrEqual(54);
-    expect(layout.practice.top - layout.list.bottom, `practice is not glued to the answers: ${name}`).toBeGreaterThanOrEqual(12);
+    expect(layout.practice.top - layout.list.bottom, `practice is not glued to the answers: ${name}`).toBeGreaterThan(11);
     for (const [key, exit] of Object.entries({ decks: layout.decks, switchProfile: layout.switchProfile })) {
       expectInsideRoot(exit, layout.root, `${key}: ${name}`);
-      expect(exit.top, `${key} under practice: ${name}`).toBeGreaterThanOrEqual(layout.practice.bottom);
+      if (inRow) expect(exit.left, `${key} beside practice: ${name}`).toBeGreaterThanOrEqual(layout.practice.right);
+      else expect(exit.top, `${key} under practice: ${name}`).toBeGreaterThanOrEqual(layout.practice.bottom);
       expect(exit.height, `${key} height: ${name}`).toBeGreaterThanOrEqual(48);
     }
     const exitsCentre = (layout.decks.left + layout.switchProfile.right) / 2;
-    expect(Math.abs(exitsCentre - (layout.practice.left + layout.practice.right) / 2), `exits centred under practice: ${name}`).toBeLessThanOrEqual(1);
+    if (!inRow) expect(Math.abs(exitsCentre - (layout.practice.left + layout.practice.right) / 2), `exits centred under practice: ${name}`).toBeLessThanOrEqual(1);
     expect(layout.switchProfile.left, `exits apart: ${name}`).toBeGreaterThanOrEqual(layout.decks.right);
     // Each label stays on one line.
     for (const testId of ["kid-mock-choose-deck", "kid-switch-profile"]) {

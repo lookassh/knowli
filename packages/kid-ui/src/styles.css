@@ -1908,15 +1908,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px 16px;
-}
-
-/* Telefon poziomo: oba krótkie teksty w jednym wierszu, żeby główny przycisk został na ekranie. */
-@media (max-height: 479px) and (min-width: 600px) {
-  .kid-summary-lead {
-    flex-direction: row;
-    justify-content: center;
-  }
+  gap: 4px;
 }
 
 .kid-summary-practiced {
@@ -1991,14 +1983,14 @@
 
 .kid-summary-practice h2 {
   margin: 0;
-  padding: 14px 16px 8px;
+  padding: 14px 12px 4px;
   font-family: var(--kid-font-display);
   text-align: start;
 }
 
 .kid-ui .kid-summary-practice > .kid-hint {
   margin: 0;
-  padding: 0 16px 12px;
+  padding: 0 12px 12px;
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--kid-type-body-sm-size);
   text-align: start;
@@ -2036,6 +2028,94 @@
   border: 1px solid var(--md-sys-color-outline);
   color: var(--kid-text);
   background: var(--kid-surface);
+}
+
+/* Akcje podsumowań zostają na dole ekranu, gdy lista się przewija; pod krótkim podsumowaniem
+   stoją tuż pod treścią. Pasek sięga krawędzi okna przez padding KidScreen (stąd ujemny margines). */
+.kid-ui .kid-sticky-actions {
+  --actions-edge: max(16px, env(safe-area-inset-bottom));
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin-bottom: calc(-1 * var(--actions-edge));
+  padding-bottom: var(--actions-edge);
+  background: var(--kid-bg);
+}
+
+/* Wygaszenie mieści się w odstępie nad akcjami, więc na końcu listy nie zasłania ostatniego wiersza. */
+.kid-ui .kid-sticky-actions::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 12px;
+  background: linear-gradient(to top, var(--kid-bg), transparent);
+  pointer-events: none;
+}
+
+.kid-ui .kid-sticky-actions > :empty {
+  display: none;
+}
+
+/* Fokus i czytnik zatrzymują wiersz nad paskiem. Margines treści, nie `scroll-padding` dokumentu:
+   tamten przewijałby stronę także przy fokusie przycisków samego paska i nie zna skali KidPage. */
+.kid-screen:has(> .kid-sticky-actions) [data-testid="kid-content"] :is(h2, li, button) {
+  scroll-margin-block: 8px 10rem;
+}
+
+@media (max-height: 700px) {
+  .kid-ui .kid-sticky-actions {
+    --actions-edge: max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Telefon poziomo: akcje w jednym wierszu, żeby zostawić miejsce treści. */
+@media (max-height: 479px) and (min-width: 560px) {
+  .kid-ui .kid-sticky-actions {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .kid-ui .kid-sticky-actions > * {
+    flex: 0 1 auto;
+  }
+
+  .kid-ui .kid-sticky-actions > [data-testid="kid-primary-slot"] {
+    flex: 1 1 0;
+    max-width: 320px;
+  }
+
+  .kid-ui .kid-actions.kid-sticky-actions > * {
+    flex: 1 1 0;
+  }
+}
+
+@media (max-height: 479px) {
+  /* „Posłuchaj” obok nagłówka, nie nad nim: wynik mieści się nad akcjami. */
+  .kid-screen--summary > [data-kid-header="band"] {
+    display: grid;
+    align-items: center;
+  }
+
+  .kid-screen--summary .kid-top-bar,
+  .kid-screen--summary .kid-top-bar + * {
+    grid-area: 1 / 1;
+  }
+
+  .kid-screen--summary .kid-top-bar {
+    z-index: 1;
+    width: auto;
+    justify-self: end;
+  }
+}
+
+/* Okno niskie i wąskie (duże powiększenie): wiersz się nie mieści, a przyklejony stos zasłoniłby treść. */
+@media (max-height: 479px) and (max-width: 559px) {
+  .kid-ui .kid-sticky-actions {
+    position: static;
+  }
 }
 
 /* Podsumowanie kartkówki: pas z wynikiem, rozwiązania jako RowList. Wiersz ma

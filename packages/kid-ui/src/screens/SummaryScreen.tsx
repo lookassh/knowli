@@ -59,10 +59,10 @@ export function SummaryScreen({
       <KidScreen.Content>
       {(neutral || summary.recognition !== undefined) && (
         <div className="kid-summary-lead">
-          {neutral && <p className="kid-hint" data-testid="kid-summary-neutral">{messages.kid.summaryNeutral}</p>}
           {summary.recognition !== undefined && (
             <p className="kid-summary-practiced" data-testid="kid-summary-practiced">{format(messages.kid.summaryPracticed, { n: summary.recognition.practicedWords })}</p>
           )}
+          {neutral && <p className="kid-hint" data-testid="kid-summary-neutral">{messages.kid.summaryNeutral}</p>}
         </div>
       )}
       {summary.activity !== undefined && <SessionActivityResultView activity={summary.activity} />}
@@ -105,7 +105,7 @@ export function SummaryScreen({
         </section>
       )}
       </KidScreen.Content>
-      <KidScreen.Actions className="kid-actions" secondary={profiles.length > 1 && (
+      <KidScreen.Actions className="kid-actions kid-sticky-actions" secondary={profiles.length > 1 && (
         <ActionButton priority="secondary" className="kid-summary-secondary" data-testid="kid-switch-profile" onClick={onSwitchProfile}>
           <KidIcon name="arrow-right" />
           {messages.kid.switchProfile}

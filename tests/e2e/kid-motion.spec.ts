@@ -287,11 +287,10 @@ test.describe("a double tap acts once", () => {
   }
   const currentTask = (page: Page) => page.locator("main[data-task-id]");
 
-  // `profile`: a spot on a profile card where the deck list then shows a start button. `ending`: how many words to practise
-  // move the summary's „Wybierz zestaw” under „Dalej”, and the height at which the two overlap.
-  for (const { viewport, profile, ending } of [
-    { viewport: { width: 844, height: 390 }, profile: { index: 3, position: { x: 222, y: 27 } }, ending: { words: 1, y: 38 } },
-    { viewport: { width: 390, height: 844 }, profile: { index: 1, position: { x: 137, y: 161 } }, ending: { words: 7, y: 38 } },
+  // `profile`: a spot on a profile card where the deck list then shows a start button.
+  for (const { viewport, profile } of [
+    { viewport: { width: 844, height: 390 }, profile: { index: 3, position: { x: 222, y: 27 } } },
+    { viewport: { width: 390, height: 844 }, profile: { index: 1, position: { x: 137, y: 161 } } },
   ]) {
     for (const gap of [180, 450]) {
       test.describe(`${viewport.width}x${viewport.height}, ${gap} ms apart`, () => {
@@ -363,17 +362,20 @@ test.describe("a double tap acts once", () => {
         });
 
         test("the last „Dalej” keeps the summary on screen", async ({ page }) => {
-          await boot(page, { tasks: [reading(4)], attempts: [wrong(4)],
-            summary: { ...summary, practiceItems: Array.from({ length: ending.words }, (_, index) => ({ itemId: uid(300 + index), target: "rabbit", skills: ["recall"] })) } });
-          let sessions = 0;
-          page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/kid/sessions")) sessions += 1; });
+          // One profile and a long list: „Wybierz zestaw” sticks to the bottom, right where „Dalej” was.
+          await boot(page, { tasks: [reading(4)], attempts: [wrong(4)], profiles: [{ childId: uid(1), displayName: "Ola", avatarKey: "fox", recordingMode: "hold" }],
+            summary: { ...summary, practiceItems: Array.from({ length: 12 }, (_, index) => ({ itemId: uid(300 + index), target: "rabbit", skills: ["recall"] })) } });
           await enter(page);
+          let deckReads = 0;
+          page.on("request", (request) => { if (request.url().includes("/kid/decks")) deckReads += 1; });
           await page.getByTestId("kid-option").nth(1).tap();
-          const tap = await doubleTap(page, page.getByTestId("kid-next"), gap, { y: ending.y });
+          const tap = await doubleTap(page, page.getByTestId("kid-next"), gap);
           await expect(page.getByTestId("kid-summary")).toBeVisible();
           const again = (await page.getByTestId("kid-choose-deck").boundingBox())!;
-          expect(tap.y > again.y && tap.y < again.y + again.height, "„Wybierz zestaw” is under the finger").toBe(true);
-          expect(sessions, "no new session from the summary").toBe(1);
+          expect(tap.x > again.x && tap.x < again.x + again.width && tap.y > again.y && tap.y < again.y + again.height, "„Wybierz zestaw” is under the finger").toBe(true);
+          expect(deckReads, "the deck list did not open from the summary").toBe(0);
+          await page.getByTestId("kid-choose-deck").tap();
+          await expect.poll(() => deckReads, { message: "a deliberate tap opens it" }).toBe(1);
         });
 
         test("„Zakończ” on a deck does not start the mock test of the card that takes its place", async ({ page }) => {
