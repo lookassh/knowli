@@ -12,6 +12,7 @@ export function PictureRecallView({ task, busy, mediaUrl, micAvailable, micDenie
   // Odsłuch stoi w materiale, więc panel wyniku go nie odmontowuje: po ostatniej
   // próbie serwer odrzuciłby autoryzację odsłuchu, dlatego panel go blokuje.
   return <ExerciseFrame task={task}
+      actionLayout={!mockTest && !micAvailable ? "inline" : "stacked"}
       dock={dock}
     content={<>
       <div className="kid-picture-listen">

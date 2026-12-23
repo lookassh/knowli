@@ -682,6 +682,10 @@ for (const kind of ["speech", "picture_speech", "picture_recall"] as const) {
         const next = page.getByTestId("kid-technical-next");
         await expect(next).toHaveAttribute("data-variant", "filled");
         await expect(next).toBeInViewport({ ratio: 0.99 }); // bez przewijania
+        if (kind === "picture_recall") {
+          await expect(page.getByTestId("kid-not-remember")).toBeInViewport({ ratio: 0.99 });
+          expect((await page.getByTestId("kid-not-remember").boundingBox())!.height).toBeGreaterThanOrEqual(48);
+        }
         const listen = kind === "picture_recall" ? page.getByRole("button", { name: "Posłuchaj", exact: true }) : page.getByTestId("kid-play");
         const [button, slot, play] = [(await next.boundingBox())!, (await page.getByTestId("kid-primary-slot").boundingBox())!, (await listen.boundingBox())!];
         expect(button.height).toBeGreaterThanOrEqual(54);

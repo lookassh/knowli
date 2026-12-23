@@ -34,7 +34,7 @@ function keyOwner(key: string): GestureOwner | null {
 
 /** Takes the place of the record control once the microphone is gone: says why it disappeared. */
 export function MicDeniedNotice({ notice }: { notice: string | null }) {
-  return notice === null ? null : <p className="kid-record-status" role="alert" data-testid="kid-mic-denied-notice">{notice}</p>;
+  return notice === null ? null : <p className="kid-record-status" role="status" data-testid="kid-mic-denied-notice">{notice}</p>;
 }
 
 /** Shared hold-to-speak control with an accessible click/toggle alternative. */

@@ -43,7 +43,10 @@ const spokenTasks: Array<[string, TaskDto]> = [
 
 it.each(spokenTasks)("%s: a denied microphone is explained and the next step is the main action", (_kind, spoken) => {
   renderKid(<ExerciseView {...makeExerciseProps(spoken, { micAvailable: false, micDenied: true })} />);
-  expect(screen.getByTestId("kid-mic-denied-notice").textContent).toBe(messages.kid.micDenied);
+  const notice = screen.getByTestId("kid-mic-denied-notice");
+  expect(notice.textContent).toBe(messages.kid.micDenied);
+  // Wraca przy każdym zadaniu mówionym, więc nie przerywa czytnikowi ekranu.
+  expect(notice.getAttribute("role")).toBe("status");
   expect(screen.getByTestId("kid-primary-slot").contains(screen.getByTestId("kid-technical-next"))).toBe(true);
 });
 
