@@ -30,6 +30,7 @@ import { ActionButton } from "../components/ActionButton";
 import { IconActionButton } from "../components/IconActionButton";
 import { EndSessionConfirm } from "../components/EndSessionConfirm";
 import { useSystemBack } from "../system-back";
+import { useTaskFocus } from "./useTaskFocus";
 
 /** Brak podświetleń poza feedbackem próby wyboru. */
 const EMPTY_OUTCOMES: ReadonlyMap<string, OptionOutcome> = new Map();
@@ -244,39 +245,7 @@ export function LearnScreen({
     onPrepareRecording: () => void controller.prepareMicrophone(),
   };
 
-  // Nowe zadanie oraz karta braku sieci i karta błędu odmontowują panel, więc fokus spada na `body`.
-  // Wraca do zadania dopiero, gdy pola są aktywne (`busy`); nie zabiera go
-  // przyciskowi panelu wyniku ani otwartemu pytaniu o koniec.
-  const interrupted = offline || screen.error !== null;
-  const taskRef = useRef<HTMLDivElement>(null);
-  const focusLostRef = useRef(false);
-  // Wychodzący panel wyniku jest `inert`: przeglądarka zabierze mu fokus dopiero przy następnej klatce.
-  const focusIsLost = () => document.activeElement === document.body || document.activeElement?.closest("[inert]") != null;
-  const restoreFocus = () => {
-    if (!focusLostRef.current || interrupted || busy) return;
-    if (focusIsLost()) {
-      const fields = [...taskRef.current?.querySelectorAll<HTMLElement & { value: string }>("input:enabled, textarea:enabled") ?? []];
-      // Skracanie: klawiatura zasłoniłaby zaznaczenia, więc fokus dostaje polecenie.
-      const field = task?.prompt.kind === "lesson_shorten" ? undefined : fields.find((input) => input.value === "") ?? fields[0];
-      (field ?? taskRef.current?.querySelector<HTMLElement>("[data-testid='kid-instruction-text']"))?.focus({ preventScroll: true });
-    }
-    // Wychodzący panel jest `inert` i fokusu nie przyjmie: spróbuje następny (`handlePaneMount`).
-    if (!focusIsLost()) focusLostRef.current = false;
-  };
-  useEffect(() => {
-    if (interrupted) focusLostRef.current = true;
-    else restoreFocus();
-  }, [interrupted, busy]);
-
-  // „Spróbuj jeszcze raz” zabiera panel wyniku razem z fokusem; pole tekstowe odzyskuje go samo (`useRetryReset`).
-  const answeredTaskRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (feedback === null && answeredTaskRef.current !== null && answeredTaskRef.current === task?.taskId) {
-      focusLostRef.current = true;
-      restoreFocus();
-    }
-    answeredTaskRef.current = feedback === null ? null : task?.taskId ?? null;
-  }, [feedback, task?.taskId]);
+  const { taskRef, focusMountedTask } = useTaskFocus({ task, feedback, interrupted: offline || screen.error !== null, busy });
 
   // Auto-nagrywanie mowy (quick 261021-lsw, D-01): na świeżo wyświetlonym
   // zadaniu speech/picture_speech nagrywanie startuje samo, bez naciskania
@@ -295,8 +264,7 @@ export function LearnScreen({
   // trzyma zatrzask na `taskId` i milczy przy zablokowanym autoodtwarzaniu).
   const handlePaneMount = (mountedTaskId: string) => {
     // Nowe zadanie: pole albo polecenie dostaje fokus, jeśli nikt go nie ma.
-    focusLostRef.current = true;
-    restoreFocus();
+    focusMountedTask();
     if (!canRead) {
       void controller.presentTask(mountedTaskId);
       return;
