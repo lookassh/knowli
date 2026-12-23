@@ -36,6 +36,7 @@ export const MOCKED_SPECS: readonly string[] = [
   "kid-activity-lifecycle.spec.ts",
   "kid-answer-contrast.spec.ts",
   "kid-answer-result.spec.ts",
+  "kid-back.spec.ts",
   "kid-decks-layout.spec.ts",
   "kid-end-confirm.spec.ts",
   "kid-exercise-mechanics.spec.ts",

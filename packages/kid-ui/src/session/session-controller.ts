@@ -2840,6 +2840,10 @@ export class LearningSessionController {
     await this.refreshProfiles();
   }
 
+  hasProfiles(): boolean {
+    return this.#profiles.length > 0;
+  }
+
   hasManyProfiles(): boolean {
     return this.#profiles.length > 1;
   }

@@ -12,9 +12,17 @@ import { format } from "../format";
 import { MockTestStatusChip, MockTestStatusTile } from "./MockTestStatusChip";
 import { computeMockTestScore, mockTestResultBadgeClass, mockTestResultBadgeLabel, mockTestScoreTone, mockTestSolutionDetail, mockTestWordStatus } from "./mock-test-score";
 import { useAutoFocus } from "./useAutoFocus";
+import { useSystemBack } from "../system-back";
 
 export function MockTestReadyScreen({ session, onStart, onCancel }: { session: SessionDto; onStart: () => Promise<void>; onCancel: () => Promise<void> }) {
   const [error, setError] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const cancel = () => {
+    if (leaving) return;
+    setLeaving(true);
+    void onCancel().catch(() => setError(true)).finally(() => setLeaving(false));
+  };
+  useSystemBack(leaving ? "hold" : cancel);
   const startRef = useAutoFocus<HTMLButtonElement>(true);
   // Liczba zadań jako duża cyfra w kafelku; podpis nad nią i odmieniona jednostka pod nią.
   const taskPlural = new Intl.PluralRules("pl-PL").select(session.taskBudget);
@@ -33,7 +41,7 @@ export function MockTestReadyScreen({ session, onStart, onCancel }: { session: S
       <p className="kid-mock-info" data-testid="kid-mock-info">{minutes !== null && `${format(minutes === 1 ? messages.kid.mockTestTimeOne : messages.kid.mockTestTimeMany, { n: minutes })} `}{messages.kid.mockTestInfo}</p>
       {error && <p role="alert" className="kid-alert">{messages.kid.offlineMessage}</p>}
     </KidScreen.Content>
-    <KidScreen.Actions className="kid-mock-actions" secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-end kid-flow-secondary" onClick={() => void onCancel().catch(() => setError(true))}>{messages.kid.back}</ActionButton>}>
+    <KidScreen.Actions className="kid-mock-actions" secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-end kid-flow-secondary" onClick={cancel}>{messages.kid.back}</ActionButton>}>
       <ActionButton ref={startRef} data-testid="kid-mock-confirm" onClick={() => void onStart().catch(() => setError(true))}>{messages.kid.mockTestStart}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;
@@ -96,7 +104,7 @@ export function MockTestSummaryScreen({ summary, timedOut = false, activity, det
   </KidScreen>;
 }
 
-export function SessionConflictScreen({ title, mockTest, onResume, onClose }: { title: string; mockTest: boolean; onResume: () => Promise<void>; onClose: () => Promise<void> }) {
+export function SessionConflictScreen({ title, mockTest, onResume, onClose, onBack }: { title: string; mockTest: boolean; onResume: () => Promise<void>; onClose: () => Promise<void>; onBack: () => Promise<void> }) {
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const run = (action: () => Promise<void>) => {
@@ -104,6 +112,7 @@ export function SessionConflictScreen({ title, mockTest, onResume, onClose }: { 
     setError(false);
     void action().catch(() => setError(true)).finally(() => setBusy(false));
   };
+  useSystemBack(busy ? "hold" : () => run(onBack));
   // „Wróć do niego” samo nic nie znaczy: czytnik ekranu zaczyna od zdania z nazwą zestawu.
   const infoRef = useAutoFocus<HTMLParagraphElement>(true);
   return <KidScreen className="kid-screen kid-screen--conflict">

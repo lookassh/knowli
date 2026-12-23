@@ -29,6 +29,7 @@ import { TaskTransition } from "../motion/TaskTransition";
 import { ActionButton } from "../components/ActionButton";
 import { IconActionButton } from "../components/IconActionButton";
 import { EndSessionConfirm } from "../components/EndSessionConfirm";
+import { useSystemBack } from "../system-back";
 
 /** Brak podświetleń poza feedbackem próby wyboru. */
 const EMPTY_OUTCOMES: ReadonlyMap<string, OptionOutcome> = new Map();
@@ -104,6 +105,7 @@ export function LearnScreen({
     setEndConfirmOpen(false);
     endButtonRef.current?.focus({ preventScroll: true });
   };
+  useSystemBack(endConfirmOpen ? closeEndConfirm : endBlocked ? "hold" : openEndConfirm);
   // The panel closes before ending, so a failed /end shows its error and retry.
   const confirmEnd = () => {
     controller.releaseEndConfirm();

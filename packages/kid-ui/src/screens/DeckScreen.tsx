@@ -14,6 +14,7 @@ import { formatDeckTestDate, groupDecks, isStartedDeck } from "./deck-presentati
 import { MASTERY_STAR_MAX, starsForFraction } from "./stars";
 import { MeaningVisualView } from "../visuals/MeaningVisualView";
 import { useAutoFocus } from "./useAutoFocus";
+import { useSystemBack } from "../system-back";
 import { m } from "motion/react";
 import { kidCoverHoverScale, kidEntranceAnimate, kidEntranceInitial, kidSpringGentle, kidStaggerDelay } from "../motion/kid-motion";
 
@@ -120,6 +121,13 @@ export function DeckScreen({
   const endButtonRef = useRef<HTMLButtonElement>(null);
   const guidanceKey = decks.length > 0 ? "deck_select" : hasGuidance("ask_parent_deck") ? "ask_parent_deck" : null;
   const onAskEnd = onEndActive && ((deck: KidDeckDto) => { setAskedDeck(deck); void endVoice?.onPlay(); });
+  const dismissEndQuestion = () => {
+    setAskedDeck(null);
+    endVoice?.onStop();
+    if (endButtonRef.current) endButtonRef.current.focus({ preventScroll: true });
+    else focusFirstMainAction();
+  };
+  useSystemBack(askedDeck ? dismissEndQuestion : onSwitchProfile ?? null);
   // Zmiana zaczętej sesji przebudowuje karty: fokus z przycisku, który zniknął, przechodzi na pierwszą główną akcję.
   const focusedBefore = typeof document === "undefined" ? null : document.activeElement;
   useEffect(() => {
@@ -207,12 +215,7 @@ export function DeckScreen({
           onContinue={() => { setAskedDeck(null); if (askedDeck) onStart(askedDeck.deckId); }}
           onEnd={() => { setAskedDeck(null); if (askedDeck) onEndActive?.(askedDeck); }}
           onSpeak={endVoice?.onPlay}
-          onDismiss={() => {
-            setAskedDeck(null);
-            endVoice?.onStop();
-            if (endButtonRef.current) endButtonRef.current.focus({ preventScroll: true });
-            else focusFirstMainAction();
-          }}
+          onDismiss={dismissEndQuestion}
         />
       </KidScreen.Content>
     </KidScreen>

@@ -4,6 +4,8 @@ import { type ReactNode } from "react";
 import { messages, type UiAudioAnyKey } from "@learning/contracts";
 import type { KidApi } from "./api/KidApi";
 import type { PlatformMedia } from "./media/platform";
+import { NavigationContext, useSystemBack, type PlatformNavigation, type SystemBack } from "./system-back";
+import type { KidScreen as KidScreenState, LearningSessionController } from "./session/session-controller";
 import { DeckScreen } from "./screens/DeckScreen";
 import { LearnScreen } from "./screens/LearnScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
@@ -28,7 +30,7 @@ export interface ParentLinkConfig {
 }
 
 /**
- * Przenośny interfejs dziecka (plan zadania 9): KidApp({api, media, storage}).
+ * Przenośny interfejs dziecka (plan zadania 9): KidApp({api, media, storage, navigation}).
  * Nie importuje Next.js ani kodu serwerowego — host web przekazuje klienta
  * HTTP z baseUrl, adaptery przeglądarkowe i pamięć lokalną; przyszły host
  * Capacitor podmieni wyłącznie te zależności.
@@ -40,6 +42,7 @@ export function KidApp({
   initialChildId,
   parentLink,
   headerActions,
+  navigation,
 }: {
   api: KidApi;
   media: PlatformMedia;
@@ -47,8 +50,10 @@ export function KidApp({
   initialChildId?: string;
   parentLink?: ParentLinkConfig;
   headerActions?: ReactNode;
+  navigation?: PlatformNavigation;
 }) {
   return (
+    <NavigationContext value={navigation ?? null}>
     <KidThemeProvider>
       <MotionConfig reducedMotion="user">
         <LazyMotion features={domAnimation}>
@@ -63,7 +68,30 @@ export function KidApp({
         </LazyMotion>
       </MotionConfig>
     </KidThemeProvider>
+    </NavigationContext>
   );
+}
+
+/** „Wstecz” na ekranach bez własnego stanu; `undefined` = ekran woła `useSystemBack` sam (pytanie o koniec, akcja w toku). */
+function screenBack(screen: KidScreenState, controller: LearningSessionController): SystemBack | undefined {
+  switch (screen.kind) {
+    case "loading":
+      return "hold";
+    case "profile":
+      return null;
+    case "initError":
+      // Bez profili nie ma do czego wracać, a akcja zamknęłaby dziecko na ekranie błędu.
+      return controller.hasProfiles() ? () => void controller.backToDecks() : null;
+    case "summary":
+    case "mockTestSummary":
+    case "lessonMockTestSummary":
+      return () => void controller.backToDecks();
+    case "deck":
+    case "learning":
+    case "mockTestReady":
+    case "sessionConflict":
+      return undefined;
+  }
 }
 
 /** Bouncing dots next to the loading message; the text stays the accessible status. */
@@ -105,6 +133,8 @@ function KidAppContent({
     storage,
     ...(initialChildId === undefined ? {} : { initialChildId }),
   });
+
+  useSystemBack(screenBack(screen, controller));
 
   const actions = headerActions ?? (parentLink ? (
     <a href={parentLink.href} className="kid-parent-link" data-testid="kid-parent-link">
@@ -197,7 +227,7 @@ function KidAppContent({
     case "lessonMockTestSummary":
       return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><LessonMockTestSummaryScreen summary={screen.summary} activity={controller.getActivityResult()} detailsLoading={screen.detailsLoading ?? false} detailsError={screen.detailsError ?? false} onRetryDetails={() => controller.retryMockTestSummaryDetails()} timedOut={screen.timedOut} onPractice={() => controller.learnAgain()} onChooseDeck={() => controller.backToDecks()} onSwitchProfile={controller.hasManyProfiles() ? () => controller.switchProfile() : undefined} /></ScreenTransition></KidPage>;
     case "sessionConflict":
-      return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><SessionConflictScreen title={screen.active.title} mockTest={screen.active.activeSession?.mode === "mock_test"} onResume={() => controller.resumeConflictingSession()} onClose={() => controller.closeConflictingSession()} /></ScreenTransition></KidPage>;
+      return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><SessionConflictScreen title={screen.active.title} mockTest={screen.active.activeSession?.mode === "mock_test"} onResume={() => controller.resumeConflictingSession()} onClose={() => controller.closeConflictingSession()} onBack={() => controller.backToDecks()} /></ScreenTransition></KidPage>;
     case "summary":
       return (
         <KidPage mode="flow">
