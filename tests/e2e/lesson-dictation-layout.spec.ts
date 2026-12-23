@@ -304,6 +304,24 @@ test("open answer: the correction survives a lost connection and Dalej goes stra
   await expect(page.locator("#kid-feedback-title")).toHaveCount(0);
 });
 
+test("open answer: a corrected dictation survives a lost connection and is still sent as speech", async ({ page }) => {
+  const calls = await open(page, fixture([openTask, openTask], [attempt("10000000-0000-4000-8000-000000000729", openTaskId)]), [{ status: "heard", text: HEARD }]);
+  await dictate(page);
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
+  await page.getByTestId("kid-lesson-input").fill(EDITED);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(page.getByTestId("kid-lesson-input")).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue(EDITED);
+  await expect(page.getByTestId("kid-lesson-input")).toBeFocused();
+  const [sent] = await Promise.all([
+    page.waitForRequest((request) => /\/attempts$/.test(new URL(request.url()).pathname)),
+    page.getByTestId("kid-lesson-check").click(),
+  ]);
+  expect(sent.postDataJSON()).toMatchObject({ modality: "text", text: EDITED, inputMethod: "speech" });
+  expect(calls).toHaveLength(1);
+});
+
 test("open answer: failed dictations leave the field untouched and point to typing", async ({ page }) => {
   await open(page, fixture([openTask]), [{ status: "uncertain" }, { status: "no_speech" }]);
   await page.getByTestId("kid-lesson-input").fill("Moja odpowiedź");

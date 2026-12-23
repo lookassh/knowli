@@ -130,9 +130,15 @@ function KidAppContent({
               {actions && <KidScreen.Header><header className="kid-top-bar">{actions}</header></KidScreen.Header>}
               <KidScreen.Content><p className="kid-hint" data-testid="kid-init-error" role="alert">{screen.message}</p></KidScreen.Content>
               <KidScreen.Actions>
-                <ActionButton type="button" className="kid-primary" data-testid="kid-back-decks" onClick={() => void controller.backToDecks()}>
-                  {messages.kid.backToLearning}
-                </ActionButton>
+                {screen.offline ? (
+                  <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
+                    {messages.kid.offlineRetry}
+                  </ActionButton>
+                ) : (
+                  <ActionButton type="button" className="kid-primary" data-testid="kid-back-decks" onClick={() => void controller.backToDecks()}>
+                    {messages.kid.backToLearning}
+                  </ActionButton>
+                )}
               </KidScreen.Actions>
             </KidScreen>
           </ScreenTransition>

@@ -1,0 +1,237 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { AttemptDto, SessionDto, TaskDto } from "@learning/contracts";
+import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
+
+/**
+ * Krótka utrata internetu: treść zadania znika (świadoma reguła), ale to, co
+ * dziecko już wpisało albo ułożyło, wraca razem z zadaniem. API zaślepione w
+ * przeglądarce, sieć odcinana prawdziwym `setOffline`.
+ */
+const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const childId = id(801);
+const deckId = id(802);
+const sessionId = id(803);
+const session: SessionDto = {
+  mode: "training", sessionId, childId, deckId, deckVersionId: id(805), policyId: "default", microphoneEnabled: false,
+  state: "active", taskBudget: 8, tasksIssued: 1, assessedTasksIssued: 1, startedAt: "2026-12-23T10:00:00.000Z", resumed: false,
+};
+const task = (n: number, prompt: TaskDto["prompt"], exerciseType: TaskDto["exerciseType"]): TaskDto => ({
+  taskId: id(n), sessionId, ordinal: 1, exerciseType, direction: null, state: "issued", prompt, remainingAssessed: 5,
+});
+const items = (from: number, ...texts: string[]) => texts.map((text, index) => ({ id: id(from + index), text }));
+const attempt = (n: number, taskN: number, overrides: Partial<AttemptDto>): AttemptDto => ({
+  attemptId: id(n), taskId: id(taskN), state: "completed", modality: "text", feedback: { kind: "great" }, taskState: "answered",
+  stepId: "s1", receivedAt: "2026-12-23T10:00:01.000Z", completedAt: "2026-12-23T10:00:02.000Z", ...overrides,
+});
+
+const recall = (n = 811) => task(n, { kind: "recall", prompt: "królik" }, "recall");
+const openAnswer = task(811, { kind: "lesson_open_answer", instructionPl: "Odpowiedz pełnym zdaniem.", prompt: "Czym pająk różni się od owada?", promptLocale: "pl-PL" }, "lesson_open_answer");
+const reading = task(811, { kind: "reading", text: "hamster", options: items(820, "chomik", "królik", "papuga") }, "reading");
+const shorten = task(811, {
+  kind: "lesson_shorten", instructionPl: "Skróć odpowiedź.", prompt: "Ile nóg ma pająk?", originalAnswer: "Pająk ma osiem nóg i się go boję.",
+  answerSegments: [{ text: "Pająk ma osiem nóg", state: "plain" }, { text: " i się go boję", state: "offtopic" }, { text: ".", state: "plain" }],
+}, "lesson_open_answer");
+
+const texts = (page: Page, testId: string) => page.getByTestId(testId).allTextContents();
+const typed = (testId: string, text: string) => ({
+  act: (page: Page) => page.getByTestId(testId).fill(text),
+  read: (page: Page) => page.getByTestId(testId).inputValue(),
+});
+
+/** Każdy typ zadania z własnym szkicem: co dziecko robi i po czym poznaje swoją pracę. */
+const DRAFTS: { name: string; task: TaskDto; act: (page: Page) => Promise<unknown>; read: (page: Page) => Promise<unknown> }[] = [
+  { name: "słowo", task: recall(), ...typed("kid-input", "rabbi") },
+  { name: "odpowiedź otwarta", task: openAnswer, ...typed("kid-lesson-input", "Pająk ma osiem nóg") },
+  { name: "rachunek", task: task(811, { kind: "lesson_calculation", instructionPl: "Oblicz.", prompt: "12 km + 7 km" }, "lesson_calculation"), ...typed("kid-lesson-input", "19 k") },
+  { name: "luka", task: task(811, { kind: "lesson_gap", instructionPl: "Uzupełnij lukę.", stemWithGap: "He ___ football.", hint: "play" }, "lesson_gap"), ...typed("kid-lesson-gap-input", "play") },
+  { name: "skracanie", task: shorten, ...typed("kid-lesson-input", "Pająk ma osiem nóg") },
+  {
+    name: "litery", task: task(811, { kind: "letter_completion", prompt: "królik", fragment: "r_bb_t" }, "letter_completion"),
+    act: (page) => page.getByTestId("kid-letter-input").first().fill("a"),
+    read: (page) => page.getByTestId("kid-letter-input").evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)),
+  },
+  {
+    name: "klocki", task: task(811, { kind: "lesson_order", instructionPl: "Ułóż zdanie.", items: items(830, "football", "He", "plays") }, "lesson_order"),
+    act: async (page) => { for (const word of ["He", "plays"]) await page.getByTestId("kid-lesson-order-block").filter({ hasText: word }).click(); },
+    read: (page) => texts(page, "kid-lesson-order-placed"),
+  },
+  {
+    name: "pary", task: task(811, { kind: "lesson_match", instructionPl: "Połącz w pary.", left: items(840, "dog", "cat", "fox"), right: items(850, "kot", "pies", "lis") }, "lesson_match"),
+    act: async (page) => {
+      await page.getByTestId("kid-lesson-match-left").filter({ hasText: "dog" }).click();
+      await page.getByTestId("kid-lesson-match-right").filter({ hasText: "pies" }).click();
+    },
+    read: (page) => page.locator(".kid-lesson-pair .kid-lesson-block--placed").evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("data-item-id"))),
+  },
+  {
+    name: "grupy", task: task(811, { kind: "lesson_group", instructionPl: "Pogrupuj.", groups: items(860, "owady", "ssaki"), items: items(870, "mucha", "lis", "jeż", "osa") }, "lesson_group"),
+    act: async (page) => {
+      await page.getByTestId("kid-lesson-group-target").filter({ hasText: "ssaki" }).click();
+      await page.getByTestId("kid-lesson-group-item").filter({ hasText: "lis" }).click();
+    },
+    read: (page) => texts(page, "kid-lesson-group-bin"),
+  },
+  {
+    name: "tekst z lukami", task: task(811, { kind: "lesson_cloze", instructionPl: "Uzupełnij tekst.", segments: [{ text: "Pająk ma " }, { gapId: id(880) }, { text: " nóg, a owad " }, { gapId: id(881) }], words: items(885, "sześć", "osiem", "dwie") }, "lesson_cloze"),
+    act: (page) => page.getByTestId("kid-lesson-cloze-option").filter({ hasText: "osiem" }).click(),
+    read: (page) => texts(page, "kid-lesson-cloze-gap"),
+  },
+  {
+    name: "wybrane pojęcia", task: task(811, { kind: "lesson_keywords", instructionPl: "Wybierz pojęcia.", prompt: "Czym pająk różni się od owada?", options: items(890, "osiem nóg", "ogród", "czułki", "kolor"), minSelected: 2, maxSelected: 3 }, "lesson_keywords"),
+    act: async (page) => { for (const word of ["osiem nóg", "czułki"]) await page.getByTestId("kid-option").filter({ hasText: word }).click(); },
+    read: (page) => page.getByTestId("kid-option").evaluateAll((options) => options.map((option) => option.getAttribute("aria-pressed"))),
+  },
+];
+
+async function open(page: Page, tasks: TaskDto[], overrides: Partial<KidUiFixture> = {}): Promise<void> {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installKidUiFixture(page, {
+    profiles: [{ childId, displayName: "Ola", avatarKey: "fox", recordingMode: "hold" }],
+    decks: [{ deckId, title: "Zwierzęta", itemCount: 6, independentlyRecalledCount: 0, testDate: null, recommended: true, mockTestAvailable: false, activeSession: null }],
+    session, tasks, ...overrides,
+  });
+  await page.goto("/");
+}
+
+async function enter(page: Page): Promise<void> {
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-deck").click();
+  await expect(page.getByTestId("kid-exercise")).toBeVisible();
+}
+
+/** Ponad sekunda bez sieci, potem samoczynny powrót (zdarzenie `online`). */
+async function loseConnection(page: Page): Promise<void> {
+  await page.context().setOffline(true);
+  await expect(page.getByTestId("kid-offline")).toBeVisible();
+  await expect(page.getByTestId("kid-exercise")).toHaveCount(0);
+  await page.waitForTimeout(1_200);
+  await page.context().setOffline(false);
+  await expect(page.getByTestId("kid-exercise")).toBeVisible();
+}
+
+const focusInTask = (page: Page) => page.evaluate(() => document.activeElement?.closest(".kid-task") !== null);
+
+test.describe("szkic odpowiedzi po utracie internetu", () => {
+  for (const draft of DRAFTS) {
+    test(`${draft.name}: praca dziecka i fokus wracają do zadania`, async ({ page }) => {
+      await open(page, [draft.task, draft.task]);
+      await enter(page);
+      const untouched = await draft.read(page);
+      await draft.act(page);
+      const before = await draft.read(page);
+      expect(before).not.toEqual(untouched);
+      await loseConnection(page);
+      expect(await draft.read(page)).toEqual(before);
+      await expect.poll(() => focusInTask(page)).toBe(true);
+    });
+  }
+
+  test("szkic nie trafia do pamięci przeglądarki", async ({ page }) => {
+    await open(page, [recall(), recall()]);
+    await enter(page);
+    await page.getByTestId("kid-input").fill("rabbitek");
+    await loseConnection(page);
+    await expect(page.getByTestId("kid-input")).toHaveValue("rabbitek");
+    expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toContain("rabbitek");
+    await page.reload();
+    await enter(page);
+    await expect(page.getByTestId("kid-input")).toHaveValue("");
+  });
+
+  test("następne zadanie tego samego typu zaczyna z pustym polem", async ({ page }) => {
+    await open(page, [recall(), recall(), recall(812)], { attempts: [attempt(891, 811, {})] });
+    await enter(page);
+    await page.getByTestId("kid-input").fill("rabbit");
+    await loseConnection(page);
+    await page.getByTestId("kid-submit").click();
+    await page.getByTestId("kid-next").click();
+    await expect(page.locator(`[data-task-id="${id(812)}"]`)).toBeVisible();
+    await expect(page.getByTestId("kid-input")).toHaveValue("");
+    await expect(page.getByTestId("kid-input")).toBeFocused();
+  });
+
+  test("„Spróbuj jeszcze raz” czyści pole także wtedy, gdy sieć zniknęła przy wyniku", async ({ page }) => {
+    await open(page, [recall()], { attempts: [attempt(891, 811, { taskState: "issued", feedback: { kind: "incorrect" } })] });
+    await enter(page);
+    await page.getByTestId("kid-input").fill("rabbi");
+    await page.getByTestId("kid-submit").click();
+    await expect(page.getByTestId("kid-feedback")).toBeVisible();
+    await loseConnection(page);
+    await expect(page.getByTestId("kid-input")).toHaveValue("rabbi");
+    await page.getByTestId("kid-next").click();
+    await expect(page.getByTestId("kid-input")).toHaveValue("");
+    await expect(page.getByTestId("kid-input")).toBeFocused();
+  });
+
+  test("zadanie z wyborem: po powrocie fokus stoi na poleceniu", async ({ page }) => {
+    await open(page, [reading, reading]);
+    await enter(page);
+    await loseConnection(page);
+    await expect(page.getByTestId("kid-instruction-text")).toBeFocused();
+  });
+
+  test("skracanie: po powrocie klawiatura nie zasłania zaznaczeń", async ({ page }) => {
+    await open(page, [shorten, shorten]);
+    await enter(page);
+    await loseConnection(page);
+    await expect(page.getByTestId("kid-instruction-text")).toBeFocused();
+  });
+
+  test("otwarte pytanie o koniec zachowuje fokus", async ({ page }) => {
+    await open(page, [recall(), recall()]);
+    await enter(page);
+    await page.getByTestId("kid-end").click();
+    await expect(page.getByTestId("kid-end-continue")).toBeFocused();
+    await loseConnection(page);
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId("kid-end-continue")).toBeFocused();
+  });
+});
+
+test("nieudane wysłanie: karta jest ogłaszana, a odpowiedź i fokus wracają po ponowieniu", async ({ page }) => {
+  await open(page, [recall()], { attempts: [attempt(891, 811, { taskState: "issued", feedback: { kind: "not_assessed" } })] });
+  let failure: "network" | "server" | null = "network";
+  await page.route("**/api/v1/kid/tasks/*/attempts", (route) => failure === "network" ? route.abort("failed")
+    : failure === "server" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "internal", retryable: true }) })
+      : route.fallback());
+  await enter(page);
+  await page.getByTestId("kid-input").fill("rabbit");
+  await page.getByTestId("kid-submit").click();
+  await expect(page.getByTestId("kid-offline").getByRole("alert")).toHaveText("Nie ma internetu. Zaczekaj chwilę.");
+  failure = "server";
+  await page.getByTestId("kid-retry").click();
+  await expect(page.getByTestId("kid-error").getByRole("alert")).toHaveText("Coś nie zadziałało. Spróbuj ponownie.");
+  failure = null;
+  await page.getByTestId("kid-retry").click();
+  await expect(page.getByTestId("kid-feedback")).toBeVisible();
+  await expect(page.getByTestId("kid-input")).toHaveValue("rabbit");
+  await expect.poll(() => focusInTask(page)).toBe(true);
+});
+
+test("brak internetu przy starcie aplikacji: właściwy komunikat, ponowienie i samoczynny powrót", async ({ page }) => {
+  await open(page, [recall()]);
+  let offline = true;
+  await page.route("**/api/v1/kid/profiles", (route) => offline ? route.abort("internetdisconnected") : route.fallback());
+  await page.reload();
+  const alert = page.getByTestId("kid-init-error");
+  await expect(alert).toHaveText("Nie ma internetu. Zaczekaj chwilę.");
+  await expect(alert).toHaveAttribute("role", "alert");
+  await expect(page.getByTestId("kid-retry")).toHaveText("Spróbuj ponownie");
+  await page.getByTestId("kid-retry").click();
+  await expect(alert).toBeVisible();
+  offline = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByTestId("kid-profile")).toBeVisible();
+});
+
+test("brak internetu przy starcie sesji: ponowienie od razu otwiera ten zestaw", async ({ page }) => {
+  await open(page, [recall()]);
+  let offline = true;
+  await page.route("**/api/v1/kid/sessions", (route) => offline ? route.abort("internetdisconnected") : route.fallback());
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-deck").click();
+  await expect(page.getByTestId("kid-init-error")).toHaveText("Nie ma internetu. Zaczekaj chwilę.");
+  offline = false;
+  await page.getByTestId("kid-retry").click();
+  await expect(page.getByTestId("kid-input")).toBeFocused();
+});

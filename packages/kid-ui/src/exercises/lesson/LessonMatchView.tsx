@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { messages, type LessonItem } from "@learning/contracts";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
 import { ExerciseFrame } from "../ExerciseFrame";
+import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
 import { AssignmentCheckButton } from "./AssignmentPool";
@@ -31,7 +32,7 @@ export function LessonMatchView({ task, busy, dock, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_match" ? task.prompt : null;
   const left = prompt?.left;
   const right = prompt?.right;
-  const [state, setState] = useState(() => pairState(left ?? [], right ?? []));
+  const [state, setState] = useAnswerDraft(() => pairState(left ?? [], right ?? []));
   const pairRef = useRef<HTMLDivElement>(null);
   const tilesRef = useRef(new Map<string, HTMLElement>());
   // Stabilne dla PairLines: jeden odczyt mapy refów kafelków.

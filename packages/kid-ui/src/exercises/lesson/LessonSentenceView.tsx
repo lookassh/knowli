@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { MAX_TEXT_ATTEMPT_LENGTH, messages } from "@learning/contracts";
 import { ListenButton } from "../../components/ListenButton";
 import { ActionButton } from "../../components/ActionButton";
@@ -26,20 +26,20 @@ import type { ExerciseProps } from "../types";
  * Poprawka (`correction`): tekst dziecka zostaje w polu, podpowiedź nad nim,
  * a „Sprawdź” czeka na zmianę, żeby ten sam tekst nie zużył jedynej poprawki.
  */
-export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry, submitted = null, correction = null }: ExerciseProps) {
-  const [text, setText] = useState(submitted?.text ?? "");
+export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry, correction = null }: ExerciseProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   // Pole wieloliniowe tylko dla odpowiedzi otwartej z dyktowaniem (Etap 3 szkoły).
   const speech = task.prompt.kind === "lesson_open_answer" && task.prompt.speechInput !== undefined;
   const focusField = () => (speech ? areaRef.current : inputRef.current)?.focus({ preventScroll: true });
-  const dictationField = useDictationField(dictation, setText, focusField, submitted);
+  const dictationField = useDictationField(dictation, "", focusField);
+  const { text } = dictationField;
 
   useEffect(() => {
     // fokus tylko przy nowym zadaniu
     focusField();
   }, [task.taskId]);
-  useRetryReset(dock, () => { setText(""); dictationField.reset(); }, focusField, keepDraftOnRetry);
+  useRetryReset(dock, dictationField.reset, focusField, keepDraftOnRetry);
 
   if (
     task.prompt.kind !== "lesson_error_fix" &&
@@ -70,8 +70,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
   const formId = `kid-lesson-sentence-${task.taskId}`;
   const hintId = `${formId}-hint`;
   const changeText = (value: string) => {
-    setText(value);
-    dictationField.onTextChange(value);
+    dictationField.changeText(value);
     handlers.onEdit();
   };
   const fieldProps = {

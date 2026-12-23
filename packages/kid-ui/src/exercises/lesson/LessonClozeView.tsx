@@ -1,8 +1,9 @@
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useRef } from "react";
 import { messages, type LessonItem } from "@learning/contracts";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
 import { format } from "../../format";
 import { ExerciseFrame } from "../ExerciseFrame";
+import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
 import { AssignmentCheckButton, AssignmentPool } from "./AssignmentPool";
@@ -20,7 +21,7 @@ export function LessonClozeView({ task, busy, dock, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_cloze" ? task.prompt : null;
   const gaps: LessonItem[] = (prompt?.segments ?? []).flatMap((segment, index) =>
     "gapId" in segment ? [{ id: segment.gapId, text: String(index) }] : []);
-  const [state, setState] = useState(() => matchState(gaps, prompt?.words ?? []));
+  const [state, setState] = useAnswerDraft(() => matchState(gaps, prompt?.words ?? []));
   const containerRef = useRef<HTMLDivElement>(null);
   useRetryReset(dock, () => {
     if (prompt) setState(matchState(gaps, prompt.words));

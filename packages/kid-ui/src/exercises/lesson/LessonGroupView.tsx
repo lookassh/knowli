@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../../format";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
 import { ExerciseFrame } from "../ExerciseFrame";
+import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
 import { AssignmentCheckButton, AssignmentPool } from "./AssignmentPool";
@@ -17,7 +18,7 @@ import { addToGroup, groupAssignments, groupComplete, groupPool, groupState, ite
  */
 export function LessonGroupView({ task, busy, dock, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_group" ? task.prompt : null;
-  const [state, setState] = useState(() => groupState(prompt?.groups ?? [], prompt?.items ?? []));
+  const [state, setState] = useAnswerDraft(() => groupState(prompt?.groups ?? [], prompt?.items ?? []));
   const containerRef = useRef<HTMLDivElement>(null);
   useRetryReset(dock, () => {
     if (prompt) setState(groupState(prompt.groups, prompt.items));

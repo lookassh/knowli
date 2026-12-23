@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { messages, type TaskDto, type TaskPrompt } from "@learning/contracts";
 import { cleanup, fireEvent, renderKid, screen } from "../../test/render-kid";
 import { makeExerciseProps } from "../../test/exercise-fixtures";
+import { AnswerDraftProvider } from "../answer-draft";
 import type { ExerciseProps } from "../types";
 import { LessonSentenceView } from "./LessonSentenceView";
 import { LessonShortenView } from "./LessonShortenView";
@@ -34,10 +36,20 @@ const heard = (seq: number, text: string) => ({ taskId: id(1), seq, status: "hea
 const field = () => screen.getByTestId("kid-lesson-input") as HTMLTextAreaElement;
 const check = () => screen.getByTestId("kid-lesson-check") as HTMLButtonElement;
 
+/** Szkic trzyma ekran nad zadaniem: `remount` to powrót z ekranu braku sieci. */
+function renderWithDraft(view: (next: Partial<ExerciseProps>) => ReactElement) {
+  const slot = { taskId: id(1) };
+  const ui = (next: Partial<ExerciseProps> | null) => <AnswerDraftProvider slot={slot}>{next && view(next)}</AnswerDraftProvider>;
+  const { rerender } = renderKid(ui({}));
+  return {
+    rerender: (next: Partial<ExerciseProps>) => rerender(ui(next)),
+    remount: (next: Partial<ExerciseProps>) => { rerender(ui(null)); rerender(ui(next)); },
+  };
+}
+
 function renderSentence(overrides: Partial<ExerciseProps> = {}, prompt: TaskPrompt = openPrompt) {
   const props = makeExerciseProps(task(prompt), { micAvailable: true, microphoneReady: true, ...overrides });
-  const view = renderKid(<LessonSentenceView {...props} />);
-  return { props, rerender: (next: Partial<ExerciseProps>) => view.rerender(<LessonSentenceView {...props} {...next} />) };
+  return { props, ...renderWithDraft((next) => <LessonSentenceView {...props} {...next} />) };
 }
 
 describe("odpowiedź otwarta z dyktowaniem", () => {
@@ -187,11 +199,15 @@ describe("jedna poprawka odpowiedzi otwartej", () => {
   });
 
   it("po powrocie z ekranu braku sieci pole ma wysłany tekst, a nie surowe dyktowanie", () => {
-    const submitted = { text: correction.answer, inputMethod: "speech" as const, dictationSeq: 3 };
-    const { props, rerender } = renderSentence({ submitted, dictation: heard(3, "yyy Poziomica to linia") });
+    const dictation = heard(3, "yyy Poziomica to linia");
+    const { props, rerender, remount } = renderSentence();
+    rerender({ dictation });
+    fireEvent.change(field(), { target: { value: correction.answer } });
+    fireEvent.click(check());
+    remount({ dictation });
     expect(field().value).toBe(correction.answer);
     // ocena przychodzi dopiero po zamontowaniu pola
-    rerender({ submitted, correction, dictation: heard(3, "yyy Poziomica to linia") });
+    rerender({ correction, dictation });
     expect(field().value).toBe(correction.answer);
     expect(check().disabled).toBe(true);
     fireEvent.change(field(), { target: { value: "Poziomica to linia i punkty" } });
@@ -200,7 +216,9 @@ describe("jedna poprawka odpowiedzi otwartej", () => {
   });
 
   it("dyktowanie nowsze niż wysłany tekst wraca do pola po ekranie braku sieci", () => {
-    renderSentence({ correction, submitted: { text: correction.answer, inputMethod: "keyboard", dictationSeq: null }, dictation: heard(4, "Poziomica łączy punkty.") });
+    const { remount } = renderSentence();
+    fireEvent.change(field(), { target: { value: correction.answer } });
+    remount({ correction, dictation: heard(4, "Poziomica łączy punkty.") });
     expect(field().value).toBe("Poziomica łączy punkty.");
   });
 
@@ -221,8 +239,7 @@ describe("jedna poprawka odpowiedzi otwartej", () => {
 describe("„Skróć odpowiedź” z dyktowaniem", () => {
   function renderShorten(overrides: Partial<ExerciseProps> = {}) {
     const props = makeExerciseProps(task(shortenPrompt), { micAvailable: true, microphoneReady: true, ...overrides });
-    const view = renderKid(<LessonShortenView {...props} />);
-    return { props, rerender: (next: Partial<ExerciseProps>) => view.rerender(<LessonShortenView {...props} {...next} />) };
+    return { props, ...renderWithDraft((next) => <LessonShortenView {...props} {...next} />) };
   }
 
   it("dyktowanie zastępuje treść pola, a oryginał z zaznaczeniami zostaje widoczny", () => {
@@ -238,7 +255,11 @@ describe("„Skróć odpowiedź” z dyktowaniem", () => {
   });
 
   it("po ekranie braku sieci wraca wysłana wersja, nie oryginał", () => {
-    renderShorten({ submitted: { text: "Krótsza wersja.", inputMethod: "keyboard", dictationSeq: 2 }, dictation: heard(2, "Dłuższa podyktowana wersja.") });
+    const dictation = heard(2, "Dłuższa podyktowana wersja.");
+    const { rerender, remount } = renderShorten();
+    rerender({ dictation });
+    fireEvent.change(field(), { target: { value: "Krótsza wersja." } });
+    remount({ dictation });
     expect(field().value).toBe("Krótsza wersja.");
   });
 

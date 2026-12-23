@@ -34,7 +34,8 @@ export function ExerciseInstruction({ instruction, icon, audio, guidance }: {
           {audio.playing && <SoundRing />}
         </ListenButton>
       ) : <KidIcon name={icon} className="kid-exercise-instruction-icon" />}
-      <span className={classes.text}>{instruction}</span>
+      {/* Cel fokusu po powrocie do zadania bez pola do pisania (`LearnScreen`). */}
+      <span className={classes.text} data-testid="kid-instruction-text" tabIndex={-1}>{instruction}</span>
       {guidance}
     </header>
   );

@@ -29,19 +29,9 @@ export interface ExerciseHandlers {
   onPrepareRecording(): void;
 }
 
-export interface SubmittedText {
-  text: string;
-  inputMethod: "keyboard" | "speech";
-  /** Ostatni wynik dyktowania sprzed wysłania; dopiero nowszy zastępuje tekst. */
-  dictationSeq: number | null;
-}
-
 export interface ExerciseProps {
   mockTest?: boolean;
   task: TaskDto;
-  /** Krótkotrwały szkic luk; zachowuje pola gdy widok zadania ustępuje feedbackowi. */
-  letterDraft?: Readonly<Record<number, string>>;
-  onLetterDraftChange?: (letters: Record<number, string>) => void;
   busy: boolean;
   recording: boolean;
   automaticRecording?: boolean;
@@ -77,8 +67,6 @@ export interface ExerciseProps {
   dock?: ReactNode;
   /** Pokazany feedback jest techniczny („Nie udało się ocenić”): ponowienie nie czyści szkicu odpowiedzi. */
   keepDraftOnRetry?: boolean;
-  /** Ostatnio wysłany tekst tego zadania: pole startuje z nim, gdy ekran braku sieci odmontował widok. */
-  submitted?: SubmittedText | null;
   /** Jedna poprawka odpowiedzi otwartej: podpowiedź z oceny i oceniony tekst. */
   correction?: { hint: string; answer: string } | null;
   handlers: ExerciseHandlers;

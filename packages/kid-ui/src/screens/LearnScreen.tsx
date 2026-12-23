@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { messages, type UiAudioKey } from "@learning/contracts";
 import { ExerciseView } from "../exercises/ExerciseView";
-import type { ExerciseHandlers, SubmittedText } from "../exercises/types";
+import { AnswerDraftProvider, type AnswerDraftSlot } from "../exercises/answer-draft";
+import type { ExerciseHandlers } from "../exercises/types";
 import { optionOutcomes, type OptionOutcome } from "../exercises/option-outcome";
 import { format } from "../format";
 import { AnswerFeedbackActions, AnswerFeedbackContent, AnswerFeedbackSecondaryActions, feedbackTone } from "./AnswerFeedback";
@@ -83,7 +84,10 @@ export function LearnScreen({
   controller: LearningSessionController;
 }) {
   const { task, offline, busy } = screen;
-  const [letterDraft, setLetterDraft] = useState<{ taskId: string; letters: Record<number, string> } | null>(null);
+  // Szkic odpowiedzi jednego zadania. Nowe zadanie dostaje nowy obiekt, więc
+  // wychodzący panel poprzedniego nie zapisze do niego swojej odpowiedzi.
+  const draftRef = useRef<AnswerDraftSlot>({ taskId: null });
+  if (draftRef.current.taskId !== (task?.taskId ?? null)) draftRef.current = { taskId: task?.taskId ?? null };
   // Wszystkie przyciski „Koniec” pytają przed zakończeniem sesji.
   const [endConfirmOpen, setEndConfirmOpen] = useState(false);
   const endButtonRef = useRef<HTMLButtonElement>(null);
@@ -104,9 +108,6 @@ export function LearnScreen({
   };
   // Leaving the session screen with the panel open must not keep auto-capture held.
   useEffect(() => () => controller.releaseEndConfirm(), [controller]);
-  const activeLetterDraft = task?.prompt.kind === "letter_completion" && letterDraft?.taskId === task.taskId
-    ? letterDraft.letters
-    : {};
   const remaining = controller.remainingFor(task);
   const taskGuidanceKey: UiAudioKey | null = task?.prompt.kind === "picture_exposure" ? "exposure"
     : task?.prompt.kind === "picture_listening" ? "listening"
@@ -203,8 +204,8 @@ export function LearnScreen({
   if (screen.pendingChoiceId) {
     outcomes = new Map([...outcomes, [screen.pendingChoiceId, "pending" as const]]);
   }
-  // Ekran braku sieci odmontowuje zadanie; wysłany tekst musi przetrwać do poprawki.
-  const submittedTextRef = useRef<(SubmittedText & { taskId: string }) | null>(null);
+  // Wysłany tekst odpowiedzi otwartej: poprawka czeka, aż dziecko go zmieni.
+  const submittedTextRef = useRef<{ taskId: string; text: string } | null>(null);
   const handlers: ExerciseHandlers = {
     onInteraction: () => controller.recordInteraction(),
     onEdit: () => controller.recordEdit(),
@@ -212,9 +213,7 @@ export function LearnScreen({
     onPlayExample: () => void controller.playExampleAudio(),
     onAnswerChoice: (optionId) => void controller.answerChoice(optionId),
     onSubmitText: (text, inputMethod) => {
-      if (task?.prompt.kind === "lesson_open_answer" || task?.prompt.kind === "lesson_shorten") {
-        submittedTextRef.current = { taskId: task.taskId, text, inputMethod: inputMethod ?? "keyboard", dictationSeq: screen.dictation?.seq ?? null };
-      }
+      if (task?.prompt.kind === "lesson_open_answer") submittedTextRef.current = { taskId: task.taskId, text };
       void controller.answerText(text, inputMethod);
     },
     onAnswerSequence: (itemIds) => void controller.answerSequence(itemIds),
@@ -228,6 +227,28 @@ export function LearnScreen({
     onCancelRecording: () => controller.cancelRecording(),
     onPrepareRecording: () => void controller.prepareMicrophone(),
   };
+
+  // Karta braku sieci i karta błędu odmontowują zadanie, więc fokus spada na `body`.
+  // Wraca do zadania dopiero, gdy pola są aktywne (`busy`); nie zabiera go
+  // przyciskowi panelu wyniku ani otwartemu pytaniu o koniec.
+  const interrupted = offline || screen.error !== null;
+  const taskRef = useRef<HTMLDivElement>(null);
+  const focusLostRef = useRef(false);
+  const restoreFocus = () => {
+    if (!focusLostRef.current || interrupted || busy) return;
+    if (document.activeElement === document.body) {
+      const fields = [...taskRef.current?.querySelectorAll<HTMLElement & { value: string }>("input:enabled, textarea:enabled") ?? []];
+      // Skracanie: klawiatura zasłoniłaby zaznaczenia, więc fokus dostaje polecenie.
+      const field = task?.prompt.kind === "lesson_shorten" ? undefined : fields.find((input) => input.value === "") ?? fields[0];
+      (field ?? taskRef.current?.querySelector<HTMLElement>("[data-testid='kid-instruction-text']"))?.focus({ preventScroll: true });
+    }
+    // Wychodzący panel jest `inert` i fokusu nie przyjmie: spróbuje następny (`handlePaneMount`).
+    if (document.activeElement !== document.body) focusLostRef.current = false;
+  };
+  useEffect(() => {
+    if (interrupted) focusLostRef.current = true;
+    else restoreFocus();
+  }, [interrupted, busy]);
 
   // Auto-nagrywanie mowy (quick 261021-lsw, D-01): na świeżo wyświetlonym
   // zadaniu speech/picture_speech nagrywanie startuje samo, bez naciskania
@@ -245,6 +266,7 @@ export function LearnScreen({
   // Historyjka: nagranie lektora gra samo raz po zamontowaniu panelu (kontroler
   // trzyma zatrzask na `taskId` i milczy przy zablokowanym autoodtwarzaniu).
   const handlePaneMount = (mountedTaskId: string) => {
+    restoreFocus();
     const effect = paneMountEffect(task, mountedTaskId);
     if (effect === "capture_speech") {
       void controller.autoCaptureSpeech();
@@ -380,22 +402,23 @@ export function LearnScreen({
 
       {offline ? (
         <section className="kid-card kid-offline" data-testid="kid-offline">
-          <p>{messages.kid.offlineMessage}</p>
+          <p role="alert">{messages.kid.offlineMessage}</p>
           <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
             {messages.kid.offlineRetry}
           </ActionButton>
         </section>
       ) : screen.error !== null ? (
         <section className="kid-card kid-error" data-testid="kid-error">
-          <p>{screen.error}</p>
+          <p role="alert">{screen.error}</p>
           <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
             {messages.kid.offlineRetry}
           </ActionButton>
         </section>
       ) : (
         task !== null && (
-          <div className="kid-task">
+          <div className="kid-task" ref={taskRef}>
             <TaskTransition taskId={task.taskId} guardKey={`${feedback?.attemptId ?? ""}|${screen.reveal !== null}|${endConfirmOpen}`} onPaneMount={handlePaneMount}>
+            <AnswerDraftProvider slot={draftRef.current}>
             <ExerciseGuidanceProvider value={frameGuidance({ guidanceInDock, instruction: instructionGuidanceButton, question: questionAudioButton })}>
             {screen.reveal !== null ? (
               <ExerciseFrame task={task} content={(
@@ -410,8 +433,6 @@ export function LearnScreen({
               <ExerciseView
                 mockTest={screen.session.mode === "mock_test"}
                 task={task}
-                letterDraft={activeLetterDraft}
-                onLetterDraftChange={(letters) => setLetterDraft({ taskId: task.taskId, letters })}
                 busy={busy || screen.feedback !== null || screen.reveal !== null}
                 recording={screen.recording}
                 automaticRecording={screen.automaticRecording}
@@ -427,7 +448,6 @@ export function LearnScreen({
                 optionOutcomes={outcomes}
                 dock={screen.reveal === null ? dock : undefined}
                 keepDraftOnRetry={hasFeedback && feedback !== null && (correction || feedback.dto === null || feedback.dto.kind === "not_assessed")}
-                submitted={submittedTextRef.current?.taskId === task.taskId ? submittedTextRef.current : null}
                 correction={correctionRef.current?.taskId === task.taskId ? correctionRef.current : null}
                 listenStimulus={screen.listenStimulus?.taskId === task.taskId ? screen.listenStimulus : null}
                 feedbackAudio={hasFeedback && feedback !== null && listenChoice && feedback.dto?.correctAudioAssetId !== undefined
@@ -439,6 +459,7 @@ export function LearnScreen({
               />
             )}
             </ExerciseGuidanceProvider>
+            </AnswerDraftProvider>
             </TaskTransition>
           </div>
         )

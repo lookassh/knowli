@@ -1242,6 +1242,75 @@ describe("LearningSessionController", () => {
     expect(harness.controller.getScreen()).toMatchObject({ kind: "initError" });
   });
 
+  describe("brak internetu poza zadaniem", () => {
+    const OFFLINE = { kind: "initError", message: messages.kid.offlineMessage, offline: true };
+
+    it("start aplikacji: komunikat o internecie, a ponowienie wczytuje profile", async () => {
+      const state = baseState();
+      state.listProfilesFailureCount = 2;
+      const harness = makeHarness(state);
+      await harness.controller.start();
+      expect(harness.controller.getScreen()).toEqual(OFFLINE);
+      await harness.controller.retry();
+      expect(harness.controller.getScreen()).toEqual(OFFLINE);
+      await harness.controller.retry();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "profile" });
+      harness.controller.teardown();
+    });
+
+    it("wybór profilu: ponowienie otwiera zestawy wybranego dziecka, nie poprzedniego", async () => {
+      const state = baseState();
+      const harness = makeHarness(state);
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      await harness.controller.switchProfile();
+      state.listDecksError = new TypeError("fetch failed");
+      await harness.controller.selectProfile(PROFILE_B.childId);
+      expect(harness.controller.getScreen()).toEqual(OFFLINE);
+      state.listDecksError = undefined;
+      await harness.controller.retry();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_B.childId });
+      harness.controller.teardown();
+    });
+
+    it("start kartkówki: ponowienie startuje ten sam zestaw w tym samym trybie", async () => {
+      const state = baseState();
+      const harness = makeHarness(state);
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      const startSession = vi.spyOn(harness.api, "startSession").mockRejectedValueOnce(new TypeError("fetch failed"));
+      await harness.controller.startMockTest(DECK.deckId);
+      expect(harness.controller.getScreen()).toEqual(OFFLINE);
+      await harness.controller.retry();
+      expect(startSession).toHaveBeenCalledTimes(2);
+      expect(startSession.mock.calls[1]).toEqual(startSession.mock.calls[0]);
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "mockTestReady" });
+      harness.controller.teardown();
+    });
+
+    it("sieć znika przy sprawdzaniu otwartej sesji: komunikat zamiast wiecznego wczytywania", async () => {
+      const state = baseState();
+      const harness = makeHarness(state);
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      vi.spyOn(harness.api, "startSession").mockRejectedValueOnce(new KidApiError("conflict", false));
+      state.listDecksError = new TypeError("fetch failed");
+      await harness.controller.startLearning(DECK.deckId);
+      expect(harness.controller.getScreen()).toEqual(OFFLINE);
+      harness.controller.teardown();
+    });
+
+    it("błąd serwera zostaje błędem aplikacji", async () => {
+      const state = baseState();
+      state.listDecksError = new KidApiError("internal", true);
+      const harness = makeHarness(state);
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      expect(harness.controller.getScreen()).toEqual({ kind: "initError", message: messages.errors.internal, offline: false });
+      harness.controller.teardown();
+    });
+  });
+
   it("pokazuje zestawy przed zakończeniem odświeżenia profili i ignoruje jego wynik po zmianie profilu", async () => {
     const state = baseState();
     const harness = makeHarness(state);

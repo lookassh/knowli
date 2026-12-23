@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../../format";
 import { ActionButton } from "../../components/ActionButton";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
 import { ExerciseFrame } from "../ExerciseFrame";
+import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
 import { addBlock, blockState, isComplete, placedIds, removeAt } from "./block-order";
@@ -17,10 +18,7 @@ import { addBlock, blockState, isComplete, placedIds, removeAt } from "./block-o
  * jedynym nośnikiem: pula i zdanie są osobnymi, opisanymi grupami.
  */
 export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
-  const [state, setState] = useState(() => blockState(task.prompt.kind === "lesson_order" ? task.prompt.items : []));
-  useEffect(() => {
-    if (task.prompt.kind === "lesson_order") setState(blockState(task.prompt.items));
-  }, [task.taskId]);
+  const [state, setState] = useAnswerDraft(() => blockState(task.prompt.kind === "lesson_order" ? task.prompt.items : []));
   const containerRef = useRef<HTMLDivElement>(null);
   useRetryReset(dock, () => {
     if (task.prompt.kind === "lesson_order") setState(blockState(task.prompt.items));

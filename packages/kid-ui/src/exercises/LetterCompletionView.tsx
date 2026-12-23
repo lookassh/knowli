@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../format";
 import { ActionButton } from "../components/ActionButton";
@@ -6,14 +6,13 @@ import { LetterField } from "../components/LetterField";
 import { m } from "motion/react";
 import { kidEntranceAnimate, kidEntranceInitial, kidSpringGentle, kidStaggerDelay } from "../motion/kid-motion";
 import { ExerciseFrame } from "./ExerciseFrame";
+import { useAnswerDraft } from "./answer-draft";
 import { useRetryReset } from "./useRetryReset";
 import type { ExerciseProps } from "./types";
 
 /** Luki są jedynymi polami edycji; pełną odpowiedź ocenia istniejące Kid API. */
-export function LetterCompletionView({ task, busy, recording, handlers, letterDraft, onLetterDraftChange, dock }: ExerciseProps) {
-  const [localLetters, setLocalLetters] = useState<Record<number, string>>({});
-  const letters = letterDraft ?? localLetters;
-  const updateLetters = onLetterDraftChange ?? setLocalLetters;
+export function LetterCompletionView({ task, busy, recording, handlers, dock }: ExerciseProps) {
+  const [letters, setLetters] = useAnswerDraft<Record<number, string>>({});
   const inputRefs = useRef<Record<number, HTMLInputElement | null>>({});
 
   const fragment = task.prompt.kind === "letter_completion" ? task.prompt.fragment : "";
@@ -57,7 +56,7 @@ export function LetterCompletionView({ task, busy, recording, handlers, letterDr
       onChange={(event) => {
         const value = event.target.value.normalize("NFC");
         if (Array.from(value).length > 1) return;
-        updateLetters({ ...letters, [index]: value });
+        setLetters({ ...letters, [index]: value });
         handlers.onEdit();
         if (value !== "") {
           const nextPosition = gapPositions.find((position) => position > index);

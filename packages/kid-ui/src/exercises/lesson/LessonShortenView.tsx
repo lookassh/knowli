@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { MAX_TEXT_ATTEMPT_LENGTH, messages } from "@learning/contracts";
 import { format } from "../../format";
 import { ActionButton } from "../../components/ActionButton";
@@ -22,13 +22,13 @@ import type { ExerciseProps } from "../types";
  * Z `speechInput` dziecko może też powiedzieć krótszą wersję: dyktowanie
  * zastępuje treść pola, a oryginał z zaznaczeniami zostaje widoczny wyżej.
  */
-export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry, submitted = null }: ExerciseProps) {
+export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry }: ExerciseProps) {
   const original = task.prompt.kind === "lesson_shorten" ? task.prompt.originalAnswer : "";
-  const [text, setText] = useState(submitted?.text ?? original);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const focusField = () => inputRef.current?.focus({ preventScroll: true });
-  const dictationField = useDictationField(dictation, setText, focusField, submitted);
-  useRetryReset(dock, () => { setText(original); dictationField.reset(); }, focusField, keepDraftOnRetry);
+  const dictationField = useDictationField(dictation, original, focusField);
+  const { text } = dictationField;
+  useRetryReset(dock, dictationField.reset, focusField, keepDraftOnRetry);
 
   if (task.prompt.kind !== "lesson_shorten") return null;
   const showMic = task.prompt.speechInput !== undefined && micAvailable && !mockTest;
@@ -67,7 +67,7 @@ export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAva
               id={inputId}
               data-testid="kid-lesson-input"
               value={text}
-              onChange={(event) => { setText(event.target.value); dictationField.onTextChange(event.target.value); handlers.onEdit(); }}
+              onChange={(event) => { dictationField.changeText(event.target.value); handlers.onEdit(); }}
               submitOnEnter
               // Same cap as the server contract, so the edited answer is never rejected.
               maxLength={MAX_TEXT_ATTEMPT_LENGTH}

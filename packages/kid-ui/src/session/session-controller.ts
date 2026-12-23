@@ -144,7 +144,8 @@ export type KidScreen =
   | { kind: "lessonMockTestSummary"; childId: string; summary: LessonMockTestSummaryDto; detailsLoading?: boolean; detailsError?: boolean }
   | { kind: "sessionConflict"; active: KidDeckDto; childId: string }
   | { kind: "loading" }
-  | { kind: "initError"; message: string }
+  /** `offline`: brak sieci poza zadaniem; `retry()` (przycisk albo powrót sieci) powtarza nieudany krok. */
+  | { kind: "initError"; message: string; offline: boolean }
   | { kind: "profile"; profiles: KidProfileDto[] }
   | {
       kind: "deck";
@@ -304,6 +305,8 @@ export class LearningSessionController {
   #autoCaptureGeneration = 0;
   /** Ostatnia operacja do ponowienia po powrocie sieci/błędzie aplikacji. */
   #resume: { run: () => Promise<void>; keepsTaskVisible: boolean } | null = null;
+  /** Krok poza sesją, który przerwał brak sieci. */
+  #initRetry: (() => Promise<void>) | null = null;
   /** Numer ostatniego wczytania zadania: spóźnione, które zastąpiło ponowienie, nie rusza ekranu. */
   #loadGeneration = 0;
   /** Próby z pokazanym wynikiem: ta sama odpowiedź wracająca drugą drogą (wysyłka, ponowienie, odpytywanie) nie rusza już ekranu. */
@@ -725,9 +728,16 @@ export class LearningSessionController {
       }
     } catch (error) {
       if (this.#disposed || epoch !== this.#epoch) return;
-      this.#screen = { kind: "initError", message: messageForError(error) };
+      this.#showInitError(error, () => this.start());
     }
     this.#emit();
+  }
+
+  /** Nieudany krok poza sesją; brak sieci zapamiętuje, co powtórzyć. */
+  #showInitError(error: unknown, retry: () => Promise<void>): void {
+    const offline = isNetworkError(error);
+    this.#initRetry = offline ? retry : null;
+    this.#screen = { kind: "initError", message: offline ? messages.kid.offlineMessage : messageForError(error), offline };
   }
 
   async selectProfile(childId: string): Promise<void> {
@@ -805,7 +815,7 @@ export class LearningSessionController {
       };
     } catch (error) {
       if (epoch !== this.#epoch) return;
-      this.#screen = { kind: "initError", message: messageForError(error) };
+      this.#showInitError(error, () => this.selectProfile(childId));
     }
     if (epoch !== this.#epoch) return;
     this.#emit();
@@ -918,13 +928,22 @@ export class LearningSessionController {
       await this.#loadNext(epoch, session.sessionId);
     } catch (error) {
       if (epoch !== this.#epoch) return;
+      let failure = error;
       if (error instanceof KidApiError && error.code === "conflict") {
-        const decks = await this.#api.listDecks(childId);
-        if (epoch !== this.#epoch) return;
-        const active = decks.find(d => d.activeSession);
-        if (active) { this.#screen = { kind: "sessionConflict", active, childId }; this.#emit(); return; }
+        try {
+          const decks = await this.#api.listDecks(childId);
+          if (epoch !== this.#epoch) return;
+          const active = decks.find(d => d.activeSession);
+          if (active) { this.#screen = { kind: "sessionConflict", active, childId }; this.#emit(); return; }
+        } catch (listError) {
+          if (epoch !== this.#epoch) return;
+          failure = listError;
+        }
       }
-      this.#screen = { kind: "initError", message: messageForError(error) };
+      this.#showInitError(failure, () => {
+        this.#screen = { ...deckScreen, profiles: this.#profiles };
+        return this.startLearning(deckId, mode);
+      });
       this.#emit();
     }
   }
@@ -2402,6 +2421,14 @@ export class LearningSessionController {
 
   /** Ponowienie po powrocie sieci albo po błędzie aplikacji. */
   async retry(): Promise<void> {
+    if (this.#screen.kind === "initError" && this.#initRetry) {
+      const run = this.#initRetry;
+      this.#initRetry = null;
+      this.#screen = { kind: "loading" };
+      this.#emit();
+      await run();
+      return;
+    }
     const screen = this.#learning();
     if (screen === null) return;
     this.#setLearning({ offline: false, error: null,

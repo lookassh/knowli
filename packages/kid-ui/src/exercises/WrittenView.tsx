@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { messages } from "@learning/contracts";
 import { SpeechRecordButton } from "./SpeechRecordButton";
 import { ExerciseFrame } from "./ExerciseFrame";
+import { useAnswerDraft } from "./answer-draft";
 import { useRetryReset } from "./useRetryReset";
 import type { ExerciseProps } from "./types";
 import { AnswerField } from "../components/AnswerField";
@@ -16,7 +17,7 @@ import { ActionButton } from "../components/ActionButton";
  * „Nie pamiętam”.
  */
 export function WrittenView({ task, busy, recording, recordingPhase, microphoneReady, inputLevel, recordingNotice, recordingMode, micAvailable, dock, handlers, mockTest }: ExerciseProps) {
-  const [text, setText] = useState("");
+  const [text, setText] = useAnswerDraft("");
   const inputRef = useRef<HTMLInputElement>(null);
   const formId = `kid-written-${task.taskId}`;
 

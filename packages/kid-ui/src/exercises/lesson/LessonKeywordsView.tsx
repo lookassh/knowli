@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../../format";
 import { ActionButton } from "../../components/ActionButton";
 import { AnswerGrid } from "../../components/AnswerGrid";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { useChoiceKeyboard } from "../useChoiceKeyboard";
+import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
 import { toggleKeyword } from "./keyword-selection";
@@ -21,7 +22,7 @@ const NO_OPTIONS: never[] = [];
  */
 export function LessonKeywordsView({ task, busy, dock, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_keywords" ? task.prompt : null;
-  const [selected, setSelected] = useState<readonly string[]>([]);
+  const [selected, setSelected] = useAnswerDraft<readonly string[]>([]);
   const options = prompt?.options ?? NO_OPTIONS;
   const maxSelected = prompt?.maxSelected ?? 0;
   const disabled = busy || dock !== undefined;

@@ -96,13 +96,9 @@ describe("written exercise controls", () => {
 
   it("keeps spelling flags and preserves letter draft, sequence and exact submitted word", () => {
     const handlers = makeExerciseProps(letterTask()).handlers;
-    const props = makeExerciseProps(letterTask(), {
-      handlers,
-      letterDraft: { 1: "a" },
-      onLetterDraftChange: () => undefined,
-    });
-    renderKid(<ExerciseView {...props} />);
+    renderKid(<ExerciseView {...makeExerciseProps(letterTask(), { handlers })} />);
     const input = screen.getByTestId("kid-letter-input") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "a" } });
     expect(input.value).toBe("a");
     expect(input.autocomplete).toBe("off");
     expect(input.getAttribute("autocorrect")).toBe("off");
@@ -115,13 +111,11 @@ describe("written exercise controls", () => {
 
   it("keeps the letter draft but restores focus to the gap after retry", () => {
     const handlers = makeExerciseProps(letterTask()).handlers;
-    const base = makeExerciseProps(letterTask(), {
-      handlers,
-      letterDraft: { 1: "a" },
-      onLetterDraftChange: () => undefined,
-    });
-    const { rerender } = renderKid(<ExerciseView {...base} dock={<span>wynik</span>} />);
+    const base = makeExerciseProps(letterTask(), { handlers });
+    const { rerender } = renderKid(<ExerciseView {...base} />);
     const input = screen.getByTestId("kid-letter-input") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "a" } });
+    rerender(<ExerciseView {...base} dock={<span>wynik</span>} />);
     input.blur();
     expect(document.activeElement).not.toBe(input);
     rerender(<ExerciseView {...base} />);

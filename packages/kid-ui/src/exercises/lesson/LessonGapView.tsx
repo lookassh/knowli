@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { messages, splitLessonGap } from "@learning/contracts";
 import { format } from "../../format";
 import { ListenButton } from "../../components/ListenButton";
 import { ActionButton } from "../../components/ActionButton";
 import { AnswerField } from "../../components/AnswerField";
 import { ExerciseFrame } from "../ExerciseFrame";
+import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
 
@@ -18,7 +19,7 @@ import type { ExerciseProps } from "../types";
  * i kwalifikuje próbę jako wspomaganą).
  */
 export function LessonGapView({ task, busy, dock, handlers }: ExerciseProps) {
-  const [text, setText] = useState("");
+  const [text, setText] = useAnswerDraft("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
