@@ -4,6 +4,7 @@ import { format } from "../format";
 import { describeSpeechFeedback } from "./speech-feedback-view";
 import { KidIcon } from "../components/KidIcon";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
+import { useMoreBelow } from "./useMoreBelow";
 import { ActionButton } from "../components/ActionButton";
 import { m } from "motion/react";
 import { kidOutcomeIconAnimate, kidOutcomeIconInitial, kidSpringGentle } from "../motion/kid-motion";
@@ -39,6 +40,8 @@ export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?
   const view = describeSpeechFeedback(props.dto, props.exerciseType);
   const referenceTitle = props.audioAvailable ? messages.kid.feedbackReferenceTitle : messages.kid.feedbackReferenceTitleSilent;
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // `audioError` dokłada akapit, więc obserwowane dzieci trzeba zebrać od nowa.
+  const bodyRef = useMoreBelow([props.dto, props.audioError]);
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
   }, [props.dto, props.retry]);
@@ -58,7 +61,7 @@ export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?
       aria-labelledby="kid-speech-feedback-title"
       aria-busy={props.busy}
     >
-      <div className="kid-speech-feedback__body">
+      <div ref={bodyRef} className="kid-speech-feedback__body">
         <m.h2 id="kid-speech-feedback-title" ref={headingRef} tabIndex={-1} className="kid-speech-feedback__heard" initial={kidOutcomeIconInitial} animate={kidOutcomeIconAnimate} transition={kidSpringGentle}>
           {view.heardText
             ? format(messages.kid.feedbackHeard, { word: view.heardText })

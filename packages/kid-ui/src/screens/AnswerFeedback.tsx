@@ -6,6 +6,7 @@ import { lessonFeedbackView } from "./lesson-feedback-view";
 import { solutionLocale, solutionRows, type SolutionPart, type SolutionRow } from "./lesson-solution";
 import { KidIcon } from "../components/KidIcon";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
+import { useMoreBelow } from "./useMoreBelow";
 import { ActionButton } from "../components/ActionButton";
 import { LessonAnswerComparison, SpellingPill } from "../components/AnswerSegments";
 import { m } from "motion/react";
@@ -98,21 +99,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
     titleRef.current?.focus({ preventScroll: true });
   }, [dto]);
 
-  // `data-more`: pod dolną krawędzią przewijanej karty jest dalszy ciąg (zanikanie w module doku).
-  const contentRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const content = contentRef.current;
-    if (!content || typeof ResizeObserver === "undefined") return;
-    // Do 8 px to zapas kroju pod ostatnim wierszem, nie dalszy ciąg.
-    const update = () => { content.toggleAttribute("data-more", content.scrollHeight - content.clientHeight - content.scrollTop > 8); };
-    const observer = new ResizeObserver(update);
-    for (const element of [content, ...content.children]) observer.observe(element);
-    content.addEventListener("scroll", update, { passive: true });
-    return () => {
-      observer.disconnect();
-      content.removeEventListener("scroll", update);
-    };
-  }, [dto]);
+  const contentRef = useMoreBelow([dto]);
 
   const feedback = dto ?? { kind: "not_assessed" as const };
   const lesson = lessonFeedbackView(dto);

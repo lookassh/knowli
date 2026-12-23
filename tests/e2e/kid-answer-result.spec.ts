@@ -549,6 +549,15 @@ test("on the narrowest phone the pronunciation card cuts no text and its referen
     expect(await part.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // Legenda stoi pod krawędzią karty: tekst przy niej blednie, dopóki dziecko nie przewinie do końca.
+  const body = page.locator(".kid-speech-feedback__body");
+  expect(await body.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(8);
+  await expect(body).toHaveAttribute("data-more", "");
+  await expect(body).toHaveCSS("mask-image", /gradient/);
+  await body.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+  await expect(body).not.toHaveAttribute("data-more");
+  await expect(body).toHaveCSS("mask-image", "none");
+  await expect(page.getByRole("list", { name: "Legenda wymowy" }).getByRole("listitem").last()).toBeInViewport({ ratio: 1 });
 });
 
 test("in landscape the pronunciation card shows its title and the word whole", async ({ page }) => {

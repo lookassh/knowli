@@ -314,8 +314,8 @@
   overscroll-behavior: contain;
 }
 
-/* Pod dolną krawędzią karty jest dalszy ciąg (atrybut ustawia AnswerFeedback): tekst przy niej blednie. */
-.content :global(.kid-feedback-content[data-more]) {
+/* Pod dolną krawędzią karty jest dalszy ciąg (atrybut ustawia `useMoreBelow`): tekst przy niej blednie. */
+.content :global(:is(.kid-feedback-content, .kid-speech-feedback__body)[data-more]) {
   mask-image: linear-gradient(to top, transparent, var(--dock-fg) 32px);
 }
 
