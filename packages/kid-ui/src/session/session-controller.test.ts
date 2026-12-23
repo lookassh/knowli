@@ -2680,6 +2680,27 @@ describe("LearningSessionController", () => {
         controller.teardown();
       });
 
+      it("spóźniona lista sprzed wznowienia nie cofa chwili końca", async () => {
+        const state = baseState();
+        const { controller, api, end, advance } = await learning(state);
+        await controller.backToDecks();
+        // Lista odczytana przez serwer w 4. sekundzie dochodzi dopiero po wznowieniu z 6. sekundy.
+        let deliver!: (decks: KidDeckDto[]) => void;
+        const list = vi.spyOn(api, "listDecks").mockReturnValueOnce(new Promise<KidDeckDto[]>((resolve) => { deliver = resolve; }));
+        const refresh = controller.refreshDecks();
+        advance(6);
+        state.startSessionResponse = { serverTime: at(6), resumed: true };
+        state.tasks = [taskDto("next", { kind: "recall", prompt: "piątek" })];
+        await controller.startLearning(DECK.deckId);
+        advance(1);
+        deliver([{ ...started(), activeSession: { sessionId: SESSION, mode: "training", serverTime: at(4) } }]);
+        await refresh;
+        expect(list).toHaveBeenCalled();
+        await controller.endNow();
+        expect(timesOf(end).at(-1)).toBe(at(7));
+        controller.teardown();
+      });
+
       it("odrzucona wysyłka w tle nie wraca przy następnym wejściu na listę", async () => {
         const state = baseState();
         const { controller, drafts, end } = await learning(state);

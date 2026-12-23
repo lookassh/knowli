@@ -793,7 +793,9 @@ export class LearningSessionController {
   }
 
   #syncServerClock(serverTime: string | undefined): void {
-    if (serverTime !== undefined) this.#serverClockOffsetMs = Date.parse(serverTime) - this.#activityClock.now();
+    if (serverTime === undefined) return;
+    // Każda próbka jest zaniżona o czas odpowiedzi, więc najbliższa prawdy jest największa.
+    this.#serverClockOffsetMs = Math.max(this.#serverClockOffsetMs ?? -Infinity, Date.parse(serverTime) - this.#activityClock.now());
   }
 
   async #listDecks(childId: string, options?: { microphoneEnabled?: boolean }): Promise<KidDeckDto[]> {

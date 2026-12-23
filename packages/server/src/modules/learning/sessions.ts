@@ -198,12 +198,12 @@ interface SessionActivityCounts {
   lastActivity: Date;
 }
 
-/** Liczniki zadań i ostatnia aktywność sesji jednym zapytaniem (gorąca ścieżka nextTask). */
 async function markTimeLimitReached(tx: Tx, session: typeof learningSessions.$inferSelect): Promise<void> {
   if (contextOf(session).timeLimitReached) return;
   await tx.update(learningSessions).set({ context: { ...session.context, timeLimitReached: true } }).where(eq(learningSessions.id, session.id));
 }
 
+/** Liczniki zadań i ostatnia aktywność sesji jednym zapytaniem (gorąca ścieżka nextTask). */
 async function sessionActivityAndCounts(
   tx: Tx,
   sessionId: string,
