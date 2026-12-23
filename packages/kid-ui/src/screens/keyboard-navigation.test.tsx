@@ -200,6 +200,7 @@ function createExerciseProps(overrides: Partial<ExerciseProps> & { task: TaskDto
     recordingNotice: null,
     recordingMode: "hold",
     micAvailable: false,
+    micDenied: false,
     mediaUrl: (id: string) => id,
     optionOutcomes: new Map(),
     handlers: mockHandlers,

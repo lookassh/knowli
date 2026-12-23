@@ -64,8 +64,8 @@ describe("SpeechRecordButton", () => {
     it.each([
       ["gotowy, bezczynny", { phase: "idle", ready: true }, "Powiedz odpowiedź", null],
       ["przed zgodą na mikrofon", { phase: "idle", ready: false }, "Włącz mikrofon", null],
-      ["zgoda w toku", { phase: "preparing", ready: false }, "Powiedz odpowiedź", "Włącz mikrofon, a potem powiedz odpowiedź."],
-      ["start", { phase: "starting", ready: true }, "Włączam mikrofon…", "Włączam mikrofon…"],
+      ["zgoda w toku", { phase: "preparing", ready: false }, "Powiedz odpowiedź", "Włączam mikrofon…"],
+      ["start", { phase: "starting", ready: true }, "Powiedz odpowiedź", "Włączam mikrofon…"],
       ["nagrywanie", { phase: "recording", ready: true }, "Dotknij, gdy skończysz", "Słucham — mów teraz"],
       ["kończenie", { phase: "stopping", ready: true }, "Powiedz odpowiedź", "Zapisuję twoją odpowiedź…"],
     ] as const)("%s: teksty mówią o odpowiedzi, bez „Nagraj”, „przytrzymaj” i „słowo” (AC-23, AC-24)", (_name, props, label, line) => {
@@ -75,19 +75,15 @@ describe("SpeechRecordButton", () => {
       expect(screen.getByTestId("kid-record-controls").textContent).not.toMatch(forbidden);
     });
 
-    it("w fazie kończenia nie pokazuje już „Nagrywam…”", () => {
-      renderControl({ mode: "toggle", dictation: true, phase: "stopping" });
-      expect(screen.queryByTestId("kid-recording")).toBeNull();
-    });
-
     it.each([
       ["hold, gotowy", { mode: "hold", phase: "idle", ready: true }, "Przytrzymaj i powiedz", null],
       ["toggle, gotowy", { mode: "toggle", phase: "idle", ready: true }, "Nagraj", null],
       ["hold, przed zgodą", { mode: "hold", phase: "idle", ready: false }, "Włącz mikrofon", "Przytrzymaj, żeby włączyć mikrofon."],
-      ["hold, zgoda w toku", { mode: "hold", phase: "preparing", ready: false }, "Przytrzymaj i powiedz", "Włącz mikrofon, a potem przytrzymaj przycisk i powiedz słowo."],
+      ["hold, zgoda w toku", { mode: "hold", phase: "preparing", ready: false }, "Przytrzymaj i powiedz", "Włączam mikrofon…"],
       ["toggle, przed zgodą", { mode: "toggle", phase: "idle", ready: false }, "Włącz mikrofon", "Dotknij, żeby włączyć mikrofon."],
-      ["toggle, zgoda w toku", { mode: "toggle", phase: "preparing", ready: false }, "Nagraj", "Włącz mikrofon, a potem dotknij przycisku i powiedz słowo."],
-      ["toggle, nagrywanie", { mode: "toggle", phase: "recording", ready: true }, "Słucham — mów teraz", "Słucham — mów teraz"],
+      ["toggle, zgoda w toku", { mode: "toggle", phase: "preparing", ready: false }, "Nagraj", "Włączam mikrofon…"],
+      ["toggle, nagrywanie", { mode: "toggle", phase: "recording", ready: true }, "Słucham — mów teraz", "Dotknij, gdy skończysz."],
+      ["hold, nagrywanie bez przytrzymania (start automatyczny)", { mode: "hold", phase: "recording", ready: true }, "Słucham — mów teraz", "Dotknij, gdy skończysz."],
       ["toggle, kończenie", { mode: "toggle", phase: "stopping", ready: true }, "Nagraj", "Kończę nagrywanie…"],
     ] as const)("ćwiczenie słówek — %s (AC-25)", (_name, props, label, line) => {
       renderControl(props);

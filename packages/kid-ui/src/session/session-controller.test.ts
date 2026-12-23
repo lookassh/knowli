@@ -2136,6 +2136,15 @@ describe("LearningSessionController", () => {
     expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "idle", recordingNotice: tooShort });
   });
 
+  it("„Mikrofon działa” gaśnie po wysłaniu pisemnej odpowiedzi", async () => {
+    const harness = await startAtTask(baseState(), taskDto("t1", { kind: "recall", prompt: "czwartek" }));
+    await harness.controller.prepareMicrophone();
+    expect(harness.controller.getScreen()).toMatchObject({ recordingNotice: "Mikrofon działa. Przytrzymaj i powiedz." });
+    const sent = harness.controller.answerText("Thursday");
+    expect(harness.controller.getScreen()).toMatchObject({ busy: true, recordingNotice: null });
+    await sent;
+  });
+
   it("dyktowanie po włączeniu mikrofonu każe dotknąć, także przy profilu „przytrzymaj”", async () => {
     const harness = await startAtTask(baseState(), taskDto("t1", { kind: "lesson_open_answer", instructionPl: "Odpowiedz.", prompt: "Dlaczego?", speechInput: { maxSeconds: 30 } }));
     await harness.controller.prepareMicrophone();

@@ -178,7 +178,8 @@ export function LearnScreen({
     : null;
   const questionAudioError = questionAudioButton !== null && screen.questionAudioError === true;
   const actionNotice = screen.taskAudioError != null || (screen.guidanceError && instructionAudioKey) || questionAudioError ? "true" : "false";
-  const micAvailable = screen.session.mode !== "mock_test" && screen.session.microphoneEnabled && !screen.micDenied;
+  const micWanted = screen.session.mode !== "mock_test" && screen.session.microphoneEnabled;
+  const micAvailable = micWanted && !screen.micDenied;
   const micState = screen.session.mode === "mock_test" ? "off"
     : !screen.session.microphoneEnabled ? "off"
       : screen.micDenied ? "unavailable"
@@ -443,6 +444,7 @@ export function LearnScreen({
                 technicalRecordingIssue={screen.technicalRecordingIssue}
                 recordingMode={screen.recordingMode}
                 micAvailable={micAvailable}
+                micDenied={micWanted && screen.micDenied}
                 dictation={screen.dictation?.taskId === task.taskId ? screen.dictation : null}
                 mediaUrl={(assetId) => controller.mediaUrl(assetId)}
                 optionOutcomes={outcomes}

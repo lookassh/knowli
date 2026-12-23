@@ -397,6 +397,11 @@
   border-color: var(--kid-color-disabled-container);
 }
 
+/* A picture tile has no text to quiet, so its container steps back; the picture keeps full color. */
+.grid[data-visual-only="true"] .option:disabled:not([data-outcome]) {
+  background: var(--md-sys-color-surface-container-low);
+}
+
 .option[data-outcome="pending"] {
   border-color: var(--md-sys-color-primary);
   background: var(--md-sys-color-secondary-container);

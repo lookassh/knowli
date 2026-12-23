@@ -13,7 +13,7 @@ import { TechnicalNextButton } from "./TechnicalNextButton";
  * (SPEC §15.3); bez mikrofonu jest główną akcją, a odsłuch stoi pod słowem.
  */
 export function SpeechView(props: ExerciseProps) {
-  const { task, busy, recordingPhase, automaticRecording, microphoneReady, inputLevel, recordingNotice, technicalRecordingIssue, recordingMode, micAvailable, mediaUrl, dock, handlers } = props;
+  const { task, busy, recordingPhase, automaticRecording, microphoneReady, inputLevel, recordingNotice, technicalRecordingIssue, recordingMode, micAvailable, micDenied, mediaUrl, dock, handlers } = props;
   if (task.prompt.kind !== "speech") {
     return null;
   }
@@ -60,7 +60,7 @@ export function SpeechView(props: ExerciseProps) {
           ) : (
             <>
               {listen}
-              <MicDeniedNotice notice={recordingNotice} />
+              <MicDeniedNotice notice={micDenied ? messages.kid.micDenied : null} />
             </>
           )}
         </>

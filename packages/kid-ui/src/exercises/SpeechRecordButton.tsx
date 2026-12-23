@@ -95,17 +95,15 @@ export function SpeechRecordButton({ phase, ready, disabled, level, notice = nul
   }
 
   const levelValue = level === null ? null : Math.round(Math.max(0, Math.min(1, level)) * 100);
-  const active = phase === "starting" || phase === "recording" || phase === "stopping";
   const nativeDisabled = disabled || (phase !== "idle" && phase !== "recording" && phase !== "starting");
-  const status = phase === "preparing" ? dictation ? messages.kid.dictationPrepare : messages.kid.recordingPrepare[mode]
-    : phase === "starting" ? messages.kid.recordingStarting
-          : phase === "recording" ? messages.kid.recordingListen
-        : phase === "stopping" ? dictation ? messages.kid.dictationRecognizing : messages.kid.recordingFinishing
-          : ready || dictation ? null : messages.kid.recordingPermission[mode];
-  const wordLabel = mode === "hold" ? messages.kid.recordHold
-    : phase === "starting" ? messages.kid.recordingStarting : messages.kid.record;
-  const dictationLabel = phase === "starting" ? messages.kid.recordingStarting
-    : dictateAgain ? messages.kid.dictationAgain : messages.kid.dictationRecord;
+  // Po starcie automatycznym nikt nie trzyma przycisku: kończy dotknięcie, także w trybie „przytrzymaj”.
+  const finish = messages.kid.recordingFinish[mode === "hold" && gesture.active ? "hold" : "toggle"];
+  const status = phase === "preparing" || phase === "starting" ? messages.kid.recordingStarting
+    : phase === "recording" ? dictation ? messages.kid.recordingListen : finish
+      : phase === "stopping" ? dictation ? messages.kid.dictationRecognizing : messages.kid.recordingFinishing
+        : ready || dictation ? null : messages.kid.recordingPermission[mode];
+  const wordLabel = mode === "hold" ? messages.kid.recordHold : messages.kid.record;
+  const dictationLabel = dictateAgain ? messages.kid.dictationAgain : messages.kid.dictationRecord;
   const label = phase === "recording" ? dictation ? messages.kid.dictationStop : messages.kid.recordingListen
     : !ready && phase === "idle" ? messages.kid.recordingEnableMic
       : dictation ? dictationLabel : wordLabel;
@@ -192,9 +190,6 @@ export function SpeechRecordButton({ phase, ready, disabled, level, notice = nul
         {phase === "recording" && <SoundRing testId="kid-recording-ring" />}
       </button>
       {(notice ?? status) !== null && <p className="kid-record-status" role="status" data-testid="kid-record-status">{notice ?? status}</p>}
-      {active && !(dictation && phase !== "recording") && (
-        <div className="kid-recording" data-testid="kid-recording"><KidIcon name="microphone" /> {messages.kid.recording}</div>
-      )}
       {levelValue !== null && phase === "recording" && (
         <div className="kid-input-level" data-testid="kid-input-level" role="meter" aria-label={messages.kid.recordingLevel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={levelValue}>
           <span style={{ transform: `scaleX(${levelValue / 100})` }} />

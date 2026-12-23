@@ -44,6 +44,8 @@ export interface ExerciseProps {
   recordingMode: RecordingModeDto;
   /** Mikrofon dostępny: sesja włączona i brak odmowy. */
   micAvailable: boolean;
+  /** Mikrofon miał działać, ale przeglądarka go odmówiła. Trwa do końca sesji, inaczej niż `recordingNotice`. */
+  micDenied: boolean;
   /** URL niezmiennej ilustracji karty (route media hosta). */
   mediaUrl: (assetId: string) => string;
   /** Podświetlenia opcji po próbie wyboru; puste poza feedbackiem. */

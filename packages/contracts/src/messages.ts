@@ -666,16 +666,11 @@ export const messages = {
     skip: "Pomiń",
     record: "Nagraj",
     stopRecording: "Gotowe",
-    recording: "Nagrywam…",
     recordHold: "Przytrzymaj i powiedz",
-    recordingHoldActive: "Słucham — mów teraz",
     recordingListen: "Słucham — mów teraz",
     recordingEnableMic: "Włącz mikrofon",
     // Teksty z `hold`/`toggle` zależą od trybu nagrywania: przytrzymanie albo dotknięcie.
-    recordingPrepare: {
-      hold: "Włącz mikrofon, a potem przytrzymaj przycisk i powiedz słowo.",
-      toggle: "Włącz mikrofon, a potem dotknij przycisku i powiedz słowo.",
-    },
+    recordingFinish: { hold: "Puść, gdy skończysz.", toggle: "Dotknij, gdy skończysz." },
     recordingStarting: "Włączam mikrofon…",
     recordingFinishing: "Kończę nagrywanie…",
     recordingPermission: { hold: "Przytrzymaj, żeby włączyć mikrofon.", toggle: "Dotknij, żeby włączyć mikrofon." },
@@ -686,7 +681,6 @@ export const messages = {
     /** Odpowiedź otwarta lekcji (pisana albo podyktowana): oceniany jest tekst, nie nagranie. */
     processingAnswer: "Sprawdzam odpowiedź…",
     revealTitle: "To słowo to:",
-    pictureRecallPrompt: "Jak jest po angielsku?",
     // picture_recognition: aria głośniczka odsłuchu poprawnego słowa w feedbackzie.
     listenCorrectWord: "Posłuchaj poprawnego słowa",
     remaining: "Jeszcze {n} i koniec!",
@@ -852,7 +846,6 @@ export const messages = {
     dictationRecord: "Powiedz odpowiedź",
     dictationAgain: "Powiedz od nowa",
     dictationStop: "Dotknij, gdy skończysz",
-    dictationPrepare: "Włącz mikrofon, a potem powiedz odpowiedź.",
     dictationInterrupted: "Nagranie przerwane. Powiedz jeszcze raz.",
     dictationRecognizing: "Zapisuję twoją odpowiedź…",
     dictationHeard: "Sprawdź, czy dobrze cię usłyszałem. Możesz poprawić.",

@@ -239,6 +239,8 @@ export function isLessonTask(task: TaskDto | null | undefined): boolean {
   return task !== null && task !== undefined && task.exerciseType.startsWith("lesson_");
 }
 
+/** Komunikaty mikrofonu, które zachęcają do mówienia; gasną po wysłaniu odpowiedzi. */
+const SPEAK_NOTICES: ReadonlyArray<string | null> = [messages.kid.dictationInterrupted, ...Object.values(messages.kid.recordingMicReady)];
 const AUDIO_DISCLOSURE_EXERCISES = new Set(["recall", "spelling", "letter_completion", "speech", "picture_speech", "lesson_gap", "lesson_error_fix", "lesson_transform", "lesson_open_answer"]);
 
 /**
@@ -1371,8 +1373,8 @@ export class LearningSessionController {
     const clearTaskAudioError = screen.task.prompt.kind === "lesson_listen_choice";
     this.#setLearning({ busy: true, transitioning: true, questionAudioError: false,
       ...(clearTaskAudioError ? { taskAudioError: null } : {}),
-      // Odpowiedź wysłana: komunikat o przerwanym dyktowaniu jest już nieaktualny.
-      ...(screen.recordingNotice === messages.kid.dictationInterrupted ? { recordingNotice: null } : {}),
+      // Odpowiedź wysłana: zachęta do mówienia jest już nieaktualna.
+      ...(SPEAK_NOTICES.includes(screen.recordingNotice) ? { recordingNotice: null } : {}),
       pendingChoiceId: input.modality === "choice" ? input.optionId : null });
     this.#activity?.recordInteraction();
     this.#activity?.pause("technical_wait");

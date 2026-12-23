@@ -33,7 +33,7 @@ Przypadki do wykonania podczas implementacji na fikcyjnych danych, nie wyniki te
 | AC-22 | CAP-6 | Feedback z AC-20 na telefonie i tablecie przy najdłuższej odpowiedzi (600 znaków) | Brak przepełnienia, przycisk dalej widoczny, cele ≥ 48 px |
 | AC-23 | CAP-7 | Zadanie z dyktowaniem, mikrofon gotowy | Etykieta „Powiedz odpowiedź” |
 | AC-24 | CAP-7 | Zadanie z dyktowaniem przed zgodą na mikrofon i w trakcie nagrania | Żaden tekst nie zawiera „przytrzymaj” ani „słowo”; w trakcie nagrania widać, jak skończyć |
-| AC-25 | CAP-7 | Ćwiczenie słówek z nagrywaniem | Teksty bez zmian |
+| AC-25 | CAP-7 | Ćwiczenie słówek z nagrywaniem | Własne teksty, zależne od trybu (przytrzymaj / dotknij); w trakcie nagrania przycisk mówi „Słucham — mów teraz”, a wiersz pod nim, jak skończyć („Puść, gdy skończysz.” / „Dotknij, gdy skończysz.”); bez osobnego „Nagrywam…” (zmiana 2026-12-23) |
 | AC-29 | CAP-9 | Utrata fokusu okna, ukrycie karty lub brak sieci w trakcie nagrania | Krótki komunikat, że nagranie przerwano i można powiedzieć jeszcze raz; licznik nieudanych dyktowań bez zmian; mikrofon zwolniony |
 | AC-30 | CAP-10 | „Sprawdź” przy odpowiedzi otwartej, pisanej albo mówionej | Komunikat oczekiwania nie zawiera słowa „nagranie”; przy ćwiczeniu słówek tekst bez zmian |
 

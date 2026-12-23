@@ -417,15 +417,15 @@ test("deck flow stays within the viewport matrix and keeps all decks reachable",
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   const reducedMotion = await page.evaluate(() => {
-    const indicator = document.createElement("span");
-    indicator.className = "kid-recording";
-    document.body.append(indicator);
-    const style = getComputedStyle(indicator);
-    const result = { matches: matchMedia("(prefers-reduced-motion: reduce)").matches, animationName: style.animationName };
-    indicator.remove();
+    const meter = document.createElement("div");
+    meter.className = "kid-input-level";
+    const bar = meter.appendChild(document.createElement("span"));
+    document.body.append(meter);
+    const result = { matches: matchMedia("(prefers-reduced-motion: reduce)").matches, transition: getComputedStyle(bar).transitionProperty };
+    meter.remove();
     return result;
   });
-  expect(reducedMotion).toEqual({ matches: true, animationName: "none" });
+  expect(reducedMotion).toEqual({ matches: true, transition: "none" });
 });
 
 test("summary actions remain reachable without horizontal overflow on short phones and larger screens", async ({ page }, testInfo) => {

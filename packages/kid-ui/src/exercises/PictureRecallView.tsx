@@ -7,17 +7,18 @@ import type { ExerciseProps } from "./types";
 import { ActionButton } from "../components/ActionButton";
 import { TechnicalNextButton } from "./TechnicalNextButton";
 
-export function PictureRecallView({ task, busy, mediaUrl, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, technicalRecordingIssue, recordingMode, dock, handlers, mockTest }: ExerciseProps) {
+export function PictureRecallView({ task, busy, mediaUrl, micAvailable, micDenied, recordingPhase, microphoneReady, inputLevel, recordingNotice, technicalRecordingIssue, recordingMode, dock, handlers, mockTest }: ExerciseProps) {
   if (task.prompt.kind !== "picture_recall") return null;
   // Odsłuch stoi w materiale, więc panel wyniku go nie odmontowuje: po ostatniej
   // próbie serwer odrzuciłby autoryzację odsłuchu, dlatego panel go blokuje.
   return <ExerciseFrame task={task}
       dock={dock}
     content={<>
-      <MeaningVisualView visual={task.prompt.visual} mediaUrl={mediaUrl} />
-      <ListenButton size="lg" disabled={busy || dock !== undefined} onClick={handlers.onPlay} aria-label={messages.kid.listen} />
-      <p className="kid-hint">{messages.kid.pictureRecallPrompt}</p>
-      {micAvailable ? <SpeechRecordButton phase={recordingPhase} ready={microphoneReady} disabled={busy} level={inputLevel} notice={recordingNotice} mode={recordingMode} onPrepare={handlers.onPrepareRecording} onStart={handlers.onRecord} onStop={handlers.onStopRecording} onCancel={handlers.onCancelRecording} /> : <MicDeniedNotice notice={recordingNotice} />}
+      <div className="kid-picture-listen">
+        <MeaningVisualView visual={task.prompt.visual} mediaUrl={mediaUrl} />
+        <ListenButton size="lg" disabled={busy || dock !== undefined} onClick={handlers.onPlay} aria-label={messages.kid.listen} />
+      </div>
+      {micAvailable ? <SpeechRecordButton phase={recordingPhase} ready={microphoneReady} disabled={busy} level={inputLevel} notice={recordingNotice} mode={recordingMode} onPrepare={handlers.onPrepareRecording} onStart={handlers.onRecord} onStop={handlers.onStopRecording} onCancel={handlers.onCancelRecording} /> : <MicDeniedNotice notice={micDenied ? messages.kid.micDenied : null} />}
     </>}
     actions={!mockTest && !micAvailable && <TechnicalNextButton disabled={busy || recordingPhase !== "idle"} onSkip={handlers.onSkip} />}
     secondaryActions={<div className="kid-secondary-actions">

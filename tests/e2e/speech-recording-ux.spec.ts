@@ -84,7 +84,7 @@ function currentFeedback(page: Page) {
  */
 async function taskSettled(page: Page): Promise<void> {
   await page.waitForFunction(() => {
-    if (document.querySelector('[data-testid="kid-recording"]') !== null) return true;
+    if (document.querySelector('[data-testid="kid-record"][data-phase="recording"]') !== null) return true;
     const disabled = [...document.querySelectorAll("[data-testid][disabled]")];
     const input = document.querySelector('[data-testid="kid-input"]');
     if (input !== null && !input.hasAttribute("disabled")) {
@@ -537,7 +537,6 @@ test("automat na zadaniu mowy sam nagrywa i sam kończy po wypowiedzi z ciszą",
 
   // D-01: nagrywanie startuje samo po wyświetleniu zadania — bez kliknięcia
   await expect(button).toHaveAttribute("data-phase", "recording", { timeout: 10_000 });
-  await expect(page.getByTestId("kid-recording")).toBeVisible();
   await expect(button).toHaveAttribute("aria-pressed", "true");
 
   // D-03: mowa powyżej progu, potem cisza — VAD kończy nagrywanie samo
@@ -670,11 +669,10 @@ test("bez nadanego uprawnienia mikrofonu automat nie startuje — dopiero świad
   await expect(page.getByTestId("kid-exercise")).toHaveAttribute("data-prompt-kind", "picture_speech");
   const button = page.getByTestId("kid-record");
 
-  // automat nie ruszył sam: faza idle bez kliku, brak wskaźnika nagrywania
+  // automat nie ruszył sam: faza idle bez kliku
   // (żadnego getUserMedia poza gestem użytkownika — WR-02)
   await page.waitForTimeout(1_500);
   await expect(button).toHaveAttribute("data-phase", "idle");
-  await expect(page.getByTestId("kid-recording")).toHaveCount(0);
 
   // pierwsza zgoda należy do świadomego naciśnięcia: przygotowanie mikrofonu…
   await button.click();
@@ -683,7 +681,6 @@ test("bez nadanego uprawnienia mikrofonu automat nie startuje — dopiero świad
   // …kolejne naciśnięcie rozpoczyna nagrywanie na ścieżce ręcznej
   await button.click();
   await expect(button).toHaveAttribute("data-phase", "recording", { timeout: 10_000 });
-  await expect(page.getByTestId("kid-recording")).toBeVisible();
   await button.click();
   await expect(button).toHaveAttribute("data-phase", "idle", { timeout: 30_000 });
 });

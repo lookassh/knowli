@@ -37,6 +37,7 @@ export function makeExerciseProps(
     recordingNotice: null,
     recordingMode: "hold",
     micAvailable: false,
+    micDenied: false,
     mediaUrl: (assetId) => `/api/v1/kid/media/${assetId}`,
     optionOutcomes: new Map(),
     handlers: makeExerciseHandlers(),

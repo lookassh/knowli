@@ -274,7 +274,7 @@ async function settled(page: Page): Promise<void> {
   try {
     await page.waitForFunction(
       () => {
-        if (document.querySelector('[data-testid="kid-recording"]') !== null) return true;
+        if (document.querySelector('[data-testid="kid-record"][data-phase="recording"]') !== null) return true;
         const disabled = [...document.querySelectorAll("[data-testid][disabled]")];
         const input = document.querySelector('[data-testid="kid-input"]');
         if (input !== null && !input.hasAttribute("disabled")) {
@@ -329,7 +329,7 @@ async function driveUntil(page: Page, stop: () => Promise<boolean>): Promise<voi
     if ((await page.getByTestId("kid-record").count()) > 0) {
       // ćwiczenie wymowy: nagranie i zatrzymanie domyka zadanie
       await startFakeRecording(page);
-      await expect(page.getByTestId("kid-recording")).toBeVisible();
+      await expect(page.getByTestId("kid-record")).toHaveAttribute("data-phase", "recording");
       await stopFakeRecording(page);
       await expect(page.getByTestId("kid-fragment").first()).toHaveClass(/kid-fragment--good/);
       await expect(currentFeedback(page)).toBeVisible();
@@ -475,7 +475,7 @@ test("wybór profilu prowadzi sesję do obiecanego końca", async ({ page }) => 
       // ćwiczenie wymowy po sukcesie rozpoznawania (SPEC §12.6, §13): fake
       // mikrofon nagrywa 2 s webm, odpowiedź ustna domyka zadanie
       await startFakeRecording(page);
-      await expect(page.getByTestId("kid-recording")).toBeVisible();
+      await expect(page.getByTestId("kid-record")).toHaveAttribute("data-phase", "recording");
       await stopFakeRecording(page);
     } else {
       // wymowa bez działającego mikrofonu — świadome pominięcie bez oceny
@@ -1098,7 +1098,7 @@ test("profil bez czytania przechodzi obrazkowe ćwiczenie mówione przez rzeczyw
     expect(spokenTaskId).not.toBeNull();
     await expect(page.getByTestId("kid-exercise")).not.toContainText("red");
     await startFakeRecording(page);
-    await expect(page.getByTestId("kid-recording")).toBeVisible();
+    await expect(page.getByTestId("kid-record")).toHaveAttribute("data-phase", "recording");
     await stopFakeRecording(page);
     await expect(currentFeedback(page)).toBeVisible();
     const audioAttempts = await query<{ modality: string }>(
@@ -1131,7 +1131,7 @@ test("opuszczenie widoku w trakcie nagrywania zatrzymuje strumień", async ({ pa
   await page.getByTestId("kid-mic-settings").click();
   await page.getByTestId("kid-deck").first().click();
   await startFakeRecording(page);
-  await expect(page.getByTestId("kid-recording")).toBeVisible();
+  await expect(page.getByTestId("kid-record")).toHaveAttribute("data-phase", "recording");
 
   // zakończenie sesji w trakcie nagrywania zatrzymuje strumień mikrofonu
   // (RF5); pełne przejście między dokumentami zwalnia strumień sam browser
