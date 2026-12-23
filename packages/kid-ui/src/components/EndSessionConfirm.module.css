@@ -15,11 +15,6 @@
   background: var(--kid-color-scrim);
 }
 
-/* The scrim is a control too: a tap on it closes the panel (`useTapGuard`). */
-.scrim[data-tap-guard] {
-  pointer-events: none;
-}
-
 .sheet {
   box-sizing: border-box;
   flex: none;

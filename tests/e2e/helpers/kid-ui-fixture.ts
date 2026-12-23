@@ -75,7 +75,7 @@ export async function installKidUiFixture(page: Page, fixture: KidUiFixture, opt
   if (options.reducedMotion !== false) {
     await page.addInitScript(() => {
       const sheet = new CSSStyleSheet();
-      sheet.replaceSync("[data-testid=kid-end-confirm-scrim], [data-tap-guard] :is(button, a, input, textarea, select, summary) { pointer-events: auto !important; }");
+      sheet.replaceSync("[data-tap-guard] :is(button, a, input, textarea, select, summary) { pointer-events: auto !important; }");
       document.adoptedStyleSheets = [sheet];
     });
   }

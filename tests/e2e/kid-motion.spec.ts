@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import type { AttemptDto, TaskDto } from "@learning/contracts";
+import type { AttemptDto, KidDeckDto, SessionSummaryDto, TaskDto } from "@learning/contracts";
 import { installKidUiFixture, silentWavBuffer, type KidUiFixture } from "./helpers/kid-ui-fixture";
 import { lessonAudioFixture, openLessonTask } from "./helpers/lesson-audio";
 import { pictureChoiceLayoutFixture } from "./helpers/picture-fixtures";
@@ -244,6 +244,9 @@ test.describe("a double tap acts once", () => {
     state: "completed", modality: "choice", taskState, stepId: "s1", receivedAt: "2026-12-23T10:00:01.000Z",
     completedAt: "2026-12-23T10:00:02.000Z", feedback: { kind: "incorrect", correctText: "chomik" } });
 
+  const summary: SessionSummaryDto = { sessionId: uid(3), state: "completed", tasksIssued: 1, assessedTasksIssued: 1,
+    endedAt: "2026-12-23T10:05:00.000Z", independentSuccesses: { recall: 0, spelling: 0 }, practiceItems: [] };
+
   /** Opens the profile screen; `sent` lists the task ids of every answer and closed presentation. */
   async function boot(page: Page, fixture: Partial<KidUiFixture>): Promise<string[]> {
     const sent: string[] = [];
@@ -270,7 +273,7 @@ test.describe("a double tap acts once", () => {
     await expect(page.getByTestId("kid-exercise")).toBeVisible();
   }
   /** Two raw touches of the same point (the middle of `target` by default); the final wait lets a wrongly accepted second one take effect. */
-  async function doubleTap(page: Page, target: Locator, gap: number, position?: { x: number; y: number }): Promise<void> {
+  async function doubleTap(page: Page, target: Locator, gap: number, position?: { x?: number; y?: number }): Promise<{ x: number; y: number }> {
     await target.tap({ trial: true });
     const box = (await target.boundingBox())!;
     const point = [box.x + (position?.x ?? box.width / 2), box.y + (position?.y ?? box.height / 2)] as const;
@@ -278,13 +281,15 @@ test.describe("a double tap acts once", () => {
     await page.waitForTimeout(gap);
     await page.touchscreen.tap(...point);
     await page.waitForTimeout(900);
+    return { x: point[0], y: point[1] };
   }
   const currentTask = (page: Page) => page.locator("main[data-task-id]");
 
-  // `profile`: a spot on a profile card where the deck list then shows a start button.
-  for (const { viewport, profile } of [
-    { viewport: { width: 844, height: 390 }, profile: { index: 3, position: { x: 222, y: 27 } } },
-    { viewport: { width: 390, height: 844 }, profile: { index: 1, position: { x: 137, y: 161 } } },
+  // `profile`: a spot on a profile card where the deck list then shows a start button. `ending`: how many words to practise
+  // move the summary's „Jeszcze raz” under „Dalej”, and the height at which the two overlap.
+  for (const { viewport, profile, ending } of [
+    { viewport: { width: 844, height: 390 }, profile: { index: 3, position: { x: 222, y: 27 } }, ending: { words: 2, y: 38 } },
+    { viewport: { width: 390, height: 844 }, profile: { index: 1, position: { x: 137, y: 161 } }, ending: { words: 7, y: 16 } },
   ]) {
     for (const gap of [180, 450]) {
       test.describe(`${viewport.width}x${viewport.height}, ${gap} ms apart`, () => {
@@ -348,9 +353,45 @@ test.describe("a double tap acts once", () => {
           await enter(page);
           await doubleTap(page, page.getByTestId("kid-end"), gap);
           await expect(page.getByTestId("kid-end-confirm")).toBeVisible();
+          // The second tap must not go through the modal to the header and take the focus there.
+          await expect(page.getByTestId("kid-end-continue")).toBeFocused();
           await doubleTap(page, page.getByTestId("kid-end-continue"), gap);
           await expect(page.getByTestId("kid-end-confirm")).toHaveCount(0);
           expect(sent).toEqual([]);
+        });
+
+        test("the last „Dalej” keeps the summary on screen", async ({ page }) => {
+          await boot(page, { tasks: [reading(4)], attempts: [wrong(4)],
+            summary: { ...summary, practiceItems: Array.from({ length: ending.words }, (_, index) => ({ itemId: uid(300 + index), target: "rabbit", skills: ["recall"] })) } });
+          let sessions = 0;
+          page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/kid/sessions")) sessions += 1; });
+          await enter(page);
+          await page.getByTestId("kid-option").nth(1).tap();
+          const tap = await doubleTap(page, page.getByTestId("kid-next"), gap, { y: ending.y });
+          await expect(page.getByTestId("kid-summary")).toBeVisible();
+          const again = (await page.getByTestId("kid-again").boundingBox())!;
+          expect(tap.y > again.y && tap.y < again.y + again.height, "„Jeszcze raz” is under the finger").toBe(true);
+          expect(sessions, "no new session from the summary").toBe(1);
+        });
+
+        test("„Zakończ” on a deck does not start the mock test of the card that takes its place", async ({ page }) => {
+          const card = { itemCount: 12, independentlyRecalledCount: 5, testDate: null, recommended: true, mockTestAvailable: true };
+          const decks: KidDeckDto[] = [
+            { ...card, deckId: uid(21), title: "Zwierzęta 1", resumeOnly: true, activeSession: { sessionId: uid(3), mode: "training" } },
+            { ...card, deckId: uid(22), title: "Zwierzęta 2", activeSession: null },
+          ];
+          await boot(page, { decks, tasks: [reading(4)], summary });
+          let sessions = 0;
+          page.on("request", (request) => {
+            if (request.method() !== "POST") return;
+            if (request.url().endsWith("/end") && decks.length > 1) decks.shift();
+            if (request.url().endsWith("/kid/sessions")) sessions += 1;
+          });
+          await page.getByTestId("kid-profile").first().tap();
+          await doubleTap(page, page.getByTestId("kid-end-active-session"), gap);
+          await expect(page.getByTestId("kid-end-active-session")).toHaveCount(0);
+          await expect(page.getByTestId("kid-deck-screen")).toBeVisible();
+          expect(sessions).toBe(0);
         });
 
         test("a profile does not start a deck", async ({ page }) => {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
 import { EndSessionConfirm } from "./EndSessionConfirm";
@@ -47,14 +48,23 @@ describe("EndSessionConfirm", () => {
   });
 
   it("continues on the button, Escape and a tap on the scrim, but not on the sheet itself", () => {
-    const { props } = renderConfirm();
-    fireEvent.click(screen.getByTestId("kid-end-confirm"));
-    expect(props.onContinue).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("kid-end-confirm-scrim"));
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    fireEvent.click(screen.getByTestId("kid-end-continue"));
-    expect(props.onContinue).toHaveBeenCalledTimes(3);
-    expect(props.onEnd).not.toHaveBeenCalled();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { props } = renderConfirm();
+      // The second tap of a double tap on ✕ lands on the fresh scrim.
+      fireEvent.click(screen.getByTestId("kid-end-confirm-scrim"));
+      expect(props.onContinue).not.toHaveBeenCalled();
+      act(() => { vi.advanceTimersByTime(500); });
+      fireEvent.click(screen.getByTestId("kid-end-confirm"));
+      expect(props.onContinue).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId("kid-end-confirm-scrim"));
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      fireEvent.click(screen.getByTestId("kid-end-continue"));
+      expect(props.onContinue).toHaveBeenCalledTimes(3);
+      expect(props.onEnd).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps Tab focus inside the sheet", () => {

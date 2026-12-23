@@ -66,6 +66,8 @@ test("✕ asks before ending; continuing keeps the task and returns focus to ✕
   await expect(sheet).toHaveCount(0);
 
   await page.getByTestId("kid-end").click();
+  // The fresh panel ignores a tap on its scrim for a moment (`useTapGuard`).
+  await expect(page.getByTestId("kid-end-confirm-scrim")).not.toHaveAttribute("data-tap-guard");
   await page.getByTestId("kid-end-confirm-scrim").click({ position: { x: 10, y: 10 } });
   await expect(sheet).toHaveCount(0);
   expect(session.endRequests()).toBe(0);

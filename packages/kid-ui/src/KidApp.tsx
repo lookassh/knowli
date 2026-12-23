@@ -154,7 +154,8 @@ function KidAppContent({
     case "deck":
       return (
         <KidPage mode="flow">
-          <ScreenTransition screenId={screen.kind}>
+          {/* Ending an active session refreshes the list in place: another card slides under the finger. */}
+          <ScreenTransition screenId={screen.kind} guardKey={screen.decks.map((deck) => deck.activeSession?.sessionId ?? "").join()}>
             <DeckScreen
               decks={screen.decks}
               childName={screen.profiles.find((profile) => profile.childId === screen.childId)?.displayName ?? ""}

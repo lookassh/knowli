@@ -84,7 +84,8 @@ function EndSessionSheet({ mockTest, busy, onContinue, onEnd }: EndSessionConfir
       inert={!isPresent}
       data-tap-guard={guarded || undefined}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onContinue();
+        // The scrim keeps catching taps while guarded, so none of them reaches the header under the modal.
+        if (!guarded && event.target === event.currentTarget) onContinue();
       }}
     >
       <m.section
