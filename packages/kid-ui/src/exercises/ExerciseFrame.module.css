@@ -153,6 +153,19 @@
   padding-top: 4px;
 }
 
+/* Bardzo niskie okno: „Dalej” karty i historyjki zostaje przy dole ekranu, bo tekst potrafi skończyć się równo z oknem. */
+:global(.kid-page[data-viewport-very-short="true"]) .root:is([data-prompt-kind="lesson_card"], [data-prompt-kind="lesson_story"]) .actions {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  padding-bottom: 8px;
+  background: var(--kid-bg);
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .root:is([data-prompt-kind="lesson_card"], [data-prompt-kind="lesson_story"]) .secondary {
+  display: none;
+}
+
 /* Bardzo niskie okno: panel stoi tuż pod odpowiedziami, żeby nad nimi zmieściło się słowo z pytania. */
 :global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"]:has(.flowDock) {
   gap: 4px;

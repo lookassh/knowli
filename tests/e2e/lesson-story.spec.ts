@@ -338,6 +338,20 @@ test.describe("geometry", () => {
     }
   });
 
+  // Karta kończyła się równo z oknem, więc nic nie mówiło, że niżej jest „Dalej”.
+  test("in a low window „Dalej” of a story stays on screen without scrolling", async ({ page }) => {
+    await open(page, fixture([story(), null], []), "kid-lesson-story");
+    await resizeTo(page, { width: 844, height: 390, scale: 1 });
+    await expect(page.getByTestId("kid-lesson-next")).toBeInViewport({ ratio: 1 });
+    // Po przewinięciu do końca pasek nie zasłania ostatniego wiersza karty.
+    await page.getByTestId("kid-lesson-next").evaluate((button) => {
+      for (let node = button.parentElement; node; node = node.parentElement) node.scrollTop = node.scrollHeight;
+    });
+    await expect(page.getByTestId("kid-lesson-next")).toBeInViewport({ ratio: 1 });
+    const lead = (await page.getByTestId("kid-lesson-story-lead").boundingBox())!;
+    expect(lead.y + lead.height).toBeLessThanOrEqual((await page.getByTestId("kid-lesson-next").boundingBox())!.y);
+  });
+
   test("longest story keeps listen and next reachable at 320x480", async ({ page }, testInfo) => {
     await open(page, fixture([story(), null], []), "kid-lesson-story");
     await page.setViewportSize({ width: 320, height: 480 });
