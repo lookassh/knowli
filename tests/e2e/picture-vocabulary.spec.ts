@@ -162,16 +162,67 @@ async function expectIconAction(page: Page, testId: string, name: string): Promi
   expect(box.width, testId).toBeGreaterThanOrEqual(48);
 }
 
+const recognitionTask = {
+  taskId: recognitionTaskId, exerciseType: "picture_recognition" as const,
+  prompt: { kind: "picture_recognition" as const, visual: { kind: "number" as const, count: 4 }, source: "cztery", options: ["five", "seventeen", "three", "twelve"].map((text, i) => ({ id: `10000000-0000-4000-8000-${String(8 + i).padStart(12, "0")}`, text })) },
+};
+
+// Najniższe telefony w poziomie: odstęp od dołu okna, bo „Nie pamiętam” ucięte na krawędzi wygląda jak koniec ekranu.
+for (const { width, height, margin } of [{ width: 640, height: 360, margin: 0 }, { width: 667, height: 375, margin: 8 }]) {
+  test(`obrazek, słowa i „Nie pamiętam” mieszczą się bez przewijania (${width}x${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const fixture = pictureVocabularyFixture();
+    fixture.tasks = [{ ...fixture.tasks[0]!, ...recognitionTask }, null];
+    fixture.uiAudio = { ready: true, assets: { exposure: "20000000-0000-4000-8000-000000000101" }, extraAssets: extra };
+    await installKidUiFixture(page, fixture);
+    await page.goto("/");
+    await page.getByTestId("kid-profile").click();
+    await page.getByTestId("kid-deck").first().click();
+    await expect(page.getByTestId("kid-option")).toHaveCount(4);
+    await expect(page.getByTestId("kid-guidance-play")).toBeVisible();
+    await expect.poll(async () => { const box = (await page.getByTestId("kid-not-remember").boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(height - margin);
+    for (const target of [page.getByTestId("kid-instruction"), page.locator(".kid-recognition-prompt"), ...await page.getByTestId("kid-option").all(), page.getByTestId("kid-not-remember")]) {
+      const box = (await target.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+    }
+    for (const target of [page.getByTestId("kid-not-remember"), page.getByTestId("kid-guidance-play"), ...await page.getByTestId("kid-option").all()]) {
+      expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    }
+    await assertKidLayout(page);
+  });
+}
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  test(`w nazywaniu obrazka „?” ma tylko „Nie pamiętam”, polecenie powtarza głośnik (${viewport.width}x${viewport.height})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const fixture = pictureVocabularyFixture();
+    fixture.tasks = [{ ...fixture.tasks[0]!, exerciseType: "recall", prompt: { kind: "picture_recall", visual: { kind: "number", count: 4 } } }, null];
+    fixture.uiAudio = { ready: true, assets: { recall: "20000000-0000-4000-8000-000000000101" } };
+    const requested = recordMedia(page);
+    await installKidUiFixture(page, fixture);
+    await page.goto("/");
+    await page.getByTestId("kid-profile").click();
+    await page.getByTestId("kid-deck").first().click();
+    await expectIconAction(page, "kid-not-remember", "question");
+    await expectIconAction(page, "kid-guidance-play", "volume");
+    await expect(page.locator("[data-icon='question']")).toHaveCount(1);
+    // Nadal powtarza polecenie, a nie słowo, które jest odpowiedzią.
+    await expect(page.getByTestId("kid-guidance-play")).toHaveAccessibleName("Posłuchaj polecenia");
+    const before = requested.length;
+    await page.getByTestId("kid-guidance-play").click();
+    await expect.poll(() => requested.slice(before)).toEqual(["20000000-0000-4000-8000-000000000101"]);
+    await assertKidLayout(page);
+  });
+}
+
 for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
   const at = `(${viewport.width}x${viewport.height})`;
 
   test(`„Nie pamiętam” przy obrazku i słowach pokazuje i odtwarza poprawne słowo bez wcześniejszej podpowiedzi ${at}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const fixture = pictureVocabularyFixture();
-    fixture.tasks = [{ ...fixture.tasks[0]!, taskId: recognitionTaskId, exerciseType: "picture_recognition",
-      prompt: { kind: "picture_recognition", visual: { kind: "number", count: 4 }, source: "cztery", options: [
-        { id: "10000000-0000-4000-8000-000000000008", text: "five" }, { id: "10000000-0000-4000-8000-000000000009", text: "seventeen" },
-        { id: "10000000-0000-4000-8000-000000000010", text: "three" }, { id: "10000000-0000-4000-8000-000000000011", text: "twelve" }] } }, null];
+    fixture.tasks = [{ ...fixture.tasks[0]!, ...recognitionTask }, null];
     fixture.attempts = [{ ...fixture.attempts![0]!, taskId: recognitionTaskId, modality: "dont_remember", feedback: { kind: "incorrect", correctText: "seventeen", correctAudioAssetId: word } }];
     fixture.uiAudio = { ready: true, assets: { dont_remember: "20000000-0000-4000-8000-000000000102" }, extraAssets: extra };
     const requested = recordMedia(page);

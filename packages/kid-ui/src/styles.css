@@ -1417,6 +1417,12 @@
   min-height: max(32px, calc(1.5rem + 8px));
 }
 
+/* Bardzo niskie okno: słowa i „Nie pamiętam” mieszczą się tylko kosztem pustego wiersza statusu. Krótki
+   komunikat zachodzi wtedy na górny margines polecenia, nie na jego tekst. */
+.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"]:has([data-prompt-kind="picture_recognition"]) .kid-session-status[data-mode="training"] {
+  margin-bottom: -20px;
+}
+
 .kid-session-status[data-mode="training"] > .kid-notice {
   padding-block: 4px;
   line-height: 1.4;

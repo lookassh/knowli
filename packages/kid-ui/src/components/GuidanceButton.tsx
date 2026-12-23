@@ -11,7 +11,7 @@ import { SoundRing } from "../motion/SoundRing";
  * zapytania i własną nazwą, żeby nie udawał odsłuchu słowa stojącego obok.
  * `icon="question"` w doku: ten sam obrysowany „?” przy nazwie doku — gdy obok
  * stoi głośnik odczytu zdania, komunikat nie może wyglądać jak drugi głośnik.
- * `icon="speaker"` w wierszu instrukcji: gdy odsłuchu słowa nie ma, a „?” ma już „Nie pamiętam”. */
+ * `icon="speaker"` w wierszu instrukcji: gdy „?” ma już „Nie pamiętam”. */
 export function GuidanceButton({
   audioKey,
   onPlay,
