@@ -13,6 +13,31 @@ it("offers neutral continuation for an unassessed lesson", () => {
   expect(skip).toHaveBeenCalledTimes(1);
 });
 
+it("Enter goes on from anywhere on the screen, but not from a control that has its own Enter", () => {
+  vi.useFakeTimers();
+  try {
+    const next = vi.fn();
+    renderKid(<>
+      <details><summary data-testid="mic">Mikrofon</summary></details>
+      <a href="#parent" data-testid="link">Strefa rodzica</a>
+      <h2 tabIndex={-1} data-testid="title">Wynik</h2>
+      <AnswerFeedbackActions dto={{ kind: "incorrect" }} retry={false} busy={false} onNext={next} />
+    </>);
+    vi.advanceTimersByTime(1_000);
+    for (const id of ["mic", "link"]) {
+      screen.getByTestId(id).focus();
+      expect(document.activeElement).toBe(screen.getByTestId(id));
+      fireEvent.keyDown(screen.getByTestId(id), { key: "Enter" });
+      expect(next, id).not.toHaveBeenCalled();
+    }
+    screen.getByTestId("title").focus();
+    fireEvent.keyDown(screen.getByTestId("title"), { key: "Enter" });
+    expect(next).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("offers one correction and showing the answer instead of it", () => {
   const [next, skip] = [vi.fn(), vi.fn()];
   const dto = { kind: "lesson_hint" as const, hintPl: "Dodaj brakującą część." };

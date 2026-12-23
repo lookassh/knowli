@@ -19,7 +19,8 @@ export function PictureSpeechView(props: ExerciseProps) {
         {/* Odsłuch przy obrazku, jak w PictureRecallView; panel wyniku go blokuje. */}
         {task.prompt.audioAssetId && <ListenButton size="lg" data-testid="kid-play" disabled={captureBlocksActions || dock !== undefined} onClick={handlers.onPlay} aria-label={messages.kid.listen} />}
       </div>
-      {micAvailable ? <SpeechRecordButton phase={recordingPhase} ready={microphoneReady} disabled={busy} level={inputLevel} notice={recordingNotice} mode={recordingMode} onPrepare={handlers.onPrepareRecording} onStart={handlers.onRecord} onStop={handlers.onStopRecording} onCancel={handlers.onCancelRecording} /> : <MicDeniedNotice notice={micDenied ? messages.kid.micDenied : null} />}
+      {micAvailable && <SpeechRecordButton phase={recordingPhase} ready={microphoneReady} disabled={busy} level={inputLevel} notice={recordingNotice} mode={recordingMode} onPrepare={handlers.onPrepareRecording} onStart={handlers.onRecord} onStop={handlers.onStopRecording} onCancel={handlers.onCancelRecording} />}
+      <MicDeniedNotice notice={!micAvailable && micDenied ? messages.kid.micDenied : null} />
     </>}
     actions={!micAvailable && <TechnicalNextButton disabled={captureBlocksActions} onSkip={handlers.onSkip} />}
     secondaryActions={micAvailable && technicalRecordingIssue && <div className="kid-secondary-actions"><TechnicalNextButton secondary disabled={captureBlocksActions} onSkip={handlers.onSkip} /></div>}

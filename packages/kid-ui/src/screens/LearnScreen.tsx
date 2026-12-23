@@ -247,21 +247,33 @@ export function LearnScreen({
   const interrupted = offline || screen.error !== null;
   const taskRef = useRef<HTMLDivElement>(null);
   const focusLostRef = useRef(false);
+  // Wychodzący panel wyniku jest `inert`: przeglądarka zabierze mu fokus dopiero przy następnej klatce.
+  const focusIsLost = () => document.activeElement === document.body || document.activeElement?.closest("[inert]") != null;
   const restoreFocus = () => {
     if (!focusLostRef.current || interrupted || busy) return;
-    if (document.activeElement === document.body) {
+    if (focusIsLost()) {
       const fields = [...taskRef.current?.querySelectorAll<HTMLElement & { value: string }>("input:enabled, textarea:enabled") ?? []];
       // Skracanie: klawiatura zasłoniłaby zaznaczenia, więc fokus dostaje polecenie.
       const field = task?.prompt.kind === "lesson_shorten" ? undefined : fields.find((input) => input.value === "") ?? fields[0];
       (field ?? taskRef.current?.querySelector<HTMLElement>("[data-testid='kid-instruction-text']"))?.focus({ preventScroll: true });
     }
     // Wychodzący panel jest `inert` i fokusu nie przyjmie: spróbuje następny (`handlePaneMount`).
-    if (document.activeElement !== document.body) focusLostRef.current = false;
+    if (!focusIsLost()) focusLostRef.current = false;
   };
   useEffect(() => {
     if (interrupted) focusLostRef.current = true;
     else restoreFocus();
   }, [interrupted, busy]);
+
+  // „Spróbuj jeszcze raz” zabiera panel wyniku razem z fokusem; pole tekstowe odzyskuje go samo (`useRetryReset`).
+  const answeredTaskRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (feedback === null && answeredTaskRef.current !== null && answeredTaskRef.current === task?.taskId) {
+      focusLostRef.current = true;
+      restoreFocus();
+    }
+    answeredTaskRef.current = feedback === null ? null : task?.taskId ?? null;
+  }, [feedback, task?.taskId]);
 
   // Auto-nagrywanie mowy (quick 261021-lsw, D-01): na świeżo wyświetlonym
   // zadaniu speech/picture_speech nagrywanie startuje samo, bez naciskania

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { shouldIgnoreKeyboardShortcut } from "../exercises/useChoiceKeyboard";
+import { isActivatable, shouldIgnoreKeyboardShortcut } from "../exercises/useChoiceKeyboard";
 
 /** Czas po zamontowaniu (albo zmianie `deps`), w którym przycisk ignoruje klawisze. */
 export const FEEDBACK_COOLDOWN_MS = 300;
@@ -50,7 +50,7 @@ export function useFeedbackCooldown<T extends HTMLButtonElement = HTMLButtonElem
           return;
         }
         const active = typeof document !== "undefined" ? document.activeElement : null;
-        if (active?.tagName === "BUTTON") {
+        if (active && isActivatable(active)) {
           return;
         }
         if (active !== buttonRef.current) {

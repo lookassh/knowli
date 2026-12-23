@@ -3709,7 +3709,8 @@
 }
 
 /* Pusty żywy region zostaje w drzewie, ale nie zabiera kafelkom odstępu siatki. */
-.kid-ui .kid-listen-status:empty {
+.kid-ui .kid-listen-status:empty,
+.kid-ui .kid-record-status:empty {
   position: absolute;
 }
 

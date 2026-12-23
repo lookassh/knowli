@@ -675,7 +675,7 @@ for (const kind of ["speech", "picture_speech", "picture_recall"] as const) {
         } else {
           await openTask(page, task);
           await expect(page.getByTestId("kid-technical-next")).toBeVisible();
-          await expect(page.getByTestId("kid-mic-denied-notice")).toHaveCount(0);
+          await expect(page.getByTestId("kid-mic-denied-notice")).toBeEmpty();
         }
         await expect(page.getByTestId("kid-record")).toHaveCount(0);
         await expect(page.getByText(kind === "picture_recall" ? "Jak jest po angielsku?" : "Powiedz na głos")).toHaveCount(1);

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
-import { SpeechRecordButton } from "./SpeechRecordButton";
+import { MicDeniedNotice, SpeechRecordButton } from "./SpeechRecordButton";
 
 afterEach(cleanup);
 
@@ -45,9 +45,57 @@ describe("SpeechRecordButton", () => {
     expect(handlers.onStop).toHaveBeenCalledOnce();
   });
 
+  describe("hold mode without a pointer or a key (switch, screen reader)", () => {
+    /** The phase follows the callbacks, as in the session controller. */
+    function Live({ calls }: { calls: string[] }) {
+      const [phase, setPhase] = useState<"idle" | "recording" | "stopping">("idle");
+      return <SpeechRecordButton phase={phase} ready disabled={false} level={null} mode="hold" onPrepare={() => calls.push("prepare")}
+        onStart={() => { calls.push("start"); setPhase("recording"); }} onStop={() => { calls.push("stop"); setPhase("stopping"); }} onCancel={() => calls.push("cancel")} />;
+    }
+    const live = () => {
+      const calls: string[] = [];
+      renderKid(<Live calls={calls} />);
+      return { calls, button: screen.getByTestId("kid-record") };
+    };
+
+    it("starts with one click, says how to finish and stops with the next", () => {
+      const { calls, button } = live();
+      fireEvent.click(button, { detail: 0 });
+      expect(calls).toEqual(["start"]);
+      expect(screen.getByTestId("kid-record-status").textContent).toBe("Dotknij, gdy skończysz.");
+      fireEvent.click(button, { detail: 0 });
+      expect(calls).toEqual(["start", "stop"]);
+    });
+
+    it("asks for the microphone first when it is not ready", () => {
+      const handlers = renderControl({ ready: false });
+      fireEvent.click(screen.getByTestId("kid-record"), { detail: 0 });
+      expect(handlers.onPrepare).toHaveBeenCalledOnce();
+      expect(handlers.onStart).not.toHaveBeenCalled();
+    });
+
+    it("the click after a real press or a quick tap changes nothing", () => {
+      const { calls, button } = live();
+      fireEvent.pointerDown(button, { pointerId: 3, pointerType: "touch", button: 0 });
+      expect(screen.getByTestId("kid-record-status").textContent).toBe("Puść, gdy skończysz.");
+      fireEvent.pointerUp(button, { pointerId: 3, pointerType: "touch" });
+      fireEvent.click(button, { detail: 1 });
+      expect(calls).toEqual(["start", "stop"]);
+    });
+
+    it.each(["Enter", " "])("key %j keeps hold-to-speak: its own click is suppressed", (key) => {
+      const { calls, button } = live();
+      // `false` = default prevented, so the browser sends no click of its own.
+      expect(fireEvent.keyDown(button, { key })).toBe(false);
+      expect(fireEvent.keyUp(button, { key })).toBe(false);
+      expect(calls).toEqual(["start", "stop"]);
+    });
+  });
+
   it.each([
     { disabled: true },
     { phase: "preparing" as const },
+    { phase: "starting" as const, mode: "toggle" as const },
     { phase: "stopping" as const },
   ])("does not start when blocked: %o", (overrides) => {
     const handlers = renderControl(overrides);
@@ -90,6 +138,15 @@ describe("SpeechRecordButton", () => {
       expect(button()).toBe(label);
       expect(status()).toBe(line);
     });
+  });
+
+  it("the lost-microphone notice is a live region before it has anything to say", () => {
+    const view = renderKid(<MicDeniedNotice notice={null} />);
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+    view.rerender(<MicDeniedNotice notice="Mikrofon nie działa." />);
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toBe("Mikrofon nie działa.");
   });
 
   it("keeps an accessible name for the microphone control", () => {

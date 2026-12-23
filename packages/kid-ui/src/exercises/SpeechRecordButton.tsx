@@ -32,9 +32,9 @@ function keyOwner(key: string): GestureOwner | null {
   return null;
 }
 
-/** Takes the place of the record control once the microphone is gone: says why it disappeared. */
+/** Takes the place of the record control once the microphone is gone. Always mounted: a live region has to exist before its text. */
 export function MicDeniedNotice({ notice }: { notice: string | null }) {
-  return notice === null ? null : <p className="kid-record-status" role="status" data-testid="kid-mic-denied-notice">{notice}</p>;
+  return <p className="kid-record-status" role="status" data-testid="kid-mic-denied-notice">{notice}</p>;
 }
 
 /** Shared hold-to-speak control with an accessible click/toggle alternative. */
@@ -96,8 +96,8 @@ export function SpeechRecordButton({ phase, ready, disabled, level, notice = nul
 
   const levelValue = level === null ? null : Math.round(Math.max(0, Math.min(1, level)) * 100);
   const nativeDisabled = disabled || (phase !== "idle" && phase !== "recording" && phase !== "starting");
-  // Po starcie automatycznym nikt nie trzyma przycisku: kończy dotknięcie, także w trybie „przytrzymaj”.
-  const finish = messages.kid.recordingFinish[mode === "hold" && gesture.active ? "hold" : "toggle"];
+  // Po starcie automatycznym albo kliknięciem nikt nie trzyma przycisku: kończy dotknięcie, także w trybie „przytrzymaj”.
+  const finish = messages.kid.recordingFinish[mode === "hold" && gesture.owner !== null ? "hold" : "toggle"];
   const status = phase === "preparing" || phase === "starting" ? messages.kid.recordingStarting
     : phase === "recording" ? dictation ? messages.kid.recordingListen : finish
       : phase === "stopping" ? dictation ? messages.kid.dictationRecognizing : messages.kid.recordingFinishing
@@ -181,7 +181,8 @@ export function SpeechRecordButton({ phase, ready, disabled, level, notice = nul
         }}
         onClick={(event) => {
           event.preventDefault();
-          if (mode === "toggle") toggle();
+          // `detail` 0: a click without a pointer or a key of ours (switch, screen reader), which cannot hold.
+          if (mode === "toggle" || event.detail === 0) toggle();
         }}
         onContextMenu={(event) => event.preventDefault()}
       >

@@ -14,8 +14,8 @@ export interface UseChoiceKeyboardOptions {
   playRef?: RefObject<HTMLButtonElement | null>;
 }
 
-/** Element z własną obsługą Spacji (przycisk, link, `summary`). */
-function isActivatable(element: Element): boolean {
+/** Element z własną obsługą Spacji i Entera (przycisk, link, `summary`). */
+export function isActivatable(element: Element): boolean {
   const tagName = element.tagName.toUpperCase();
   return tagName === "BUTTON" || tagName === "A" || tagName === "SUMMARY" || element.getAttribute("role") === "button";
 }

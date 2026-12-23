@@ -77,7 +77,7 @@ export function WrittenView({ task, busy, recording, recordingPhase, microphoneR
               onCancel={handlers.onCancelRecording}
             />
           )}
-          {!micAvailable && <MicDeniedNotice notice={recordingNotice} />}
+          <MicDeniedNotice notice={micAvailable ? null : recordingNotice} />
         </>
       )}
       actions={(

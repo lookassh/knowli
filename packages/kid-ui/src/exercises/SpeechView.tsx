@@ -59,12 +59,8 @@ export function SpeechView(props: ExerciseProps) {
                 onCancel={handlers.onCancelRecording}
               />
             </div>
-          ) : (
-            <>
-              {listen}
-              <MicDeniedNotice notice={micDenied ? messages.kid.micDenied : null} />
-            </>
-          )}
+          ) : listen}
+          <MicDeniedNotice notice={!micAvailable && micDenied ? messages.kid.micDenied : null} />
         </>
       )}
       actions={micAvailable

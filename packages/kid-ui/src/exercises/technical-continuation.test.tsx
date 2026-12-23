@@ -50,6 +50,20 @@ it.each(spokenTasks)("%s: a denied microphone is explained and the next step is 
   expect(screen.getByTestId("kid-primary-slot").contains(screen.getByTestId("kid-technical-next"))).toBe(true);
 });
 
+it.each([
+  ...spokenTasks,
+  ["recall", { ...task, exerciseType: "recall", prompt: { kind: "recall", prompt: "królik" } }],
+  ["lesson_open_answer", { ...task, exerciseType: "lesson_open_answer", prompt: { kind: "lesson_open_answer", instructionPl: "Odpowiedz.", prompt: "Dlaczego?", speechInput: { maxSeconds: 30 } } }],
+  ["lesson_shorten", { ...task, exerciseType: "lesson_shorten", prompt: { kind: "lesson_shorten", instructionPl: "Skróć.", prompt: "Dlaczego?", originalAnswer: "Bo tak.", answerSegments: [{ text: "Bo tak.", state: "plain" }], speechInput: { maxSeconds: 30 } } }],
+] as Array<[string, TaskDto]>)("%s: the live region is there, empty, before the microphone is lost", (_kind, spoken) => {
+  const { rerender } = renderKid(<ExerciseView {...makeExerciseProps(spoken, { micAvailable: true })} />);
+  const notice = screen.getByTestId("kid-mic-denied-notice");
+  expect(notice.textContent).toBe("");
+  rerender(<ExerciseView {...makeExerciseProps(spoken, { micAvailable: false, micDenied: true, recordingNotice: messages.kid.micDenied })} />);
+  expect(screen.getByTestId("kid-mic-denied-notice")).toBe(notice);
+  expect(notice.textContent).toBe(messages.kid.micDenied);
+});
+
 it("lesson dictation: a denied microphone is explained next to the answer field", () => {
   const dictated: TaskDto = { ...task, exerciseType: "lesson_open_answer", prompt: { kind: "lesson_open_answer", instructionPl: "Odpowiedz.", prompt: "Dlaczego?", speechInput: { maxSeconds: 30 } } };
   renderKid(<ExerciseView {...makeExerciseProps(dictated, { micAvailable: false, micDenied: true, recordingNotice: messages.kid.micDenied })} />);

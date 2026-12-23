@@ -20,7 +20,8 @@ export function PictureRecallView({ task, busy, mediaUrl, micAvailable, micDenie
         <MeaningVisualView visual={task.prompt.visual} mediaUrl={mediaUrl} />
         <ListenButton size="lg" disabled={busy || dock !== undefined} onClick={handlers.onPlay} aria-label={messages.kid.listen} />
       </div>
-      {micAvailable ? <SpeechRecordButton phase={recordingPhase} ready={microphoneReady} disabled={busy} level={inputLevel} notice={recordingNotice} mode={recordingMode} onPrepare={handlers.onPrepareRecording} onStart={handlers.onRecord} onStop={handlers.onStopRecording} onCancel={handlers.onCancelRecording} /> : <MicDeniedNotice notice={micDenied ? messages.kid.micDenied : null} />}
+      {micAvailable && <SpeechRecordButton phase={recordingPhase} ready={microphoneReady} disabled={busy} level={inputLevel} notice={recordingNotice} mode={recordingMode} onPrepare={handlers.onPrepareRecording} onStart={handlers.onRecord} onStop={handlers.onStopRecording} onCancel={handlers.onCancelRecording} />}
+      <MicDeniedNotice notice={!micAvailable && micDenied ? messages.kid.micDenied : null} />
     </>}
     actions={!mockTest && !micAvailable && <TechnicalNextButton disabled={busy || recordingPhase !== "idle"} onSkip={handlers.onSkip} />}
     secondaryActions={<div className="kid-secondary-actions">

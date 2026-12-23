@@ -95,7 +95,7 @@ export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAva
               onCancel={handlers.onCancelRecording}
             />
           )}
-          {!micAvailable && <MicDeniedNotice notice={recordingNotice} />}
+          <MicDeniedNotice notice={micAvailable ? null : recordingNotice} />
         </div>
       )}
       actions={(

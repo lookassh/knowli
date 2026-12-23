@@ -157,7 +157,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
               onCancel={handlers.onCancelRecording}
             />
           )}
-          {!micAvailable && <MicDeniedNotice notice={recordingNotice} />}
+          <MicDeniedNotice notice={micAvailable ? null : recordingNotice} />
           {hasAudio && (
             <ListenButton
               data-testid="kid-lesson-listen"

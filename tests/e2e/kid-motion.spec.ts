@@ -292,7 +292,7 @@ test.describe("a double tap acts once", () => {
     { viewport: { width: 844, height: 390 }, profile: { index: 3, position: { x: 222, y: 27 } } },
     { viewport: { width: 390, height: 844 }, profile: { index: 1, position: { x: 137, y: 161 } } },
   ]) {
-    for (const gap of [180, 450]) {
+    for (const gap of [180, 350]) {
       test.describe(`${viewport.width}x${viewport.height}, ${gap} ms apart`, () => {
         test.use({ viewport });
 
@@ -328,7 +328,7 @@ test.describe("a double tap acts once", () => {
         });
 
         // The same guard behind the other actions: the longer gap alone is enough.
-        if (gap < 450) return;
+        if (gap < 350) return;
 
         test("„Spróbuj jeszcze raz” does not answer the reopened task", async ({ page }) => {
           const sent = await boot(page, { tasks: [reading(4), reading(6)], attempts: [wrong(4, "issued"), wrong(4)] });
@@ -337,6 +337,8 @@ test.describe("a double tap acts once", () => {
           await doubleTap(page, page.getByTestId("kid-next"), gap);
           await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
           await expect(currentTask(page)).toHaveAttribute("data-task-id", uid(4));
+          // The focus left with the result panel: it returns to the instruction, not to the page itself.
+          await expect(page.getByTestId("kid-instruction-text")).toBeFocused();
           expect(sent).toEqual([uid(4)]);
         });
 
