@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { messages, type MockTestSummaryDto, type SessionActivityResultDto, type SessionDto } from "@learning/contracts";
 import { ActionButton } from "../components/ActionButton";
 import { KidIcon } from "../components/KidIcon";
@@ -11,17 +11,18 @@ import { KidScreen } from "../layout/KidScreen";
 import { SessionActivityResultView } from "./SessionActivityResultView";
 import { format } from "../format";
 import { MockTestStatusChip, MockTestStatusTile } from "./MockTestStatusChip";
-import { computeMockTestScore, mockTestResultBadgeClass, mockTestResultBadgeLabel, mockTestScoreTone, mockTestSolutionDetail, mockTestWordStatus } from "./mock-test-score";
+import { computeMockTestScore, mockTestResultBadgeClass, mockTestResultBadgeLabel, mockTestScoreTone, mockTestSolutionDetail, mockTestWordStatus, unfinishedScoreText } from "./mock-test-score";
 import { useAutoFocus } from "./useAutoFocus";
 import { useSystemBack } from "../system-back";
+import { messageForError } from "../session/session-controller";
 
 export function MockTestReadyScreen({ session, onStart, onCancel }: { session: SessionDto; onStart: () => Promise<void>; onCancel: () => Promise<void> }) {
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const cancel = () => {
     if (leaving) return;
     setLeaving(true);
-    void onCancel().catch(() => setError(true)).finally(() => setLeaving(false));
+    void onCancel().catch((failure: unknown) => setError(messageForError(failure))).finally(() => setLeaving(false));
   };
   useSystemBack(leaving ? "hold" : cancel);
   const startRef = useAutoFocus<HTMLButtonElement>(true);
@@ -40,10 +41,10 @@ export function MockTestReadyScreen({ session, onStart, onCancel }: { session: S
         <span className="kid-stat__label">{taskUnit}</span>
       </div>
       <p className="kid-mock-info" data-testid="kid-mock-info">{minutes !== null && `${format(minutes === 1 ? messages.kid.mockTestTimeOne : messages.kid.mockTestTimeMany, { n: minutes })} `}{messages.kid.mockTestInfo}</p>
-      {error && <p role="alert" className="kid-alert">{messages.kid.offlineMessage}</p>}
+      {error !== null && <p role="alert" className="kid-alert">{error}</p>}
     </KidScreen.Content>
     <KidScreen.Actions className="kid-mock-actions" secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-end kid-flow-secondary" onClick={cancel}>{messages.kid.back}</ActionButton>}>
-      <ActionButton ref={startRef} data-testid="kid-mock-confirm" disabled={leaving} onClick={() => void onStart().catch(() => setError(true))}>{messages.kid.mockTestStart}</ActionButton>
+      <ActionButton ref={startRef} data-testid="kid-mock-confirm" disabled={leaving} onClick={() => void onStart().catch((failure: unknown) => setError(messageForError(failure)))}>{messages.kid.mockTestStart}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;
 }
@@ -59,20 +60,20 @@ export function MockTestExits({ onChooseDeck, onSwitchProfile }: { onChooseDeck:
 export function MockTestSummaryScreen({ summary, timedOut = false, activity, detailsLoading, detailsError, onRetryDetails, onPlay, onPractice, onChooseDeck, onSwitchProfile }: {
   summary: MockTestSummaryDto; timedOut?: boolean; activity: SessionActivityResultDto | null; detailsLoading: boolean; detailsError: boolean; onRetryDetails: () => Promise<void>; onPlay: (taskId: string) => Promise<void>; onPractice: () => Promise<void>; onChooseDeck: () => Promise<void>; onSwitchProfile?: () => Promise<void>;
 }) {
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const titleRef = useAutoFocus<HTMLHeadingElement>(true);
 
-  const run = (promise: Promise<void>) => { setError(false); void promise.catch(() => setError(true)); };
+  const run = (promise: Promise<void>) => { setError(null); void promise.catch((failure: unknown) => setError(messageForError(failure))); };
   const score = computeMockTestScore(summary.solutions);
-  const tone = mockTestScoreTone(score);
+  const tone = summary.complete ? mockTestScoreTone(score) : "low";
   return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-mock-summary">
     <KidScreen.Header variant="band" className="kid-mock-band">
       <h1 ref={titleRef} tabIndex={-1}>{summary.complete || timedOut ? messages.kid.mockTestFinished : messages.kid.mockTestInterrupted}</h1>
       {!summary.complete && <p className="kid-mock-band__note">{timedOut ? messages.kid.mockTestTimedOut : messages.kid.mockTestPartial}</p>}
       <SessionActivityResultView activity={activity} />
       {score.total > 0 && <div className="kid-mock-score" data-testid="kid-mock-score" data-tone={tone}>
-        <p className="kid-mock-score__value">{format(score.total === 1 ? messages.kid.mockTestScoreWordOne : messages.kid.mockTestScoreWordMany, { correct: score.correct, total: score.total })}</p>
-        {score.stars > 0 && <ScoreStars stars={score.stars} label={format(messages.kid.mockTestStarsLabel, { n: score.stars })} />}
+        <p className="kid-mock-score__value">{!summary.complete ? unfinishedScoreText(summary.solutions.map(({ results }) => mockTestWordStatus(results)), summary.taskBudget) : format(score.total === 1 ? messages.kid.mockTestScoreWordOne : messages.kid.mockTestScoreWordMany, { correct: score.correct, total: score.total })}</p>
+        {summary.complete && score.stars > 0 && <ScoreStars stars={score.stars} label={format(messages.kid.mockTestStarsLabel, { n: score.stars })} />}
       </div>}
     </KidScreen.Header>
     <KidScreen.Content>
@@ -97,7 +98,7 @@ export function MockTestSummaryScreen({ summary, timedOut = false, activity, det
           trailing={solution.audioAssetId ? <ListenButton className="kid-mock-row__audio" aria-label={messages.kid.listen} onClick={() => run(onPlay(solution.taskId))} /> : undefined}
         />;
       })}</RowList>
-      {error && <p role="alert" className="kid-alert">{messages.kid.offlineMessage}</p>}
+      {error !== null && <p role="alert" className="kid-alert">{error}</p>}
     </KidScreen.Content>
     <KidScreen.Actions className="kid-mock-actions kid-sticky-actions" secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
       <ActionButton data-testid="kid-mock-practice" onClick={() => run(onPractice())}>{messages.kid.mockTestPractice}</ActionButton>
@@ -105,27 +106,27 @@ export function MockTestSummaryScreen({ summary, timedOut = false, activity, det
   </KidScreen>;
 }
 
-export function SessionConflictScreen({ title, mockTest, onResume, onClose, onBack }: { title: string; mockTest: boolean; onResume: () => Promise<void>; onClose: () => Promise<void>; onBack: () => Promise<void> }) {
-  const [error, setError] = useState(false);
+export function SessionConflictScreen({ title, mockTest, cover, onResume, onClose, onBack }: { title: string; mockTest: boolean; cover?: ReactNode; onResume: () => Promise<void>; onClose: () => Promise<void>; onBack: () => Promise<void> }) {
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const run = (action: () => Promise<void>) => {
     setBusy(true);
-    setError(false);
-    void action().catch(() => setError(true)).finally(() => setBusy(false));
+    setError(null);
+    void action().catch((failure: unknown) => setError(messageForError(failure))).finally(() => setBusy(false));
   };
   useSystemBack(busy ? "hold" : () => run(onBack));
   // „Wróć do niego” samo nic nie znaczy: czytnik ekranu zaczyna od zdania z nazwą zestawu.
   const infoRef = useAutoFocus<HTMLParagraphElement>(true);
   return <KidScreen className="kid-screen kid-screen--conflict">
     <KidScreen.Content>
-      <EmptyScene className="kid-conflict-scene" />
+      {cover ? <div className="kid-conflict-cover">{cover}</div> : <EmptyScene className="kid-conflict-scene" />}
       <p ref={infoRef} tabIndex={-1} className="kid-conflict-info" data-testid="kid-conflict-info">
-        {format(messages.kid.sessionConflict, { title })} {mockTest ? messages.kid.endConfirmMockTest : messages.kid.endConfirmSaved}
+        {format(messages.kid.sessionConflict, { title })} {mockTest ? messages.kid.sessionConflictMockTest : messages.kid.endConfirmSaved}
       </p>
-      {error && <p role="alert" className="kid-alert">{messages.kid.offlineMessage}</p>}
+      {error !== null && <p role="alert" className="kid-alert">{error}</p>}
     </KidScreen.Content>
-    <KidScreen.Actions className="kid-mock-actions" secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-flow-secondary" data-testid="kid-conflict-close" disabled={busy} onClick={() => run(onClose)}>{messages.kid.sessionClose}</ActionButton>}>
-      <ActionButton data-testid="kid-conflict-resume" disabled={busy} onClick={() => run(onResume)}>{messages.kid.sessionResume}</ActionButton>
+    <KidScreen.Actions className="kid-mock-actions" secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-flow-secondary" data-testid="kid-conflict-close" disabled={busy} onClick={() => run(onClose)}><KidIcon name="close" />{messages.kid.sessionClose}</ActionButton>}>
+      <ActionButton data-testid="kid-conflict-resume" disabled={busy} onClick={() => run(onResume)}>{messages.kid.sessionResume}<KidIcon name="arrow-right" /></ActionButton>
     </KidScreen.Actions>
   </KidScreen>;
 }

@@ -6,7 +6,7 @@ import type { KidApi } from "./api/KidApi";
 import type { PlatformMedia } from "./media/platform";
 import { NavigationContext, useSystemBack, type PlatformNavigation, type SystemBack } from "./system-back";
 import type { KidScreen as KidScreenState, LearningSessionController } from "./session/session-controller";
-import { DeckScreen } from "./screens/DeckScreen";
+import { DeckCover, DeckScreen, hasCover } from "./screens/DeckScreen";
 import { LearnScreen } from "./screens/LearnScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
 import { SummaryScreen } from "./screens/SummaryScreen";
@@ -257,7 +257,7 @@ function KidAppContent({
     case "lessonMockTestSummary":
       return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><LessonMockTestSummaryScreen summary={screen.summary} activity={controller.getActivityResult()} detailsLoading={screen.detailsLoading ?? false} detailsError={screen.detailsError ?? false} onRetryDetails={() => controller.retryMockTestSummaryDetails()} timedOut={screen.timedOut} onPractice={() => controller.learnAgain()} onChooseDeck={() => controller.backToDecks()} onSwitchProfile={controller.hasManyProfiles() ? () => controller.switchProfile() : undefined} /></ScreenTransition></KidPage>;
     case "sessionConflict":
-      return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><SessionConflictScreen title={screen.active.title} mockTest={screen.active.activeSession?.mode === "mock_test"} onResume={() => controller.resumeConflictingSession()} onClose={() => controller.closeConflictingSession()} onBack={() => controller.backToDecks()} /></ScreenTransition></KidPage>;
+      return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><SessionConflictScreen title={screen.active.title} mockTest={screen.active.activeSession?.mode === "mock_test"} cover={hasCover(screen.active) ? <DeckCover deck={screen.active} mediaUrl={(assetId) => controller.mediaUrl(assetId)} /> : undefined} onResume={() => controller.resumeConflictingSession()} onClose={() => controller.closeConflictingSession()} onBack={() => controller.backToDecks()} /></ScreenTransition></KidPage>;
     case "summary":
       return (
         <KidPage mode="flow">

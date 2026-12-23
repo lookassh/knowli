@@ -87,9 +87,9 @@ async function screenshotAt360(page: Page, path: string) {
 }
 
 /** One deck is started; the first POST /sessions answers 409, so "Ucz się" on the other deck lands on the conflict screen. */
-async function openSessionConflict(page: Page, { title = "Dni tygodnia", mode = "training" }: { title?: string; mode?: "training" | "mock_test" } = {}) {
+async function openSessionConflict(page: Page, { title = "Dni tygodnia", mode = "training", cover = false }: { title?: string; mode?: "training" | "mock_test"; cover?: boolean } = {}) {
   await setup(page, {
-    decks: [deck({ title, activeSession: { sessionId, mode: "training" } }), deck({ deckId: otherDeckId, title: "Pory roku" })],
+    decks: [deck({ title, activeSession: { sessionId, mode: "training" }, ...(cover ? { coverVisual: { kind: "number", count: 4 } } : {}) }), deck({ deckId: otherDeckId, title: "Pory roku" })],
     session: session(mode, { tasksIssued: 1, assessedTasksIssued: 1, resumed: true }),
     tasks: [recallTask()],
   });
@@ -189,7 +189,7 @@ test("session conflict resumes the already active task", async ({ page }) => {
 
 test("ending the conflicting session returns to the deck list", async ({ page }) => {
   await openSessionConflict(page, { mode: "mock_test" });
-  await expect(page.getByTestId("kid-conflict-info")).toHaveText("Masz zaczęty zestaw: Dni tygodnia. Niezrobione zadania zostaną niesprawdzone.");
+  await expect(page.getByTestId("kid-conflict-info")).toHaveText("Masz zaczęty zestaw: Dni tygodnia. Jeśli ją zakończysz, reszta zadań będzie niesprawdzona.");
   await page.route("**/api/v1/kid/decks?*", (route) => route.fulfill({ json: [deck(), deck({ deckId: otherDeckId, title: "Pory roku" })] }));
   const ended = page.waitForRequest((request) => request.url().endsWith(`/sessions/${sessionId}/end`));
   await page.getByRole("button", { name: "Zakończ go i wybierz inny" }).click();
@@ -442,11 +442,12 @@ test("mock-test ready and session conflict screens fit narrow and landscape view
   }
 });
 
-for (const title of ["Dni tygodnia", `Słownictwo ${"bardzo-długa-nazwa-".repeat(4)}`]) {
-  test(`session conflict keeps scene, message and both actions apart and inside the viewport (${title.length} characters)`, async ({ page }) => {
-    await openSessionConflict(page, { title });
+for (const { title, cover } of [{ title: "Dni tygodnia", cover: false }, { title: "Dni tygodnia", cover: true }, { title: `Słownictwo ${"bardzo-długa-nazwa-".repeat(4)}`, cover: true }]) {
+  test(`session conflict keeps ${cover ? "cover" : "scene"}, message and both actions apart and inside the viewport (${title.length} characters)`, async ({ page }) => {
+    const scene = cover ? ".kid-conflict-cover > *" : "svg.kid-conflict-scene";
+    await openSessionConflict(page, { title, cover });
     await expect(page.getByTestId("kid-conflict-info")).toContainText(title);
-    await expect(page.locator("svg.kid-conflict-scene")).toBeVisible();
+    await expect(page.locator(scene)).toBeVisible();
     const resume = page.getByRole("button", { name: "Wróć do niego" });
     const close = page.getByRole("button", { name: "Zakończ go i wybierz inny" });
     for (const viewport of [...NARROW_VIEWPORTS, { width: 390, height: 844 }, { width: 1024, height: 768 }]) {
@@ -454,13 +455,14 @@ for (const title of ["Dni tygodnia", `Słownictwo ${"bardzo-długa-nazwa-".repea
       await resizeAndSettle(page, viewport);
       const layout = await measure(page, {
         root: "[data-kid-screen]",
-        scene: ".kid-conflict-scene",
+        scene,
         info: "[data-testid='kid-conflict-info']",
         resume: "[data-testid='kid-conflict-resume']",
         close: "[data-testid='kid-conflict-close']",
       });
       expect(layout.scrollWidth, `conflict overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
       expectInsideRoot(layout.scene, layout.root, `conflict scene: ${name}`);
+      expect(layout.info.top, `message below the picture: ${name}`).toBeGreaterThanOrEqual(layout.scene.bottom);
       expectInsideRoot(layout.info, layout.root, `conflict info: ${name}`);
       expect(layout.resume.top - layout.info.bottom, `air above the main action: ${name}`).toBeGreaterThanOrEqual(8);
       expect(layout.close.top - layout.resume.bottom, `actions apart: ${name}`).toBeGreaterThanOrEqual(8);
@@ -629,7 +631,7 @@ test("mock-test exits fit side by side, with another profile as the weakest one"
   await page.getByTestId("kid-end-confirm").getByRole("button", { name: "Zakończ" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Kartkówka przerwana" })).toBeFocused();
   await expect(page.getByText("Reszta zadań jest niesprawdzona.", { exact: true })).toBeVisible();
-  await expect(page.getByTestId("kid-mock-score")).toContainText("Dobrze: 0 z 1 słowa");
+  await expect(page.getByTestId("kid-mock-score")).toHaveText("Dobrze: 0. Niesprawdzone: 1.");
   await expect(page.locator(".kid-mock-score__stars")).toHaveCount(0);
   for (const viewport of EXIT_VIEWPORTS) {
     const name = `${viewport.width}x${viewport.height}`;

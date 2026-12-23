@@ -582,6 +582,9 @@ export const messages = {
     mockTestScoreWordMany: "Dobrze: {correct} z {total} słów",
     mockTestScoreQuestionOne: "Dobrze: {correct} z {total} pytania",
     mockTestScoreQuestionMany: "Dobrze: {correct} z {total} pytań",
+    // Niedokończona kartkówka: niesprawdzone to nie błędy, więc bez „X z Y” i gwiazdek.
+    mockTestScoreUnfinished: "Dobrze: {correct}. Niesprawdzone: {unchecked}.",
+    mockTestScoreUnfinishedWrong: "Dobrze: {correct}. Źle: {wrong}. Niesprawdzone: {unchecked}.",
     mockTestStarsLabel: "{n} z 6 gwiazdek",
     mockTestSkill: { recall: "Tłumaczenie", spelling: "Pisownia", listening: "Słuchanie" } as Record<TestGoal, string>,
     mockTestObjectiveLabel: "Cel: {title}",
@@ -589,6 +592,7 @@ export const messages = {
     mockTestCorrectAnswer: "Poprawna odpowiedź",
     mockTestNoAnswer: "Brak odpowiedzi",
     sessionConflict: "Masz zaczęty zestaw: {title}.",
+    sessionConflictMockTest: "Jeśli ją zakończysz, reszta zadań będzie niesprawdzona.",
     sessionResume: "Wróć do niego",
     sessionClose: "Zakończ go i wybierz inny",
     parentZone: "Strefa rodzica",

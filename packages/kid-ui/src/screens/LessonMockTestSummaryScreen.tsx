@@ -8,7 +8,7 @@ import { format } from "../format";
 import { MockTestExits } from "./MockTestSummaryScreen";
 import { MockTestStatusChip, MockTestStatusTile } from "./MockTestStatusChip";
 import { computeLessonMockScore, lessonMockOutcomeStatus } from "./lesson-mock-score";
-import { mockTestScoreTone } from "./mock-test-score";
+import { mockTestScoreTone, unfinishedScoreText } from "./mock-test-score";
 import { useAutoFocus } from "./useAutoFocus";
 
 /**
@@ -33,7 +33,7 @@ export function LessonMockTestSummaryScreen({ summary, timedOut = false, activit
   const titleRef = useAutoFocus<HTMLHeadingElement>(true);
 
   const score = computeLessonMockScore(summary.solutions);
-  const tone = mockTestScoreTone(score);
+  const tone = summary.complete ? mockTestScoreTone(score) : "low";
   const run = (promise: Promise<void>) => { void promise.catch(() => undefined); };
   return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-lesson-mock-summary">
     <KidScreen.Header variant="band" className="kid-mock-band">
@@ -41,8 +41,8 @@ export function LessonMockTestSummaryScreen({ summary, timedOut = false, activit
       {!summary.complete && <p className="kid-mock-band__note">{timedOut ? messages.kid.mockTestTimedOut : messages.kid.mockTestPartial}</p>}
       <SessionActivityResultView activity={activity} />
       {score.total > 0 && <div className="kid-mock-score" data-testid="kid-lesson-mock-score" data-tone={tone}>
-        <p className="kid-mock-score__value">{format(score.total === 1 ? messages.kid.mockTestScoreQuestionOne : messages.kid.mockTestScoreQuestionMany, { correct: score.correct, total: score.total })}</p>
-        {score.stars > 0 && <ScoreStars stars={score.stars} label={format(messages.kid.mockTestStarsLabel, { n: score.stars })} />}
+        <p className="kid-mock-score__value">{!summary.complete ? unfinishedScoreText(summary.solutions.map(({ outcome }) => lessonMockOutcomeStatus(outcome)), summary.taskBudget) : format(score.total === 1 ? messages.kid.mockTestScoreQuestionOne : messages.kid.mockTestScoreQuestionMany, { correct: score.correct, total: score.total })}</p>
+        {summary.complete && score.stars > 0 && <ScoreStars stars={score.stars} label={format(messages.kid.mockTestStarsLabel, { n: score.stars })} />}
       </div>}
     </KidScreen.Header>
     <KidScreen.Content>

@@ -221,6 +221,8 @@ const LISTEN_UNLOCK_FALLBACK_MS = 8_000;
 type ListenStimulus = NonNullable<LearningScreen["listenStimulus"]>;
 
 export function messageForError(error: unknown): string {
+  if (error instanceof KidTimeoutError) return messages.kid.requestTimedOut;
+  if (isNetworkError(error)) return messages.kid.offlineMessage;
   if (error instanceof KidApiError) {
     const byReason: Partial<Record<KidValidationReason, string>> = messages.errors;
     if (error.reason && byReason[error.reason]) return byReason[error.reason]!;
@@ -932,7 +934,7 @@ export class LearningSessionController {
     this.#initFailure = { step, retry };
     // Brak nagrań poleceń ma własny tekst w zadaniu („albo zakończ”); tu nie ma czego zakończyć.
     const message = error instanceof KidApiError && error.reason === "picture_guidance_unavailable" ? messages.errors.internal! : messageForError(error);
-    this.#screen = { kind: "initError", message: error instanceof KidTimeoutError ? messages.kid.requestTimedOut : offline ? messages.kid.offlineMessage : message, offline,
+    this.#screen = { kind: "initError", message, offline,
       ...(retryAndExit ? { retryAndExit } : {}) };
     // Bez katalogu cisza: jego brak mógł być częścią tej samej awarii.
     if (retryAndExit && this.#guidance) void this.#speak("retry");

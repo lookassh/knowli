@@ -723,7 +723,10 @@
 .kid-deck-cover,
 .kid-deck-card .kid-visual,
 .kid-deck-card .kid-illustration,
-.kid-deck-card .kid-visual-number {
+.kid-deck-card .kid-visual-number,
+.kid-conflict-cover .kid-visual,
+.kid-conflict-cover .kid-illustration,
+.kid-conflict-cover .kid-visual-number {
   box-sizing: border-box;
   display: block;
   width: 88px;
@@ -2571,6 +2574,10 @@
   align-self: center;
   width: min(100%, 240px);
   height: auto;
+}
+
+.kid-conflict-cover {
+  align-self: center;
 }
 
 /* Telefon w poziomie: oba wyjścia widoczne od razu, także przy długim tytule. */

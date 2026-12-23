@@ -38,11 +38,11 @@ function deckMeta(deck: KidDeckDto): string {
     : wordCount(deck.itemCount);
 }
 
-function hasCover(deck: KidDeckDto): boolean {
+export function hasCover(deck: KidDeckDto): boolean {
   return Boolean(deck.coverAssetId || deck.coverVisual);
 }
 
-function DeckCover({ deck, mediaUrl, canHover = false }: { deck: KidDeckDto; mediaUrl: (assetId: string) => string; canHover?: boolean }) {
+export function DeckCover({ deck, mediaUrl, canHover = false }: { deck: KidDeckDto; mediaUrl: (assetId: string) => string; canHover?: boolean }) {
   if (deck.coverAssetId) {
     return <m.img className="kid-deck-cover" src={mediaUrl(deck.coverAssetId)} alt="" data-testid="kid-deck-cover" whileHover={canHover ? { scale: kidCoverHoverScale } : undefined} transition={kidSpringGentle} />;
   }
