@@ -711,8 +711,9 @@ describe("lesson exercise views", () => {
     const sentenceInput = screen.getByTestId("kid-lesson-input") as HTMLInputElement;
     sentenceInput.blur();
     sentenceView.rerender(<LessonSentenceView {...sentenceProps} />);
-    // Poprawianie zdania zaczyna się od zdania z błędem, także za drugim razem.
+    // Poprawianie zdania zaczyna się od zdania z błędem, także za drugim razem; kursor stoi na jego końcu.
     expect(sentenceInput.value).toBe("He play.");
+    expect([sentenceInput.selectionStart, sentenceInput.selectionEnd]).toEqual([8, 8]);
     expect(document.activeElement).toBe(sentenceInput);
   });
 
@@ -722,8 +723,10 @@ describe("lesson exercise views", () => {
     const input = screen.getByTestId("kid-lesson-input") as HTMLTextAreaElement;
     const check = screen.getByTestId("kid-lesson-check") as HTMLButtonElement;
     expect(input.value).toBe("He play football.");
+    expect(input.selectionStart).toBe(17);
     expect(check.disabled).toBe(true);
-    fireEvent.change(input, { target: { value: "He play football. " } });
+    // Same spacje i nowy wiersz to jeszcze nie poprawka.
+    fireEvent.change(input, { target: { value: "He  play\nfootball. " } });
     fireEvent.submit(input.form!);
     expect(check.disabled).toBe(true);
     expect(props.handlers.onSubmitText).not.toHaveBeenCalled();
@@ -750,6 +753,70 @@ describe("lesson exercise views", () => {
       expect(props.handlers.onSubmitText).toHaveBeenCalledExactlyOnceWith("Pająk ma osiem nóg.");
       unmount();
     }
+  });
+
+  describe("fokus po przełożeniu kafelka", () => {
+    const focusedText = () => document.activeElement?.textContent;
+    /** Klawiatura: przycisk ma fokus, Enter go klika. */
+    const press = (name: string) => { const button = screen.getByRole("button", { name }); button.focus(); fireEvent.click(button); };
+    const abc = [{ id: id(3), text: "He" }, { id: id(4), text: "plays" }, { id: id(5), text: "football" }];
+
+    it("klocki: następny, poprzedni, „Sprawdź” po ostatnim i pula po opróżnieniu zdania", () => {
+      renderKid(<LessonOrderView {...makeExerciseProps(task({ kind: "lesson_order", instructionPl: "Ułóż", items: abc }))} />);
+      press("Dodaj klocek: He");
+      expect(focusedText()).toBe("plays");
+      press("Dodaj klocek: football");
+      expect(focusedText()).toBe("plays");
+      press("Dodaj klocek: plays");
+      expect(focusedText()).toBe("Sprawdź");
+      press("Cofnij klocek: He");
+      expect(focusedText()).toBe("football");
+      press("Cofnij klocek: plays");
+      expect(focusedText()).toBe("football");
+      press("Cofnij klocek: football");
+      expect(document.activeElement).toBe(screen.getAllByTestId("kid-lesson-order-block")[0]);
+    });
+
+    it("grupy: wybór nie rusza fokusu, włożenie i wyjęcie przenosi go na sąsiada; włożenie jest ogłaszane", () => {
+      renderKid(<LessonGroupView {...makeExerciseProps(task({ kind: "lesson_group", instructionPl: "Pogrupuj", groups: [{ id: id(8), text: "ssaki" }, { id: id(9), text: "ptaki" }], items: [{ id: id(3), text: "pies" }, { id: id(4), text: "kot" }, { id: id(5), text: "sowa" }] }))} />);
+      const placed = () => screen.getByTestId("kid-lesson-group-placed").textContent;
+      press("pies");
+      expect(focusedText()).toBe("pies");
+      expect(placed()).toBe("");
+      press("Dodaj pies do grupy ssaki");
+      expect(focusedText()).toBe("ssaki");
+      expect(placed()).toBe("pies: ssaki");
+      press("Wybierz grupę: ptaki");
+      press("Dodaj kot do grupy ptaki");
+      expect(focusedText()).toBe("sowa");
+      expect(placed()).toBe("kot: ptaki");
+      press("Dodaj sowa do grupy ptaki");
+      expect(focusedText()).toBe("Sprawdź");
+      press("Wyjmij kot z grupy ptaki");
+      expect(focusedText()).toBe("sowa");
+      expect(placed()).toBe("");
+      // Ostatni w swojej grupie: pierwsze słowo puli, nie element innej grupy.
+      press("Wyjmij sowa z grupy ptaki");
+      expect(document.activeElement).toBe(screen.getAllByTestId("kid-lesson-group-item")[0]);
+    });
+
+    it("tekst z lukami: ostatnia luka przenosi fokus na „Sprawdź”, choć w banku zostały słowa", () => {
+      renderKid(<LessonClozeView {...makeExerciseProps(task({ kind: "lesson_cloze", instructionPl: "Uzupełnij", segments: [{ text: "A " }, { gapId: id(8) }, { text: " b " }, { gapId: id(9) }], words: abc }))} />);
+      press("Wstaw He do luki 1");
+      expect(focusedText()).toBe("plays");
+      press("Wstaw plays do luki 2");
+      expect(focusedText()).toBe("Sprawdź");
+    });
+
+    it("dotyk bez fokusu na kafelku niczego nie przenosi, a przytrzymany Enter nie wkłada kolejnych", () => {
+      renderKid(<LessonOrderView {...makeExerciseProps(task({ kind: "lesson_order", instructionPl: "Ułóż", items: abc }))} />);
+      fireEvent.click(screen.getByRole("button", { name: "Dodaj klocek: He" }));
+      expect(document.activeElement).toBe(document.body);
+      expect(fireEvent.keyDown(screen.getByRole("button", { name: "Dodaj klocek: plays" }), { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(screen.getByRole("button", { name: "Dodaj klocek: plays" }), { key: "Enter" })).toBe(true);
+      expect(fireEvent.keyDown(screen.getByRole("button", { name: "Dodaj klocek: plays" }), { key: "Tab", repeat: true })).toBe(true);
+      expect(fireEvent.keyDown(screen.getByTestId("kid-lesson-check"), { key: "Enter", repeat: true })).toBe(false);
+    });
   });
 
   it("order blocks are buttons inside list items", () => {

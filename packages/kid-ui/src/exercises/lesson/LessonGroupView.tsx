@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../../format";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
@@ -9,6 +9,7 @@ import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
 import { AssignmentCheckButton, AssignmentPool } from "./AssignmentPool";
 import { groupAssignments, groupComplete, groupPool, groupState, itemsIn, removeFromGroup, tapGroup, tapGroupItem } from "./assignment-state";
+import { ignoreHeldEnter, useTileFocus } from "./tile-focus";
 
 /**
  * „Pogrupuj” (`lesson_group`, design szkoły §10.5): na starcie nic nie jest
@@ -20,6 +21,9 @@ import { groupAssignments, groupComplete, groupPool, groupState, itemsIn, remove
 export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_group" ? task.prompt : null;
   const [state, setState] = useAnswerDraft(() => groupState(prompt?.groups ?? [], prompt?.items ?? []));
+  // Ogłoszenie dla czytnika: przy aktywnej grupie podpowiedź się nie zmienia, więc sama nie powie, że element wszedł.
+  const [placedText, setPlacedText] = useState("");
+  const passFocus = useTileFocus();
   const containerRef = useRef<HTMLDivElement>(null);
   useRetryReset(dock, () => {
     if (prompt) setState(groupState(prompt.groups, prompt.items));
@@ -61,7 +65,11 @@ export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: 
                     aria-label={selectedItem
                       ? format(messages.kid.lessonGroupAdd, { item: selectedItem.text, group: group.text })
                       : format(messages.kid.lessonGroupChoose, { group: group.text })}
-                    onClick={() => { setState((current) => tapGroup(current, group.id)); handlers.onEdit(); }}
+                    onClick={() => {
+                      setPlacedText(selectedItem ? format(messages.kid.lessonGroupPlaced, { item: selectedItem.text, group: group.text }) : "");
+                      setState((current) => tapGroup(current, group.id));
+                      handlers.onEdit();
+                    }}
                   >
                     {group.text}
                   </LessonBlockButton>
@@ -75,7 +83,13 @@ export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: 
                           lang={prompt.contentLocale}
                           disabled={disabled}
                           aria-label={optionOutcomes.has(item.id) ? `${item.text}${outcomeLabel(optionOutcomes.get(item.id))}` : format(messages.kid.lessonGroupRemove, { item: item.text, group: group.text })}
-                          onClick={() => { setState((current) => removeFromGroup(current, item.id)); handlers.onEdit(); }}
+                          onKeyDown={ignoreHeldEnter}
+                          onClick={(event) => {
+                            passFocus(event.currentTarget);
+                            setPlacedText("");
+                            setState((current) => removeFromGroup(current, item.id));
+                            handlers.onEdit();
+                          }}
                         >
                           {item.text}
                           <OutcomeMark outcome={optionOutcomes.get(item.id)} />
@@ -88,6 +102,7 @@ export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: 
             })}
           </div>
           <p className="kid-hint kid-lesson-group__hint" data-testid="kid-lesson-group-hint" aria-live="polite">{hint}</p>
+          <p className="kid-visually-hidden" data-testid="kid-lesson-group-placed" aria-live="polite">{placedText}</p>
           <AssignmentPool
             items={pool}
             className="kid-lesson-assign__pool"
@@ -98,7 +113,12 @@ export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: 
             lang={prompt.contentLocale}
             selectedId={activeGroup ? undefined : state.selected}
             labelOf={(item) => (activeGroup ? format(messages.kid.lessonGroupAdd, { item: item.text, group: activeGroup.text }) : item.text)}
-            onPick={(itemId) => { setState((current) => tapGroupItem(current, itemId)); handlers.onEdit(); }}
+            onPick={(itemId) => {
+              const item = pool.find((entry) => entry.id === itemId);
+              setPlacedText(activeGroup && item ? format(messages.kid.lessonGroupPlaced, { item: item.text, group: activeGroup.text }) : "");
+              setState((current) => tapGroupItem(current, itemId));
+              handlers.onEdit();
+            }}
           />
         </div>
       )}

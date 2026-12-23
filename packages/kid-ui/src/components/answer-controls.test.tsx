@@ -176,6 +176,7 @@ describe("AnswerTextArea", () => {
     expect(ref.current).toBe(field);
     expect(field.tagName).toBe("TEXTAREA");
     expect(field.value).toBe("Ala ma kota");
+    expect(field.getAttribute("enterkeyhint")).toBe("go");
     expect(field.className).toContain(styles.input);
     expect(field.className).toContain(styles.textarea);
     fireEvent.keyDown(field, { key: "Enter", shiftKey: true });

@@ -29,6 +29,7 @@ interface MockElement {
   focus: ReturnType<typeof vi.fn>;
   blur: ReturnType<typeof vi.fn>;
   select: ReturnType<typeof vi.fn>;
+  setSelectionRange: ReturnType<typeof vi.fn>;
   getAttribute?: (name: string) => string | null;
   value?: string;
   isContentEditable?: boolean;
@@ -40,6 +41,7 @@ function createMockElement(tagName = "BUTTON"): MockElement {
     focus: vi.fn(),
     blur: vi.fn(),
     select: vi.fn(),
+    setSelectionRange: vi.fn(),
     getAttribute: vi.fn(() => null),
     value: "",
     isContentEditable: false,

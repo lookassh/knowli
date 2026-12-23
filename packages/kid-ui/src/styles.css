@@ -2690,8 +2690,9 @@
   gap: 14px;
 }
 
+/* Od początku miejsce na wiersz klocków (56 px, padding i obwódka): pierwszy klocek nie przesuwa puli. */
 .kid-lesson-order__sentence {
-  min-height: 64px;
+  min-height: 80px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -2949,13 +2950,26 @@
     gap: 8px;
   }
 
+  /* Elementy stoją obok nazwy grupy, dopóki się mieszczą: pierwszy nie powiększa grupy i nie przesuwa puli. */
   .kid-lesson-group__bin {
+    flex-flow: row wrap;
+    align-items: center;
     gap: 4px;
     padding: 6px;
   }
 
   .kid-ui .kid-lesson-group__target {
+    width: auto;
+    flex: 1 1 auto;
+  }
+
+  .kid-ui .kid-lesson-group__bin .kid-lesson-block {
     min-height: 48px;
+  }
+
+  /* Dwa wiersze: podpowiedź z długimi nazwami nie przesuwa słów. */
+  .kid-lesson-group__hint {
+    min-height: 3em;
   }
 }
 

@@ -9,6 +9,9 @@ import { useRetryReset } from "../useRetryReset";
 import { useDictationField } from "./useDictation";
 import type { ExerciseProps } from "../types";
 
+/** Tekst bez różnic w samych odstępach. */
+const words = (text: string) => text.trim().replace(/\s+/g, " ");
+
 /**
  * Pole zdania dla `lesson_error_fix` / `lesson_transform` / `lesson_open_answer`
  * oraz wyniku `lesson_calculation`:
@@ -37,7 +40,12 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
   const multiline = task.prompt.kind !== "lesson_calculation";
   // Dyktowanie: mikrofon i sposób wprowadzenia w odpowiedzi; nie decyduje o polu.
   const speech = task.prompt.kind === "lesson_open_answer" && task.prompt.speechInput !== undefined;
-  const focusField = () => (multiline ? areaRef.current : inputRef.current)?.focus({ preventScroll: true });
+  const focusField = () => {
+    const field = multiline ? areaRef.current : inputRef.current;
+    field?.focus({ preventScroll: true });
+    // Wypełnione pole: dziecko pisze na końcu tekstu, nie przed nim.
+    field?.setSelectionRange(field.value.length, field.value.length);
+  };
   const initialText = task.prompt.kind === "lesson_error_fix" ? task.prompt.statement : "";
   const dictationField = useDictationField(dictation, initialText, focusField);
   const { text } = dictationField;
@@ -73,7 +81,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
   const showMic = speech && micAvailable && !mockTest;
   const disabled = busy || (showMic && recordingPhase !== "idle");
   const correcting = correction !== null && dock === undefined;
-  const canSubmit = !disabled && text.trim() !== "" && text.trim() !== initialText.trim() && !(correcting && text.trim() === correction.answer.trim());
+  const canSubmit = !disabled && text.trim() !== "" && words(text) !== words(initialText) && !(correcting && text.trim() === correction.answer.trim());
   const formId = `kid-lesson-sentence-${task.taskId}`;
   const hintId = `${formId}-hint`;
   const changeText = (value: string) => {

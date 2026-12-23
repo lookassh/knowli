@@ -1,6 +1,7 @@
 import { messages, type LessonItem } from "@learning/contracts";
 import { ActionButton } from "../../components/ActionButton";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
+import { ignoreHeldEnter, useTileFocus } from "./tile-focus";
 
 /**
  * Pula elementów do przypisania — wspólna dla „Pogrupuj” i „Uzupełnij tekst”
@@ -22,6 +23,7 @@ export function AssignmentPool({ items, className, testId, optionTestId, label, 
   labelOf: (item: LessonItem) => string;
   onPick: (itemId: string) => void;
 }) {
+  const passFocus = useTileFocus();
   return (
     <div className={className} data-testid={testId} role="list" aria-label={label}>
       {items.map((item) => (
@@ -34,7 +36,12 @@ export function AssignmentPool({ items, className, testId, optionTestId, label, 
             aria-pressed={selectedId === undefined ? undefined : selectedId === item.id}
             disabled={disabled}
             aria-label={labelOf(item)}
-            onClick={() => onPick(item.id)}
+            onKeyDown={ignoreHeldEnter}
+            onClick={(event) => {
+              // Samo wybranie zostawia element w puli, więc i fokus na nim.
+              if (selectedId === undefined) passFocus(event.currentTarget);
+              onPick(item.id);
+            }}
           >
             {item.text}
           </LessonBlockButton>
@@ -44,7 +51,7 @@ export function AssignmentPool({ items, className, testId, optionTestId, label, 
   );
 }
 
-/** „Sprawdź” przypisań: aktywne dopiero przy komplecie. */
+/** „Sprawdź” przypisań i układania zdania: aktywne dopiero przy komplecie. */
 export function AssignmentCheckButton({ disabled, complete, onCheck }: { disabled: boolean; complete: boolean; onCheck: () => void }) {
   return (
     <ActionButton
@@ -52,6 +59,7 @@ export function AssignmentCheckButton({ disabled, complete, onCheck }: { disable
       className="kid-primary"
       data-testid="kid-lesson-check"
       disabled={disabled || !complete}
+      onKeyDown={ignoreHeldEnter}
       onClick={() => { if (complete && !disabled) onCheck(); }}
     >
       {messages.kid.lessonCheck}

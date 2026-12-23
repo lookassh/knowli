@@ -1,13 +1,14 @@
 import { useRef } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../../format";
-import { ActionButton } from "../../components/ActionButton";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
+import { AssignmentCheckButton } from "./AssignmentPool";
 import { addBlock, blockState, isComplete, placedIds, removeAt } from "./block-order";
+import { ignoreHeldEnter, useTileFocus } from "./tile-focus";
 
 /**
  * Układanie klocków (`lesson_order`): dotknięcie klocka w puli dodaje go do
@@ -19,6 +20,7 @@ import { addBlock, blockState, isComplete, placedIds, removeAt } from "./block-o
  */
 export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
   const [state, setState] = useAnswerDraft(() => blockState(task.prompt.kind === "lesson_order" ? task.prompt.items : []));
+  const passFocus = useTileFocus();
   const containerRef = useRef<HTMLDivElement>(null);
   useRetryReset(dock, () => {
     if (task.prompt.kind === "lesson_order") setState(blockState(task.prompt.items));
@@ -50,7 +52,8 @@ export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
                   lang={contentLocale}
                   disabled={disabled}
                   aria-label={format(messages.kid.lessonOrderRemoveBlock, { word: item.text })}
-                  onClick={() => { setState((current) => removeAt(current, index)); handlers.onEdit(); }}
+                  onKeyDown={ignoreHeldEnter}
+                  onClick={(event) => { passFocus(event.currentTarget); setState((current) => removeAt(current, index)); handlers.onEdit(); }}
                 >
                   {item.text}
                 </LessonBlockButton>
@@ -72,7 +75,8 @@ export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
                   lang={contentLocale}
                   disabled={disabled}
                   aria-label={format(messages.kid.lessonOrderAddBlock, { word: item.text })}
-                  onClick={() => { setState((current) => addBlock(current, item.id)); handlers.onEdit(); }}
+                  onKeyDown={ignoreHeldEnter}
+                  onClick={(event) => { passFocus(event.currentTarget); setState((current) => addBlock(current, item.id)); handlers.onEdit(); }}
                 >
                   {item.text}
                 </LessonBlockButton>
@@ -82,15 +86,7 @@ export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
         </div>
       )}
       actions={(
-        <ActionButton
-          type="button"
-          className="kid-primary"
-          data-testid="kid-lesson-check"
-          disabled={disabled || !complete}
-          onClick={() => handlers.onAnswerSequence(placedIds(state))}
-        >
-          {messages.kid.lessonCheck}
-        </ActionButton>
+        <AssignmentCheckButton disabled={disabled} complete={complete} onCheck={() => handlers.onAnswerSequence(placedIds(state))} />
       )}
     />
   );

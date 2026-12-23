@@ -810,6 +810,7 @@ export const messages = {
     lessonGroupPool: "Do pogrupowania",
     lessonGroupChoose: "Wybierz grupę: {group}",
     lessonGroupAdd: "Dodaj {item} do grupy {group}",
+    lessonGroupPlaced: "{item}: {group}",
     lessonGroupRemove: "Wyjmij {item} z grupy {group}",
     lessonGroupStartHint: "Dotknij grupy albo słowa.",
     lessonGroupActiveHint: "Wybierz, co pasuje do grupy: {group}",
