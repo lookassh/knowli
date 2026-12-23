@@ -204,11 +204,11 @@ test("long session summary remains readable and its actions stay reachable", asy
   await expect(page.getByTestId("kid-summary-practice").getByRole("listitem")).toHaveCount(20);
   await expect(page.getByTestId("kid-summary-practice").getByText("word-20")).toBeVisible();
   await page.getByTestId("kid-switch-profile").scrollIntoViewIfNeeded();
-  await expect(page.getByTestId("kid-again")).toBeVisible();
+  await expect(page.getByTestId("kid-choose-deck")).toBeVisible();
   await expect(page.getByTestId("kid-switch-profile")).toBeVisible();
   await expectThemeToken(page, page.getByTestId("kid-summary-practice"));
   await expect(page.locator("[data-kid-header='band']")).toHaveCount(1);
-  const again = await page.getByTestId("kid-again").boundingBox();
+  const again = await page.getByTestId("kid-choose-deck").boundingBox();
   expect(again?.height ?? 0).toBeGreaterThanOrEqual(54);
 });
 
@@ -232,7 +232,7 @@ test("session summary tiles, band and actions fit portrait, landscape, tablet an
       root: "[data-kid-screen]",
       band: "[data-kid-header='band']",
       reward: "[data-testid='kid-summary-reward']",
-      again: "[data-testid='kid-again']",
+      again: "[data-testid='kid-choose-deck']",
       switchProfile: "[data-testid='kid-switch-profile']",
     });
     const tiles = await page.locator(".kid-stat").evaluateAll((elements) => elements.map((tile) => {
@@ -252,8 +252,8 @@ test("session summary tiles, band and actions fit portrait, landscape, tablet an
     expect(layout.again.height, `again height: ${name}`).toBeGreaterThanOrEqual(54);
     expect(layout.switchProfile.height, `switch height: ${name}`).toBeGreaterThanOrEqual(48);
     expect(layout.again.right, `again in viewport: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
-    await page.getByTestId("kid-again").scrollIntoViewIfNeeded();
-    await expect(page.getByTestId("kid-again"), `again reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
+    await page.getByTestId("kid-choose-deck").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("kid-choose-deck"), `again reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
     await page.getByTestId("kid-switch-profile").scrollIntoViewIfNeeded();
     await expect(page.getByTestId("kid-switch-profile"), `switch reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
     if (viewport.width === 360) {
@@ -450,7 +450,7 @@ test("a session ended early says goodbye calmly and its main action opens the de
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
     const layout = await measure(page, { root: "[data-kid-screen]", band: "[data-kid-header='band']", hint: "[data-testid='kid-summary-neutral']",
-      choose: "[data-testid='kid-again']", switchProfile: "[data-testid='kid-switch-profile']" });
+      choose: "[data-testid='kid-choose-deck']", switchProfile: "[data-testid='kid-switch-profile']" });
     expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.hint.top, `hint under the band: ${name}`).toBeGreaterThanOrEqual(layout.band.bottom - 1);
     expect(layout.choose.top, `main action under the hint: ${name}`).toBeGreaterThanOrEqual(layout.hint.bottom);
@@ -476,16 +476,18 @@ test("mock-test exits fit side by side, with another profile as the weakest one"
   await page.getByTestId("kid-mock-confirm").click();
   await page.getByTestId("kid-end").click();
   await page.getByTestId("kid-end-confirm").getByRole("button", { name: "Zakończ" }).click();
-  await expect(page.getByText("Kartkówka przerwana. Reszta zadań jest niesprawdzona.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Kartkówka przerwana" })).toBeFocused();
+  await expect(page.getByText("Reszta zadań jest niesprawdzona.", { exact: true })).toBeVisible();
   await expect(page.getByTestId("kid-mock-score")).toContainText("Dobrze: 0 z 1 słowa");
   await expect(page.locator(".kid-mock-score__stars")).toHaveCount(0);
   for (const viewport of EXIT_VIEWPORTS) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
-    const layout = await measure(page, { root: "[data-kid-screen]", practice: "[data-testid='kid-mock-practice']",
+    const layout = await measure(page, { root: "[data-kid-screen]", list: ".kid-mock-list", practice: "[data-testid='kid-mock-practice']",
       decks: "[data-testid='kid-mock-choose-deck']", switchProfile: "[data-testid='kid-switch-profile']" });
     expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.practice.height, `practice height: ${name}`).toBeGreaterThanOrEqual(54);
+    expect(layout.practice.top - layout.list.bottom, `practice is not glued to the answers: ${name}`).toBeGreaterThanOrEqual(12);
     for (const [key, exit] of Object.entries({ decks: layout.decks, switchProfile: layout.switchProfile })) {
       expectInsideRoot(exit, layout.root, `${key}: ${name}`);
       expect(exit.top, `${key} under practice: ${name}`).toBeGreaterThanOrEqual(layout.practice.bottom);
@@ -505,6 +507,29 @@ test("mock-test exits fit side by side, with another profile as the weakest one"
   }
   await page.getByTestId("kid-mock-choose-deck").click();
   await expect(page.getByTestId("kid-deck-card")).toBeVisible();
+});
+
+test("mock-test start fits whole, with its way back, and the button keeps its distance", async ({ page }) => {
+  await setup(page, { decks: [deck({ mockTestAvailable: true })], session: session("mock_test", { timeRemainingSeconds: 600 }), tasks: [recallTask()] });
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-mock-start").click();
+  await expect(page.getByTestId("kid-mock-info")).toBeVisible();
+  const back = page.getByRole("button", { name: "Wróć" });
+  for (const viewport of EXIT_VIEWPORTS) {
+    const name = `${viewport.width}x${viewport.height}`;
+    await resizeAndSettle(page, viewport);
+    const layout = await measure(page, { root: "[data-kid-screen]", band: "[data-kid-header='band']", budget: "[data-testid='kid-mock-budget']",
+      info: "[data-testid='kid-mock-info']", confirm: "[data-testid='kid-mock-confirm']" });
+    const backBox = (await back.boundingBox())!;
+    expectBandSpansRoot(layout, name);
+    expect(layout.budget.top, `budget under the band: ${name}`).toBeGreaterThanOrEqual(layout.band.bottom - 1);
+    expect(layout.info.top, `info under the budget: ${name}`).toBeGreaterThanOrEqual(layout.budget.bottom);
+    expect(layout.confirm.top - layout.info.bottom, `start is not glued to the info: ${name}`).toBeGreaterThanOrEqual(12);
+    expect(layout.confirm.height, `start height: ${name}`).toBeGreaterThanOrEqual(54);
+    expect(backBox.y, `back under start: ${name}`).toBeGreaterThanOrEqual(layout.confirm.bottom);
+    expect(backBox.height, `back height: ${name}`).toBeGreaterThanOrEqual(48);
+    expect(backBox.y + backBox.height, `back whole without scrolling: ${name}`).toBeLessThanOrEqual(viewport.height);
+  }
 });
 
 test("an answer sent after the mock test ran out of time leads to the review, not to an error", async ({ page }) => {

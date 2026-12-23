@@ -33,7 +33,7 @@ export function MockTestReadyScreen({ session, onStart, onCancel }: { session: S
       <p className="kid-mock-info" data-testid="kid-mock-info">{minutes !== null && `${format(minutes === 1 ? messages.kid.mockTestTimeOne : messages.kid.mockTestTimeMany, { n: minutes })} `}{messages.kid.mockTestInfo}</p>
       {error && <p role="alert" className="kid-alert">{messages.kid.offlineMessage}</p>}
     </KidScreen.Content>
-    <KidScreen.Actions secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-end kid-flow-secondary" onClick={() => void onCancel().catch(() => setError(true))}>{messages.kid.back}</ActionButton>}>
+    <KidScreen.Actions className="kid-mock-actions" secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-end kid-flow-secondary" onClick={() => void onCancel().catch(() => setError(true))}>{messages.kid.back}</ActionButton>}>
       <ActionButton ref={startRef} data-testid="kid-mock-confirm" onClick={() => void onStart().catch(() => setError(true))}>{messages.kid.mockTestStart}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;
@@ -58,7 +58,7 @@ export function MockTestSummaryScreen({ summary, timedOut = false, activity, det
   const tone = mockTestScoreTone(score);
   return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-mock-summary">
     <KidScreen.Header variant="band" className="kid-mock-band">
-      <h1 ref={titleRef} tabIndex={-1}>{messages.kid.mockTestFinished}</h1>
+      <h1 ref={titleRef} tabIndex={-1}>{summary.complete || timedOut ? messages.kid.mockTestFinished : messages.kid.mockTestInterrupted}</h1>
       {!summary.complete && <p className="kid-mock-band__note">{timedOut ? messages.kid.mockTestTimedOut : messages.kid.mockTestPartial}</p>}
       <SessionActivityResultView activity={activity} />
       {score.total > 0 && <div className="kid-mock-score" data-testid="kid-mock-score" data-tone={tone}>
@@ -90,7 +90,7 @@ export function MockTestSummaryScreen({ summary, timedOut = false, activity, det
       })}</RowList>
       {error && <p role="alert" className="kid-alert">{messages.kid.offlineMessage}</p>}
     </KidScreen.Content>
-    <KidScreen.Actions secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
+    <KidScreen.Actions className="kid-mock-actions" secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
       <ActionButton data-testid="kid-mock-practice" onClick={() => run(onPractice())}>{messages.kid.mockTestPractice}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;

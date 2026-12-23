@@ -2098,12 +2098,6 @@
 }
 
 /* Odznaki statusu: wypełnienie rolą statusu, tekst w kolorze „on” tej roli. */
-.kid-ui .kid-mock-row .kid-mock-status__icon {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-
 .kid-ui .kid-mock-row .kid-mock-status--correct,
 .kid-ui .kid-mock-row .kid-mock-badge--correct {
   background: var(--kid-color-success);
@@ -2327,6 +2321,22 @@
 
 .kid-ui .kid-mock-budget .kid-stat__value {
   color: var(--kid-accent);
+}
+
+/* Niski ekran ściska odstępy KidScreen do 4 px; główny przycisk nie może kleić się do treści nad nim. */
+@media (max-height: 700px) {
+  .kid-mock-actions {
+    margin-top: 8px;
+  }
+}
+
+/* Telefon w poziomie: liczba zadań w jednym wierszu, żeby „Wróć” było całe bez przewijania. */
+@media (max-height: 479px) {
+  .kid-ui .kid-mock-budget {
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px 16px;
+  }
 }
 
 .kid-mock-info,

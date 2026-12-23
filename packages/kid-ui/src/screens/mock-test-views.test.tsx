@@ -91,11 +91,14 @@ describe("mock test screens", () => {
     });
 
     it("says why it is incomplete: time or the child's own decision", () => {
+      const title = () => screen.getByRole("heading", { level: 1 }).textContent;
       const view = renderKid(render(outcomes(1, 2), { timedOut: true }));
       expect(document.querySelector(".kid-mock-band__note")?.textContent).toBe("Czas się skończył. Wcześniejsze odpowiedzi są zapisane.");
+      expect(title()).toBe("Kartkówka zakończona");
       view.unmount();
       renderKid(render(outcomes(1, 2)));
-      expect(document.querySelector(".kid-mock-band__note")?.textContent).toBe("Kartkówka przerwana. Reszta zadań jest niesprawdzona.");
+      expect(title()).toBe("Kartkówka przerwana");
+      expect(document.querySelector(".kid-mock-band__note")?.textContent).toBe("Reszta zadań jest niesprawdzona.");
     });
 
     it("offers practice first, the deck list next and another profile only when there is one", () => {
@@ -135,15 +138,21 @@ describe("mock test screens", () => {
     expect(screen.getByTestId("kid-mock-practice").tagName).toBe("BUTTON");
   });
 
-  it("marks every word status with an icon and badge text, not just colour", () => {
+  it("calls a completed mock test finished and adds no note", () => {
+    renderKid(<MockTestSummaryScreen summary={{ ...summary, state: "completed", complete: true }} activity={null} detailsLoading={false} detailsError={false} onRetryDetails={vi.fn(async () => {})} onPlay={vi.fn(async () => {})} onPractice={vi.fn(async () => {})} onChooseDeck={vi.fn(async () => {})} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Kartkówka zakończona");
+    expect(document.querySelector(".kid-mock-band__note")).toBeNull();
+  });
+
+  it("marks every word status with one icon and badge text, not just colour", () => {
     renderKid(<MockTestSummaryScreen summary={summary} activity={null} detailsLoading={false} detailsError={false} onRetryDetails={vi.fn(async () => {})} onPlay={vi.fn(async () => {})} onPractice={vi.fn(async () => {})} onChooseDeck={vi.fn(async () => {})} onSwitchProfile={vi.fn(async () => {})} />);
     const rows = screen.getAllByTestId("kid-mock-solution");
-    expect(document.querySelector('[data-kid-header="band"]')?.textContent).toContain("Kartkówka zakończona");
+    expect(document.querySelector('[data-kid-header="band"]')?.textContent).toContain("Kartkówka przerwana");
     expect(rows.map((row) => row.getAttribute("data-status"))).toEqual(["correct", "incorrect", "notAssessed"]);
     expect(rows.map((row) => row.querySelector('[data-testid="kid-mock-status"]')?.textContent)).toEqual(["Poprawnie", "Do poprawy", "Pominięte"]);
     for (const row of rows) {
       expect(row.querySelector(".kid-mock-row__icon svg")).toBeTruthy();
-      expect(row.querySelector('[data-testid="kid-mock-status"] svg')).toBeTruthy();
+      expect(row.querySelector('[data-testid="kid-mock-status"] svg')).toBeNull();
     }
     expect(rows[0]!.textContent).toContain("kot");
     expect(rows[0]!.textContent).toContain("cat");
@@ -216,7 +225,7 @@ describe("mock test screens", () => {
     expect(lessonRow.getAttribute("data-status")).toBe("incorrect");
     expect(lessonRow.querySelector(".kid-mock-row__icon svg")).toBeTruthy();
     expect(lessonRow.querySelector('[data-testid="kid-lesson-mock-status"]')?.textContent).toBe("Do poprawy");
-    expect(lessonRow.querySelector('[data-testid="kid-lesson-mock-status"] svg')).toBeTruthy();
+    expect(lessonRow.querySelector('[data-testid="kid-lesson-mock-status"] svg')).toBeNull();
     expect(document.querySelector('[data-kid-header="band"]')).toBeTruthy();
     expect(screen.getByTestId("kid-lesson-mock-practice").tagName).toBe("BUTTON");
     fireEvent.click(screen.getByTestId("kid-lesson-mock-practice"));

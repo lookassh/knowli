@@ -28,7 +28,7 @@ describe("summary screen states", () => {
     expect(screen.getByRole("main").getAttribute("data-kid-screen")).toBe("true");
     expect(screen.getByRole("status").textContent).toContain(message);
     expect(screen.getByTestId("kid-summary").tagName).toBe("H1");
-    fireEvent.click(screen.getByTestId("kid-again"));
+    fireEvent.click(screen.getByTestId("kid-choose-deck"));
     fireEvent.click(screen.getByTestId("kid-switch-profile"));
     expect(onChooseDeck).toHaveBeenCalledTimes(1);
     expect(onSwitchProfile).toHaveBeenCalledTimes(1);

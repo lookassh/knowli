@@ -38,8 +38,6 @@ describe("kid reward views", () => {
     }
     view.rerender(<DeckScreen {...props} />);
     expect(screen.queryByTestId("kid-daily-activity")).toBeNull();
-    view.rerender(<DeckScreen {...props} />);
-    expect(screen.queryByTestId("kid-daily-activity")).toBeNull();
   });
 
   it("shows one earned-points counter without spending or daily-goal language", () => {
@@ -83,11 +81,18 @@ describe("kid reward views", () => {
     expect(result.getAttribute("aria-live")).toBe("polite");
   });
 
+  it("keeps the place of the pending text when it settles with zero points, silently", () => {
+    const view = renderKid(<SessionActivityResultView activity={{ status: "already_started", pointsAwarded: 0, errorCode: null }} />);
+    view.rerender(<SessionActivityResultView activity={{ status: "evaluated", pointsAwarded: 0, errorCode: null }} />);
+    expect(screen.getByTestId("kid-summary-reward").style.visibility).toBe("hidden");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("keeps summary actions usable while reward calculation is pending", () => {
     const onChooseDeck = vi.fn();
     const onSwitchProfile = vi.fn();
     renderKid(<SummaryScreen summary={{ ...summary, activity: { status: "already_started", pointsAwarded: 0, errorCode: null } }} profiles={[profile, { ...profile, childId: "other" }]} onChooseDeck={onChooseDeck} onSwitchProfile={onSwitchProfile} />);
-    fireEvent.click(screen.getByTestId("kid-again"));
+    fireEvent.click(screen.getByTestId("kid-choose-deck"));
     fireEvent.click(screen.getByTestId("kid-switch-profile"));
     expect(onChooseDeck).toHaveBeenCalledTimes(1);
     expect(onSwitchProfile).toHaveBeenCalledTimes(1);

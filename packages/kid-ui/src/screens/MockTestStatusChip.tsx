@@ -5,8 +5,8 @@ import { KidIcon } from "../components/KidIcon";
 import { MOCK_TEST_SOLUTION_ICONS, type MockTestWordStatus } from "./mock-test-score";
 
 /**
- * Odznaka statusu rozwiązania: ikona SVG i tekst, więc status poznaje się także
- * bez koloru. Dla niesprawdzonych tekst mówi, czy zadanie pominięto, czy nie
+ * Odznaka statusu rozwiązania: tekst obok kafelka z ikoną, więc status poznaje
+ * się także bez koloru. Dla niesprawdzonych tekst mówi, czy zadanie pominięto, czy nie
  * sprawdzono. Wspólna dla omówienia słówek i lekcji.
  */
 export function MockTestStatusChip({ status, skipped = false, "data-testid": testId }: {
@@ -19,7 +19,6 @@ export function MockTestStatusChip({ status, skipped = false, "data-testid": tes
       : skipped ? messages.kid.mockTestSkipped : messages.kid.mockTestNotTested;
   return (
     <Chip className={`kid-mock-status kid-mock-status--${status}`} data-testid={testId}>
-      <KidIcon name={MOCK_TEST_SOLUTION_ICONS[status]} className="kid-mock-status__icon" />
       {label}
     </Chip>
   );

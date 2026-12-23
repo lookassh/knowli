@@ -371,7 +371,7 @@ test.describe("a double tap acts once", () => {
           await page.getByTestId("kid-option").nth(1).tap();
           const tap = await doubleTap(page, page.getByTestId("kid-next"), gap, { y: ending.y });
           await expect(page.getByTestId("kid-summary")).toBeVisible();
-          const again = (await page.getByTestId("kid-again").boundingBox())!;
+          const again = (await page.getByTestId("kid-choose-deck").boundingBox())!;
           expect(tap.y > again.y && tap.y < again.y + again.height, "„Wybierz zestaw” is under the finger").toBe(true);
           expect(sessions, "no new session from the summary").toBe(1);
         });

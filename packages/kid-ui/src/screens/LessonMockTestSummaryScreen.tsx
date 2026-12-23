@@ -37,7 +37,7 @@ export function LessonMockTestSummaryScreen({ summary, timedOut = false, activit
   const run = (promise: Promise<void>) => { void promise.catch(() => undefined); };
   return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-lesson-mock-summary">
     <KidScreen.Header variant="band" className="kid-mock-band">
-      <h1 ref={titleRef} tabIndex={-1}>{messages.kid.mockTestFinished}</h1>
+      <h1 ref={titleRef} tabIndex={-1}>{summary.complete || timedOut ? messages.kid.mockTestFinished : messages.kid.mockTestInterrupted}</h1>
       {!summary.complete && <p className="kid-mock-band__note">{timedOut ? messages.kid.mockTestTimedOut : messages.kid.mockTestPartial}</p>}
       <SessionActivityResultView activity={activity} />
       {score.total > 0 && <div className="kid-mock-score" data-testid="kid-lesson-mock-score" data-tone={tone}>
@@ -76,7 +76,7 @@ export function LessonMockTestSummaryScreen({ summary, timedOut = false, activit
         <ul className="kid-mock-review__list">{summary.reviewObjectives.map((objective) => <li key={objective.objectiveId}>{objective.titlePl}</li>)}</ul>
       </section>}
     </KidScreen.Content>
-    <KidScreen.Actions secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
+    <KidScreen.Actions className="kid-mock-actions" secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
       <ActionButton data-testid="kid-lesson-mock-practice" onClick={() => run(onPractice())}>{messages.kid.mockTestPractice}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;

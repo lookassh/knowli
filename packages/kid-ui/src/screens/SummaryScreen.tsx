@@ -101,7 +101,7 @@ export function SummaryScreen({
           {messages.kid.switchProfile}
         </ActionButton>
       )}>
-        <ActionButton type="button" className="kid-primary" data-testid="kid-again" onClick={onChooseDeck}>
+        <ActionButton type="button" className="kid-primary" data-testid="kid-choose-deck" onClick={onChooseDeck}>
           {messages.kid.chooseDeck}
         </ActionButton>
       </KidScreen.Actions>

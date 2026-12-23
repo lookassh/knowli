@@ -29,7 +29,7 @@ test(`dziecko nieczytające uczy się bez pola tekstowego (${viewport.width}x${v
   await page.screenshot({ path: testInfo.outputPath("picture-feedback.png") });
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-summary")).toBeVisible();
-  await expect(page.getByTestId("kid-again")).toBeInViewport();
+  await expect(page.getByTestId("kid-choose-deck")).toBeInViewport();
   await page.screenshot({ path: testInfo.outputPath("picture-summary.png") });
 });
 }

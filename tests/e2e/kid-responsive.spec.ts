@@ -447,7 +447,7 @@ test("summary actions remain reachable without horizontal overflow on short phon
     await waitForKidScale(page, viewport.scale);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflow, `horizontal overflow at ${viewport.width}x${viewport.height}`).toBe(false);
-    const again = page.getByTestId("kid-again");
+    const again = page.getByTestId("kid-choose-deck");
     await again.scrollIntoViewIfNeeded();
     await expect(again).toBeInViewport();
     await expect(again).toBeEnabled();

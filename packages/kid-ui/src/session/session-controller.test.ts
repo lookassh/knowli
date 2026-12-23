@@ -954,6 +954,39 @@ describe("LearningSessionController", () => {
     await controller.startMockTest(DECK.deckId); await controller.beginMockTest(); await controller.notRemember();
     expect(controller.getScreen()).toMatchObject({ kind: "learning", task: { taskId: "mock-2" }, reveal: null });
   });
+  describe("„Wybierz zestaw” z podsumowania", () => {
+    async function atSummary() {
+      const state = baseState();
+      const harness = await startAtTask(state, taskDto("t1", { kind: "recall", prompt: "czwartek" }));
+      await harness.controller.endNow();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary" });
+      return { ...harness, state };
+    }
+
+    it("od razu pokazuje wczytywanie, zanim przyjdzie lista", async () => {
+      const { controller } = await atSummary();
+      const opening = controller.backToDecks();
+      expect(controller.getScreen()).toEqual({ kind: "loading" });
+      await opening;
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId });
+      controller.teardown();
+    });
+
+    it("nieudana lista daje wyjście: ponowienie bez sieci i powrót po błędzie serwera", async () => {
+      const { controller, state } = await atSummary();
+      state.listDecksError = new TypeError("fetch failed");
+      await controller.backToDecks();
+      expect(controller.getScreen()).toMatchObject({ kind: "initError", offline: true });
+      state.listDecksError = new KidApiError("internal", true);
+      await controller.retry();
+      expect(controller.getScreen()).toMatchObject({ kind: "initError", offline: false });
+      state.listDecksError = undefined;
+      await controller.backToDecks();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId });
+      controller.teardown();
+    });
+  });
+
   describe("koniec sesji: ukończona czy przerwana", () => {
     const recallTask = (remaining: number, remainingScreens?: number): TaskDto =>
       ({ ...taskDto("t1", { kind: "recall", prompt: "czwartek" }, remaining), ...(remainingScreens === undefined ? {} : { remainingScreens }) });
@@ -1029,7 +1062,7 @@ describe("LearningSessionController", () => {
       return { ...harness, clock, errors };
     }
 
-    it("odpowiedź w drodze po czasie (409) prowadzi prosto do omówienia, bez ekranu błędu", async () => {
+    it("odpowiedź w drodze, gdy sesję zamknięto po czasie (409), prowadzi prosto do omówienia, bez ekranu błędu", async () => {
       const { controller, state, clock, errors } = await startMock(600);
       clock.ms += 600_500;
       state.submitError = new KidApiError("conflict", false);
@@ -1038,7 +1071,7 @@ describe("LearningSessionController", () => {
       expect(errors).toEqual([]);
     });
 
-    it("odsłuch po czasie (409) też prowadzi prosto do omówienia", async () => {
+    it("odsłuch, gdy sesję zamknięto po czasie (409), też prowadzi prosto do omówienia", async () => {
       const { controller, state, clock, errors } = await startMock(600);
       state.tasks = [taskDto("mock-2", { kind: "listening", options: [], audioAssetId: "audio-1" })];
       state.attempts = [attemptDto({ taskId: "mock-1", feedback: null, taskState: "answered" })];
@@ -1056,6 +1089,18 @@ describe("LearningSessionController", () => {
       state.attempts = [attemptDto({ taskId: "mock-1", feedback: null, taskState: "answered" })];
       await controller.answerText("Monday");
       expect(controller.getScreen()).toMatchObject({ kind, timedOut: true });
+    });
+
+    it("przerwana jest przerwana od pierwszej klatki, zanim dojdą szczegóły, choć serwer zamyka ją jako ukończoną", async () => {
+      const manual = await startMock(600);
+      const seen: boolean[] = [];
+      manual.controller.subscribe(() => {
+        const screen = manual.controller.getScreen();
+        if ((screen.kind === "mockTestSummary" || screen.kind === "lessonMockTestSummary") && screen.detailsLoading) seen.push(screen.summary.complete);
+      });
+      await manual.controller.endNow();
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen).not.toContain(true);
     });
 
     it("ręczne przerwanie, koniec przed czasem i starszy serwer nie mówią o czasie", async () => {
@@ -1632,7 +1677,7 @@ describe("LearningSessionController", () => {
     // kolejna sesja startuje bez mikrofonu
     await harness.controller.endNow();
     state.tasks = [recall];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     await harness.controller.startLearning(DECK.deckId);
     expect(state.startedSessions.at(-1)).toMatchObject({ microphoneEnabled: false });
     screen = harness.controller.getScreen();
@@ -1656,7 +1701,7 @@ describe("LearningSessionController", () => {
     await expect.poll(() => state.disabledSessions).toEqual(["55555555-5555-5555-5555-555555555555"]);
     await harness.controller.endNow();
     state.tasks = [newVoiceTask];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     await harness.controller.setMicrophone(true);
     await harness.controller.startLearning(DECK.deckId);
     harness.media.prepareMicrophone = async () => undefined;
@@ -1693,7 +1738,7 @@ describe("LearningSessionController", () => {
     await expect.poll(() => state.disabledSessions).toEqual(["55555555-5555-5555-5555-555555555555"]);
     await harness.controller.endNow();
     state.tasks = [newVoiceTask];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     await harness.controller.setMicrophone(true);
     await harness.controller.startLearning(DECK.deckId);
     await harness.controller.prepareMicrophone();
@@ -1730,7 +1775,7 @@ describe("LearningSessionController", () => {
     await harness.controller.answerText("Thursday");
     await harness.controller.endNow();
     state.tasks = [recall];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     harness.controller.setMicrophone(true);
     await harness.controller.startLearning(DECK.deckId);
     expect(state.startedSessions.at(-1)).toMatchObject({ microphoneEnabled: true });
@@ -1750,7 +1795,7 @@ describe("LearningSessionController", () => {
     await harness.controller.answerText("Thursday");
     await harness.controller.endNow();
     state.tasks = [recall];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     let screen = harness.controller.getScreen();
     expect(screen).toMatchObject({ kind: "deck", microphone: false, micDenied: true });
 
@@ -1846,7 +1891,7 @@ describe("LearningSessionController", () => {
     await harness.controller.answerText("Thursday");
     await harness.controller.endNow();
 
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     await harness.controller.setMicrophone(false);
     expect(harness.storage.read(MIC_DENIED_KEY)).toBe("1");
     expect(harness.controller.getScreen()).toMatchObject({
@@ -2705,7 +2750,7 @@ describe("LearningSessionController", () => {
     // bez dziedziczenia chosenOptionId (pasek wyboru nie zjada heardText)
     state.tasks = [taskDto("t2", { kind: "recall", prompt: "czwartek" })];
     state.attempts = [attemptDto({ modality: "audio", feedback: { kind: "not_assessed" }, taskState: "issued" })];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     await harness.controller.startLearning(DECK.deckId);
     await harness.controller.prepareMicrophone();
     vi.useFakeTimers();

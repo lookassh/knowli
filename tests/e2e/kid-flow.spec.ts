@@ -883,7 +883,7 @@ test("odmowa mikrofonu przełącza na tryb bez nagrywania", async ({ page }) => 
   await expect(page.getByTestId("kid-feedback")).toHaveCount(0);
   await endSessionFromHeader(page);
   await expect(page.getByTestId("kid-summary")).toBeVisible();
-  await page.getByTestId("kid-again").click();
+  await page.getByTestId("kid-choose-deck").click();
   await page.getByTestId("kid-deck").first().click();
   await expect(page.locator("[data-task-id]")).toBeVisible();
   const mic = await query<{ microphone_enabled: boolean }>(
@@ -1141,7 +1141,7 @@ test("opuszczenie widoku w trakcie nagrywania zatrzymuje strumień", async ({ pa
 
   // Nowa sesja może zacząć od prezentacji. Cleanup mikrofonu sprawdzamy
   // przy kolejnym zadaniu z nagrywaniem, bez narzucania kolejności schedulera.
-  await page.getByTestId("kid-again").click();
+  await page.getByTestId("kid-choose-deck").click();
   await page.getByTestId("kid-mic-settings").click();
   await page.getByTestId("kid-mic-toggle").check();
   await page.getByTestId("kid-mic-settings").click();
@@ -1187,7 +1187,7 @@ test("szczegółowe podsumowanie pokazuje samodzielne wyniki i słowa do ćwicze
       await page.screenshot({ path: testInfo.outputPath(`summary-${width}.png`), fullPage: true });
     }
     // Kolejna sesja z prezentacją nie dziedziczy poprzedniego sukcesu.
-    await page.getByTestId("kid-again").click();
+    await page.getByTestId("kid-choose-deck").click();
     await expect(page.getByTestId("kid-deck")).toBeVisible();
     await page.getByTestId("kid-deck").filter({ hasText: "Podsumowanie słów" }).click();
     await expect(page.locator("[data-task-id]")).toBeVisible();

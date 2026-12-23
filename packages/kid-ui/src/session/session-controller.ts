@@ -910,10 +910,12 @@ export class LearningSessionController {
   }
 
   async backToDecks(): Promise<void> {
+    if (this.#childId !== null) return this.selectProfile(this.#childId);
     this.#epoch += 1;
     this.#teardownRecording(); this.#stopPlayback();
-    if (this.#childId !== null) await this.#openDeckScreen(this.#childId);
-    else await this.start();
+    this.#screen = { kind: "loading" };
+    this.#emit();
+    await this.start();
   }
 
   async startLearning(deckId: string, mode: "training" | "mock_test" = "training"): Promise<void> {
@@ -1079,7 +1081,7 @@ export class LearningSessionController {
     }
   }
 
-  /** Kartkówka po limicie czasu: serwer odrzuca wtedy odpowiedzi i odsłuchy, a następne zadanie to już koniec. */
+  /** Limit czasu kartkówki minął: odrzucenie (409) znaczy teraz sesję zamkniętą po czasie, więc prowadzi do omówienia. */
   #timeIsUp(): boolean {
     return this.#deadlineMs !== null && this.#activityClock.now() >= this.#deadlineMs;
   }
@@ -1203,11 +1205,11 @@ export class LearningSessionController {
       } else if (report !== undefined) {
         this.#activityDrafts.remove(sessionId);
       }
+      const finished = end === "task_done" && summary.state === "completed" &&
+        lastTask !== null && (lastTask.remainingScreens ?? lastTask.remainingAssessed) <= 1;
       if (mode !== "mock_test") {
         this.#teardownRecording();
         this.#stopPlayback();
-        const finished = end === "task_done" && summary.state === "completed" &&
-          lastTask !== null && (lastTask.remainingScreens ?? lastTask.remainingAssessed) <= 1;
         this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary, finished };
         this.#emit();
         void this.refreshProfiles();
@@ -1218,7 +1220,7 @@ export class LearningSessionController {
         this.#teardownRecording();
         this.#stopPlayback();
         const pendingSummary: LessonMockTestSummaryDto = {
-          sessionId, deckId: this.#screen.session.deckId, state: summary.state, complete: summary.state === "completed",
+          sessionId, deckId: this.#screen.session.deckId, state: summary.state, complete: finished,
           taskBudget: this.#screen.session.taskBudget, answeredCount: summary.assessedTasksIssued, solutions: [],
         };
         this.#screen = { kind: "lessonMockTestSummary", childId, summary: pendingSummary, timedOut, detailsLoading: true, detailsError: false };
@@ -1229,7 +1231,7 @@ export class LearningSessionController {
       this.#teardownRecording();
       this.#stopPlayback();
       const pendingSummary: MockTestSummaryDto = {
-        sessionId, deckId: this.#screen.session.deckId, state: summary.state, complete: summary.state === "completed",
+        sessionId, deckId: this.#screen.session.deckId, state: summary.state, complete: finished,
         taskBudget: this.#screen.session.taskBudget, answeredCount: summary.assessedTasksIssued, solutions: [],
       };
       this.#screen = { kind: "mockTestSummary", childId, summary: pendingSummary, timedOut, detailsLoading: true, detailsError: false };
@@ -2562,13 +2564,12 @@ export class LearningSessionController {
     await this.refreshStep();
   }
 
+  /** „Poćwicz ten zestaw” po kartkówce: od razu trening tego samego zestawu. */
   async learnAgain(): Promise<void> {
-    if ((this.#screen.kind !== "summary" && this.#screen.kind !== "mockTestSummary" && this.#screen.kind !== "lessonMockTestSummary") || this.#childId === null) return;
-    const deckId = this.#screen.kind === "mockTestSummary" ? this.#screen.summary.deckId
-      : this.#screen.kind === "lessonMockTestSummary" ? this.#screen.summary.deckId
-      : null;
+    if ((this.#screen.kind !== "mockTestSummary" && this.#screen.kind !== "lessonMockTestSummary") || this.#childId === null) return;
+    const { deckId } = this.#screen.summary;
     await this.selectProfile(this.#childId);
-    if (deckId) await this.startLearning(deckId);
+    await this.startLearning(deckId);
   }
 
   async switchProfile(): Promise<void> {
