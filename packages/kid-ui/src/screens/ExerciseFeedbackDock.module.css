@@ -176,11 +176,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Bez „Posłuchaj wyjaśnienia” tekst stoi na środku, jak rozwiązanie nad nim. */
-.explanationText:only-child {
-  text-align: center;
-}
-
 /* Odznaka: koło w kolorze tekstu panelu z ikoną w kolorze tła. */
 .badge {
   flex: none;

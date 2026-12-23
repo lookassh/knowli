@@ -1547,6 +1547,19 @@
   flex: none;
 }
 
+/* Najwęższy telefon: ikona obok napisu nie może dołożyć wiersza komunikatowi ani wyjściom z kartkówki. */
+@media (max-width: 359px) {
+  .kid-ui .kid-session-status > .kid-slow-result {
+    column-gap: 4px;
+    padding-inline: 6px;
+  }
+
+  .kid-ui .kid-session-status > .kid-slow-result > button,
+  .kid-ui .kid-mock-actions :is([data-testid="kid-mock-choose-deck"], [data-testid="kid-switch-profile"]) {
+    padding-inline: 8px;
+  }
+}
+
 .kid-microphone-status {
   position: relative;
   grid-column: 3;

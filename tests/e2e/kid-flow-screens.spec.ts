@@ -651,11 +651,11 @@ test("mock-test exits fit side by side, with another profile as the weakest one"
     const exitsCentre = (layout.decks.left + layout.switchProfile.right) / 2;
     if (!inRow) expect(Math.abs(exitsCentre - (layout.practice.left + layout.practice.right) / 2), `exits centred under practice: ${name}`).toBeLessThanOrEqual(1);
     expect(layout.switchProfile.left, `exits apart: ${name}`).toBeGreaterThanOrEqual(layout.decks.right);
-    // Each label stays on one line.
+    // Each label stays on one line (the text alone: an icon beside it has its own top).
     for (const testId of ["kid-mock-choose-deck", "kid-switch-profile"]) {
       expect(await page.getByTestId(testId).evaluate((element) => {
         const range = document.createRange();
-        range.selectNodeContents(element);
+        range.selectNodeContents([...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!);
         return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
       }), `${testId} on one line: ${name}`).toBe(1);
     }

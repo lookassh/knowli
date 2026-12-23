@@ -40,7 +40,7 @@ describe("DeckScreen — powitanie i postępy na kafelkach (SPEC §6)", () => {
     expect(markup).toContain("★★☆☆☆☆"); // 3 z 7 słów → floor(3*6/7) = 2
     expect(markup).toContain("Przypominasz samodzielnie: 2 z 6 gwiazdek");
     expect(markup).not.toContain("⭐ 3 słowa przypominasz samodzielnie"); // pigułka zniknęła
-    expect(markup).toContain("Sprawdzian: 10 paź");
+    expect(markup).toContain("Sprawdzian: 10\u00a0paź");
   });
 
   it("pokazuje komplet 6 gwiazdek przy pełnym opanowaniu zestawu", () => {
