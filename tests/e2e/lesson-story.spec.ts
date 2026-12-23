@@ -339,18 +339,26 @@ test.describe("geometry", () => {
   });
 
   // Karta kończyła się równo z oknem, więc nic nie mówiło, że niżej jest „Dalej”.
-  test("in a low window „Dalej” of a story stays on screen without scrolling", async ({ page }) => {
-    await open(page, fixture([story(), null], []), "kid-lesson-story");
-    await resizeTo(page, { width: 844, height: 390, scale: 1 });
-    await expect(page.getByTestId("kid-lesson-next")).toBeInViewport({ ratio: 1 });
-    // Po przewinięciu do końca pasek nie zasłania ostatniego wiersza karty.
-    await page.getByTestId("kid-lesson-next").evaluate((button) => {
-      for (let node = button.parentElement; node; node = node.parentElement) node.scrollTop = node.scrollHeight;
+  const lessonCard: TaskDto = { taskId: uid(23), sessionId, ordinal: 1, exerciseType: "lesson_card", direction: null, state: "issued", remainingAssessed: 5,
+    prompt: { kind: "lesson_card", card: { title: "Czas Present Simple", body: "Gdy mówimy o tym, co ktoś robi często albo zawsze, używamy czasu Present Simple. W 3. osobie liczby pojedynczej dodajemy do czasownika końcówkę -s.",
+      examples: ["He plays football.", "She watches TV.", "It sleeps a lot."] } } };
+  for (const [name, shown, ready, last] of [
+    ["a story", story(), "kid-lesson-story", "kid-lesson-story-lead"],
+    ["a lesson card", lessonCard, "kid-lesson-card", "kid-lesson-card-examples"],
+  ] as const) {
+    test(`in a low window „Dalej” of ${name} stays on screen without scrolling`, async ({ page }) => {
+      await open(page, fixture([shown, null], []), ready);
+      await resizeTo(page, { width: 844, height: 390, scale: 1 });
+      await expect(page.getByTestId("kid-lesson-next")).toBeInViewport({ ratio: 1 });
+      // Po przewinięciu do końca pasek nie zasłania ostatniego wiersza karty.
+      await page.getByTestId("kid-lesson-next").evaluate((button) => {
+        for (let node = button.parentElement; node; node = node.parentElement) node.scrollTop = node.scrollHeight;
+      });
+      await expect(page.getByTestId("kid-lesson-next")).toBeInViewport({ ratio: 1 });
+      const end = (await page.getByTestId(last).boundingBox())!;
+      expect(end.y + end.height).toBeLessThanOrEqual((await page.getByTestId("kid-lesson-next").boundingBox())!.y);
     });
-    await expect(page.getByTestId("kid-lesson-next")).toBeInViewport({ ratio: 1 });
-    const lead = (await page.getByTestId("kid-lesson-story-lead").boundingBox())!;
-    expect(lead.y + lead.height).toBeLessThanOrEqual((await page.getByTestId("kid-lesson-next").boundingBox())!.y);
-  });
+  }
 
   test("longest story keeps listen and next reachable at 320x480", async ({ page }, testInfo) => {
     await open(page, fixture([story(), null], []), "kid-lesson-story");
