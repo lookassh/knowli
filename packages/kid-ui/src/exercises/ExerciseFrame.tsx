@@ -10,6 +10,7 @@ import classes from "./ExerciseFrame.module.css";
 import { useExerciseGuidance } from "./exercise-guidance";
 import { getExercisePresentation } from "./exercise-presentation";
 import { feedbackCardMax, type FeedbackCardGeometry } from "./feedback-card-space";
+import { fieldSpans, lineSnap, lineSpans } from "./line-edge";
 import {
   scheduleFeedbackDockReveal,
   shouldRevealFeedbackDock,
@@ -159,6 +160,7 @@ export function ExerciseFrame({
       // nowy panel (także ożywiony ten sam węzeł) liczy ją od nowa.
       cardSpaceRef.current = null;
       requestedPadRef.current = 0;
+      materialRef.current?.querySelector<HTMLElement>(".kid-material-content")?.style.removeProperty("margin-bottom");
       setDockPad(0);
       return;
     }
@@ -227,6 +229,7 @@ export function ExerciseFrame({
         if (scrolledKeyRef.current?.overlay !== overlay || scrolledKeyRef.current.key !== scrollKey) {
           scrolledKeyRef.current = { overlay, key: scrollKey };
           material.scrollTop += overlap + 8;
+          if (content) clearCutLine(material, content, overlay);
         }
       }
     };
@@ -314,6 +317,20 @@ export function ExerciseFrame({
       </div>
     </div>
   );
+}
+
+/**
+ * Po przewinięciu pod panel górna krawędź materiału wypada w dowolnym miejscu pytania: przecięty
+ * wiersz wychodzi cały. Margines pod treścią (styl inline poza Reactem) daje na to zakres
+ * przewijania; nie zmienia rozmiaru treści, więc nie wywołuje kolejnego pomiaru.
+ */
+function clearCutLine(material: HTMLElement, content: HTMLElement, overlay: HTMLElement): void {
+  content.style.removeProperty("margin-bottom");
+  const snap = lineSnap(lineSpans(content), material.getBoundingClientRect().top, overlay.getBoundingClientRect().top, fieldSpans(content));
+  if (snap === null || snap === 0) return;
+  const distance = Math.ceil(toLayoutPx(snap, material));
+  content.style.marginBottom = `${distance}px`;
+  material.scrollTop += distance;
 }
 
 const CARD_MAX_PROPERTY = "--kid-feedback-card-max";

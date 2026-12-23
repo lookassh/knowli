@@ -1570,6 +1570,12 @@
   color: var(--kid-color-success);
 }
 
+/* Rozwiązanie zadania lekcji bywa całym zdaniem albo akapitem: wielkość tekstu, nie słówka. */
+.kid-ui .kid-reveal .kid-word[lang] {
+  font-size: var(--kid-type-title-lg-size);
+  line-height: 1.35;
+}
+
 .kid-answer-feedback {
   box-sizing: border-box;
   width: 100%;
@@ -1683,8 +1689,7 @@
 }
 
 .kid-speech-feedback__message,
-.kid-speech-feedback__pronunciation,
-.kid-speech-feedback__local {
+.kid-speech-feedback__pronunciation {
   margin: 8px 0 0;
   font-size: var(--kid-type-title-sm-size);
 }
@@ -1758,6 +1763,8 @@
 }
 
 .kid-speech-feedback__legend-sample {
+  flex: none;
+  white-space: nowrap;
   line-height: 1.2;
 }
 
@@ -1815,6 +1822,11 @@
   font-size: var(--kid-type-headline-sm-size);
   font-weight: var(--kid-type-headline-sm-weight);
   line-height: 1.2;
+}
+
+.kid-feedback-answer[data-long] {
+  font-size: var(--kid-type-title-md-size);
+  line-height: 1.35;
 }
 
 .kid-fragments {
@@ -2786,6 +2798,16 @@
   stroke-width: 6;
 }
 
+/* Po wyniku: błędna para ma linię czerwoną i przerywaną (nie tylko kolor). */
+.kid-ui .kid-lesson-pair__line.kid-lesson-pair__line--correct {
+  stroke: var(--kid-color-success);
+}
+
+.kid-ui .kid-lesson-pair__line.kid-lesson-pair__line--wrong {
+  stroke: var(--md-sys-color-error);
+  stroke-dasharray: 2 9;
+}
+
 .kid-ui .kid-lesson-pair__dot {
   fill: var(--md-sys-color-surface);
   stroke: var(--md-sys-color-outline);
@@ -2879,6 +2901,11 @@
   border-color: transparent;
   background: transparent;
   font-weight: var(--kid-type-label-weight);
+}
+
+/* Po odpowiedzi nazwa grupy nadal mówi, gdzie dziecko włożyło elementy: bez przygaszenia. */
+.kid-ui .kid-lesson-block.kid-lesson-group__target:disabled {
+  color: var(--md-sys-color-on-surface);
 }
 
 .kid-ui .kid-lesson-group__bin--active .kid-lesson-group__target {
@@ -2985,6 +3012,49 @@
   border: 1px solid var(--md-sys-color-primary);
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
+}
+
+/* Wynik klocka (pary, grupy, luki): kolor i znak ✓/✕ w rogu, poza układem. Stoi po
+   stanach luki i kafelka pary, więc przy równej specyficzności wygrywa. */
+.kid-ui .kid-lesson-block.kid-lesson-block--correct,
+.kid-ui .kid-lesson-block.kid-lesson-block--wrong {
+  position: relative;
+}
+
+.kid-ui .kid-lesson-block.kid-lesson-block--correct {
+  border-color: var(--kid-color-success);
+  background: var(--kid-color-success-container);
+  color: var(--kid-color-on-success-container);
+}
+
+.kid-ui .kid-lesson-block.kid-lesson-block--wrong {
+  border-color: var(--md-sys-color-error);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+.kid-outcome-mark {
+  position: absolute;
+  top: -8px;
+  inset-inline-end: -8px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--kid-shape-full);
+  background: var(--kid-color-success);
+  color: var(--kid-color-on-success);
+}
+
+.kid-outcome-mark--wrong {
+  border-radius: var(--kid-shape-s);
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
+
+.kid-ui .kid-outcome-mark .kid-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .kid-lesson-cloze__gap-mark {
@@ -3181,6 +3251,46 @@
   text-align: start;
 }
 
+/* Rozwiązanie w wierszach pod tytułem wyniku: „element → to, co pasuje” albo sam tekst. */
+.kid-solution {
+  list-style: none;
+  justify-content: center;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: var(--kid-type-title-md-size);
+  line-height: 1.35;
+  text-align: start;
+}
+
+.kid-solution__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: break-word;
+}
+
+.kid-solution__row > span {
+  min-width: 0;
+}
+
+.kid-ui .kid-solution__row .kid-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.kid-solution__fix {
+  font-weight: var(--kid-type-answer-weight);
+}
+
+.kid-feedback-later {
+  text-align: center;
+  margin: 4px 0 0;
+  font-size: var(--kid-type-body-size);
+}
+
 /* Feedback lekcji: podpowiedź, odpowiedź dziecka z pigułkami, poprawna odpowiedź. */
 .kid-lesson-feedback {
   display: grid;
@@ -3248,6 +3358,10 @@
 }
 
 /* Poprawna odpowiedź na zielonym tle; zaznaczona litera w odwróconych kolorach. */
+.kid-lesson-compare > .kid-lesson-compare__answer--expected:only-child {
+  justify-self: center;
+}
+
 .kid-lesson-compare__answer--expected {
   justify-self: start;
   padding: 0 8px;

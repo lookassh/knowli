@@ -122,7 +122,7 @@ export function AnswerGrid({
               lang={optionLang}
               aria-label={accessibleName}
               aria-pressed={selection ? selected : outcome === "pending" ? true : undefined}
-              data-selected={selection ? selected : undefined}
+              data-selected={selection && outcome === undefined ? selected : undefined}
               disabled={optionDisabled}
               animate={outcome === "correct" ? (visualOnly ? kidOutcomePop : kidOutcomeHop) : { scale: 1, x: 0, y: 0 }}
               whileTap={optionDisabled ? undefined : { scale: visualOnly ? kidTileTapScale : kidTapScale }}
@@ -131,7 +131,7 @@ export function AnswerGrid({
                 if (!optionDisabled) onChoose(option.id);
               }}
             >
-              {selection && (
+              {selection && outcome === undefined && (
                 <span className={classes.selectMark} data-selected={selected} data-testid="kid-option-select-mark" aria-hidden="true">
                   {selected && (
                     <m.span className={classes.selectMarkIcon} initial={kidOutcomeIconInitial} animate={kidOutcomeIconAnimate} transition={kidSpringBouncy}>
@@ -148,8 +148,8 @@ export function AnswerGrid({
               {option.content !== null && option.content !== undefined && (
                 <span className={classes.content} data-testid="kid-option-content">{option.content}</span>
               )}
-              {outcome === "correct" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--correct`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-correct" initial={kidOutcomeIconInitial} animate={kidOutcomeIconAnimate} transition={kidSpringBouncy} style={{ display: "inline-block" }}><KidIcon name="check" /></m.span>}
-              {outcome === "wrong" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--wrong`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-wrong" initial={kidOutcomeIconInitial} animate={kidWrongIconAnimate} transition={kidWrongIconTransition} style={{ display: "inline-block" }}><KidIcon name="close" /></m.span>}
+              {outcome === "correct" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--correct`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-correct" initial={kidOutcomeIconInitial} animate={kidOutcomeIconAnimate} transition={kidSpringBouncy}><KidIcon name="check" /></m.span>}
+              {outcome === "wrong" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--wrong`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-wrong" initial={kidOutcomeIconInitial} animate={kidWrongIconAnimate} transition={kidWrongIconTransition}><KidIcon name="close" /></m.span>}
             </m.button>
           {/* Chosen correct tile: a small star burst out of the tile (outside
               the button, whose overflow is clipped). Decorative only. */}

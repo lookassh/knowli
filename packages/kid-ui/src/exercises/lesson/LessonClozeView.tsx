@@ -1,6 +1,7 @@
 import { Fragment, useRef } from "react";
 import { messages, type LessonItem } from "@learning/contracts";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
+import { OutcomeMark, outcomeClass, outcomeLabel } from "../../components/OutcomeMark";
 import { format } from "../../format";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { useAnswerDraft } from "../answer-draft";
@@ -17,7 +18,7 @@ import { matchAssignments, matchComplete, matchPool, matchState, placeRight, rig
  * kolumna, słowa = prawa. Nazwa dostępna luki pochodzi z treści (ukryty polski
  * przedrostek + słowo w `lang` materiału), bez `aria-label`.
  */
-export function LessonClozeView({ task, busy, dock, handlers }: ExerciseProps) {
+export function LessonClozeView({ task, busy, dock, handlers, optionOutcomes }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_cloze" ? task.prompt : null;
   const gaps: LessonItem[] = (prompt?.segments ?? []).flatMap((segment, index) =>
     "gapId" in segment ? [{ id: segment.gapId, text: String(index) }] : []);
@@ -51,11 +52,12 @@ export function LessonClozeView({ task, busy, dock, handlers }: ExerciseProps) {
                 const n = numberOf.get(segment.gapId) ?? 0;
                 const word = rightOf(state, segment.gapId);
                 const active = state.active === segment.gapId;
+                const outcome = optionOutcomes.get(segment.gapId);
                 return (
                   <LessonBlockButton
                     key={segment.gapId}
                     type="button"
-                    className={`kid-lesson-block kid-lesson-cloze__gap ${word ? "kid-lesson-cloze__gap--filled" : "kid-lesson-cloze__gap--empty"}${active ? " kid-lesson-cloze__gap--active" : ""}`}
+                    className={`kid-lesson-block kid-lesson-cloze__gap ${word ? "kid-lesson-cloze__gap--filled" : "kid-lesson-cloze__gap--empty"}${active ? " kid-lesson-cloze__gap--active" : ""}${outcomeClass(outcome)}`}
                     data-testid="kid-lesson-cloze-gap"
                     aria-pressed={active}
                     disabled={disabled}
@@ -63,8 +65,14 @@ export function LessonClozeView({ task, busy, dock, handlers }: ExerciseProps) {
                   >
                     {word ? (
                       <>
-                        <span className="kid-visually-hidden">{format(messages.kid.lessonClozeGapPrefix, { n })} </span>
-                        <span lang={prompt.contentLocale}>{word.text}</span>
+                        {outcome === undefined ? <span className="kid-visually-hidden">{format(messages.kid.lessonClozeGapPrefix, { n })} </span> : (
+                          // Cała nazwa w jednym ukrytym spanie, jak w kafelku pary: bez spacji przed przecinkiem.
+                          <span className="kid-visually-hidden">
+                            {format(messages.kid.lessonClozeGapPrefix, { n })} <span lang={prompt.contentLocale}>{word.text}</span>{outcomeLabel(outcome)}
+                          </span>
+                        )}
+                        <span lang={prompt.contentLocale} aria-hidden={outcome !== undefined || undefined}>{word.text}</span>
+                        <OutcomeMark outcome={outcome} />
                       </>
                     ) : (
                       <>

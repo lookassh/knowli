@@ -85,4 +85,14 @@ describe("LessonAnswerComparison", () => {
     expect([...given.querySelectorAll("[data-testid='kid-spelling-pill']")].map((pill) => pill.textContent)).toEqual(["i", "jest", "zielona."]);
     expect(given.querySelector(".kid-visually-hidden")?.textContent).toBe("Roślina robi cukry i jest zielona.");
   });
+
+  it("samo rozwiązanie: język z zadania, a etykieta znika tylko pod tytułem, który już je nazywa", () => {
+    const { rerender } = renderKid(<LessonAnswerComparison answerSegments={null} correctText="3125 m" correctSegments={null} lang="pl-PL" />);
+    expect(screen.getByTestId("kid-lesson-correct").getAttribute("lang")).toBe("pl-PL");
+    expect(screen.getByTestId("kid-lesson-compare").textContent).toContain("Poprawnie");
+    rerender(<LessonAnswerComparison answerSegments={null} correctText="3125 m" correctSegments={null} lang="pl-PL" titled />);
+    expect(screen.getByTestId("kid-lesson-compare").textContent).not.toContain("Poprawnie");
+    rerender(<LessonAnswerComparison answerSegments={[{ text: "312 m", state: "pill" }]} correctText="3125 m" correctSegments={null} titled />);
+    expect(screen.getByTestId("kid-lesson-compare").textContent).toContain("Poprawnie");
+  });
 });

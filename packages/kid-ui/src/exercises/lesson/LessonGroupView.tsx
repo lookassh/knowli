@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../../format";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
+import { OutcomeMark, outcomeClass, outcomeLabel } from "../../components/OutcomeMark";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
@@ -16,7 +17,7 @@ import { addToGroup, groupAssignments, groupComplete, groupPool, groupState, ite
  * oddaje go do puli. Tylko stukanie. „Sprawdź” wysyła przypisania, gdy pula
  * jest pusta.
  */
-export function LessonGroupView({ task, busy, dock, handlers }: ExerciseProps) {
+export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_group" ? task.prompt : null;
   const [state, setState] = useAnswerDraft(() => groupState(prompt?.groups ?? [], prompt?.items ?? []));
   const containerRef = useRef<HTMLDivElement>(null);
@@ -63,14 +64,15 @@ export function LessonGroupView({ task, busy, dock, handlers }: ExerciseProps) {
                       <div key={item.id} role="listitem" className="kid-lesson-assign__entry">
                         <LessonBlockButton
                           type="button"
-                          className="kid-lesson-block kid-lesson-block--placed"
+                          className={`kid-lesson-block kid-lesson-block--placed${outcomeClass(optionOutcomes.get(item.id))}`}
                           data-testid="kid-lesson-group-member"
                           lang={prompt.contentLocale}
                           disabled={disabled}
-                          aria-label={format(messages.kid.lessonGroupRemove, { item: item.text, group: group.text })}
+                          aria-label={optionOutcomes.has(item.id) ? `${item.text}${outcomeLabel(optionOutcomes.get(item.id))}` : format(messages.kid.lessonGroupRemove, { item: item.text, group: group.text })}
                           onClick={() => { setState((current) => removeFromGroup(current, item.id)); handlers.onEdit(); }}
                         >
                           {item.text}
+                          <OutcomeMark outcome={optionOutcomes.get(item.id)} />
                         </LessonBlockButton>
                       </div>
                     ))}

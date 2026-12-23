@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import type { TaskDto } from "@learning/contracts";
+import { lessonQuestion, solutionLocale, solutionRows } from "./lesson-solution";
+
+type Prompt = TaskDto["prompt"];
+const match: Prompt = {
+  kind: "lesson_match", instructionPl: "Połącz.", contentLocale: "en-GB",
+  left: [{ id: "l1", text: "I" }, { id: "l2", text: "She" }], right: [{ id: "r1", text: "am" }, { id: "r2", text: "is" }],
+};
+const cloze: Prompt = {
+  kind: "lesson_cloze", instructionPl: "Uzupełnij.", contentLocale: "pl-PL",
+  segments: [{ text: "Pająk ma " }, { gapId: "g1" }, { text: " nóg i " }, { gapId: "g2" }, { text: "." }],
+  words: [{ id: "w1", text: "osiem" }, { id: "w2", text: "sieć" }, { id: "w3", text: "sześć" }],
+};
+
+describe("solutionRows", () => {
+  it("pary: tylko pomyłki, w kolejności wyniku", () => {
+    expect(solutionRows(match, [{ itemId: "l1", correct: true, correctTargetId: "r1" }, { itemId: "l2", correct: false, correctTargetId: "r2" }]))
+      .toEqual([{ id: "l2", from: { text: "She", lang: "en-GB" }, to: [{ text: "is", fix: true }] }]);
+  });
+
+  it("luki: cały tekst, a wyróżnione są tylko poprawione słowa", () => {
+    const rows = solutionRows(cloze, [{ itemId: "g1", correct: false, correctTargetId: "w1" }, { itemId: "g2", correct: true, correctTargetId: "w2" }])!;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.to.map((part) => part.text).join("")).toBe("Pająk ma osiem nóg i sieć.");
+    expect(rows[0]!.to.filter((part) => part.fix).map((part) => part.text)).toEqual(["osiem"]);
+  });
+
+  it("brak wyniku, nieznany element albo inny typ zadania: null, czyli dotychczasowy tekst", () => {
+    expect(solutionRows(match, undefined)).toBeNull();
+    expect(solutionRows(match, [{ itemId: "l9", correct: false, correctTargetId: "r2" }])).toBeNull();
+    expect(solutionRows(cloze, [{ itemId: "g1", correct: false, correctTargetId: "w1" }])).toBeNull();
+    expect(solutionRows({ kind: "recall", prompt: "kot" }, [{ itemId: "l1", correct: true }])).toBeNull();
+  });
+});
+
+describe("solutionLocale i lessonQuestion", () => {
+  it("język rozwiązania bierze z zadania, a słówka go nie dostają", () => {
+    expect(solutionLocale(cloze)).toBe("pl-PL");
+    expect(solutionLocale({ kind: "lesson_open_answer", instructionPl: "O.", prompt: "Q", promptLocale: "pl-PL", answerLocale: "en-GB" })).toBe("en-GB");
+    expect(solutionLocale({ kind: "lesson_calculation", instructionPl: "Oblicz.", prompt: "2 + 2" })).toBe("pl-PL");
+    expect(solutionLocale({ kind: "lesson_error_fix", instructionPl: "Popraw.", statement: "He go." })).toBe("en-GB");
+    expect(solutionLocale({ kind: "recall", prompt: "kot" })).toBeUndefined();
+  });
+
+  it("pytanie zostaje przy ujawnieniu tylko w lekcji", () => {
+    expect(lessonQuestion({ kind: "lesson_gap", instructionPl: "U.", stemWithGap: "He ___.", contentLocale: "en-GB" })).toEqual({ text: "He ___.", lang: "en-GB" });
+    expect(lessonQuestion({ kind: "recall", prompt: "kot" })).toBeNull();
+  });
+});

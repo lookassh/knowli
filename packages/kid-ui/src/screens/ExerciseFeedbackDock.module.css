@@ -320,6 +320,47 @@
   overscroll-behavior: contain;
 }
 
+/* Bardzo niskie okno przewija całą stronę, więc karta nie ma własnego limitu: rozwiązanie stoi
+   w całości nad „Dalej”, a przewija się dopiero, gdy panel zająłby prawie całe okno.
+   `--kid-dock-tail` (feedback-dock-reveal.ts) wypycha przecięty wiersz nad panelem. */
+:global(.kid-page[data-viewport-very-short="true"]) .dock {
+  max-height: calc(100 * var(--kid-vh));
+  padding-bottom: calc(10px + var(--kid-dock-tail, 0px));
+}
+
+/* Nad kartą odpowiedzi zawsze zostaje skraj zadania: widać, że strona przewija się do odpowiedzi
+   dziecka. Karta wymowy sama powtarza słowo, więc może zająć całe okno. */
+:global(.kid-page[data-viewport-very-short="true"]) .dock:has(:global(.kid-answer-feedback)) {
+  max-height: calc(100 * var(--kid-vh) - 48px + var(--kid-dock-tail, 0px));
+}
+
+/* Długie rozwiązanie w niskim oknie: o stopień mniejszy krój, żeby zmieściło się bez przewijania karty. */
+:global(.kid-page[data-viewport-very-short="true"]) .content :global(.kid-lesson-compare[data-layout="stacked"] .kid-lesson-compare__answer) {
+  font-size: var(--kid-type-title-sm-size);
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .content :global(.kid-lesson-feedback) {
+  gap: 6px;
+  margin-top: 4px;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .content {
+  align-self: stretch;
+  min-height: 0;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .content :global(.kid-answer-feedback),
+:global(.kid-page[data-viewport-very-short="true"]) .content :global(.kid-speech-feedback) {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
 /* Karty feedbacku były wymiarowane na pełną treść zadania; w docku rosną
    wyłącznie do dostępnej wysokości panelu. */
 .content :global(.kid-speech-feedback) {
@@ -340,7 +381,6 @@
 .dock .content :global(.kid-speech-feedback__heard),
 .dock .content :global(.kid-speech-feedback__message),
 .dock .content :global(.kid-speech-feedback__pronunciation),
-.dock .content :global(.kid-speech-feedback__local),
 .dock .content :global(.kid-speech-feedback__error),
 .dock .content :global(.kid-speech-feedback__reference h3),
 .dock .content :global(.kid-speech-feedback__legend),

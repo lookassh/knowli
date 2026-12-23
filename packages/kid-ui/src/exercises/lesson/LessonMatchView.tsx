@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import { messages, type LessonItem } from "@learning/contracts";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
+import { OutcomeMark, outcomeClass, outcomeLabel } from "../../components/OutcomeMark";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
@@ -28,7 +29,7 @@ import {
  * Zaznaczony kafelek w parze wyróżnia też swoją linię i odpowiednik (obwódka).
  * „Sprawdź” wysyła przypisania, gdy każdy lewy kafelek ma parę.
  */
-export function LessonMatchView({ task, busy, dock, handlers }: ExerciseProps) {
+export function LessonMatchView({ task, busy, dock, handlers, optionOutcomes }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_match" ? task.prompt : null;
   const left = prompt?.left;
   const right = prompt?.right;
@@ -80,12 +81,14 @@ export function LessonMatchView({ task, busy, dock, handlers }: ExerciseProps) {
     const suffix = partner !== null
       ? { label: messages.kid.lessonMatchPairedWith, other: partner }
       : connectTo !== null ? { label: messages.kid.lessonMatchConnectWith, other: connectTo } : null;
+    // Wynik należy do pary: oba kafelki dostają kolor i dopowiedzenie, a znak stoi przy lewym.
+    const outcome = optionOutcomes.get(side === "left" ? item.id : partner?.id ?? "");
     return (
       <div key={item.id} role="listitem">
         <LessonBlockButton
           ref={tileRefs.get(`${side}:${item.id}`)}
           type="button"
-          className={`kid-lesson-block kid-lesson-pair__item${partner ? " kid-lesson-block--placed" : ""}${isSelected ? " kid-lesson-pair__item--selected" : ""}${isPartner ? " kid-lesson-pair__item--partner" : ""}`}
+          className={`kid-lesson-block kid-lesson-pair__item${partner ? " kid-lesson-block--placed" : ""}${isSelected ? " kid-lesson-pair__item--selected" : ""}${isPartner ? " kid-lesson-pair__item--partner" : ""}${outcomeClass(outcome)}`}
           data-testid={side === "left" ? "kid-lesson-match-left" : "kid-lesson-match-right"}
           data-item-id={item.id}
           aria-pressed={isSelected}
@@ -101,10 +104,11 @@ export function LessonMatchView({ task, busy, dock, handlers }: ExerciseProps) {
                   w nazwie spację przed przecinkiem („dog , połączone z: pies”). */}
               <span aria-hidden="true" lang={langOf(side)}>{item.text}</span>
               <span className="kid-visually-hidden">
-                <span lang={langOf(side)}>{item.text}</span>{suffix.label} <span lang={langOf(other)}>{suffix.other.text}</span>
+                <span lang={langOf(side)}>{item.text}</span>{suffix.label} <span lang={langOf(other)}>{suffix.other.text}</span>{outcomeLabel(outcome)}
               </span>
             </>
           )}
+          {side === "left" && <OutcomeMark outcome={outcome} />}
         </LessonBlockButton>
       </div>
     );
@@ -123,7 +127,7 @@ export function LessonMatchView({ task, busy, dock, handlers }: ExerciseProps) {
             <div className="kid-lesson-pair__column kid-lesson-pair__column--right" role="list" aria-label={messages.kid.lessonMatchPool}>
               {state.right.map((item) => renderTile("right", item))}
             </div>
-            <PairLines state={state} containerRef={pairRef} tileOf={tileOf} />
+            <PairLines state={state} containerRef={pairRef} tileOf={tileOf} outcomes={optionOutcomes} />
           </div>
           <p className="kid-hint kid-lesson-pair__hint" data-testid="kid-lesson-match-hint" aria-live="polite">
             {selected !== null && !disabled ? messages.kid.lessonMatchPickOther : ""}

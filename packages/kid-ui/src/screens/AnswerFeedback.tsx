@@ -1,8 +1,9 @@
 import { useEffect, useRef, type ReactElement } from "react";
-import { messages, type FeedbackDto } from "@learning/contracts";
+import { messages, type AttemptDto, type FeedbackDto, type TaskDto } from "@learning/contracts";
 import { format } from "../format";
 import { isIncompleteWord, joinedText } from "./spelling-diff-view";
 import { lessonFeedbackView } from "./lesson-feedback-view";
+import { solutionLocale, solutionRows, type SolutionPart, type SolutionRow } from "./lesson-solution";
 import { KidIcon } from "../components/KidIcon";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
 import { ActionButton } from "../components/ActionButton";
@@ -21,7 +22,10 @@ export interface AnswerFeedbackProps {
   onSkip?: () => void;
 }
 
-function feedbackText(feedback: FeedbackDto | null): string {
+/** Od tylu znaków poprawna odpowiedź to już tekst do czytania, nie hasło: mniejszy krój. */
+const LONG_ANSWER = 60;
+
+function feedbackText(feedback: FeedbackDto | null, closed: boolean): string {
   const dto = feedback ?? { kind: "not_assessed" as const };
   switch (dto.kind) {
     case "great": return messages.kid.feedbackGreat;
@@ -40,7 +44,7 @@ function feedbackText(feedback: FeedbackDto | null): string {
     case "not_assessed": return messages.kid.feedbackNotAssessed;
     // Lekcje: tytuł bez odwołania do odsłuchu (lekcje są tekstowe).
     case "lesson_almost": return messages.kid.lessonAlmostTitle;
-    case "lesson_hint": return messages.kid.lessonHintTitle;
+    case "lesson_hint": return closed && dto.correctText !== undefined ? messages.kid.lessonSolutionTitle : messages.kid.lessonHintTitle;
     // Trener precyzji: odpowiedź poprawna — pochwała, a zachęta do skrócenia
     // jest osobnym wierszem (`hintPl`), nie korektą.
     case "lesson_precision_hint": return messages.kid.feedbackGreat;
@@ -64,7 +68,30 @@ export function feedbackTone(feedback: FeedbackDto | null): string {
   }
 }
 
-export function AnswerFeedbackContent({ dto, busy }: Pick<AnswerFeedbackProps, "dto" | "busy">): ReactElement {
+/** Rozwiązanie w wierszach: element dziecka i to, co do niego pasuje, albo sam poprawny tekst. */
+function SolutionRows({ rows }: { rows: readonly SolutionRow[] }): ReactElement {
+  const part = ({ text, lang, fix }: SolutionPart, index: number) =>
+    <span key={index} lang={lang} {...(fix ? { className: "kid-solution__fix", "data-testid": "kid-solution-fix" } : {})}>{text}</span>;
+  return (
+    <ul className="kid-solution" data-testid="kid-solution">
+      {rows.map((row) => (
+        <li key={row.id} className="kid-solution__row" data-testid="kid-solution-row">
+          {row.from && <>{part(row.from, 0)}<span className="kid-visually-hidden">: </span><KidIcon name="arrow-right" /></>}
+          <span>{row.to.map(part)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemResults, practiceLater = false }: Pick<AnswerFeedbackProps, "dto" | "busy"> & {
+  /** Zadanie bez kolejnej próby: rozwiązanie nie nazywa się wtedy wskazówką. */
+  closed?: boolean;
+  prompt?: TaskDto["prompt"];
+  itemResults?: AttemptDto["itemResults"];
+  /** Słówka po ostatniej nieudanej próbie: „Jeszcze to poćwiczymy.” */
+  practiceLater?: boolean;
+}): ReactElement {
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     // Moving focus off a written field dismisses the mobile keyboard without scrolling the page.
@@ -78,6 +105,10 @@ export function AnswerFeedbackContent({ dto, busy }: Pick<AnswerFeedbackProps, "
   );
   // Samo rozwiązanie stoi przed podpowiedzią: w niskim panelu długa podpowiedź spychała je pod krawędź.
   const solutionFirst = lesson !== null && lesson.answerSegments === null && lesson.correctText !== null;
+  const title = feedbackText(dto, closed);
+  const rows = prompt ? solutionRows(prompt, itemResults) : null;
+  // Zamknięty błąd pisowni nie prosi o poprawkę, której nie da się już wpisać.
+  const laterAsTitle = practiceLater && feedback.kind === "spelling_hint";
   return (
     <section
       className={["kid-answer-feedback", feedbackTone(dto)].filter(Boolean).join(" ")}
@@ -92,10 +123,12 @@ export function AnswerFeedbackContent({ dto, busy }: Pick<AnswerFeedbackProps, "
           {feedback.kind === "incorrect" && feedback.correctText ? (
             <>
               <span className="kid-feedback-answer-label">{messages.kid.feedbackCorrectAnswer}</span>
-              <strong className="kid-feedback-answer" data-testid="kid-feedback-correct-answer">{feedback.correctText}</strong>
+              {rows === null && <strong className="kid-feedback-answer" data-long={feedback.correctText.length > LONG_ANSWER || undefined} data-testid="kid-feedback-correct-answer" lang={prompt && solutionLocale(prompt)}>{feedback.correctText}</strong>}
             </>
-          ) : feedbackText(dto)}
+          ) : laterAsTitle ? messages.kid.feedbackPracticeLater : title}
         </m.h2>
+        {rows !== null && <SolutionRows rows={rows} />}
+        {practiceLater && !laterAsTitle && <p className="kid-feedback-later">{messages.kid.feedbackPracticeLater}</p>}
         {feedback.heardText && (
           <p className="kid-heard-text" data-testid="kid-heard-text">
             {format(messages.kid.feedbackHeard, { word: feedback.heardText })}
@@ -155,6 +188,8 @@ export function AnswerFeedbackContent({ dto, busy }: Pick<AnswerFeedbackProps, "
               answerSegments={lesson.answerSegments}
               correctText={lesson.correctText}
               correctSegments={lesson.correctSegments}
+              lang={prompt && solutionLocale(prompt)}
+              titled={title === messages.kid.lessonSolutionTitle}
             />
             {solutionFirst && hint}
           </div>

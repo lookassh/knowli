@@ -96,6 +96,8 @@ export interface LearningScreen {
     attemptId: string;
     modality: AttemptDto["modality"];
     chosenOptionId?: string;
+    /** Wynik elementów dziecka (pary, grupy, pojęcia, luki) policzony przez serwer. */
+    itemResults?: AttemptDto["itemResults"];
     audioError?: boolean;
     sentencePlaying?: SentenceRate | null;
     explanationPlaying?: boolean;
@@ -1557,6 +1559,7 @@ export class LearningSessionController {
         attemptId: attempt.attemptId,
         modality: attempt.modality,
         ...(chosenOptionId !== null ? { chosenOptionId } : {}),
+        ...(attempt.itemResults ? { itemResults: attempt.itemResults } : {}),
       },
     };
     // Drugie podejście tego samego zadania: pomiar trwa dalej bez zmiany zadania.

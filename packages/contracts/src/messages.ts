@@ -683,6 +683,7 @@ export const messages = {
     /** Obok stoi „Dalej” (`feedbackNext`): pomija zadanie bez czekania na wynik. */
     processingSlow: "To trwa dłużej niż zwykle. Możesz poczekać albo iść dalej.",
     revealTitle: "To słowo to:",
+    lessonRevealTitle: "Poprawna odpowiedź:",
     // picture_recognition: aria głośniczka odsłuchu poprawnego słowa w feedbackzie.
     listenCorrectWord: "Posłuchaj poprawnego słowa",
     remaining: "Jeszcze {n} i koniec!",
@@ -717,6 +718,8 @@ export const messages = {
     feedbackCapitalization: "To właściwe słowo! {word} piszemy wielką literą",
     feedbackIncorrect: "Posłuchaj: {word}. Poćwiczymy razem",
     feedbackCorrectAnswer: "Poprawna odpowiedź",
+    /** Słówka: zadanie zamknięte błędem, bez kolejnej próby. */
+    feedbackPracticeLater: "Jeszcze to poćwiczymy.",
     feedbackSpelling: "Prawie! Popraw zapis:",
     feedbackSpellingCapitalization: "Prawie! {word} piszemy wielką literą",
     feedbackSpellingMissingLetters: "Prawie! Uzupełnij brakujące litery:",
@@ -741,11 +744,10 @@ export const messages = {
     feedbackPlayReference: "Posłuchaj wzorca",
     feedbackAudioError: "Nie udało się odtworzyć wzorca.",
     feedbackReferenceTitle: "Wzorzec wymowy",
-    feedbackFragmentGood: "zielony fragment — brzmiał dobrze",
-    feedbackFragmentPractice: "podkreślony bursztynowy fragment — poćwicz go",
-    feedbackFragmentUnknown: "neutralny fragment — nie mam pewnej oceny",
+    feedbackFragmentGood: "brzmiał dobrze",
+    feedbackFragmentPractice: "poćwicz go",
+    feedbackFragmentUnknown: "nie mam pewnej oceny",
     feedbackLegend: "Legenda wymowy",
-    feedbackLocalPractice: "Poćwicz zaznaczony fragment.",
     offlineMessage: "Nie ma internetu. Zaczekaj chwilę.",
     offlineRetry: "Spróbuj ponownie",
     micDenied: "Nie udało się włączyć mikrofonu. Możesz uczyć się bez nagrywania.",
@@ -780,6 +782,11 @@ export const messages = {
     // Feedback lekcji — tytuły bez odwołania do odsłuchu (lekcje są tekstowe).
     lessonAlmostTitle: "Prawie!",
     lessonHintTitle: "Mała wskazówka",
+    /** Zamknięte zadanie: po rozwiązaniu nie ma już próby, której wskazówka by pomogła. */
+    lessonSolutionTitle: "Zobacz rozwiązanie",
+    // Ukryte dopowiedzenia wyniku elementu (pary, grupy, luki); na ekranie stoi znak ✓ albo ✕.
+    lessonItemCorrect: ", dobrze",
+    lessonItemWrong: ", źle",
     lessonCorrectAction: "Popraw odpowiedź",
     /** Zamiast poprawki: rozwiązanie od razu, bez drugiej liczonej oceny. */
     lessonShowAnswer: "Pokaż odpowiedź",

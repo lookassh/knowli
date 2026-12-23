@@ -427,6 +427,11 @@
   gap: 10px;
 }
 
+/* Znak wyniku stoi z boku, więc tekst kafelka z zaznaczaniem nie wchodzi pod niego. */
+.grid[data-selection="multiple"] .option[data-outcome] {
+  padding-inline-end: 52px;
+}
+
 .option[data-selected="true"] {
   border-color: var(--md-sys-color-primary);
   background: var(--md-sys-color-secondary-container);

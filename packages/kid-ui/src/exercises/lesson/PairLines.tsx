@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, type ReactElement, type RefObject } from "react";
 import { m, useReducedMotion } from "motion/react";
 import { kidFadeAnimate, kidFadeInitial, kidFadeTransition } from "../../motion/kid-motion";
+import type { OptionOutcome } from "../option-outcome";
 import type { PairSide, PairState } from "./assignment-state";
 
 const DOT_RADIUS = 6;
@@ -44,12 +45,15 @@ export function PairLines({
   state,
   containerRef,
   tileOf,
+  outcomes,
 }: {
   state: PairState;
   /** Kontener `kid-lesson-pair` (position: relative) — od niego liczone są pozycje. */
   containerRef: RefObject<HTMLElement | null>;
   /** Zarejestrowany kafelek (stabilne refy widoku). */
   tileOf: (side: PairSide, id: string) => HTMLElement | null;
+  /** Wynik lewych kafelków; linia błędnej pary jest też przerywana, nie tylko czerwona. */
+  outcomes?: ReadonlyMap<string, OptionOutcome>;
 }): ReactElement {
   const reduceMotion = useReducedMotion();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -133,13 +137,14 @@ export function PairLines({
         // długich opisów da się wtedy prześledzić.
         const { selected } = state;
         const emphasised = selected !== null && selected.id === (selected.side === "left" ? leftId : rightId);
+        const outcome = outcomes?.get(leftId);
         return (
           <m.line
             key={`${leftId}:${rightId}`}
             data-testid="kid-lesson-match-line"
             data-left-id={leftId}
             data-right-id={rightId}
-            className={`kid-lesson-pair__line${emphasised ? " kid-lesson-pair__line--selected" : ""}`}
+            className={`kid-lesson-pair__line${emphasised ? " kid-lesson-pair__line--selected" : ""}${outcome ? ` kid-lesson-pair__line--${outcome}` : ""}`}
             x1={0}
             y1={0}
             x2={0}

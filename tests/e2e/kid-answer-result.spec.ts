@@ -1,0 +1,346 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { AttemptDto, FeedbackDto, TaskDto } from "@learning/contracts";
+import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
+import { installFakeMicrophone } from "./helpers/fake-microphone";
+import { expectDockSettled, nextFrames } from "./helpers/kid-frame";
+import { paintedContrast } from "./helpers/contrast";
+
+/**
+ * Czytelny wynik odpowiedzi (API zaślepione w przeglądarce): ✓/✕ na elementach dziecka
+ * i rozwiązanie w wierszach (`itemResults`), tytuł zamkniętego zadania, ujawnienie w lekcji,
+ * komunikat po ostatniej próbie słówka oraz brak przeciętych wierszy przy otwartym panelu.
+ */
+const PHONE = { width: 390, height: 844 };
+const LANDSCAPE = { width: 844, height: 390 };
+const u = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const [childId, deckId, sessionId, taskId] = [u(1), u(2), u(3), u(4)] as const;
+const items = (from: number, ...texts: string[]) => texts.map((text, index) => ({ id: u(from + index), text }));
+
+const task = (prompt: TaskDto["prompt"], exerciseType: TaskDto["exerciseType"], direction: TaskDto["direction"] = null): TaskDto =>
+  ({ taskId, sessionId, ordinal: 2, exerciseType, direction, state: "issued", prompt, remainingAssessed: 5 });
+const attempt = (feedback: FeedbackDto, modality: AttemptDto["modality"], extra: Partial<AttemptDto> = {}): AttemptDto => ({
+  attemptId: u(10), taskId, state: "completed", modality, feedback, taskState: "answered", stepId: "s1",
+  receivedAt: "2026-12-23T10:00:01.000Z", completedAt: "2026-12-23T10:00:02.000Z", ...extra,
+});
+
+async function open(page: Page, viewport: { width: number; height: number }, shown: TaskDto, attempts: AttemptDto[], extra: { reveal?: string; microphone?: boolean } = {}): Promise<void> {
+  const lesson = shown.exerciseType.startsWith("lesson");
+  const fixture: KidUiFixture = {
+    profiles: [{ childId, displayName: "Ola", avatarKey: "fox", recordingMode: "hold" }],
+    decks: [{ deckId, title: "Zestaw", itemCount: 12, independentlyRecalledCount: 5, testDate: null, recommended: true, mockTestAvailable: false, activeSession: null,
+      ...(lesson ? { kind: "lesson" as const, subjectTitle: "Przyroda" } : {}) }],
+    session: { mode: "training", sessionId, childId, deckId, deckVersionId: u(5), policyId: "default", microphoneEnabled: extra.microphone === true, state: "active",
+      taskBudget: 8, tasksIssued: 3, assessedTasksIssued: 3, startedAt: "2026-12-23T10:00:00.000Z", resumed: false },
+    tasks: [shown], attempts, uiAudio: { ready: true, assets: {} },
+    ...(extra.reveal ? { disclosure: { taskId, stepId: "s0", kind: "hint" as const, reveal: { target: extra.reveal } } } : {}),
+  };
+  if (extra.microphone) await installFakeMicrophone(page);
+  await page.setViewportSize(viewport);
+  await installKidUiFixture(page, fixture);
+  await page.goto("/");
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-deck").click();
+  await expect(page.getByTestId("kid-exercise")).toBeVisible();
+  await page.evaluate(async () => { await document.fonts.ready; });
+}
+
+/** Panel stoi, a przewinięcie po nim już się odbyło. */
+async function settled(page: Page): Promise<void> {
+  await expectDockSettled(page);
+  await nextFrames(page);
+}
+
+async function write(page: Page, text: string): Promise<void> {
+  await page.locator(".kid-exercise-frame").locator("input, textarea").first().fill(text);
+  await page.getByRole("button", { name: "Sprawdź" }).click();
+  await settled(page);
+}
+
+/** Wiersze tekstu przecięte krawędzią przewijanego okna: górną materiału albo, w bardzo niskim oknie, strony i karty wyniku. */
+async function cutLines(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const cut: string[] = [];
+    const check = (root: Element, box: { top: number; bottom: number }) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.textContent?.trim() || node.parentElement?.closest(".kid-visually-hidden")) continue;
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          for (const edge of [box.top, box.bottom]) {
+            // Krój ma zapas nad i pod literami, więc 3 px to jeszcze cały wiersz.
+            if (rect.top < edge - 3 && rect.bottom > edge + 3) cut.push(`${node.textContent.trim().slice(0, 40)} @${Math.round(rect.top)}-${Math.round(rect.bottom)} edge ${Math.round(edge)}`);
+          }
+        }
+      }
+    };
+    const pageScrolls = document.querySelector("[data-viewport-very-short='true']") !== null;
+    const material = document.querySelector(".kid-material")!;
+    if (pageScrolls) check(document.querySelector(".kid-learning")!, { top: 0, bottom: innerHeight });
+    else check(material, { top: material.getBoundingClientRect().top, bottom: -1000 });
+    // Dłuższą treść karty nad progiem niskiego okna przewija sama karta, więc jej dolny wiersz bywa ucięty.
+    const card = document.querySelector(".kid-feedback-content, .kid-speech-feedback__body");
+    if (card && pageScrolls) check(card, card.getBoundingClientRect());
+    return cut;
+  });
+}
+
+const result = (list: [number, boolean, number?][]): Pick<AttemptDto, "itemResults"> =>
+  ({ itemResults: list.map(([item, correct, target]) => ({ itemId: u(item), correct, ...(target === undefined ? {} : { correctTargetId: u(target) }) })) });
+
+const match = task({ kind: "lesson_match", instructionPl: "Połącz w pary.", left: items(140, "I", "She", "They", "It"),
+  right: items(150, "sleeps a lot", "are friends", "am happy", "watches TV", "play tennis"), contentLocale: "en-GB" }, "lesson_match");
+const matchAttempt = attempt({ kind: "incorrect", correctText: "I → am happy; She → watches TV; They → are friends; It → sleeps a lot" }, "assignment",
+  result([[140, true, 152], [141, true, 153], [142, false, 151], [143, false, 150]]));
+async function answerMatch(page: Page): Promise<void> {
+  for (const [left, right] of [[0, 2], [1, 3], [2, 0], [3, 1]] as const) {
+    await page.getByTestId("kid-lesson-match-left").nth(left).click();
+    await page.getByTestId("kid-lesson-match-right").nth(right).click();
+  }
+  await page.getByTestId("kid-lesson-check").click();
+  await settled(page);
+}
+
+const animals = ["mucha", "krzyżak", "pszczoła", "kleszcz", "lis", "jeż", "nietoperz", "skorpion"];
+const group = task({ kind: "lesson_group", instructionPl: "Pogrupuj zwierzęta.", groups: items(160, "owady", "pajęczaki", "ssaki"), items: items(170, ...animals), contentLocale: "pl-PL" }, "lesson_group");
+const groupAttempt = attempt({ kind: "incorrect", correctText: "owady: mucha, pszczoła; pajęczaki: krzyżak, kleszcz, skorpion; ssaki: lis, jeż, nietoperz" }, "assignment",
+  result([[170, true, 160], [171, false, 161], [172, true, 160], [173, true, 161], [174, true, 162], [175, true, 162], [176, true, 162], [177, true, 161]]));
+async function answerGroup(page: Page): Promise<void> {
+  for (const [target, names] of [[0, ["mucha", "krzyżak", "pszczoła"]], [1, ["kleszcz", "skorpion"]], [2, ["lis", "jeż", "nietoperz"]]] as const) {
+    await page.getByTestId("kid-lesson-group-target").nth(target).click();
+    for (const name of names) await page.getByTestId("kid-lesson-group-item").filter({ hasText: name }).click();
+  }
+  await page.getByTestId("kid-lesson-check").click();
+  await settled(page);
+}
+
+const cloze = task({ kind: "lesson_cloze", instructionPl: "Uzupełnij tekst.", segments: [{ text: "Pająk ma " }, { gapId: u(180) }, { text: " nóg, a owad ma ich " }, { gapId: u(181) }, { text: ". Pająk tka " }, { gapId: u(182) }, { text: "." }],
+  words: items(190, "sześć", "sieć", "osiem", "skrzydła"), contentLocale: "pl-PL" }, "lesson_cloze");
+const clozeAttempt = attempt({ kind: "incorrect", correctText: "Pająk ma osiem nóg, a owad ma ich sześć. Pająk tka sieć." }, "assignment",
+  result([[180, false, 192], [181, false, 190], [182, true, 191]]));
+
+const keywords = task({ kind: "lesson_keywords", instructionPl: "Wybierz 2–3 najważniejsze pojęcia.", prompt: "Czym pająk różni się od owada?", options: items(100, "osiem nóg", "sześć nóg", "ogród", "czułki", "kolor"), minSelected: 2, maxSelected: 3 }, "lesson_keywords");
+const keywordsAttempt = attempt({ kind: "incorrect", correctText: "osiem nóg, czułki" }, "selection", result([[100, true], [102, false], [103, true]]));
+
+const solutionRows = (page: Page) => page.getByTestId("kid-solution-row");
+
+test("pairs: the child's pairs carry right and wrong marks and the mistakes are listed in rows", async ({ page }) => {
+  await open(page, PHONE, match, [matchAttempt]);
+  await answerMatch(page);
+  const left = page.getByTestId("kid-lesson-match-left");
+  await expect(left.getByTestId("kid-item-correct")).toHaveCount(2);
+  await expect(left.getByTestId("kid-item-wrong")).toHaveCount(2);
+  // Wynik nie tylko kolorem: znak i nazwa dostępna.
+  await expect(page.getByRole("button", { name: "I, połączone z: am happy, dobrze" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "They, połączone z: sleeps a lot, źle" })).toHaveCount(1);
+  await expect(solutionRows(page)).toHaveText(["They: are friends", "It: sleeps a lot"]);
+  await expect(page.getByTestId("kid-feedback")).toContainText("Poprawna odpowiedź");
+  for (const mark of ["kid-item-correct", "kid-item-wrong"]) {
+    const tile = page.getByTestId("kid-lesson-match-left").filter({ has: page.getByTestId(mark) }).first();
+    expect((await paintedContrast(tile)).text, `${mark} tile text`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test("groups: every placed item is marked and stays reachable with the panel open", async ({ page }) => {
+  await open(page, PHONE, group, [groupAttempt]);
+  await answerGroup(page);
+  const members = page.getByTestId("kid-lesson-group-member");
+  await expect(members.getByTestId("kid-item-correct")).toHaveCount(7);
+  await expect(members.getByTestId("kid-item-wrong")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "krzyżak, źle" })).toHaveCount(1);
+  await expect(solutionRows(page)).toHaveText(["krzyżak: pajęczaki"]);
+  const material = page.getByTestId("kid-material");
+  for (let index = 0; index < animals.length; index += 1) {
+    const box = await members.nth(index).evaluate((member) => {
+      const scroller = member.closest(".kid-material")!;
+      const place = () => member.getBoundingClientRect();
+      scroller.scrollTop += place().top - scroller.getBoundingClientRect().top - 10;
+      const rect = place();
+      return { top: rect.top, bottom: rect.bottom };
+    });
+    const [frame, dock] = [(await material.boundingBox())!, (await page.getByTestId("kid-feedback-dock").boundingBox())!];
+    expect(box.top, `${index} below the top edge`).toBeGreaterThanOrEqual(frame.y - 1);
+    expect(box.bottom, `${index} above the panel`).toBeLessThanOrEqual(dock.y + 1);
+  }
+});
+
+test("text with gaps: wrong gaps are marked and the solution text points at the corrected words", async ({ page }) => {
+  await open(page, PHONE, cloze, [clozeAttempt]);
+  for (const word of ["sześć", "osiem", "sieć"]) await page.getByTestId("kid-lesson-cloze-option").filter({ hasText: word }).click();
+  await page.getByTestId("kid-lesson-check").click();
+  await settled(page);
+  await expect(page.getByTestId("kid-lesson-cloze-gap").getByTestId("kid-item-wrong")).toHaveCount(2);
+  await expect(page.getByTestId("kid-lesson-cloze-gap").getByTestId("kid-item-correct")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Luka 1: sześć, źle" })).toHaveCount(1);
+  await expect(solutionRows(page)).toHaveText(["Pająk ma osiem nóg, a owad ma ich sześć. Pająk tka sieć."]);
+  await expect(page.getByTestId("kid-solution-fix")).toHaveText(["osiem", "sześć"]);
+});
+
+test("key terms: only the child's picks are marked and all right terms are listed", async ({ page }) => {
+  await open(page, PHONE, keywords, [keywordsAttempt]);
+  await page.getByTestId("kid-option").nth(0).click();
+  await page.getByTestId("kid-option").nth(2).click();
+  await page.getByTestId("kid-lesson-check").click();
+  await settled(page);
+  await expect(page.locator("[data-testid='kid-option'][data-outcome]")).toHaveCount(2);
+  // Znak wyniku nie zasłania tekstu pojęcia.
+  for (const outcome of ["correct", "wrong"]) {
+    const gap = await page.getByTestId(`kid-outcome-${outcome}`).evaluate((mark) => {
+      const range = document.createRange();
+      range.selectNodeContents([...mark.parentElement!.children].find((child) => child !== mark && child.textContent)!);
+      return mark.getBoundingClientRect().left - range.getBoundingClientRect().right;
+    });
+    expect(gap, `${outcome} mark beside the text`).toBeGreaterThanOrEqual(0);
+  }
+  await expect(page.getByRole("button", { name: "Poprawna odpowiedź: osiem nóg" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Twój błędny wybór: ogród" })).toHaveCount(1);
+  await expect(solutionRows(page)).toHaveText(["osiem nóg", "czułki"]);
+});
+
+test("without item results the panel keeps the plain solution text", async ({ page }) => {
+  const { itemResults: _omitted, ...older } = matchAttempt;
+  await open(page, PHONE, match, [older]);
+  await answerMatch(page);
+  await expect(page.getByTestId("kid-feedback-correct-answer")).toContainText("They → are friends");
+  await expect(solutionRows(page)).toHaveCount(0);
+  await expect(page.getByTestId("kid-item-wrong")).toHaveCount(0);
+});
+
+test("in landscape the marks, the rows and the action fit without cut lines", async ({ page }) => {
+  await open(page, LANDSCAPE, match, [matchAttempt]);
+  await answerMatch(page);
+  const next = (await page.getByTestId("kid-next").boundingBox())!;
+  for (const row of await solutionRows(page).all()) {
+    const box = (await row.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(next.y);
+  }
+  expect(next.y + next.height).toBeLessThanOrEqual(LANDSCAPE.height);
+  expect(await cutLines(page)).toEqual([]);
+});
+
+const choice = task({ kind: "lesson_choice", instructionPl: "Wybierz właściwą formę", stem: "He ___ football every day.", options: items(100, "play", "plays", "playing"), contentLocale: "en-GB" }, "lesson_choice");
+
+test("outcome icons sit in the middle of their badges and both answers stay readable", async ({ page }) => {
+  await open(page, PHONE, choice, [attempt({ kind: "incorrect", correctText: "plays" }, "choice")]);
+  await page.getByTestId("kid-option").first().click();
+  await settled(page);
+  for (const outcome of ["correct", "wrong"]) {
+    const offset = await page.getByTestId(`kid-outcome-${outcome}`).evaluate((badge) => {
+      const [outer, icon] = [badge.getBoundingClientRect(), badge.querySelector("svg")!.getBoundingClientRect()];
+      return { x: Math.abs(outer.left + outer.right - icon.left - icon.right) / 2, y: Math.abs(outer.top + outer.bottom - icon.top - icon.bottom) / 2 };
+    });
+    expect(offset.x, `${outcome} icon, horizontal`).toBeLessThanOrEqual(1);
+    expect(offset.y, `${outcome} icon, vertical`).toBeLessThanOrEqual(1);
+    expect((await paintedContrast(page.locator(`[data-testid='kid-option'][data-outcome='${outcome}']`))).text).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+const recall = task({ kind: "recall", prompt: "królik" }, "recall", "source_to_target");
+const spelling: FeedbackDto = { kind: "spelling_hint", correctText: "rabbit", spellingDiff: {
+  given: [{ text: "ra", state: "plain" }, { text: "b", state: "pill" }, { text: "it", state: "plain" }],
+  expected: [{ text: "ra", state: "plain" }, { text: "bb", state: "pill" }, { text: "it", state: "plain" }] } };
+const LATER = "Jeszcze to poćwiczymy.";
+
+test("the last failed attempt at a word says it will be practised again", async ({ page }) => {
+  await open(page, PHONE, recall, [attempt({ kind: "incorrect", correctText: "rabbit" }, "text")]);
+  await write(page, "hamster");
+  await expect(page.getByTestId("kid-feedback")).toContainText(LATER);
+  await expect(page.getByTestId("kid-feedback")).toContainText("rabbit");
+});
+
+test("a closed spelling mistake no longer asks for a correction, an open one still does", async ({ page }) => {
+  await open(page, PHONE, recall, [attempt(spelling, "text", { taskState: "issued" }), attempt(spelling, "text", { attemptId: u(11) })]);
+  await write(page, "rabit");
+  await expect(page.getByTestId("kid-feedback")).toContainText("Prawie! Popraw zapis:");
+  await expect(page.getByTestId("kid-feedback")).not.toContainText(LATER);
+  await page.getByTestId("kid-next").click();
+  await write(page, "rabit");
+  await expect(page.getByTestId("kid-feedback")).toContainText(LATER);
+  await expect(page.getByTestId("kid-feedback")).not.toContainText("Popraw zapis");
+});
+
+const openAnswer = task({ kind: "lesson_open_answer", instructionPl: "Odpowiedz pełnym zdaniem.", prompt: "Czym pająk różni się od owada? Podaj dwie różnice w budowie ciała.", promptLocale: "pl-PL", answerLocale: "pl-PL" }, "lesson_open_answer");
+const LONG = "Pająk ma osiem nóg, a owad ma sześć nóg. Ciało pająka składa się z dwóch części, głowotułowia i odwłoka, a ciało owada z trzech: głowy, tułowia i odwłoka. Pająk nie ma czułków ani skrzydeł, a owad ma jedną parę czułków i najczęściej dwie pary skrzydeł. Pająk ma też kilka par oczu prostych.";
+
+test("a lesson reveal names the answer, keeps the question and fits a long answer", async ({ page }) => {
+  await open(page, PHONE, openAnswer, [], { reveal: LONG });
+  await page.getByTestId("kid-not-remember").click();
+  const reveal = page.getByTestId("kid-reveal");
+  await expect(reveal).toContainText("Poprawna odpowiedź:");
+  await expect(reveal).not.toContainText("To słowo to:");
+  await expect(page.getByTestId("kid-reveal-question")).toHaveText(/^Czym pająk różni się od owada/);
+  await expect(page.getByTestId("kid-reveal-question")).toBeInViewport({ ratio: 1 });
+  await expect(reveal).toBeInViewport({ ratio: 1 });
+  expect((await reveal.boundingBox())!.y + (await reveal.boundingBox())!.height).toBeLessThanOrEqual((await page.getByTestId("kid-next").boundingBox())!.y);
+  await expect(reveal.getByText(LONG)).toHaveAttribute("lang", "pl-PL");
+});
+
+test("a revealed word keeps its own title and size", async ({ page }) => {
+  await open(page, PHONE, recall, [], { reveal: "rabbit" });
+  await page.getByTestId("kid-not-remember").click();
+  await expect(page.getByTestId("kid-reveal")).toContainText("To słowo to:");
+  await expect(page.getByTestId("kid-reveal-question")).toHaveCount(0);
+});
+
+test("a closed lesson task is titled as a solution, in the language of the answer", async ({ page }) => {
+  await open(page, PHONE, openAnswer, [attempt({ kind: "lesson_hint", hintPl: "Porównaj swoją odpowiedź z poprawną.", correctText: LONG }, "text")]);
+  await write(page, "Pająk ma więcej nóg niż owad i nie ma skrzydeł.");
+  await expect(page.locator("#kid-feedback-title")).toHaveText("Zobacz rozwiązanie");
+  await expect(page.getByTestId("kid-lesson-correct")).toHaveAttribute("lang", "pl-PL");
+  // Rozwiązanie ma pierwszeństwo, ale odpowiedź dziecka zostaje cała, a żaden wiersz nie jest przecięty.
+  await expect(page.getByTestId("kid-lesson-input")).toBeInViewport({ ratio: 1 });
+  expect(await cutLines(page)).toEqual([]);
+});
+
+const calculation = task({ kind: "lesson_calculation", instructionPl: "Oblicz i wpisz wynik z jednostką.", prompt: "Na mapie w skali 1:25 000 odcinek między szkołą a rzeką ma 12,5 cm. Oblicz odległość w terenie w m." }, "lesson_calculation");
+
+for (const { name, shown, feedback, answer, solution } of [
+  { name: "a spelling mistake", shown: recall, feedback: spelling, answer: "rabit", solution: "kid-spelling-expected" },
+  { name: "a calculation", shown: calculation, answer: "312 m", solution: "kid-lesson-feedback-hint",
+    feedback: { kind: "lesson_hint", hintPl: "Pomnóż odległość na mapie przez mianownik skali i przelicz jednostkę.", correctText: "3125 m" } as FeedbackDto },
+  { name: "a long answer", shown: openAnswer, answer: "Pająk ma więcej nóg.", solution: "kid-lesson-correct",
+    feedback: { kind: "lesson_hint", hintPl: "Porównaj swoją odpowiedź z poprawną.", correctText: LONG } as FeedbackDto },
+]) {
+  test(`landscape shows the whole solution above the action: ${name}`, async ({ page }) => {
+    await open(page, LANDSCAPE, shown, [attempt(feedback, "text")]);
+    await write(page, answer);
+    const [solutionBox, next] = [(await page.getByTestId(solution).boundingBox())!, (await page.getByTestId("kid-next").boundingBox())!];
+    expect(solutionBox.y).toBeGreaterThanOrEqual(0);
+    expect(solutionBox.y + solutionBox.height).toBeLessThanOrEqual(next.y);
+    expect(next.y + next.height).toBeLessThanOrEqual(LANDSCAPE.height + 1);
+    // Karta mieści całą treść: nic nie jest schowane pod jej dolną krawędzią.
+    expect(await page.locator(".kid-feedback-content").evaluate((card) => card.scrollHeight - card.clientHeight)).toBeLessThanOrEqual(1);
+    expect(await cutLines(page)).toEqual([]);
+  });
+}
+
+test("the pronunciation legend is whole and its samples stay in one line", async ({ page }) => {
+  const speech = task({ kind: "speech", text: "rabbit", audioAssetId: u(900), imageAssetId: null, visualType: "none" }, "speech", "source_to_target");
+  await open(page, PHONE, speech, [attempt({ kind: "almost", heardText: "rabbit", correctText: "rabbit", referenceAudioAvailable: true,
+    fragments: [{ text: "ra", verdict: "good" }, { text: "bb", verdict: "almost" }, { text: "it", verdict: "unknown" }],
+    speech: { recognition: "matched", pronunciation: "practice", referenceText: "rabbit" } }, "audio", { taskState: "issued" })], { microphone: true });
+  await expectDockSettled(page);
+  const card = (await page.getByTestId("kid-speech-feedback").boundingBox())!;
+  const legend = page.getByRole("list", { name: "Legenda wymowy" });
+  await expect(legend.getByRole("listitem")).toHaveCount(3);
+  const box = (await legend.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(card.y + card.height + 1);
+  expect(await page.locator(".kid-speech-feedback__body").evaluate((body) => body.scrollHeight - body.clientHeight), "nothing is left under the card edge").toBeLessThanOrEqual(1);
+  for (const sample of await legend.locator(".kid-speech-feedback__legend-sample").all()) {
+    expect(await sample.evaluate((node) => node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight))).toBeLessThan(1.6);
+  }
+});
+
+test("in landscape the pronunciation card shows its title and the word whole", async ({ page }) => {
+  const speech = task({ kind: "speech", text: "rabbit", audioAssetId: u(900), imageAssetId: null, visualType: "none" }, "speech", "source_to_target");
+  await open(page, LANDSCAPE, speech, [attempt({ kind: "incorrect", heardText: "hamster", correctText: "rabbit", referenceAudioAvailable: true,
+    speech: { recognition: "different", pronunciation: "not_applicable", referenceText: "rabbit" } }, "audio")], { microphone: true });
+  await settled(page);
+  await expect(page.getByTestId("kid-speech-feedback")).toContainText(LATER);
+  for (const part of [page.locator("#kid-speech-feedback-title"), page.getByTestId("kid-reference-text"), page.getByTestId("kid-next")]) {
+    await expect(part).toBeInViewport({ ratio: 1 });
+  }
+  expect(await cutLines(page)).toEqual([]);
+});

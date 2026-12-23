@@ -49,7 +49,6 @@ export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?
     : view.tone === "practice"
       ? "kid-speech-feedback--practice"
       : "kid-speech-feedback--neutral";
-  const hasLocalPractice = view.fragments.some((fragment) => fragment.verdict === "almost");
 
   return (
     <section
@@ -67,6 +66,7 @@ export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?
             : view.message}
         </m.h2>
         {view.heardText && <p className="kid-speech-feedback__message">{view.message}</p>}
+        {!props.retry && props.dto?.speech?.recognition === "different" && <p className="kid-speech-feedback__message">{messages.kid.feedbackPracticeLater}</p>}
         {view.pronunciationMessage && (
           <p className="kid-speech-feedback__pronunciation" data-testid="kid-pronunciation-result">
             {view.pronunciationMessage}
@@ -101,9 +101,6 @@ export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?
                     </li>
                   ))}
               </ul>
-            )}
-            {hasLocalPractice && props.retry && (
-              <p className="kid-speech-feedback__local">{messages.kid.feedbackLocalPractice}</p>
             )}
           </section>
         )}

@@ -16,6 +16,7 @@ import { QuestionAudioButton } from "../components/QuestionAudioButton";
 import { MeaningVisualView } from "../visuals/MeaningVisualView";
 import { SpeechFeedbackActions, SpeechFeedbackContent, SpeechFeedbackReferenceAction, SpeechFeedbackSecondaryActions } from "./SpeechFeedbackCard";
 import { lessonFeedbackView } from "./lesson-feedback-view";
+import { lessonQuestion, solutionLocale } from "./lesson-solution";
 import { describeSpeechFeedback } from "./speech-feedback-view";
 import { isLessonTask, questionAudioOf, type FeedbackRecording, type LearningSessionController, type LearningScreen as LearningScreenState, type SentenceRate } from "../session/session-controller";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
@@ -204,6 +205,9 @@ export function LearnScreen({
           "options" in task.prompt ? task.prompt.options : [],
         )
       : EMPTY_OUTCOMES;
+  if (feedback?.itemResults) {
+    outcomes = new Map(feedback.itemResults.map((entry) => [entry.itemId, entry.correct ? "correct" : "wrong"]));
+  }
   if (screen.pendingChoiceId) {
     outcomes = new Map([...outcomes, [screen.pendingChoiceId, "pending" as const]]);
   }
@@ -341,6 +345,8 @@ export function LearnScreen({
   // (zadanie, odsłonięcie wzorca) — obok tekstu instrukcji.
   const guidanceInDock = hasFeedback && feedback !== null && screen.reveal === null;
 
+  const revealQuestion = task !== null ? lessonQuestion(task.prompt) : null;
+
   const dock = !hasFeedback || feedback === null ? undefined
     : speechFeedback && speechFeedbackProps !== null ? (
       <ExerciseFeedbackDock
@@ -373,7 +379,9 @@ export function LearnScreen({
             onNext={() => void controller.continueLearning()} onSkip={() => void (correcting ? controller.notRemember() : controller.skip())} />
         ) : undefined}
       >
-        <AnswerFeedbackContent dto={feedback.dto} busy={busy} />
+        <AnswerFeedbackContent dto={feedback.dto} busy={busy} closed={!feedback.retry}
+          {...(task !== null ? { prompt: task.prompt } : {})} itemResults={feedback.itemResults}
+          practiceLater={!feedback.retry && !isLessonTask(task) && (shownTone === "incorrect" || shownTone === "partial")} />
       </ExerciseFeedbackDock>
     );
 
@@ -436,12 +444,15 @@ export function LearnScreen({
             <ExerciseGuidanceProvider value={frameGuidance({ guidanceInDock, instruction: instructionGuidanceButton, question: questionAudioButton })}>
             {screen.reveal !== null ? (
               <ExerciseFrame task={task} content={(
+                <>
+                {revealQuestion !== null && <p className="kid-lesson-source" data-testid="kid-reveal-question" lang={revealQuestion.lang}>{revealQuestion.text}</p>}
                 <section className="kid-card kid-reveal" data-testid="kid-reveal">
-                  <p>{messages.kid.revealTitle}</p>
+                  <p>{isLessonTask(task) ? messages.kid.lessonRevealTitle : messages.kid.revealTitle}</p>
                   {screen.reveal.visual && <MeaningVisualView visual={screen.reveal.visual} mediaUrl={(assetId) => controller.mediaUrl(assetId)} />}
-                  <p className="kid-word">{screen.reveal.target}</p>
+                  <p className="kid-word" lang={solutionLocale(task.prompt)}>{screen.reveal.target}</p>
                   {screen.reveal.audioAssetId && <ListenButton size="lg" data-testid="kid-reveal-audio" onClick={() => void controller.playRevealAudio()} aria-label={messages.kid.listen} />}
                 </section>
+                </>
               )} actions={<RevealActions busy={busy} onConfirm={() => void controller.confirmReveal()} />} />
             ) : (
               <ExerciseView
