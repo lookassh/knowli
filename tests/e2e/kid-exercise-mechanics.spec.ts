@@ -37,6 +37,13 @@ const cloze = task(923, {
   kind: "lesson_cloze", instructionPl: "Uzupełnij tekst.", contentLocale: "pl-PL",
   segments: [{ text: "Pająk ma " }, { gapId: id(970) }, { text: " nóg, a owad ma ich " }, { gapId: id(971) }, { text: "." }], words: items(975, "sześć", "osiem", "dwie"),
 }, "lesson_cloze");
+const notice = task(925, {
+  kind: "lesson_notice", instructionPl: "Dotknij czasownika z końcówką -s.",
+  segments: [items(980, "She", "plays", "football")],
+}, "lesson_notice");
+const keywords = task(926, {
+  kind: "lesson_keywords", instructionPl: "Wybierz pojęcia.", prompt: "Czym pająk różni się od owada?", options: items(985, "osiem nóg", "ogród", "czułki", "kolor"), minSelected: 2, maxSelected: 3,
+}, "lesson_keywords");
 const pictureRecall = task(924, { kind: "picture_recall", visual: { kind: "number", count: 4 } }, "recall");
 const STATEMENT = "My brother play football with his friends in the park every day.";
 const errorFix = task(915, { kind: "lesson_error_fix", instructionPl: "Popraw błąd w zdaniu.", statement: STATEMENT }, "lesson_error_fix");
@@ -130,6 +137,8 @@ for (const { name, shown, box, moves } of [
   { name: "grouping", shown: group, box: "kid-lesson-group-bin", moves: ["kid-lesson-group-target", "kid-lesson-group-item"] },
   { name: "matching", shown: match, box: "kid-lesson-match", moves: ["kid-lesson-match-left", "kid-lesson-match-right"] },
   { name: "text with gaps", shown: cloze, box: "kid-lesson-cloze-text", moves: ["kid-lesson-cloze-option"] },
+  { name: "choosing key ideas", shown: keywords, box: "kid-lesson-keywords", moves: ["kid-option"] },
+  { name: "pointing at a word", shown: notice, box: "kid-lesson-notice", moves: [] },
 ]) {
   test(`${name}: the content stands under the instruction and keeps its place after a tap`, async ({ page }) => {
     await open(page, PHONE, [shown]);

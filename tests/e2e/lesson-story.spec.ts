@@ -323,6 +323,14 @@ test.describe("geometry", () => {
       await expectInteractiveTargets(page, ['[data-testid="kid-lesson-next"]', '[data-testid="kid-question-audio"]']);
       // Przy bardzo niskim oknie treść może się przewijać, ale „Dalej” jest osiągalne.
       await expectReachable(page, "kid-lesson-next", viewport, 54);
+      // Zapowiedź pytań stoi na środku nad „Dalej”; węższa kolumna mniejszego tekstu dawała wcięcie względem historyjki.
+      const offCentre = await page.getByTestId("kid-lesson-story-lead").evaluate((lead) => {
+        const range = document.createRange();
+        range.selectNodeContents(lead);
+        const [text, card] = [range.getBoundingClientRect(), lead.closest("[data-testid='kid-lesson-story']")!.getBoundingClientRect()];
+        return Math.abs(text.left + text.right - card.left - card.right) / 2;
+      });
+      expect(offCentre, `story lead off centre at ${label}`).toBeLessThanOrEqual(2);
       const lines = await lineLengths(page, '[data-testid="kid-lesson-story-text"]');
       expect(lines.length, `story lines at ${label}`).toBeGreaterThan(1);
       for (const length of lines) expect(length, `story line length at ${label}`).toBeLessThanOrEqual(70);

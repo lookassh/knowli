@@ -132,6 +132,8 @@
     [data-prompt-kind="lesson_group"],
     [data-prompt-kind="lesson_match"],
     [data-prompt-kind="lesson_cloze"],
+    [data-prompt-kind="lesson_notice"],
+    [data-prompt-kind="lesson_keywords"],
     [data-prompt-kind="picture_recall"]
   ) .materialContent {
     justify-content: flex-start;
