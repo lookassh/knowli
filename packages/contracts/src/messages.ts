@@ -546,6 +546,7 @@ export const messages = {
     mockTest: "Próbna kartkówka",
     backToLearning: "Wróć do nauki",
     failedGoBack: "Coś nie zadziałało. Wróć i spróbuj jeszcze raz.",
+    guidanceFailed: "Nie słychać polecenia. Spróbuj jeszcze raz.",
     mockTestInfo: "Odpowiedzi omówimy na końcu.",
     // Po „około” zawsze dopełniacz: „1 minuty”, „2 minut”.
     mockTestTimeOne: "Masz na to około {n} minuty.",

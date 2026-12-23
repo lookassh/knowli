@@ -220,6 +220,7 @@ describe("system Back in the child's app", () => {
 
   it.each([
     ["internal", new KidApiError("internal", false)],
+    ["conflict", new KidApiError("conflict", false)],
     ["no voice recordings", new KidApiError("validation", false, "picture_guidance_unavailable")],
   ])("tells a child who can only go back to go back, not to retry (%s)", async (_name, error) => {
     await openDecks({ startSession: vi.fn().mockRejectedValue(error) });

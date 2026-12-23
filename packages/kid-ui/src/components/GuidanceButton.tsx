@@ -56,7 +56,7 @@ export function GuidanceButton({
       </ListenButton>
     )}
     {failed && showError && <div className="kid-notice" role="alert" data-testid={`${testId}-error`}>
-      <p>{messages.errors.picture_guidance_unavailable}</p>
+      <p>{messages.kid.guidanceFailed}</p>
       <ActionButton priority="secondary" fullWidth={false} size="sm" onClick={() => void play()}>{messages.errors.picture_audio_retry}</ActionButton>
     </div>}
   </>;

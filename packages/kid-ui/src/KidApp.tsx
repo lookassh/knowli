@@ -182,7 +182,7 @@ function KidAppContent({
       const exit = controller.initErrorExit();
       // Bez ponowienia zostaje tylko początek albo koniec sesji odrzucony przez serwer.
       const canRetry = screen.offline || screen.retryAndExit || exit !== "decks";
-      const message = !canRetry && screen.message === messages.errors.internal ? messages.kid.failedGoBack : screen.message;
+      const message = !canRetry && (screen.message === messages.errors.internal || screen.message === messages.errors.conflict) ? messages.kid.failedGoBack : screen.message;
       const back = exit && (
         <ActionButton type="button" {...(canRetry ? { variant: "outlined" as const } : { className: "kid-primary" })} data-testid={exit === "decks" ? "kid-back-decks" : "kid-switch-profile"} onClick={() => leaveInitError(exit, controller)}>
           <KidIcon name={exit === "decks" ? "chevron-left" : "arrow-right"} />

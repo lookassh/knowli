@@ -322,6 +322,12 @@ describe("sentence field and instruction guidance", () => {
     expect(dock.querySelector("svg circle")).toBeNull();
   });
 
+  it("GuidanceButton outside a task offers only another try: there is nothing to end", async () => {
+    renderKid(<GuidanceButton audioKey="profile_select" onPlay={vi.fn().mockRejectedValue(new Error("no audio"))} testId="kid-guidance-play" />);
+    fireEvent.click(screen.getByTestId("kid-guidance-play"));
+    expect((await screen.findByTestId("kid-guidance-play-error")).querySelector("p")?.textContent).toBe("Nie słychać polecenia. Spróbuj jeszcze raz.");
+  });
+
   it("GuidanceButton in the dock next to a sentence speaker is an outlined question that keeps the dock name", () => {
     const onPlay = vi.fn(async () => {});
     renderKid(<GuidanceButton audioKey="correct" onPlay={onPlay} testId="kid-guidance-play" icon="question" />);
