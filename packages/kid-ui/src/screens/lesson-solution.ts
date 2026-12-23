@@ -1,11 +1,12 @@
-import type { AttemptDto, LessonContentLocale, TaskDto } from "@learning/contracts";
+import type { AttemptDto, TaskDto } from "@learning/contracts";
+import { wordLocale } from "../exercises/word-locale";
 
 type Prompt = TaskDto["prompt"];
 
 /** Fragment wiersza rozwiązania; `fix` = to, co poprawia błąd dziecka. */
 export interface SolutionPart {
   text: string;
-  lang?: LessonContentLocale | undefined;
+  lang?: string | undefined;
   fix?: boolean;
 }
 
@@ -16,9 +17,9 @@ export interface SolutionRow {
   to: SolutionPart[];
 }
 
-/** Język rozwiązania zadania lekcji; `undefined` poza lekcjami. Typy bez pola w prompcie: szkoła po polsku, gramatyka po angielsku. */
-export function solutionLocale(prompt: Prompt): LessonContentLocale | undefined {
-  if (!prompt.kind.startsWith("lesson_")) return undefined;
+/** Język rozwiązania zadania; `undefined`, gdy odpowiedzią słówka jest polskie znaczenie. Typy lekcji bez pola w prompcie: szkoła po polsku, gramatyka po angielsku. */
+export function solutionLocale(prompt: Prompt): string | undefined {
+  if (prompt.kind === "reading" || prompt.kind === "listening" || prompt.kind === "picture_listening") return undefined;
   if ("contentLocale" in prompt && prompt.contentLocale) return prompt.contentLocale;
   switch (prompt.kind) {
     case "lesson_open_answer": return prompt.answerLocale ?? prompt.promptLocale ?? "en-GB";

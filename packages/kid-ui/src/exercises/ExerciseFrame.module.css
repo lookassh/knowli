@@ -125,6 +125,26 @@
   min-width: 0;
 }
 
+/* Telefon: treść zadania pisemnego stoi pod poleceniem jak w zadaniu z wyborem, a nie na środku wolnego miejsca. */
+@media (max-width: 599px) {
+  .root[data-action-layout="inline"] .materialContent {
+    justify-content: flex-start;
+  }
+}
+
+/* Bardzo niskie okno: ciaśniej między treścią a „Sprawdź”, żeby przy dwóch wierszach odpowiedzi był cały w oknie. */
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-action-layout="inline"] {
+  gap: 4px;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-action-layout="inline"] .materialContent {
+  padding-bottom: 0;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-action-layout="inline"] .actions {
+  padding-top: 4px;
+}
+
 /* Bardzo niskie okno: panel stoi tuż pod odpowiedziami, żeby nad nimi zmieściło się słowo z pytania. */
 :global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"]:has(.flowDock) {
   gap: 4px;

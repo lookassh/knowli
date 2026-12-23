@@ -811,8 +811,9 @@ export const messages = {
     lessonGroupChoose: "Wybierz grupę: {group}",
     lessonGroupAdd: "Dodaj {item} do grupy {group}",
     lessonGroupRemove: "Wyjmij {item} z grupy {group}",
-    lessonGroupEmpty: "Pusto",
-    lessonGroupActiveHint: "Dotykaj tego, co pasuje do grupy: {group}",
+    lessonGroupStartHint: "Dotknij grupy albo słowa.",
+    lessonGroupActiveHint: "Wybierz, co pasuje do grupy: {group}",
+    lessonGroupItemHint: "Do której grupy pasuje: {item}?",
     // „Uzupełnij tekst” (lesson_cloze): luka w zdaniu jako przycisk i bank słów.
     lessonClozePool: "Słowa do wyboru",
     lessonClozePlace: "Wstaw {word} do luki {n}",
@@ -823,7 +824,6 @@ export const messages = {
     lessonGapInput: "Wpisz brakujące słowo",
     lessonGapHint: "Podpowiedź: {hint}",
     // Zdanie wyjściowe (error_fix/transform/open_answer).
-    lessonSourceSentence: "Zdanie",
     lessonAnswerPlaceholder: "Wpisz odpowiedź",
     // Zadanie rachunkowe (lesson_calculation): pole wyniku z jednostką.
     lessonCalculationInput: "Twój wynik",

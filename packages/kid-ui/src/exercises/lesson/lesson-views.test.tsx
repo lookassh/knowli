@@ -492,6 +492,7 @@ describe("lesson exercise views", () => {
     }));
     renderKid(<LessonGroupView {...props} />);
     const check = screen.getByTestId("kid-lesson-check") as HTMLButtonElement;
+    fireEvent.click(screen.getAllByTestId("kid-lesson-group-target")[0]!);
     fireEvent.click(screen.getByText("pies"));
     fireEvent.click(screen.getByText("kot"));
     fireEvent.click(screen.getAllByTestId("kid-lesson-group-target")[1]!);
@@ -503,6 +504,38 @@ describe("lesson exercise views", () => {
     expect(props.handlers.onAnswerAssignment).toHaveBeenCalledWith([
       { itemId: id(5), targetId: id(4) }, { itemId: id(6), targetId: id(3) }, { itemId: id(7), targetId: id(3) }, { itemId: id(8), targetId: id(4) },
     ]);
+  });
+
+  it("group: podpowiedź i nazwy przycisków mówią, co zrobić dalej; nic nie jest wybrane na starcie", () => {
+    const props = makeExerciseProps(task({
+      kind: "lesson_group", instructionPl: "Pogrupuj",
+      groups: [{ id: id(3), text: "ssaki" }, { id: id(4), text: "ptaki" }],
+      items: [{ id: id(5), text: "sowa" }, { id: id(6), text: "pies" }],
+    }));
+    renderKid(<LessonGroupView {...props} />);
+    const pressed = () => screen.getAllByRole("button", { pressed: true }).map((button) => button.textContent);
+    const hint = screen.getByTestId("kid-lesson-group-hint");
+    expect(screen.queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    expect(hint.textContent).toBe("Dotknij grupy albo słowa.");
+
+    // Słowo → grupa: po włożeniu nic nie zostaje wybrane.
+    fireEvent.click(screen.getByRole("button", { name: "sowa" }));
+    expect(pressed()).toEqual(["sowa"]);
+    expect(hint.textContent).toBe("Do której grupy pasuje: sowa?");
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj sowa do grupy ptaki" }));
+    expect(screen.queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    expect(hint.textContent).toBe("Dotknij grupy albo słowa.");
+
+    // Grupa → słowa: grupa zostaje aktywna.
+    fireEvent.click(screen.getByRole("button", { name: "Wybierz grupę: ssaki" }));
+    expect(hint.textContent).toBe("Wybierz, co pasuje do grupy: ssaki");
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj pies do grupy ssaki" }));
+    expect(pressed()).toEqual(["ssaki"]);
+    // Pula jest pusta: wiersz podpowiedzi stoi dalej, ale niczego nie każe.
+    expect(hint.textContent).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Wyjmij sowa z grupy ptaki" }));
+    expect(screen.getAllByTestId("kid-lesson-group-item").map((item) => item.textContent)).toEqual(["sowa"]);
   });
 
   it("group: po wyniku (dock) przyciski są wyłączone", () => {
@@ -678,8 +711,55 @@ describe("lesson exercise views", () => {
     const sentenceInput = screen.getByTestId("kid-lesson-input") as HTMLInputElement;
     sentenceInput.blur();
     sentenceView.rerender(<LessonSentenceView {...sentenceProps} />);
-    expect(sentenceInput.value).toBe("");
+    // Poprawianie zdania zaczyna się od zdania z błędem, także za drugim razem.
+    expect(sentenceInput.value).toBe("He play.");
     expect(document.activeElement).toBe(sentenceInput);
+  });
+
+  it("error fix starts from the sentence and waits for a change; retyping is not needed", () => {
+    const props = makeExerciseProps(task({ kind: "lesson_error_fix", instructionPl: "Popraw", statement: "He play football." }));
+    renderKid(<LessonSentenceView {...props} />);
+    const input = screen.getByTestId("kid-lesson-input") as HTMLTextAreaElement;
+    const check = screen.getByTestId("kid-lesson-check") as HTMLButtonElement;
+    expect(input.value).toBe("He play football.");
+    expect(check.disabled).toBe(true);
+    fireEvent.change(input, { target: { value: "He play football. " } });
+    fireEvent.submit(input.form!);
+    expect(check.disabled).toBe(true);
+    expect(props.handlers.onSubmitText).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "He plays football." } });
+    fireEvent.click(check);
+    expect(props.handlers.onSubmitText).toHaveBeenCalledExactlyOnceWith("He plays football.");
+  });
+
+  it.each([
+    ["open answer", { kind: "lesson_open_answer", instructionPl: "Odpowiedz.", prompt: "Czym pająk różni się od owada?", promptLocale: "pl-PL" }],
+    ["error fix", { kind: "lesson_error_fix", instructionPl: "Popraw.", statement: "He play football." }],
+    ["transform", { kind: "lesson_transform", instructionPl: "Przekształć.", statement: "He plays football." }],
+  ] as const)("%s has a multi-line field without the microphone; Enter checks, Shift+Enter does not", (_name, prompt) => {
+    for (const mockTest of [false, true]) {
+      const props = makeExerciseProps(task(prompt as TaskPrompt), { mockTest, micAvailable: false });
+      const { unmount } = renderKid(<LessonSentenceView {...props} />);
+      const field = screen.getByRole("textbox", { name: "Twoja odpowiedź" }) as HTMLTextAreaElement;
+      expect(field.tagName).toBe("TEXTAREA");
+      fireEvent.change(field, { target: { value: "Pająk ma osiem nóg." } });
+      fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
+      expect(props.handlers.onSubmitText).not.toHaveBeenCalled();
+      fireEvent.keyDown(field, { key: "Enter" });
+      // Bez dyktowania serwer nie dostaje sposobu wprowadzenia, jak dotąd.
+      expect(props.handlers.onSubmitText).toHaveBeenCalledExactlyOnceWith("Pająk ma osiem nóg.");
+      unmount();
+    }
+  });
+
+  it("order blocks are buttons inside list items", () => {
+    const props = makeExerciseProps(task({ kind: "lesson_order", instructionPl: "Ułóż", items: [{ id: id(3), text: "He" }, { id: id(4), text: "plays" }] }));
+    renderKid(<LessonOrderView {...props} />);
+    const names = () => screen.getAllByRole("listitem").map((entry) => entry.querySelector("button")?.textContent);
+    expect(names()).toEqual(["He", "plays"]);
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj klocek: plays" }));
+    expect(screen.getByRole("button", { name: "Cofnij klocek: plays" })).toBeTruthy();
+    expect(names()).toEqual(["plays", "He"]);
   });
 
   it("gap and sentence forms keep text payloads and only play issued audio", () => {
@@ -779,6 +859,7 @@ describe("lesson content language (lang attributes)", () => {
     renderKid(<LessonGroupView {...props} />);
     expect(screen.getAllByTestId("kid-lesson-group-item").map(langOf)).toEqual([en, en, en, en]);
     fireEvent.click(screen.getByText("dog"));
+    fireEvent.click(screen.getByText("zwierzęta"));
     expect(screen.getAllByTestId("kid-lesson-group-member").map(langOf)).toEqual([en]);
     for (const target of screen.getAllByTestId("kid-lesson-group-target")) expect(target.hasAttribute("lang")).toBe(false);
     for (const bin of screen.getAllByTestId("kid-lesson-group-bin")) expect(bin.hasAttribute("lang")).toBe(false);

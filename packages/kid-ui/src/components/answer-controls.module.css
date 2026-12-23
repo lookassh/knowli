@@ -157,6 +157,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Bardzo niskie okno: pole zaczyna od jednego wiersza i rośnie z tekstem, żeby „Sprawdź” został w oknie. */
+:global(.kid-page[data-viewport-very-short="true"]) .textarea {
+  min-height: calc(1.4em + 22px);
+}
+
 .grid {
   width: 100%;
   min-width: 0;

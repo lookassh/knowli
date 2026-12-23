@@ -52,6 +52,7 @@ export function buildTaskContent(input: TaskContentInput): TaskContent {
       : {}),
   };
 
+  const contentLocale = item.targetLocale;
   let prompt: TaskPrompt;
   switch (plan.exerciseType) {
     case "exposure":
@@ -59,6 +60,7 @@ export function buildTaskContent(input: TaskContentInput): TaskContent {
         ? { kind: "picture_exposure", visual: item.meaningVisual, audioAssetId }
         : {
           kind: "exposure",
+          contentLocale,
           source: item.source,
           target: item.target,
           example: item.example ?? null,
@@ -77,10 +79,10 @@ export function buildTaskContent(input: TaskContentInput): TaskContent {
         : { kind: "listening", options: promptOptions, audioAssetId: audioAssetId! };
       break;
     case "reading":
-      prompt = { kind: "reading", text: item.target, options: promptOptions };
+      prompt = { kind: "reading", contentLocale, text: item.target, options: promptOptions };
       break;
     case "reverse_recognition":
-      prompt = { kind: "reverse_recognition", prompt: item.source, options: promptOptions };
+      prompt = { kind: "reverse_recognition", contentLocale, prompt: item.source, options: promptOptions };
       break;
     case "picture_recognition":
       // No answer audio here; replaying it before assessment would disclose the target.
@@ -89,19 +91,20 @@ export function buildTaskContent(input: TaskContentInput): TaskContent {
     case "recall":
       prompt = plan.pictureRecall
         ? { kind: "picture_recall", visual: item.meaningVisual! }
-        : { kind: "recall", prompt: item.source };
+        : { kind: "recall", contentLocale, prompt: item.source };
       break;
     case "spelling":
-      prompt = { kind: "spelling", prompt: item.source };
+      prompt = { kind: "spelling", contentLocale, prompt: item.source };
       break;
     case "letter_completion":
-      prompt = { kind: "letter_completion", prompt: item.source, fragment: buildLetterFragment(item.target) };
+      prompt = { kind: "letter_completion", contentLocale, prompt: item.source, fragment: buildLetterFragment(item.target) };
       break;
     case "speech":
       prompt = item.meaningVisual
         ? { kind: "picture_speech", visual: item.meaningVisual, audioAssetId }
         : {
           kind: "speech",
+          contentLocale,
           text: item.target,
           audioAssetId,
           imageAssetId,

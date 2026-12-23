@@ -4,6 +4,7 @@ import { Visual } from "../visuals/Visual";
 import { ExerciseFrame } from "./ExerciseFrame";
 import { MicDeniedNotice, SpeechRecordButton } from "./SpeechRecordButton";
 import type { ExerciseProps } from "./types";
+import { wordLocale } from "./word-locale";
 import { TechnicalNextButton } from "./TechnicalNextButton";
 
 /**
@@ -33,6 +34,7 @@ export function SpeechView(props: ExerciseProps) {
               data-testid="kid-illustration"
               src={mediaUrl(task.prompt.imageAssetId)}
               alt={task.prompt.text}
+              lang={wordLocale(task.prompt)}
             />
           ) : (
             <Visual
@@ -41,7 +43,7 @@ export function SpeechView(props: ExerciseProps) {
               visualData={task.prompt.visualData}
             />
           )}
-          <p className="kid-word" data-testid="kid-target">{task.prompt.text}</p>
+          <p className="kid-word" data-testid="kid-target" lang={wordLocale(task.prompt)}>{task.prompt.text}</p>
           {micAvailable ? (
             <div className="kid-speech-recording-slot">
               <SpeechRecordButton

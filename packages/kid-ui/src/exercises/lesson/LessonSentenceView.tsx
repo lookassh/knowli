@@ -19,8 +19,12 @@ import type { ExerciseProps } from "../types";
  * TTS odpowiedzi, pojawia się „Posłuchaj” — odsłuch zdania wzorcowego jest
  * dozwolonym wsparciem (wym. 4.6; serwer pieczętuje ekspozycję przed bajtami).
  *
- * Odpowiedź otwarta z `speechInput` (Etap 3 szkoły) dostaje pole wieloliniowe
- * i mikrofon dyktowania: rozpoznany tekst trafia do pola, dziecko może go
+ * Zdania mają pole wieloliniowe (Enter sprawdza, Shift+Enter łamie wiersz),
+ * rachunek zwykłe. Poprawianie zdania zaczyna się od zdania z błędem w polu,
+ * a „Sprawdź” czeka na zmianę.
+ *
+ * Odpowiedź otwarta z `speechInput` (Etap 3 szkoły) dostaje też mikrofon
+ * dyktowania: rozpoznany tekst trafia do pola, dziecko może go
  * poprawić, a „Sprawdź” ocenia dopiero zatwierdzony tekst.
  *
  * Poprawka (`correction`): tekst dziecka zostaje w polu, podpowiedź nad nim,
@@ -30,10 +34,12 @@ import type { ExerciseProps } from "../types";
 export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry, correction = null }: ExerciseProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
-  // Pole wieloliniowe tylko dla odpowiedzi otwartej z dyktowaniem (Etap 3 szkoły).
+  const multiline = task.prompt.kind !== "lesson_calculation";
+  // Dyktowanie: mikrofon i sposób wprowadzenia w odpowiedzi; nie decyduje o polu.
   const speech = task.prompt.kind === "lesson_open_answer" && task.prompt.speechInput !== undefined;
-  const focusField = () => (speech ? areaRef.current : inputRef.current)?.focus({ preventScroll: true });
-  const dictationField = useDictationField(dictation, "", focusField);
+  const focusField = () => (multiline ? areaRef.current : inputRef.current)?.focus({ preventScroll: true });
+  const initialText = task.prompt.kind === "lesson_error_fix" ? task.prompt.statement : "";
+  const dictationField = useDictationField(dictation, initialText, focusField);
   const { text } = dictationField;
 
   useEffect(() => {
@@ -67,7 +73,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
   const showMic = speech && micAvailable && !mockTest;
   const disabled = busy || (showMic && recordingPhase !== "idle");
   const correcting = correction !== null && dock === undefined;
-  const canSubmit = !disabled && text.trim() !== "" && !(correcting && text.trim() === correction.answer.trim());
+  const canSubmit = !disabled && text.trim() !== "" && text.trim() !== initialText.trim() && !(correcting && text.trim() === correction.answer.trim());
   const formId = `kid-lesson-sentence-${task.taskId}`;
   const hintId = `${formId}-hint`;
   const changeText = (value: string) => {
@@ -106,7 +112,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
               if (speech) handlers.onSubmitText(text, dictationField.inputMethod); else handlers.onSubmitText(text);
             }}
           >
-            {speech ? (
+            {multiline ? (
               <AnswerTextArea
                 ref={areaRef}
                 {...fieldProps}
@@ -121,8 +127,8 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
                 variant="sentence"
                 {...fieldProps}
                 onChange={(event) => changeText(event.target.value)}
-                placeholder={calculation ? messages.kid.lessonCalculationPlaceholder : messages.kid.lessonAnswerPlaceholder}
-                aria-label={calculation ? messages.kid.lessonCalculationInput : messages.kid.lessonSourceSentence}
+                placeholder={messages.kid.lessonCalculationPlaceholder}
+                aria-label={messages.kid.lessonCalculationInput}
               />
             )}
           </form>

@@ -437,7 +437,8 @@ describe("Keyboard Navigation & Focus Management", () => {
         LessonSentenceView(createExerciseProps({ task }))
       );
 
-      expect(createdElements[0].focus).toHaveBeenCalledWith({ preventScroll: true });
+      // Drugi ref widoku to pole wieloliniowe.
+      expect(createdElements[1].focus).toHaveBeenCalledWith({ preventScroll: true });
     });
   });
 

@@ -8,14 +8,14 @@ import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
 import { AssignmentCheckButton, AssignmentPool } from "./AssignmentPool";
-import { addToGroup, groupAssignments, groupComplete, groupPool, groupState, itemsIn, removeFromGroup, selectGroup } from "./assignment-state";
+import { groupAssignments, groupComplete, groupPool, groupState, itemsIn, removeFromGroup, tapGroup, tapGroupItem } from "./assignment-state";
 
 /**
- * „Pogrupuj” (`lesson_group`, design szkoły §10.5): grupy jako przełączniki
- * (jedna aktywna, domyślnie pierwsza) z zawartością pod spodem; dotknięcie
- * elementu z puli dodaje go do aktywnej grupy, dotknięcie elementu w grupie
- * oddaje go do puli. Tylko stukanie. „Sprawdź” wysyła przypisania, gdy pula
- * jest pusta.
+ * „Pogrupuj” (`lesson_group`, design szkoły §10.5): na starcie nic nie jest
+ * wybrane, a dziecko zaczyna od grupy (zostaje aktywna i zbiera kolejne
+ * elementy) albo od elementu (trafia do dotkniętej grupy i nic nie zostaje
+ * wybrane). Dotknięcie elementu w grupie oddaje go do puli. Tylko stukanie.
+ * „Sprawdź” wysyła przypisania, gdy pula jest pusta.
  */
 export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_group" ? task.prompt : null;
@@ -29,6 +29,11 @@ export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: 
   const complete = groupComplete(state);
   const pool = groupPool(state);
   const activeGroup = prompt.groups.find((group) => group.id === state.active) ?? null;
+  const selectedItem = pool.find((item) => item.id === state.selected) ?? null;
+  const hint = disabled || pool.length === 0 ? ""
+    : activeGroup ? format(messages.kid.lessonGroupActiveHint, { group: activeGroup.text })
+      : selectedItem ? format(messages.kid.lessonGroupItemHint, { item: selectedItem.text })
+        : messages.kid.lessonGroupStartHint;
 
   return (
     <ExerciseFrame
@@ -53,13 +58,14 @@ export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: 
                     data-testid="kid-lesson-group-target"
                     aria-pressed={active}
                     disabled={disabled}
-                    aria-label={format(messages.kid.lessonGroupChoose, { group: group.text })}
-                    onClick={() => { setState((current) => selectGroup(current, group.id)); handlers.onEdit(); }}
+                    aria-label={selectedItem
+                      ? format(messages.kid.lessonGroupAdd, { item: selectedItem.text, group: group.text })
+                      : format(messages.kid.lessonGroupChoose, { group: group.text })}
+                    onClick={() => { setState((current) => tapGroup(current, group.id)); handlers.onEdit(); }}
                   >
                     {group.text}
                   </LessonBlockButton>
-                  {members.length === 0 && <span className="kid-hint">{messages.kid.lessonGroupEmpty}</span>}
-                  <div className="kid-lesson-group__members" role="list" aria-label={group.text}>
+                  {members.length > 0 && <div className="kid-lesson-group__members" role="list" aria-label={group.text}>
                     {members.map((item) => (
                       <div key={item.id} role="listitem" className="kid-lesson-assign__entry">
                         <LessonBlockButton
@@ -76,26 +82,23 @@ export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: 
                         </LessonBlockButton>
                       </div>
                     ))}
-                  </div>
+                  </div>}
                 </section>
               );
             })}
           </div>
-          {activeGroup && pool.length > 0 && (
-            <p className="kid-hint" data-testid="kid-lesson-group-hint" aria-live="polite">
-              {format(messages.kid.lessonGroupActiveHint, { group: activeGroup.text })}
-            </p>
-          )}
+          <p className="kid-hint kid-lesson-group__hint" data-testid="kid-lesson-group-hint" aria-live="polite">{hint}</p>
           <AssignmentPool
             items={pool}
             className="kid-lesson-assign__pool"
             testId="kid-lesson-group-pool"
             optionTestId="kid-lesson-group-item"
             label={messages.kid.lessonGroupPool}
-            disabled={disabled || activeGroup === null}
+            disabled={disabled}
             lang={prompt.contentLocale}
+            selectedId={activeGroup ? undefined : state.selected}
             labelOf={(item) => (activeGroup ? format(messages.kid.lessonGroupAdd, { item: item.text, group: activeGroup.text }) : item.text)}
-            onPick={(itemId) => { setState((current) => addToGroup(current, itemId)); handlers.onEdit(); }}
+            onPick={(itemId) => { setState((current) => tapGroupItem(current, itemId)); handlers.onEdit(); }}
           />
         </div>
       )}

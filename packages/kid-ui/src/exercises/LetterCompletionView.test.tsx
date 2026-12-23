@@ -77,6 +77,25 @@ describe("LetterCompletionView word grouping", () => {
     expect(props.handlers.onSubmitText).toHaveBeenCalledExactlyOnceWith("nice to meet you");
   });
 
+  it("a letter typed into a filled gap replaces it, whichever side of it the caret stands on", () => {
+    const { props, inputs } = renderLetters();
+    const [first, second, third] = inputs as [HTMLInputElement, HTMLInputElement, HTMLInputElement];
+    fireEvent.change(first, { target: { value: "a" } });
+    fireEvent.change(first, { target: { value: "ai" } });
+    expect(first.value).toBe("i");
+    expect(document.activeElement).toBe(second);
+    fireEvent.change(second, { target: { value: "a" } });
+    fireEvent.change(second, { target: { value: "ea" } });
+    expect(second.value).toBe("e");
+    expect(document.activeElement).toBe(third);
+    // Ta sama litera jeszcze raz to nadal jedna litera.
+    fireEvent.change(third, { target: { value: "e" } });
+    fireEvent.change(third, { target: { value: "ee" } });
+    expect(third.value).toBe("e");
+    fireEvent.submit(third.form!);
+    expect(props.handlers.onSubmitText).toHaveBeenCalledExactlyOnceWith("nice to meet you");
+  });
+
   it("moves between gaps in different words with the arrows and Backspace", () => {
     const { inputs } = renderLetters();
     const [first, second, third] = inputs as [HTMLInputElement, HTMLInputElement, HTMLInputElement];

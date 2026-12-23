@@ -6,10 +6,11 @@ import { LessonBlockButton } from "../../components/LessonBlockButton";
  * Pula elementów do przypisania — wspólna dla „Pogrupuj” i „Uzupełnij tekst”
  * (design szkoły §10.5, §13.5); „Sprawdź” poniżej także dla „Połącz w pary”.
  * Dotknięcie elementu przekazuje jego id; co jest aktywnym celem, wie widok.
+ * `selectedId` podaje widok, w którym dotknięcie wybiera element (`null` = żaden).
  * `lang` oznacza język tekstu elementów — przekazuj go tylko, gdy cała pula jest
  * w jednym, znanym języku.
  */
-export function AssignmentPool({ items, className, testId, optionTestId, label, disabled, lang, labelOf, onPick }: {
+export function AssignmentPool({ items, className, testId, optionTestId, label, disabled, lang, selectedId, labelOf, onPick }: {
   items: readonly LessonItem[];
   className: string;
   testId: string;
@@ -17,6 +18,7 @@ export function AssignmentPool({ items, className, testId, optionTestId, label, 
   label: string;
   disabled: boolean;
   lang?: string | undefined;
+  selectedId?: string | null | undefined;
   labelOf: (item: LessonItem) => string;
   onPick: (itemId: string) => void;
 }) {
@@ -26,9 +28,10 @@ export function AssignmentPool({ items, className, testId, optionTestId, label, 
         <div key={item.id} role="listitem" className="kid-lesson-assign__entry">
           <LessonBlockButton
             type="button"
-            className="kid-lesson-block"
+            className={`kid-lesson-block${selectedId === item.id ? " kid-lesson-block--selected" : ""}`}
             data-testid={optionTestId}
             lang={lang}
+            aria-pressed={selectedId === undefined ? undefined : selectedId === item.id}
             disabled={disabled}
             aria-label={labelOf(item)}
             onClick={() => onPick(item.id)}

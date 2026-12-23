@@ -2760,6 +2760,8 @@
 
 /* Zaznaczony kafelek (wspólny język stanów, §3): wypełniony `primary`;
    `:active` nie zmienia tła pod tekstem `on-primary`. */
+.kid-ui .kid-lesson-block.kid-lesson-block--selected,
+.kid-ui .kid-lesson-block.kid-lesson-block--selected:active,
 .kid-ui .kid-lesson-block.kid-lesson-pair__item--selected,
 .kid-ui .kid-lesson-block.kid-lesson-pair__item--selected:active {
   border-color: var(--md-sys-color-primary);
@@ -2871,7 +2873,8 @@
 }
 
 /* Wiersz podpowiedzi stoi zawsze (pusty też), więc tekst nie przesuwa kafelków. */
-.kid-lesson-pair__hint {
+.kid-lesson-pair__hint,
+.kid-lesson-group__hint {
   min-height: 1.5em;
 }
 
@@ -2938,6 +2941,22 @@
   display: flex;
   max-width: 100%;
   min-width: 0;
+}
+
+/* Telefon: niższe grupy, żeby trzy grupy i sześć elementów były widoczne naraz. */
+@media (max-width: 599px) {
+  .kid-lesson-group__bins {
+    gap: 8px;
+  }
+
+  .kid-lesson-group__bin {
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .kid-ui .kid-lesson-group__target {
+    min-height: 48px;
+  }
 }
 
 @media (min-width: 600px) {

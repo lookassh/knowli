@@ -123,6 +123,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
   const solutionFirst = lesson !== null && lesson.answerSegments === null && lesson.correctText !== null;
   const title = feedbackText(dto, closed);
   const rows = prompt ? solutionRows(prompt, itemResults) : null;
+  const solutionLang = prompt && solutionLocale(prompt);
   // Zamknięty błąd pisowni nie prosi o poprawkę, której nie da się już wpisać.
   const laterAsTitle = practiceLater && feedback.kind === "spelling_hint";
   return (
@@ -139,7 +140,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
           {feedback.kind === "incorrect" && feedback.correctText ? (
             <>
               <span className="kid-feedback-answer-label">{messages.kid.feedbackCorrectAnswer}</span>
-              {rows === null && <strong className="kid-feedback-answer" data-long={feedback.correctText.length > LONG_ANSWER || undefined} data-testid="kid-feedback-correct-answer" lang={prompt && solutionLocale(prompt)}>{feedback.correctText}</strong>}
+              {rows === null && <strong className="kid-feedback-answer" data-long={feedback.correctText.length > LONG_ANSWER || undefined} data-testid="kid-feedback-correct-answer" lang={solutionLang}>{feedback.correctText}</strong>}
             </>
           ) : laterAsTitle ? messages.kid.feedbackPracticeLater : title}
         </m.h2>
@@ -180,16 +181,20 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
               {!incomplete && (
                 <div className="kid-spelling-row" data-testid="kid-spelling-given">
                   <span className="kid-spelling-row-label">{messages.kid.spellingYourAnswer}</span>
-                  {feedback.spellingDiff.given.map((segment, index) => (
-                    <SpellingPill key={index} segment={segment} index={index} variant="given" animation="shake" />
-                  ))}
+                  <span lang={solutionLang} style={{ display: "contents" }}>
+                    {feedback.spellingDiff.given.map((segment, index) => (
+                      <SpellingPill key={index} segment={segment} index={index} variant="given" animation="shake" />
+                    ))}
+                  </span>
                 </div>
               )}
               <div className="kid-spelling-row" data-testid="kid-spelling-expected">
                 {!incomplete && <span className="kid-spelling-row-label">{messages.kid.spellingCorrect}</span>}
-                {feedback.spellingDiff.expected.map((segment, index) => (
+                <span lang={solutionLang} style={{ display: "contents" }}>
+                  {feedback.spellingDiff.expected.map((segment, index) => (
                     <SpellingPill key={index} segment={segment} index={index} variant="expected" animation="pop" />
-                ))}
+                  ))}
+                </span>
               </div>
             </div>
           );
@@ -204,7 +209,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
               answerSegments={lesson.answerSegments}
               correctText={lesson.correctText}
               correctSegments={lesson.correctSegments}
-              lang={prompt && solutionLocale(prompt)}
+              lang={solutionLang}
               titled={title === messages.kid.lessonSolutionTitle}
             />
             {solutionFirst && hint}

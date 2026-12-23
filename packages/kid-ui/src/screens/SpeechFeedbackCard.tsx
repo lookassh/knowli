@@ -15,6 +15,8 @@ export interface SpeechFeedbackCardProps {
   audioAvailable: boolean;
   audioError: boolean;
   exerciseType: string;
+  /** Język wzorca. */
+  lang?: string | undefined;
   onPlay: () => void;
   onRetry: () => void;
   onSkip: () => void;
@@ -76,7 +78,7 @@ export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?
         {view.referenceText && (
           <section className="kid-speech-feedback__reference" aria-label={messages.kid.feedbackReferenceTitle}>
             <h3>{messages.kid.feedbackReferenceTitle}</h3>
-            <p className="kid-speech-feedback__word" data-testid="kid-reference-text">
+            <p className="kid-speech-feedback__word" data-testid="kid-reference-text" lang={props.lang}>
               {view.fragments.length > 0
                 ? view.fragments.map((fragment, index) => (
                     <span

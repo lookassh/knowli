@@ -235,7 +235,7 @@ export function LearnScreen({
     onPrepareRecording: () => void controller.prepareMicrophone(),
   };
 
-  // Karta braku sieci i karta błędu odmontowują zadanie, więc fokus spada na `body`.
+  // Nowe zadanie oraz karta braku sieci i karta błędu odmontowują panel, więc fokus spada na `body`.
   // Wraca do zadania dopiero, gdy pola są aktywne (`busy`); nie zabiera go
   // przyciskowi panelu wyniku ani otwartemu pytaniu o koniec.
   const interrupted = offline || screen.error !== null;
@@ -273,6 +273,8 @@ export function LearnScreen({
   // Historyjka: nagranie lektora gra samo raz po zamontowaniu panelu (kontroler
   // trzyma zatrzask na `taskId` i milczy przy zablokowanym autoodtwarzaniu).
   const handlePaneMount = (mountedTaskId: string) => {
+    // Nowe zadanie: pole albo polecenie dostaje fokus, jeśli nikt go nie ma.
+    focusLostRef.current = true;
     restoreFocus();
     const effect = paneMountEffect(task, mountedTaskId);
     if (effect === "capture_speech") {
@@ -289,6 +291,7 @@ export function LearnScreen({
     audioAvailable: feedback.dto?.referenceAudioAvailable === true,
     audioError: feedback.audioError === true,
     exerciseType: task.exerciseType,
+    lang: solutionLocale(task.prompt),
     onPlay: () => void controller.playFeedbackAudio(),
     onRetry: () => void controller.continueLearning(),
     onSkip: () => void controller.skip(),

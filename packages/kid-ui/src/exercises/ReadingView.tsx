@@ -1,5 +1,6 @@
 import { messages } from "@learning/contracts";
 import type { ExerciseProps } from "./types";
+import { wordLocale } from "./word-locale";
 import { ExerciseFrame } from "./ExerciseFrame";
 import { useChoiceKeyboard } from "./useChoiceKeyboard";
 import { AnswerGrid } from "../components/AnswerGrid";
@@ -21,13 +22,15 @@ export function ReadingView({ task, busy, optionOutcomes, dock, handlers }: Exer
   if (task.prompt.kind !== "reading" && task.prompt.kind !== "reverse_recognition") {
     return null;
   }
+  const reading = task.prompt.kind === "reading";
   const visible = task.prompt.kind === "reading" ? task.prompt.text : task.prompt.prompt;
+  const locale = wordLocale(task.prompt);
   return (
     <ExerciseFrame
       task={task}
       feedbackLayout="flow"
       content={<>
-        <p className="kid-word" data-testid="kid-word">{visible}</p>
+        <p className="kid-word" data-testid="kid-word" lang={reading ? locale : undefined}>{visible}</p>
         <AnswerGrid
           className="kid-options"
           choiceList
@@ -36,6 +39,7 @@ export function ReadingView({ task, busy, optionOutcomes, dock, handlers }: Exer
           outcomes={optionOutcomes}
           disabled={busy}
           optionRefs={optionRefs}
+          {...(reading ? {} : { optionLang: locale })}
           onChoose={handlers.onAnswerChoice}
         />
       </>}

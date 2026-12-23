@@ -42,19 +42,19 @@ export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
           >
             {state.placed.length === 0 && <span className="kid-hint">{messages.kid.lessonOrderEmpty}</span>}
             {state.placed.map((item, index) => (
-              <LessonBlockButton
-                key={item.id}
-                type="button"
-                role="listitem"
-                className="kid-lesson-block kid-lesson-block--placed"
-                data-testid="kid-lesson-order-placed"
-                lang={contentLocale}
-                disabled={disabled}
-                aria-label={format(messages.kid.lessonOrderRemoveBlock, { word: item.text })}
-                onClick={() => { setState((current) => removeAt(current, index)); handlers.onEdit(); }}
-              >
-                {item.text}
-              </LessonBlockButton>
+              <div key={item.id} role="listitem" className="kid-lesson-assign__entry">
+                <LessonBlockButton
+                  type="button"
+                  className="kid-lesson-block kid-lesson-block--placed"
+                  data-testid="kid-lesson-order-placed"
+                  lang={contentLocale}
+                  disabled={disabled}
+                  aria-label={format(messages.kid.lessonOrderRemoveBlock, { word: item.text })}
+                  onClick={() => { setState((current) => removeAt(current, index)); handlers.onEdit(); }}
+                >
+                  {item.text}
+                </LessonBlockButton>
+              </div>
             ))}
           </div>
           <div
@@ -64,19 +64,19 @@ export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
             aria-label={messages.kid.lessonOrderPool}
           >
             {state.pool.map((item) => (
-              <LessonBlockButton
-                key={item.id}
-                type="button"
-                role="listitem"
-                className="kid-lesson-block"
-                data-testid="kid-lesson-order-block"
-                lang={contentLocale}
-                disabled={disabled}
-                aria-label={format(messages.kid.lessonOrderAddBlock, { word: item.text })}
-                onClick={() => { setState((current) => addBlock(current, item.id)); handlers.onEdit(); }}
-              >
-                {item.text}
-              </LessonBlockButton>
+              <div key={item.id} role="listitem" className="kid-lesson-assign__entry">
+                <LessonBlockButton
+                  type="button"
+                  className="kid-lesson-block"
+                  data-testid="kid-lesson-order-block"
+                  lang={contentLocale}
+                  disabled={disabled}
+                  aria-label={format(messages.kid.lessonOrderAddBlock, { word: item.text })}
+                  onClick={() => { setState((current) => addBlock(current, item.id)); handlers.onEdit(); }}
+                >
+                  {item.text}
+                </LessonBlockButton>
+              </div>
             ))}
           </div>
         </div>

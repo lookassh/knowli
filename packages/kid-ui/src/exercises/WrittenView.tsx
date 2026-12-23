@@ -5,6 +5,7 @@ import { ExerciseFrame } from "./ExerciseFrame";
 import { useAnswerDraft } from "./answer-draft";
 import { useRetryReset } from "./useRetryReset";
 import type { ExerciseProps } from "./types";
+import { wordLocale } from "./word-locale";
 import { AnswerField } from "../components/AnswerField";
 import { ActionButton } from "../components/ActionButton";
 
@@ -50,6 +51,7 @@ export function WrittenView({ task, busy, recording, recordingPhase, microphoneR
             <AnswerField
               ref={inputRef}
               data-testid="kid-input"
+              lang={wordLocale(task.prompt)}
               value={text}
               onChange={(event) => { setText(event.target.value); handlers.onEdit(); }}
               placeholder={messages.kid.typeWord}

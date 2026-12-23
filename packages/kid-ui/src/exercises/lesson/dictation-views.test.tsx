@@ -68,7 +68,7 @@ describe("odpowiedź otwarta z dyktowaniem", () => {
     const { speechInput: _omit, ...withoutSpeech } = openPrompt as Extract<TaskPrompt, { kind: "lesson_open_answer" }>;
     renderSentence({}, withoutSpeech);
     expect(screen.queryByTestId("kid-record")).toBeNull();
-    expect(field().tagName).toBe("INPUT");
+    expect(field().tagName).toBe("TEXTAREA");
     cleanup();
     renderSentence({ mockTest: true });
     expect(screen.queryByTestId("kid-record")).toBeNull();
@@ -231,7 +231,7 @@ describe("jedna poprawka odpowiedzi otwartej", () => {
   it("działa też w polu bez dyktowania", () => {
     const { speechInput: _omit, ...withoutSpeech } = openPrompt as Extract<TaskPrompt, { kind: "lesson_open_answer" }>;
     renderCorrection(withoutSpeech);
-    expect(field().tagName).toBe("INPUT");
+    expect(field().tagName).toBe("TEXTAREA");
     expect(field().value).toBe("Poziomica to linia");
     expect(screen.getByTestId("kid-correction-hint")).toBeTruthy();
   });

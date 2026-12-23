@@ -64,17 +64,21 @@ export function matchAssignments(state: MatchState): Assignment[] {
   });
 }
 
-/** „Pogrupuj”: grupy, elementy, przypisania i aktywna grupa. */
+/**
+ * „Pogrupuj”: grupy, elementy, przypisania i wybór. Wybrana jest najwyżej jedna rzecz:
+ * grupa (zbiera kolejne elementy) albo element (czeka na grupę).
+ */
 export interface GroupState {
   readonly groups: readonly LessonItem[];
   readonly items: readonly LessonItem[];
   /** Grupa elementu (id elementu → id grupy). */
   readonly placed: ReadonlyMap<string, string>;
   readonly active: string | null;
+  readonly selected: string | null;
 }
 
 export function groupState(groups: readonly LessonItem[], items: readonly LessonItem[]): GroupState {
-  return { groups, items, placed: new Map(), active: groups[0]?.id ?? null };
+  return { groups, items, placed: new Map(), active: null, selected: null };
 }
 
 export function groupPool(state: GroupState): LessonItem[] {
@@ -89,16 +93,18 @@ export function itemsIn(state: GroupState, groupId: string): LessonItem[] {
     .filter((item): item is LessonItem => item !== undefined);
 }
 
-export function selectGroup(state: GroupState, groupId: string): GroupState {
-  return state.groups.some((group) => group.id === groupId) ? { ...state, active: groupId } : state;
+/** Dotknięcie grupy: bierze wybrany element i niczego nie zostawia wybranego; bez niego włącza się albo wyłącza. */
+export function tapGroup(state: GroupState, groupId: string): GroupState {
+  if (!state.groups.some((group) => group.id === groupId)) return state;
+  if (state.selected === null) return { ...state, active: state.active === groupId ? null : groupId };
+  return { ...state, placed: new Map(state.placed).set(state.selected, groupId), selected: null };
 }
 
-/** Dotknięcie elementu z puli: trafia do aktywnej grupy. */
-export function addToGroup(state: GroupState, itemId: string): GroupState {
-  if (state.active === null || !groupPool(state).some((item) => item.id === itemId)) return state;
-  const placed = new Map(state.placed);
-  placed.set(itemId, state.active);
-  return { ...state, placed };
+/** Dotknięcie elementu z puli: trafia do aktywnej grupy, a bez niej jest wybierany (ponownie: zwalniany). */
+export function tapGroupItem(state: GroupState, itemId: string): GroupState {
+  if (!groupPool(state).some((item) => item.id === itemId)) return state;
+  if (state.active === null) return { ...state, selected: state.selected === itemId ? null : itemId };
+  return { ...state, placed: new Map(state.placed).set(itemId, state.active) };
 }
 
 /** Dotknięcie elementu w grupie: wraca do puli. */

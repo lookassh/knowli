@@ -170,10 +170,14 @@ export type DictationDto = z.infer<typeof DictationDtoSchema>;
 /** Sposób wprowadzenia odpowiedzi tekstowej; brak = klawiatura. */
 export const InputMethodSchema = z.enum(["keyboard", "speech"]);
 
+/** Język słów w słówkach (BCP 47 z wersji zestawu) dla `lang` w Kid UI; brak = starszy zapis zadania. */
+const wordLocaleField = { contentLocale: z.string().min(2).max(10).optional() };
+
 /** Publiczna treść zadania — discriminated union po polu kind = typ ćwiczenia. */
 export const TaskPromptSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("exposure"),
+    ...wordLocaleField,
     source: z.string().min(1),
     target: z.string().min(1),
     example: z.string().nullable(),
@@ -220,23 +224,27 @@ export const TaskPromptSchema = z.discriminatedUnion("kind", [
   }).strict(),
   z.object({
     kind: z.literal("reading"),
+    ...wordLocaleField,
     text: z.string().min(1),
     options: z.array(ChoiceOptionSchema).min(1),
   }),
   z.object({
     kind: z.literal("reverse_recognition"),
+    ...wordLocaleField,
     prompt: z.string().min(1),
     options: z.array(ChoiceOptionSchema).min(1),
   }),
-  z.object({ kind: z.literal("recall"), prompt: z.string().min(1) }),
-  z.object({ kind: z.literal("spelling"), prompt: z.string().min(1) }),
+  z.object({ kind: z.literal("recall"), ...wordLocaleField, prompt: z.string().min(1) }),
+  z.object({ kind: z.literal("spelling"), ...wordLocaleField, prompt: z.string().min(1) }),
   z.object({
     kind: z.literal("letter_completion"),
+    ...wordLocaleField,
     prompt: z.string().min(1),
     fragment: z.string().min(1),
   }),
   z.object({
     kind: z.literal("speech"),
+    ...wordLocaleField,
     text: z.string().min(1),
     audioAssetId: UuidSchema.nullable(),
     /** Ilustracja karty; cel i tak jest widoczny w treści zadania (SPEC §24). */

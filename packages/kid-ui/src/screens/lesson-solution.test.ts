@@ -35,12 +35,15 @@ describe("solutionRows", () => {
 });
 
 describe("solutionLocale i lessonQuestion", () => {
-  it("język rozwiązania bierze z zadania, a słówka go nie dostają", () => {
+  it("język rozwiązania bierze z zadania; polskie odpowiedzi słówek zostają bez oznaczenia", () => {
     expect(solutionLocale(cloze)).toBe("pl-PL");
     expect(solutionLocale({ kind: "lesson_open_answer", instructionPl: "O.", prompt: "Q", promptLocale: "pl-PL", answerLocale: "en-GB" })).toBe("en-GB");
     expect(solutionLocale({ kind: "lesson_calculation", instructionPl: "Oblicz.", prompt: "2 + 2" })).toBe("pl-PL");
     expect(solutionLocale({ kind: "lesson_error_fix", instructionPl: "Popraw.", statement: "He go." })).toBe("en-GB");
-    expect(solutionLocale({ kind: "recall", prompt: "kot" })).toBeUndefined();
+    expect(solutionLocale({ kind: "recall", prompt: "kot" })).toBe("en-GB");
+    expect(solutionLocale({ kind: "spelling", prompt: "kot", contentLocale: "en-US" })).toBe("en-US");
+    expect(solutionLocale({ kind: "reverse_recognition", prompt: "kot", options: [{ id: "a", text: "cat" }], contentLocale: "en-US" })).toBe("en-US");
+    expect(solutionLocale({ kind: "reading", text: "cat", options: [{ id: "a", text: "kot" }], contentLocale: "en-GB" })).toBeUndefined();
   });
 
   it("pytanie zostaje przy ujawnieniu tylko w lekcji", () => {

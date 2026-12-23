@@ -9,6 +9,7 @@ import { ExerciseFrame } from "./ExerciseFrame";
 import { useAnswerDraft } from "./answer-draft";
 import { useRetryReset } from "./useRetryReset";
 import type { ExerciseProps } from "./types";
+import { wordLocale } from "./word-locale";
 
 /** Luki są jedynymi polami edycji; pełną odpowiedź ocenia istniejące Kid API. */
 export function LetterCompletionView({ task, busy, recording, handlers, dock }: ExerciseProps) {
@@ -54,8 +55,10 @@ export function LetterCompletionView({ task, busy, recording, handlers, dock }: 
       aria-label={format(messages.kid.missingLetterPosition, { n: index + 1 })}
       value={letters[index] ?? ""}
       onChange={(event) => {
-        const value = event.target.value.normalize("NFC");
-        if (Array.from(value).length > 1) return;
+        // Druga litera w zajętej luce zastępuje pierwszą, po której stronie by nie stanęła.
+        const typed = Array.from(event.target.value.normalize("NFC"));
+        if (typed.length > 1 && typed.includes(letters[index] ?? "")) typed.splice(typed.indexOf(letters[index]!), 1);
+        const value = typed[0] ?? "";
         setLetters({ ...letters, [index]: value });
         handlers.onEdit();
         if (value !== "") {
@@ -88,7 +91,6 @@ export function LetterCompletionView({ task, busy, recording, handlers, dock }: 
           }
         }
       }}
-      maxLength={1}
       autoComplete="off"
       autoCorrect="off"
       autoCapitalize="off"
@@ -96,7 +98,7 @@ export function LetterCompletionView({ task, busy, recording, handlers, dock }: 
       disabled={disabled}
     />
   ) : (
-    <m.span key={index} className="kid-letter-fixed" initial={kidEntranceInitial} animate={kidEntranceAnimate} transition={{ ...kidSpringGentle, delay: kidStaggerDelay(index) }} style={{ display: "inline-block" }}>{character}</m.span>
+    <m.span key={index} className="kid-letter-fixed" lang={wordLocale(task.prompt)} initial={kidEntranceInitial} animate={kidEntranceAnimate} transition={{ ...kidSpringGentle, delay: kidStaggerDelay(index) }} style={{ display: "inline-block" }}>{character}</m.span>
   );
 
   return (

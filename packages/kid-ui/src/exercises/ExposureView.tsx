@@ -5,6 +5,7 @@ import { ListenButton } from "../components/ListenButton";
 import { Visual } from "../visuals/Visual";
 import { ExerciseFrame } from "./ExerciseFrame";
 import type { ExerciseProps } from "./types";
+import { wordLocale } from "./word-locale";
 import { shouldIgnoreKeyboardShortcut } from "./useChoiceKeyboard";
 import { ActionButton } from "../components/ActionButton";
 
@@ -53,6 +54,7 @@ export function ExposureView({ task, busy, mediaUrl, dock, handlers }: ExerciseP
               data-testid="kid-illustration"
               src={mediaUrl(task.prompt.imageAssetId)}
               alt={task.prompt.target}
+              lang={wordLocale(task.prompt)}
             />
           ) : (
             <Visual
@@ -62,7 +64,7 @@ export function ExposureView({ task, busy, mediaUrl, dock, handlers }: ExerciseP
             />
           )}
           <div className="kid-word-row">
-              <p className="kid-word" data-testid="kid-target">
+              <p className="kid-word" data-testid="kid-target" lang={wordLocale(task.prompt)}>
               {task.prompt.target}
               </p>
             {task.prompt.audioAssetId !== null && (
@@ -80,7 +82,7 @@ export function ExposureView({ task, busy, mediaUrl, dock, handlers }: ExerciseP
           </p>
           {task.prompt.example !== null && (
             <div className="kid-example-block">
-                <p className="kid-example" data-testid="kid-example">
+                <p className="kid-example" data-testid="kid-example" lang={wordLocale(task.prompt)}>
                 {task.prompt.example}
                 </p>
               {task.prompt.exampleAudioAssetId !== null && (

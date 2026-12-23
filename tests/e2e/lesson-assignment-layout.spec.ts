@@ -249,7 +249,9 @@ test("group: three bins, eight items and check fit every form factor", async ({ 
   await installKidUiFixture(page, lessonTaskFixture(ids, deck, [groupTask]));
   await openLessonTask(page, VIEWPORTS[0]!, "kid-lesson-group");
   await expect(page.getByTestId("kid-lesson-group-target")).toHaveCount(3);
+  // Element → grupa, a potem grupa → element: pierwsza grupa ma element, trzecia zostaje aktywna.
   await page.getByTestId("kid-lesson-group-item").filter({ hasText: "nietoperz" }).click();
+  await page.getByTestId("kid-lesson-group-target").nth(0).click();
   await page.getByTestId("kid-lesson-group-target").nth(2).click();
   await page.getByTestId("kid-lesson-group-item").filter({ hasText: "jaszczurka zwinka" }).click();
   await expect(page.getByTestId("kid-lesson-group-member")).toHaveCount(2);

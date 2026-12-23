@@ -5,11 +5,14 @@ import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
 import { makeExerciseProps } from "../test/exercise-fixtures";
 import { ExposureView } from "./ExposureView";
 import { PictureExposureView } from "./PictureExposureView";
+import { LetterCompletionView } from "./LetterCompletionView";
 import { ListeningView } from "./ListeningView";
 import { ReadingView } from "./ReadingView";
 import { PictureRecognitionView } from "./PictureRecognitionView";
 import { PictureRecallView } from "./PictureRecallView";
 import { PictureSpeechView } from "./PictureSpeechView";
+import { SpeechView } from "./SpeechView";
+import { WrittenView } from "./WrittenView";
 
 const id = (suffix: string) => `10000000-0000-4000-8000-000000000${suffix}`;
 const base = (kind: TaskDto["prompt"]["kind"], prompt: TaskDto["prompt"]): TaskDto => ({
@@ -75,6 +78,31 @@ describe("vocabulary views preserve exercise behavior", () => {
     renderKid(<PictureRecognitionView {...makeExerciseProps(task)} />);
     expect(screen.getAllByTestId("kid-option")[0]?.getAttribute("lang")).toBe("en-GB");
     expect(screen.getAllByTestId("kid-option")[0]?.textContent).toBe("cat");
+  });
+
+  it.each(["en-US", undefined])("words of the learned language carry the content locale (%s from the server); Polish text does not", (contentLocale) => {
+    const lang = contentLocale ?? "en-GB";
+    const locale = contentLocale ? { contentLocale } : {};
+    const langs = (testId: string) => screen.getAllByTestId(testId).map((element) => element.getAttribute("lang"));
+    const visual = { visualType: "none", imageAssetId: null, audioAssetId: null } as const;
+
+    renderKid(<ExposureView {...makeExerciseProps(base("exposure", { kind: "exposure", source: "kot", target: "cat", example: "The cat sleeps.", exampleAudioAssetId: null, ...visual, ...locale }))} />);
+    expect([...langs("kid-target"), ...langs("kid-example"), ...langs("kid-source")]).toEqual([lang, lang, null]);
+    cleanup();
+    renderKid(<ReadingView {...makeExerciseProps(base("reading", { kind: "reading", text: "cat", options, ...locale }))} />);
+    expect([...langs("kid-word"), ...langs("kid-option")]).toEqual([lang, null, null]);
+    cleanup();
+    renderKid(<ReadingView {...makeExerciseProps(base("reverse_recognition", { kind: "reverse_recognition", prompt: "kot", options, ...locale }))} />);
+    expect([...langs("kid-word"), ...langs("kid-option")]).toEqual([null, lang, lang]);
+    cleanup();
+    renderKid(<WrittenView {...makeExerciseProps(base("recall", { kind: "recall", prompt: "kot", ...locale }))} />);
+    expect([...langs("kid-source"), ...langs("kid-input")]).toEqual([null, lang]);
+    cleanup();
+    renderKid(<LetterCompletionView {...makeExerciseProps(base("letter_completion", { kind: "letter_completion", prompt: "kot", fragment: "c_t", ...locale }))} />);
+    expect([...screen.getByTestId("kid-fragment").querySelectorAll(".kid-letter-fixed")].map((letter) => letter.getAttribute("lang"))).toEqual([lang, lang]);
+    cleanup();
+    renderKid(<SpeechView {...makeExerciseProps(base("speech", { kind: "speech", text: "cat", ...visual, ...locale }))} />);
+    expect(langs("kid-target")).toEqual([lang]);
   });
 
   it("picture recall keeps playback under the picture but disables it while the result dock is shown", () => {
