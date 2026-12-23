@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
-import { SpeechFeedbackSecondaryActions, type SpeechFeedbackCardProps } from "./SpeechFeedbackCard";
+import { SpeechFeedbackContent, SpeechFeedbackSecondaryActions, type SpeechFeedbackCardProps } from "./SpeechFeedbackCard";
 import { AnswerFeedbackActions, AnswerFeedbackContent, AnswerFeedbackSecondaryActions } from "./AnswerFeedback";
 
 afterEach(cleanup);
@@ -37,6 +37,17 @@ it("offers speech continuation for a technical result, but not a knowledge error
   expect(screen.getByRole("button", { name: "Dalej" })).toBeTruthy();
   rerender(<SpeechFeedbackSecondaryActions {...base} dto={{ kind: "incorrect" }} />);
   expect(screen.queryByRole("button", { name: "Dalej" })).toBeNull();
+});
+
+it("promises how the word sounds only when there is a recording to play", () => {
+  const props: SpeechFeedbackCardProps = { dto: { kind: "almost", heardText: "rabbit", speech: { recognition: "matched", pronunciation: "practice", referenceText: "rabbit" } },
+    retry: false, busy: false, audioAvailable: false, audioError: false, exerciseType: "speech", onPlay: vi.fn(), onRetry: vi.fn(), onSkip: vi.fn(), onNext: vi.fn() };
+  const { rerender } = renderKid(<SpeechFeedbackContent {...props} />);
+  expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Ćwiczone słowo");
+  expect(screen.getByRole("region", { name: "Ćwiczone słowo" })).toBeTruthy();
+  rerender(<SpeechFeedbackContent {...props} audioAvailable />);
+  expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Tak to brzmi");
+  expect(screen.getByRole("region", { name: "Tak to brzmi" })).toBeTruthy();
 });
 
 it("renders a precision hint as praise with the shortening tip and no neutral continuation", () => {

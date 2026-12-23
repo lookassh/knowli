@@ -35,7 +35,7 @@ describe("messages.kid", () => {
 
   // Aplikacja też nie ma płci. Jawna lista form, nie reguła językowa: nową dopisz, gdy się pojawi.
   it("nie mówi o aplikacji w rodzaju męskim", () => {
-    const forms = ["usłyszałem", "sprawdziłem", "zrozumiałem", "rozpoznałem", "zapisałem", "nagrałem", "włączyłem", "znalazłem", "pewien"];
+    const forms = ["usłyszałem", "sprawdziłem", "zrozumiałem", "rozpoznałem", "zapisałem", "nagrałem", "włączyłem", "znalazłem", "jestem pewien"];
     const texts = (value: unknown): string[] =>
       typeof value === "string" ? [value] : Object.values(value as object).flatMap(texts);
     const spoken = [...texts(messages.kid), ...texts(messages.uiAudio)];

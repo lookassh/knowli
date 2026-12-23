@@ -405,7 +405,7 @@ const calculation = task({ kind: "lesson_calculation", instructionPl: "Oblicz i 
 for (const { name, shown, feedback, answer, solution } of [
   { name: "a spelling mistake", shown: recall, feedback: spelling, answer: "rabit", solution: "kid-spelling-expected" },
   { name: "a calculation", shown: calculation, answer: "312 m", solution: "kid-lesson-feedback-hint",
-    feedback: { kind: "lesson_hint", hintPl: "Pomnóż odległość na mapie przez drugą liczbę skali. Potem zamień jednostkę.", correctText: "3125 m" } as FeedbackDto },
+    feedback: { kind: "lesson_hint", hintPl: "Pomnóż odległość na mapie przez drugą liczbę skali. Jeśli trzeba, zamień jednostkę.", correctText: "3125 m" } as FeedbackDto },
   { name: "a long answer", shown: openAnswer, answer: "Pająk ma więcej nóg.", solution: "kid-lesson-correct",
     feedback: { kind: "lesson_hint", hintPl: "Porównaj swoją odpowiedź z poprawną.", correctText: LONG } as FeedbackDto },
 ]) {

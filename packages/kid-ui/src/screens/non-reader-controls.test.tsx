@@ -72,6 +72,8 @@ describe("„Nie pamiętam” przy obrazku", () => {
     renderKid(<GuidanceButton audioKey="recognition" onPlay={vi.fn(async () => undefined)} testId="kid-guidance-play" placement="instruction" icon="speaker" />);
     expect(icon("kid-guidance-play")).toBe("volume");
     expect(screen.getByTestId("kid-guidance-play").getAttribute("aria-label")).toBe("Posłuchaj polecenia");
+    // Obrys odróżnia go od wypełnionego głośnika słowa, które stoi obok i jest odpowiedzią.
+    expect(screen.getByTestId("kid-guidance-play").getAttribute("data-variant")).toBe("outlined");
   });
 
   it("pokazane słowo da się odsłuchać, ale nie świętuje jak trafienie", () => {

@@ -11,7 +11,7 @@ import { SoundRing } from "../motion/SoundRing";
  * zapytania i własną nazwą, żeby nie udawał odsłuchu słowa stojącego obok.
  * `icon="question"` w doku: ten sam obrysowany „?” przy nazwie doku — gdy obok
  * stoi głośnik odczytu zdania, komunikat nie może wyglądać jak drugi głośnik.
- * `icon="speaker"` w wierszu instrukcji: gdy „?” ma już „Nie pamiętam”. */
+ * `icon="speaker"` w wierszu instrukcji: gdy „?” ma już „Nie pamiętam”; obrys zostaje. */
 export function GuidanceButton({
   audioKey,
   onPlay,
@@ -44,10 +44,10 @@ export function GuidanceButton({
     }
   };
   return <>
-    {question ? (
-      <IconActionButton className="kid-icon-button" data-testid={testId} variant="outlined" data-guidance-icon="question"
+    {inInstruction || question ? (
+      <IconActionButton className="kid-icon-button" data-testid={testId} variant="outlined" data-guidance-icon={question ? "question" : "speaker"}
         aria-label={label} data-sound-active={playing || undefined} onClick={() => void play()}>
-        <KidIcon name="question" />
+        <KidIcon name={question ? "question" : "volume"} />
         {playing && <SoundRing />}
       </IconActionButton>
     ) : (

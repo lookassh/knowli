@@ -207,6 +207,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await expectIconAction(page, "kid-not-remember", "question");
     await expectIconAction(page, "kid-guidance-play", "volume");
     await expect(page.locator("[data-icon='question']")).toHaveCount(1);
+    // Dwa głośniki: obrysowany powtarza polecenie, wypełniony gra słowo, czyli odpowiedź.
+    await expect(page.getByTestId("kid-guidance-play")).toHaveAttribute("data-variant", "outlined");
+    await expect(page.getByTestId("kid-material").locator(".kid-listen")).toHaveAttribute("data-variant", "tonal");
     // Nadal powtarza polecenie, a nie słowo, które jest odpowiedzią.
     await expect(page.getByTestId("kid-guidance-play")).toHaveAccessibleName("Posłuchaj polecenia");
     const before = requested.length;
@@ -240,6 +243,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     }
     // „?” zostaje tylko przy „Nie pamiętam”, które kończy zadanie; polecenie powtarza głośnik.
     await expect(page.getByTestId("kid-guidance-play")).toHaveAttribute("data-guidance-icon", "speaker");
+    await expect(page.getByTestId("kid-guidance-play")).toHaveAttribute("data-variant", "outlined");
     await expectIconAction(page, "kid-not-remember", "question");
     await assertKidLayout(page);
     await page.getByTestId("kid-not-remember").click();

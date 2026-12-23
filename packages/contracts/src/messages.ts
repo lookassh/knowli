@@ -762,6 +762,8 @@ export const messages = {
     feedbackPlayReference: "Posłuchaj, jak to brzmi",
     feedbackAudioError: "Nie udało się odtworzyć nagrania.",
     feedbackReferenceTitle: "Tak to brzmi",
+    /** Ta sama część karty, gdy nie ma nagrania do odtworzenia. */
+    feedbackReferenceTitleSilent: "Ćwiczone słowo",
     feedbackFragment: { good: "brzmi dobrze", almost: "poćwicz", unknown: "nie wiadomo" },
     // Legenda nazywa wygląd próbki (style `.kid-fragment--*`), nie sam kolor.
     feedbackFragmentLook: { good: "zielone", almost: "podkreślone", unknown: "bez koloru" },
@@ -851,7 +853,7 @@ export const messages = {
     lessonCalculationInstruction: "Oblicz i wpisz wynik z jednostką.",
     // Podpowiedź po błędnym wyniku: metoda, nigdy sam wynik.
     lessonCalculationHints: {
-      scale_distance: "Pomnóż odległość na mapie przez drugą liczbę skali. Potem zamień jednostkę.",
+      scale_distance: "Pomnóż odległość na mapie przez drugą liczbę skali. Jeśli trzeba, zamień jednostkę.",
       height_difference: "Od wysokości wyższego punktu odejmij wysokość niższego punktu.",
       unit_conversion: "Sprawdź, ile mniejszych jednostek mieści się w większej jednostce.",
     },

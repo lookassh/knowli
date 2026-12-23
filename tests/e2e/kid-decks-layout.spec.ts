@@ -435,8 +435,16 @@ for (const siblings of [false, true]) {
       expectInsideRoot(layout.avatar, layout.root, `avatar: ${name}`);
       expect(layout.avatar.right, `avatar before the name: ${name}`).toBeLessThanOrEqual(layout.greeting.left);
       expect(Math.abs(layout.avatar.top + layout.avatar.bottom - layout.greeting.top - layout.greeting.bottom) / 2, `one line: ${name}`).toBeLessThanOrEqual(2);
-      // Z rodzeństwem wiersz w poziomie podnosi „Zmień profil”, nie awatar.
-      if (!siblings || viewport.height > 480) expect(layout.action.bottom, `first action in the window: ${name}`).toBeLessThanOrEqual(viewport.height);
+      if (siblings) {
+        // „Zmień profil” zachowuje pełny cel: nic go nie przykrywa przy górnej ani dolnej krawędzi i nie zachodzi na pasek.
+        expect(await page.getByTestId("kid-switch-profile").evaluate((button) => {
+          const { left, right, top, bottom, height } = button.getBoundingClientRect();
+          const hit = (y: number) => button.contains(document.elementFromPoint((left + right) / 2, y));
+          const bar = [...document.querySelectorAll(".kid-top-bar button, .kid-top-bar a")].map((node) => node.getBoundingClientRect());
+          return { tall: height >= 47.5, top: hit(top + 2), bottom: hit(bottom - 2), clear: bar.every((other) => other.bottom <= top + 0.5 || other.right <= left || other.left >= right) };
+        }), `switch profile target: ${name}`).toEqual({ tall: true, top: true, bottom: true, clear: true });
+      }
+      expect(layout.action.bottom, `first action in the window: ${name}`).toBeLessThanOrEqual(viewport.height);
       // W oknie 320 px „Zmień profil” schodzi przez awatar do drugiego wiersza; akcja zostaje w oknie (wyżej).
       if (siblings && viewport.width < 360) continue;
       const hidden = await page.addStyleTag({ content: ".kid-inline-avatar { display: none !important; }" });

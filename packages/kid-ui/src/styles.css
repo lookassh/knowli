@@ -649,6 +649,14 @@
   margin: 8px 0 0;
 }
 
+/* Niskie okno: „Zmień profil” zachowuje cel 48 px, ale nie podnosi wiersza, żeby „Ucz się” mieściło się w oknie. */
+@media (max-height: 479px) {
+  .kid-deck-screen .kid-greeting-row > .kid-action {
+    position: relative;
+    margin-block: -8px -12px;
+  }
+}
+
 .kid-deck-screen .kid-greeting {
   min-width: 0;
   overflow-wrap: anywhere;

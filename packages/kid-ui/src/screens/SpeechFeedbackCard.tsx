@@ -37,6 +37,7 @@ export function SpeechFeedbackReferenceAction(props: SpeechFeedbackCardProps): R
 
 export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?: boolean }): ReactElement {
   const view = describeSpeechFeedback(props.dto, props.exerciseType);
+  const referenceTitle = props.audioAvailable ? messages.kid.feedbackReferenceTitle : messages.kid.feedbackReferenceTitleSilent;
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
@@ -72,8 +73,8 @@ export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?
         )}
 
         {view.referenceText && (
-          <section className="kid-speech-feedback__reference" aria-label={messages.kid.feedbackReferenceTitle}>
-            <h3>{messages.kid.feedbackReferenceTitle}</h3>
+          <section className="kid-speech-feedback__reference" aria-label={referenceTitle}>
+            <h3>{referenceTitle}</h3>
             <p className="kid-speech-feedback__word" data-testid="kid-reference-text" lang={props.lang}>
               {view.fragments.length > 0
                 ? view.fragments.map((fragment, index) => (

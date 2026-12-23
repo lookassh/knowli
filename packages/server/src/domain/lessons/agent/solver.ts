@@ -66,7 +66,7 @@ export const SOLVER_FIELD_CLASS: Readonly<Record<keyof LessonExerciseDraft, "vie
 
 const joined = (texts: readonly string[]): string => sortedTexts(texts).join(" | ");
 
-/** Polecenie widoczne dla dziecka: z szkicu, z przekształcenia tematu albo tytuł celu (jak materializacja). */
+/** Polecenie widoczne dla dziecka: z szkicu, z przekształcenia tematu albo tytuł celu. „Dotknij słowa.”, które materializacja dokłada w `lesson_notice` do tytułu, tu nie wchodzi. */
 function instructionOf(draft: LessonExerciseDraft, topic: LessonTopic, fallback?: string): string | undefined {
   if (draft.instructionPl) return draft.instructionPl;
   if (fallback !== undefined) return fallback;
