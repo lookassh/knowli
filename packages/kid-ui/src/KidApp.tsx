@@ -160,7 +160,7 @@ function KidAppContent({
     case "deck":
       return (
         <KidPage mode="flow">
-          {/* Ending an active session refreshes the list in place: another card slides under the finger. */}
+          {/* The started session can change in place (return to the page, microphone switch): another card slides under the finger. */}
           <ScreenTransition screenId={screen.kind} guardKey={screen.decks.map((deck) => deck.activeSession?.sessionId ?? "").join()}>
             <DeckScreen
               decks={screen.decks}
@@ -172,7 +172,7 @@ function KidAppContent({
               onToggleMicrophone={(on) => controller.setMicrophone(on)}
               onStart={(deckId) => void controller.startLearning(deckId)}
               onMockTest={(deckId) => void controller.startMockTest(deckId)}
-              onEndActive={(deckId) => void controller.endActiveSession(deckId)}
+              onEndActive={(deck) => void controller.endActiveSession(deck)}
               onSwitchProfile={screen.profiles.length > 1 ? () => void controller.switchProfile() : undefined}
               headerActions={actions}
               onGuidance={(key: UiAudioKey) => controller.playGuidance(key)}

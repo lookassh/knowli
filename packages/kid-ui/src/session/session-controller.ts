@@ -622,6 +622,18 @@ export class LearningSessionController {
     this.#activity = new SessionActivityReporter(this.#activityClock);
   }
 
+  /**
+   * Serwer prowadzi tę sesję dalej, więc raport z nieudanego końca nie został przyjęty.
+   * Bez tego pomiar stanąłby na nim, a ponowne otwarcie aplikacji zakończyłoby nim wznowioną sesję.
+   */
+  #discardFinalReport(sessionId: string): void {
+    this.#frozenActivityReport = undefined;
+    const draft = this.#activityDrafts.load(sessionId);
+    if (!draft || !("state" in draft) || draft.finalPayload === undefined) return;
+    const { finalPayload: _rejected, ...measured } = draft;
+    this.#activityDrafts.save(measured);
+  }
+
   #saveActivityDraft(): void {
     const activity = this.#activity;
     const sessionId = this.#activitySessionId;
@@ -909,6 +921,24 @@ export class LearningSessionController {
     }
   }
 
+  /**
+   * Powrót na stronę: lista mogła przeczekać okno wznowienia. Karty zmieniają się tylko razem
+   * z zaczętą sesją, żeby zwykły powrót nie przesuwał ich pod palcem.
+   */
+  async refreshDecks(): Promise<void> {
+    if (this.#screen.kind !== "deck") return;
+    const epoch = this.#epoch;
+    const activeIds = (decks: KidDeckDto[]) => decks.flatMap((deck) => deck.activeSession?.sessionId ?? []).join();
+    try {
+      const decks = await this.#api.listDecks(this.#screen.childId, { microphoneEnabled: this.#screen.microphone });
+      if (epoch !== this.#epoch || this.#screen.kind !== "deck" || activeIds(decks) === activeIds(this.#screen.decks)) return;
+      this.#screen = { ...this.#screen, decks };
+      this.#emit();
+    } catch {
+      // Bez sieci zostaje ostatnia znana lista.
+    }
+  }
+
   async startMockTest(deckId: string): Promise<void> {
     await this.startLearning(deckId, "mock_test");
   }
@@ -955,6 +985,7 @@ export class LearningSessionController {
       const session = await this.#api.startSession({ childId, deckId, microphoneEnabled: mode === "mock_test" ? false : microphone, mode, supportsPictureVocabulary: true, supportsPictureRecognition: true });
       if (epoch !== this.#epoch) return;
       this.#beginActivityMeasurement(session.sessionId);
+      this.#discardFinalReport(session.sessionId);
       // Od wysłania żądania, żeby termin klienta nie wypadał później niż termin serwera.
       this.#deadlineMs = session.timeRemainingSeconds === undefined ? null : requestedAtMs + session.timeRemainingSeconds * 1000;
       if (session.mode === "mock_test" && (!session.resumed || session.tasksIssued === 0)) {
@@ -1046,12 +1077,11 @@ export class LearningSessionController {
   }
 
   /** Koniec zaczętej sesji z listy zestawów: ten sam raport i podsumowanie co po ✕ w trakcie nauki. */
-  async endActiveSession(deckId: string): Promise<void> {
-    if (this.#screen.kind !== "deck") return;
+  async endActiveSession(deck: KidDeckDto): Promise<void> {
+    const active = deck.activeSession;
+    if (this.#screen.kind !== "deck" || !active) return;
     const deckScreen = this.#screen;
     const { childId } = deckScreen;
-    const active = deckScreen.decks.find((item) => item.deckId === deckId)?.activeSession;
-    if (!active) return;
     const epoch = ++this.#epoch;
     this.#stopPlayback();
     this.#screen = { kind: "loading" };
@@ -1071,7 +1101,7 @@ export class LearningSessionController {
       if (epoch !== this.#epoch) return;
       this.#showInitError(error, () => {
         this.#screen = deckScreen;
-        return this.endActiveSession(deckId);
+        return this.endActiveSession(deck);
       });
       this.#emit();
     }
@@ -1127,6 +1157,7 @@ export class LearningSessionController {
         await this.#finishSession(epoch, end);
         return;
       }
+      this.#discardFinalReport(sessionId);
       // Ponowienie dotyczy odtąd zadania, na które dziecko jeszcze nie odpowiedziało.
       this.#setResume(() => this.#loadNext(epoch, sessionId, "task_open"));
       // odsłuch poprzedniego zadania nie przenosi się do następnego

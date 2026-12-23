@@ -789,6 +789,22 @@
   cursor: default;
 }
 
+/* W wierszu akcje stoją obok siebie i zawijają się dopiero wtedy, gdy się nie mieszczą. */
+.kid-deck-row .kid-deck-actions {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  row-gap: 8px;
+}
+
+.kid-deck-row .kid-deck-actions > button {
+  flex: 1 1 130px;
+}
+
+.kid-deck-row .kid-deck-secondary {
+  margin-block: -8px;
+}
+
 .kid-deck-rows {
   width: 100%;
   box-sizing: border-box;
@@ -2477,6 +2493,13 @@
   align-self: center;
   width: min(100%, 240px);
   height: auto;
+}
+
+/* Telefon w poziomie: oba wyjścia widoczne od razu, także przy długim tytule. */
+@media (max-height: 479px) {
+  .kid-ui .kid-conflict-scene {
+    width: min(100%, 160px);
+  }
 }
 
 .kid-ui .kid-alert {

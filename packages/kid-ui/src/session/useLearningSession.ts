@@ -50,6 +50,7 @@ export function useLearningSession(deps: {
         void controller.refreshProfiles();
         controller.resumeActivity();
         void controller.refreshStep();
+        void controller.refreshDecks();
       } else { controller.pauseActivity("background"); controller.interruptRecording(); }
     };
     const onBlur = () => { controller.pauseActivity("blur"); controller.interruptRecording(); };
