@@ -63,7 +63,7 @@ export function useLearningSession(deps: {
     };
     const onOffline = () => { controller.pauseActivity("offline"); controller.interruptRecording({ offline: true }); controller.markOffline(); };
     const onOnline = () => {
-      void controller.retry().then(() => {
+      void controller.reconnect().then(() => {
         if (document.visibilityState === "visible" && document.hasFocus()) controller.resumeActivity();
       });
     };

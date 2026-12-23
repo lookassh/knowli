@@ -1508,6 +1508,97 @@ describe("LearningSessionController", () => {
       harness.controller.teardown();
     });
 
+    it("po nieudanym wyborze profilu nic nie otwiera zestawów poprzedniego dziecka", async () => {
+      const state = baseState();
+      const harness = makeHarness(state);
+      const { controller } = harness;
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      await controller.switchProfile();
+      state.listDecksError = new TypeError("fetch failed");
+      await controller.selectProfile(PROFILE_B.childId);
+      state.listDeckRequests = [];
+      await controller.retry();
+      await controller.reconnect();
+      await controller.backToDecks();
+      expect(state.listDeckRequests.map((request) => request.childId)).toEqual([PROFILE_B.childId, PROFILE_B.childId, PROFILE_B.childId]);
+      state.listDecksError = undefined;
+      await controller.backToDecks();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_B.childId });
+      controller.teardown();
+    });
+
+    it("wyjście z ekranu błędu: do listy po nieudanym starcie, do profili po nieudanej liście", async () => {
+      for (const profiles of [[PROFILE_A], [PROFILE_A, PROFILE_B]]) {
+        const state = baseState();
+        state.profiles = profiles;
+        state.listProfilesFailureCount = 1;
+        const { controller, api } = makeHarness(state);
+        await controller.start();
+        expect(controller.initErrorExit()).toBeNull();
+        await controller.retry();
+        await controller.selectProfile(PROFILE_A.childId);
+        vi.spyOn(api, "startSession").mockRejectedValueOnce(new TypeError("fetch failed"));
+        await controller.startLearning(DECK.deckId);
+        expect(controller.initErrorExit()).toBe("decks");
+        state.listDecksError = new TypeError("fetch failed");
+        await controller.backToDecks();
+        expect(controller.initErrorExit()).toBe(profiles.length > 1 ? "profiles" : null);
+        controller.teardown();
+      }
+    });
+
+    it.each(["training", "mock_test"] as const)("powrót sieci po nieudanym starcie (%s) wraca na listę i niczego nie zaczyna ani nie wznawia", async (mode) => {
+      const state = baseState();
+      const { controller, api } = makeHarness(state);
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      const startSession = vi.spyOn(api, "startSession").mockRejectedValueOnce(new TypeError("fetch failed"));
+      await controller.startLearning(DECK.deckId, mode);
+      expect(controller.getScreen()).toEqual(OFFLINE);
+      // Serwer zdążył zacząć sesję, zginęła tylko odpowiedź.
+      const activeSession = { sessionId: "88888888-8888-4888-8888-888888888888", mode };
+      state.decks = [{ ...DECK, activeSession }];
+      await controller.reconnect();
+      expect(startSession).toHaveBeenCalledTimes(1);
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId, decks: [{ deckId: DECK.deckId, activeSession }] });
+      controller.teardown();
+    });
+
+    it("powrót sieci razem z dotknięciem „Spróbuj ponownie” daje jedną akcję, tę pierwszą", async () => {
+      for (const first of ["online", "tap"] as const) {
+        const state = baseState();
+        const { controller, api } = makeHarness(state);
+        await controller.start();
+        await controller.selectProfile(PROFILE_A.childId);
+        const startSession = vi.spyOn(api, "startSession").mockRejectedValueOnce(new TypeError("fetch failed"));
+        await controller.startLearning(DECK.deckId);
+        state.listDeckRequests = [];
+        await Promise.all(first === "online" ? [controller.reconnect(), controller.retry()] : [controller.retry(), controller.reconnect()]);
+        // Ta sesja nie ma zadań, więc zaczęta nauka dochodzi od razu do podsumowania.
+        expect(controller.getScreen().kind, first).toBe(first === "online" ? "deck" : "summary");
+        expect(startSession, first).toHaveBeenCalledTimes(first === "online" ? 1 : 2);
+        expect(state.listDeckRequests, first).toHaveLength(first === "online" ? 1 : 0);
+        controller.teardown();
+      }
+    });
+
+    it.each(["profile", "lista"])("powrót sieci wczytuje listę (przerwane: %s), ale nie wznawia sam kartkówki", async (failed) => {
+      const state = baseState();
+      state.decks = [{ ...DECK, activeSession: { sessionId: "88888888-8888-4888-8888-888888888888", mode: "mock_test" } }];
+      if (failed === "profile") state.listProfilesFailureCount = 1;
+      else state.listDecksError = new TypeError("fetch failed");
+      const { controller, api } = makeHarness(state, { initialChildId: PROFILE_A.childId });
+      const startSession = vi.spyOn(api, "startSession");
+      await controller.start();
+      expect(controller.getScreen()).toEqual(OFFLINE);
+      state.listDecksError = undefined;
+      await controller.reconnect();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId });
+      expect(startSession).not.toHaveBeenCalled();
+      controller.teardown();
+    });
+
     it("start kartkówki: ponowienie startuje ten sam zestaw w tym samym trybie", async () => {
       const state = baseState();
       const harness = makeHarness(state);

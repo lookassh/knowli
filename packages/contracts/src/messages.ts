@@ -794,6 +794,7 @@ export const messages = {
     // próba należy do świadomego przycisku (działa bez analizatora).
     autoCaptureListenUnavailable: "Nie udało się nasłuchiwać mowy. Nagraj przyciskiem.",
     loading: "Chwilka…",
+    startStalled: "Coś długo się wczytuje.",
     lessonNext: "Dalej",
     lessonCheck: "Sprawdź",
     lessonUndo: "Cofnij",

@@ -1,9 +1,11 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { messages, type UiAudioAnyKey } from "@learning/contracts";
 import type { KidApi } from "./api/KidApi";
 import type { PlatformMedia } from "./media/platform";
+import { NavigationContext, useSystemBack, type PlatformNavigation, type SystemBack } from "./system-back";
+import type { KidScreen as KidScreenState, LearningSessionController } from "./session/session-controller";
 import { DeckScreen } from "./screens/DeckScreen";
 import { LearnScreen } from "./screens/LearnScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
@@ -28,7 +30,7 @@ export interface ParentLinkConfig {
 }
 
 /**
- * Przenośny interfejs dziecka (plan zadania 9): KidApp({api, media, storage}).
+ * Przenośny interfejs dziecka (plan zadania 9): KidApp({api, media, storage, navigation}).
  * Nie importuje Next.js ani kodu serwerowego — host web przekazuje klienta
  * HTTP z baseUrl, adaptery przeglądarkowe i pamięć lokalną; przyszły host
  * Capacitor podmieni wyłącznie te zależności.
@@ -40,6 +42,7 @@ export function KidApp({
   initialChildId,
   parentLink,
   headerActions,
+  navigation,
 }: {
   api: KidApi;
   media: PlatformMedia;
@@ -47,8 +50,10 @@ export function KidApp({
   initialChildId?: string;
   parentLink?: ParentLinkConfig;
   headerActions?: ReactNode;
+  navigation?: PlatformNavigation;
 }) {
   return (
+    <NavigationContext value={navigation ?? null}>
     <KidThemeProvider>
       <MotionConfig reducedMotion="user">
         <LazyMotion features={domAnimation}>
@@ -63,6 +68,50 @@ export function KidApp({
         </LazyMotion>
       </MotionConfig>
     </KidThemeProvider>
+    </NavigationContext>
+  );
+}
+
+/** „Wstecz” na ekranach bez własnego stanu; `undefined` = ekran woła `useSystemBack` sam (pytanie o koniec, akcja w toku). */
+function screenBack(screen: KidScreenState, controller: LearningSessionController): SystemBack | undefined {
+  switch (screen.kind) {
+    case "loading":
+      return "hold";
+    case "profile":
+      return null;
+    case "initError": {
+      const exit = controller.initErrorExit();
+      return exit && (() => leaveInitError(exit, controller));
+    }
+    case "summary":
+    case "mockTestSummary":
+    case "lessonMockTestSummary":
+      return () => void controller.backToDecks();
+    case "deck":
+    case "learning":
+    case "mockTestReady":
+    case "sessionConflict":
+      return undefined;
+  }
+}
+
+function leaveInitError(exit: "decks" | "profiles", controller: LearningSessionController): void {
+  void (exit === "decks" ? controller.backToDecks() : controller.switchProfile());
+}
+
+/**
+ * Ponowienie dla strony z serwera, której skrypty nie doszły albo się nie uruchomiły: nie ma wtedy
+ * żadnego kodu, więc pokazuje je sam CSS po 15 s (`.kid-start-stalled`), a formularz wczytuje stronę od nowa.
+ */
+function StartStalled() {
+  return (
+    <form className="kid-start-stalled" data-testid="kid-start-stalled">
+      <p className="kid-hint">{messages.kid.startStalled}</p>
+      <ActionButton type="submit" className="kid-primary">
+        <KidIcon name="retry" />
+        {messages.kid.offlineRetry}
+      </ActionButton>
+    </form>
   );
 }
 
@@ -106,6 +155,11 @@ function KidAppContent({
     ...(initialChildId === undefined ? {} : { initialChildId }),
   });
 
+  useSystemBack(screenBack(screen, controller));
+
+  const [started, setStarted] = useState(false);
+  useEffect(() => setStarted(true), []);
+
   const actions = headerActions ?? (parentLink ? (
     <a href={parentLink.href} className="kid-parent-link" data-testid="kid-parent-link">
       {parentLink.label}
@@ -119,15 +173,19 @@ function KidAppContent({
           <ScreenTransition screenId={screen.kind}>
             <KidScreen role="main" className="kid-screen">
               <KidScreen.Content><p className="kid-hint" role="status">{messages.kid.loading}<LoadingDots /></p></KidScreen.Content>
+              {!started && <KidScreen.Actions><StartStalled /></KidScreen.Actions>}
             </KidScreen>
           </ScreenTransition>
         </KidPage>
       );
     case "initError": {
-      const back = (
-        <ActionButton type="button" {...(screen.retryAndExit ? { variant: "outlined" as const } : { className: "kid-primary" })} data-testid="kid-back-decks" onClick={() => void controller.backToDecks()}>
-          <KidIcon name="close" />
-          {messages.kid.backToLearning}
+      const exit = controller.initErrorExit();
+      // Bez ponowienia zostaje tylko początek albo koniec sesji odrzucony przez serwer.
+      const canRetry = screen.offline || screen.retryAndExit || exit !== "decks";
+      const back = exit && (
+        <ActionButton type="button" {...(canRetry ? { variant: "outlined" as const } : { className: "kid-primary" })} data-testid={exit === "decks" ? "kid-back-decks" : "kid-switch-profile"} onClick={() => leaveInitError(exit, controller)}>
+          <KidIcon name={exit === "decks" ? "close" : "arrow-right"} />
+          {exit === "decks" ? messages.kid.backToLearning : messages.kid.switchProfile}
         </ActionButton>
       );
       return (
@@ -136,8 +194,8 @@ function KidAppContent({
             <KidScreen role="main" className="kid-screen kid-init-error-screen">
               {actions && <KidScreen.Header><header className="kid-top-bar">{actions}</header></KidScreen.Header>}
               <KidScreen.Content><p className="kid-hint" data-testid="kid-init-error" role="alert">{screen.message}</p></KidScreen.Content>
-              <KidScreen.Actions secondary={screen.retryAndExit ? back : undefined}>
-                {screen.offline || screen.retryAndExit ? (
+              <KidScreen.Actions secondary={canRetry ? back : undefined}>
+                {canRetry ? (
                   <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
                     <KidIcon name="retry" />
                     {messages.kid.offlineRetry}
@@ -198,7 +256,7 @@ function KidAppContent({
     case "lessonMockTestSummary":
       return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><LessonMockTestSummaryScreen summary={screen.summary} activity={controller.getActivityResult()} detailsLoading={screen.detailsLoading ?? false} detailsError={screen.detailsError ?? false} onRetryDetails={() => controller.retryMockTestSummaryDetails()} timedOut={screen.timedOut} onPractice={() => controller.learnAgain()} onChooseDeck={() => controller.backToDecks()} onSwitchProfile={controller.hasManyProfiles() ? () => controller.switchProfile() : undefined} /></ScreenTransition></KidPage>;
     case "sessionConflict":
-      return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><SessionConflictScreen title={screen.active.title} mockTest={screen.active.activeSession?.mode === "mock_test"} onResume={() => controller.resumeConflictingSession()} onClose={() => controller.closeConflictingSession()} /></ScreenTransition></KidPage>;
+      return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><SessionConflictScreen title={screen.active.title} mockTest={screen.active.activeSession?.mode === "mock_test"} onResume={() => controller.resumeConflictingSession()} onClose={() => controller.closeConflictingSession()} onBack={() => controller.backToDecks()} /></ScreenTransition></KidPage>;
     case "summary":
       return (
         <KidPage mode="flow">

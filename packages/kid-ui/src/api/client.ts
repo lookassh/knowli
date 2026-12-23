@@ -95,7 +95,12 @@ export function createKidApiClient(options: KidClientOptions = {}): KidApi {
         controller.abort();
       }, timeoutMs);
     });
-    const perform = doFetch(input, { ...init, signal: controller.signal });
+    // Z treścią włącznie: po samych nagłówkach odpowiedź też może utknąć. Przy 204 Chrome daje pusty strumień,
+    // a nowa odpowiedź 204 nie przyjmuje nawet pustego bufora.
+    const perform = doFetch(input, { ...init, signal: controller.signal }).then(async (response) => {
+      const body = await response.arrayBuffer();
+      return new Response(body.byteLength > 0 ? body : null, response);
+    });
     return Promise.race([perform, timeout]).finally(() => clearTimeout(timer));
   }
 

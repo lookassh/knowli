@@ -38,6 +38,18 @@ describe("mock test screens", () => {
     expect(props.onCancel).toHaveBeenCalledOnce();
   });
 
+  it("does not start the mock test while it is being cancelled", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    const onStart = vi.fn(async () => {});
+    renderKid(<MockTestReadyScreen session={session} onStart={onStart} onCancel={() => new Promise((_resolve, reject) => { fail = reject; })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Wróć" }));
+    fireEvent.click(screen.getByTestId("kid-mock-confirm"));
+    expect(onStart).not.toHaveBeenCalled();
+    await act(async () => fail(new TypeError("Failed to fetch")));
+    fireEvent.click(screen.getByTestId("kid-mock-confirm"));
+    expect(onStart).toHaveBeenCalledOnce();
+  });
+
   it("declines the task unit with Polish plural rules for the budget", () => {
     const expected: Array<[number, string]> = [[1, "zadanie"], [2, "zadania"], [5, "zadań"], [12, "zadań"], [22, "zadania"]];
     for (const [taskBudget, unit] of expected) {
@@ -189,7 +201,7 @@ describe("mock test screens", () => {
 
   it.each([["training", "Twoje odpowiedzi są już zapisane."], ["mock_test", "Niezrobione zadania zostaną niesprawdzone."]] as const)(
     "says which deck is started and what ending it does (%s), below the illustration", (mode, consequence) => {
-      renderKid(<SessionConflictScreen title="Dni tygodnia" mockTest={mode === "mock_test"} onResume={vi.fn(async () => {})} onClose={vi.fn(async () => {})} />);
+      renderKid(<SessionConflictScreen title="Dni tygodnia" mockTest={mode === "mock_test"} onResume={vi.fn(async () => {})} onClose={vi.fn(async () => {})} onBack={vi.fn(async () => {})} />);
       const info = screen.getByTestId("kid-conflict-info");
       const scene = document.querySelector("svg.kid-conflict-scene");
       expect(scene).toBeTruthy();
@@ -203,7 +215,7 @@ describe("mock test screens", () => {
   it("locks both conflict actions while one is under way and opens them again after a failure", async () => {
     let fail!: (error: Error) => void;
     const onResume = vi.fn(async () => {});
-    renderKid(<SessionConflictScreen title="Dni tygodnia" mockTest={false} onResume={onResume} onClose={() => new Promise((_resolve, reject) => { fail = reject; })} />);
+    renderKid(<SessionConflictScreen title="Dni tygodnia" mockTest={false} onResume={onResume} onClose={() => new Promise((_resolve, reject) => { fail = reject; })} onBack={vi.fn(async () => {})} />);
     const buttons = ["kid-conflict-resume", "kid-conflict-close"].map((id) => screen.getByTestId<HTMLButtonElement>(id));
     fireEvent.click(buttons[1]!);
     expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
@@ -217,7 +229,7 @@ describe("mock test screens", () => {
   it("wires conflict resume and close", async () => {
     const onResume = vi.fn(async () => {});
     const onClose = vi.fn(async () => {});
-    renderKid(<SessionConflictScreen title="Dni tygodnia" mockTest={false} onResume={onResume} onClose={onClose} />);
+    renderKid(<SessionConflictScreen title="Dni tygodnia" mockTest={false} onResume={onResume} onClose={onClose} onBack={vi.fn(async () => {})} />);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Wróć do niego" })); });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Zakończ go i wybierz inny" })); });
     expect(onResume).toHaveBeenCalledOnce();
