@@ -1046,12 +1046,32 @@
   gap: 12px;
 }
 
+/* Obrazek ustępuje nagrywaniu: przycisk i podpis pod nim są całe bez przewijania. `--picture-rest` to reszta ekranu,
+   więc rozmiar zależy od okna, a nie od materiału, i nie zmienia się przy wyniku. */
+[data-prompt-kind="speech"] {
+  --picture-rest: 442px;
+}
+
+[data-prompt-kind="speech"]:has(.kid-record-controls) {
+  --picture-rest: 524px;
+}
+
+[data-prompt-kind="picture_speech"]:has(.kid-record-controls) {
+  --picture-rest: 472px;
+}
+
+.kid-picture-listen > .kid-illustration {
+  --picture-size: clamp(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - var(--picture-rest, 0px)), min(calc(36 * var(--kid-svh)), 260px));
+  width: min(calc(60 * var(--kid-vw)), var(--picture-size));
+  height: var(--picture-size);
+}
+
 /* A phone on its side: side by side and smaller, so the main action fits without scrolling. */
 .kid-page[data-viewport-very-short="true"] :is(.kid-picture-listen, [data-prompt-kind="picture_exposure"] .kid-exposure-content) {
   flex-direction: row;
 }
 
-.kid-page[data-viewport-very-short="true"] :is(.kid-picture-listen, [data-prompt-kind="picture_exposure"] .kid-exposure-content) > :first-child {
+.kid-page[data-viewport-very-short="true"] :is(.kid-picture-listen, [data-prompt-kind="picture_exposure"] .kid-exposure-content) > :first-child:not(.kid-word) {
   flex: none;
   width: calc(20 * var(--kid-svh));
   height: calc(20 * var(--kid-svh));
@@ -1255,14 +1275,6 @@
   gap: 10px;
 }
 
-.kid-speech-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-}
-
 .kid-letter-fragment {
   display: flex;
   flex-wrap: wrap;
@@ -1336,15 +1348,6 @@
   min-height: 132px;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 64px 40px 12px;
-}
-
-.kid-speech-recording-slot {
-  box-sizing: border-box;
-  width: min(100%, 420px);
-  height: 132px;
-  flex: none;
-  display: flex;
-  justify-content: center;
 }
 
 .kid-ui .kid-record-button {

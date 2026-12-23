@@ -569,11 +569,11 @@ const textHeight = (element: Locator) => element.evaluate((node) => {
 });
 
 /** Zadanie „Powiedz na głos” z mikrofonem, o który aplikacja jeszcze nie prosiła. */
-async function openSpeech(page: Parameters<typeof installKidUiFixture>[0], recordingMode: "hold" | "toggle", microphone: MicrophoneOptions = {}, task = taskFor("speech")) {
+async function openSpeech(page: Parameters<typeof installKidUiFixture>[0], recordingMode: "hold" | "toggle", microphone: MicrophoneOptions = {}, task = taskFor("speech"), attempts: KidUiFixture["attempts"] = []) {
   await installFakeMicrophone(page, { permission: "prompt", ...microphone });
   const fixture = recallFixture(recordingMode);
   fixture.session.microphoneEnabled = true;
-  await installKidUiFixture(page, { ...fixture, tasks: [task] });
+  await installKidUiFixture(page, { ...fixture, tasks: [task], attempts });
   await page.goto("/");
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").click();
@@ -656,6 +656,65 @@ for (const recordingMode of ["hold", "toggle"] as const) {
       : "Nie słychać słowa. Dotknij i powiedz jeszcze raz.");
     expect(await textHeight(status)).toBeLessThanOrEqual(40);
   });
+}
+
+// Głośnik stoi przy słowie, a nie samotnie na dole; miejsce nagrywania jest całe w oknie i nie rusza się aż do wyniku.
+for (const withPicture of [false, true]) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }, { width: 844, height: 390 }]) {
+    test(`speaking: the speaker stands by the word and the recording area stays whole (${withPicture ? "picture" : "no picture"}, ${viewport.width}x${viewport.height})`, async ({ page, context }, testInfo) => {
+      const task = taskFor("speech");
+      if (task.prompt.kind !== "speech") throw new Error("speech fixture missing");
+      const assetId = "10000000-0000-4000-8000-000000000006";
+      task.prompt = { ...task.prompt, text: "caterpillar", audioAssetId: assetId, ...(withPicture ? { visualType: "image", imageAssetId: assetId } : { visualType: "none", imageAssetId: null }) };
+      await page.setViewportSize(viewport);
+      await openSpeech(page, "toggle", {}, task, [{ attemptId: "10000000-0000-4000-8000-000000000010", taskId: task.taskId, state: "completed", modality: "audio", feedback: { kind: "great" },
+        taskState: "answered", stepId: "s", receivedAt: "2026-10-11T10:00:01.000Z", completedAt: "2026-10-11T10:00:02.000Z" }]);
+      const [word, listen, recorder, record] = ["kid-target", "kid-play", "kid-record-controls", "kid-record"].map((testId) => page.getByTestId(testId)) as [Locator, Locator, Locator, Locator];
+      const box = async (locator: Locator) => (await locator.boundingBox())!;
+      const landscape = viewport.height < 480;
+      const byTheWord = async (target: { word: Locator; listen: Locator }) => {
+        const [text, speaker] = [await box(target.word), await box(target.listen)];
+        if (landscape) {
+          expect(speaker.x - text.x - text.width, "speaker beside the word").toBeGreaterThanOrEqual(8);
+          expect(Math.abs(speaker.y + speaker.height / 2 - text.y - text.height / 2), "on one line with the word").toBeLessThanOrEqual(2);
+        } else {
+          expect(speaker.y - text.y - text.height, "speaker right under the word").toBeGreaterThanOrEqual(8);
+          expect(speaker.y - text.y - text.height, "speaker right under the word").toBeLessThanOrEqual(16);
+        }
+      };
+      const expectWhole = async (phase: string) => {
+        await expect(recorder, phase).toBeInViewport({ ratio: 1 });
+        const [area, material] = [await box(recorder), await box(page.getByTestId("kid-material"))];
+        expect(area.y + area.height, `${phase}: not cut by the material`).toBeLessThanOrEqual(material.y + material.height + 1);
+        return area;
+      };
+      await byTheWord({ word, listen });
+      const idle = await expectWhole("not ready");
+      await record.click();
+      await expect(record).toHaveAttribute("data-ready", "true");
+      expect(await expectWhole("ready")).toEqual(idle);
+      await record.click();
+      await expect(record).toHaveAttribute("data-phase", "recording");
+      expect(await expectWhole("recording")).toEqual(idle);
+      await expect(listen).toBeDisabled();
+      await page.screenshot({ path: testInfo.outputPath("recording.png") });
+      await page.waitForTimeout(700); // krótsze nagranie nie jest wysyłane
+      await record.click();
+      await expect(page.getByTestId("kid-next")).toBeVisible({ timeout: 5_000 });
+      await expect(listen).toBeDisabled();
+      const [button, panel] = [await box(record), await box(page.getByTestId("kid-feedback-dock"))];
+      expect(button.y + button.height, "result under the button").toBeLessThanOrEqual(panel.y);
+      // W niskim oknie przewija się cała strona; w pionie wynik niczego nie rusza.
+      if (!landscape) expect(await box(recorder), "nothing moves for the result").toEqual(idle);
+      await byTheWord({ word, listen });
+      await page.screenshot({ path: testInfo.outputPath("result.png") });
+
+      const silent = await context.newPage();
+      await silent.setViewportSize(viewport);
+      await openTask(silent, task);
+      await byTheWord({ word: silent.getByTestId("kid-target"), listen: silent.getByTestId("kid-play") });
+    });
+  }
 }
 
 for (const kind of ["speech", "picture_speech", "picture_recall"] as const) {

@@ -692,8 +692,11 @@ test(`${kind} microphone phases keep exercise controls in place`, async ({ page 
       frame: rect("[data-testid='kid-exercise']"),
       instruction: rect("[data-testid='kid-instruction']"),
       material: rect("[data-testid='kid-material']"),
-      primary: rect("[data-testid='kid-primary-slot']"),
       record: rect("[data-testid='kid-record']"),
+      // „Powiedz na głos” z mikrofonem nie ma akcji w stopce: odsłuch stoi przy słowie.
+      primary: document.querySelector("[data-testid='kid-primary-slot']")
+        ? rect("[data-testid='kid-primary-slot']")
+        : null,
       input: document.querySelector("[data-testid='kid-input']")
         ? rect("[data-testid='kid-input']")
         : null,
@@ -735,10 +738,13 @@ test(`${kind} microphone phases keep exercise controls in place`, async ({ page 
   const recording = await measure();
 
   for (const phase of [preparing, recording]) {
+    expect(phase.primary === null, "footer action").toBe(kind === "speech");
     for (const key of ["frame", "instruction", "material", "primary", "record"] as const) {
-      expect(Math.abs(phase[key].x - before[key].x), `${key} moved horizontally`).toBeLessThanOrEqual(2);
-      expect(Math.abs(phase[key].y - before[key].y), `${key} moved vertically while microphone was ${key === "record" ? "used" : "active"}`).toBeLessThanOrEqual(2);
-      expect(Math.abs(phase[key].height - before[key].height), `${key} changed height`).toBeLessThanOrEqual(2);
+      const [now, was] = [phase[key], before[key]];
+      if (!now || !was) continue;
+      expect(Math.abs(now.x - was.x), `${key} moved horizontally`).toBeLessThanOrEqual(2);
+      expect(Math.abs(now.y - was.y), `${key} moved vertically while microphone was ${key === "record" ? "used" : "active"}`).toBeLessThanOrEqual(2);
+      expect(Math.abs(now.height - was.height), `${key} changed height`).toBeLessThanOrEqual(2);
     }
     if (before.input !== null && phase.input !== null) {
       expect(Math.abs(phase.input.x - before.input.x), "written input moved horizontally").toBeLessThanOrEqual(2);
