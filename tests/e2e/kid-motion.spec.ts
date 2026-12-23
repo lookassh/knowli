@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { AttemptDto, KidDeckDto, SessionSummaryDto, TaskDto } from "@learning/contracts";
+import { expectDockSettled } from "./helpers/kid-frame";
 import { installKidUiFixture, silentWavBuffer, type KidUiFixture } from "./helpers/kid-ui-fixture";
 import { lessonAudioFixture, openLessonTask } from "./helpers/lesson-audio";
 import { pictureChoiceLayoutFixture } from "./helpers/picture-fixtures";
@@ -342,7 +343,8 @@ test.describe("a double tap acts once", () => {
           expect(sent).toEqual([uid(4)]);
         });
 
-        test("„Popraw odpowiedź” opens the correction and does not press what appears in its place", async ({ page }) => {
+        // Upright, nothing takes the place of this button; on its side „Pokaż odpowiedź” reaches under its lower edge.
+        if (viewport.width > viewport.height) test("„Popraw odpowiedź” opens the correction and does not press „Pokaż odpowiedź” in its place", async ({ page }) => {
           const calculation: TaskDto = { ...base, taskId: uid(11), exerciseType: "lesson_calculation", direction: null,
             prompt: { kind: "lesson_calculation", instructionPl: "Oblicz i wpisz wynik.", prompt: "Ile to jest 12 · 5?" } };
           const sent = await boot(page, { tasks: [calculation, reading(6)], attempts: [
@@ -350,7 +352,10 @@ test.describe("a double tap acts once", () => {
           await enter(page);
           await page.getByTestId("kid-lesson-input").fill("50");
           await page.getByTestId("kid-lesson-check").tap();
-          await doubleTap(page, page.getByTestId("kid-next"), gap);
+          await expectDockSettled(page);
+          const point = await doubleTap(page, page.getByTestId("kid-next"), gap, { x: 412, y: 50 });
+          const solution = (await page.getByTestId("kid-not-remember").boundingBox())!;
+          expect(point.x > solution.x && point.x < solution.x + solution.width && point.y > solution.y, "the finger is over „Pokaż odpowiedź”").toBe(true);
           await expect(page.getByTestId("kid-correction-hint")).toHaveText("Sprawdź mnożenie.");
           await expect(page.getByTestId("kid-lesson-input")).toHaveValue("50");
           expect(sent).toEqual([uid(11)]);
