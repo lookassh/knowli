@@ -539,6 +539,21 @@
   margin: 0;
 }
 
+.kid-avatar-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Awatar obok powitania i tytułu podsumowania nie podnosi wiersza: główna akcja zostaje w niskim oknie. */
+.kid-inline-avatar {
+  flex: none;
+  display: inline-flex;
+  margin-block: -8px;
+}
+
 .kid-notice {
   color: var(--kid-text);
   background: var(--kid-soft);

@@ -525,9 +525,13 @@ test("a session ended early with results shows them and the main action without 
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
     const layout = await measure(page, { root: "[data-kid-screen]", hint: "[data-testid='kid-summary-neutral']", practiced: "[data-testid='kid-summary-practiced']",
+      band: "[data-kid-header='band']", avatar: "[data-kid-header='band'] svg[data-avatar]", title: "[data-testid='kid-summary']", voice: "[data-testid='kid-summary-guidance']",
       reward: "[data-testid='kid-summary-reward']", tile: "[data-testid='kid-summary-first-try']", choose: "[data-testid='kid-choose-deck']" });
     expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     expectInsideRoot(layout.practiced, layout.root, `practised words: ${name}`);
+    expect(layout.avatar.right, `avatar before the title: ${name}`).toBeLessThanOrEqual(layout.title.left);
+    expect(layout.avatar.top, `avatar inside the band: ${name}`).toBeGreaterThanOrEqual(layout.band.top);
+    expect(layout.title.right <= layout.voice.left || layout.title.top >= layout.voice.bottom, `title clear of the speaker: ${name}`).toBe(true);
     expect(layout.hint.top, `the result comes before the goodbye: ${name}`).toBeGreaterThanOrEqual(layout.practiced.bottom);
     expect(layout.reward.top, `points under both texts: ${name}`).toBeGreaterThanOrEqual(layout.hint.bottom);
     expect(layout.tile.top, `tile under the points: ${name}`).toBeGreaterThanOrEqual(layout.reward.bottom);

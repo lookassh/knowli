@@ -420,6 +420,33 @@ test("microphone settings remain inside a short viewport when denial details app
   expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(viewport.height);
 });
 
+for (const siblings of [false, true]) {
+  test(`the avatar stands by the greeting and pushes nothing down (${siblings ? "siblings" : "one profile"})`, async ({ page }) => {
+    await openDeckScreen(page, [makeDeck(0), makeDeck(1)], { siblings });
+    const rects = { root: "[data-kid-screen]", avatar: ".kid-greeting-row svg[data-avatar]", greeting: ".kid-greeting", action: "[data-testid='kid-deck']" };
+    for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 640 }]) {
+      const name = `${viewport.width}x${viewport.height}`;
+      await resizeAndSettle(page, viewport);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      // The cards enter from a smaller scale: measure once they are full size.
+      await expect.poll(async () => (await page.getByTestId("kid-deck").first().boundingBox())?.height ?? 0, { message: name }).toBeGreaterThanOrEqual(54);
+      const layout = await measure(page, rects);
+      expect(layout.scrollWidth, `horizontal overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+      expectInsideRoot(layout.avatar, layout.root, `avatar: ${name}`);
+      expect(layout.avatar.right, `avatar before the name: ${name}`).toBeLessThanOrEqual(layout.greeting.left);
+      expect(Math.abs(layout.avatar.top + layout.avatar.bottom - layout.greeting.top - layout.greeting.bottom) / 2, `one line: ${name}`).toBeLessThanOrEqual(2);
+      // Z rodzeństwem wiersz w poziomie podnosi „Zmień profil”, nie awatar.
+      if (!siblings || viewport.height > 480) expect(layout.action.bottom, `first action in the window: ${name}`).toBeLessThanOrEqual(viewport.height);
+      // W oknie 320 px „Zmień profil” schodzi przez awatar do drugiego wiersza; akcja zostaje w oknie (wyżej).
+      if (siblings && viewport.width < 360) continue;
+      const hidden = await page.addStyleTag({ content: ".kid-inline-avatar { display: none !important; }" });
+      expect((await measure(page, { action: rects.action, root: rects.root })).action.top, `avatar costs no height: ${name}`).toBeCloseTo(layout.action.top, 0);
+      await hidden.evaluate((style) => (style as HTMLStyleElement).remove());
+      expect(layout.action.height, `action height: ${name}`).toBeGreaterThanOrEqual(54);
+    }
+  });
+}
+
 test("a single profile has no switch profile action on the deck screen", async ({ page }) => {
   await openDeckScreen(page, [makeDeck(0)]);
   await expect(page.getByTestId("kid-deck-card")).toBeVisible();

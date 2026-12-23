@@ -126,6 +126,19 @@ describe("profile and deck screens", () => {
     expect(band.querySelector("[data-testid='kid-mic-settings']")).toBeTruthy();
   });
 
+  it("shows the child's own avatar next to the greeting, without a second name for the screen reader", () => {
+    const props = { decks: [deck(10)], microphone: false, micDenied: false, onToggleMicrophone: vi.fn(), onStart: vi.fn() };
+    const view = renderKid(<DeckScreen {...props} childName="Ola" avatarKey="owl" />);
+    const row = document.querySelector(".kid-greeting-row")!;
+    expect(row.querySelector("svg[data-avatar]")?.getAttribute("data-avatar")).toBe("owl");
+    expect(row.querySelector("svg[data-avatar]")?.getAttribute("aria-hidden")).toBe("true");
+    expect(row.textContent).toBe("Cześć, Ola!");
+    view.rerender(<DeckScreen {...props} childName="Ola" avatarKey="dragon" />);
+    expect(document.querySelector(".kid-greeting-row svg[data-avatar='fallback']")).toBeTruthy();
+    view.rerender(<DeckScreen {...props} childName="" onSwitchProfile={vi.fn()} />);
+    expect(document.querySelector(".kid-greeting-row svg[data-avatar]")).toBeNull();
+  });
+
   it("puts the section label inside the first recommended card and keeps other decks in one divided list", () => {
     renderKid(<DeckScreen decks={[deck(10, { recommended: true }), deck(11, { recommended: false }), deck(12, { recommended: false })]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
     const recommended = screen.getByTestId("kid-section-recommended");

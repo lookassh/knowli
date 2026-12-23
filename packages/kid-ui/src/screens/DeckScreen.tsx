@@ -8,6 +8,7 @@ import { Chip } from "../components/Chip";
 import { EndSessionConfirm } from "../components/EndSessionConfirm";
 import { RowList, RowListItem } from "../components/RowList";
 import { EmptyScene } from "../illustrations/EmptyScene";
+import { ProfileAvatar } from "../illustrations/ProfileAvatar";
 import { format } from "../format";
 import { KidScreen } from "../layout/KidScreen";
 import { formatDeckTestDate, groupDecks, isStartedDeck } from "./deck-presentation";
@@ -72,6 +73,7 @@ function focusFirstMainAction(): void {
 export function DeckScreen({
   decks,
   childName,
+  avatarKey,
   todayActivitySeconds,
   mediaUrl,
   microphone,
@@ -88,6 +90,7 @@ export function DeckScreen({
 }: {
   decks: KidDeckDto[];
   childName: string;
+  avatarKey?: string;
   todayActivitySeconds?: number;
   mediaUrl?: (assetId: string) => string;
   microphone: boolean;
@@ -142,7 +145,12 @@ export function DeckScreen({
         </header>
         {(childName || onSwitchProfile) && (
           <div className="kid-greeting-row">
-            {childName && <p className="kid-greeting">{format(messages.kid.greeting, { name: childName })}</p>}
+            {childName && (
+              <div className="kid-avatar-line">
+                <span className="kid-inline-avatar"><ProfileAvatar avatarKey={avatarKey} size={40} /></span>
+                <p className="kid-greeting">{format(messages.kid.greeting, { name: childName })}</p>
+              </div>
+            )}
             {onSwitchProfile && (
               <ActionButton type="button" variant="text" size="sm" fullWidth={false} data-testid="kid-switch-profile" onClick={onSwitchProfile}>
                 {messages.kid.switchProfile}

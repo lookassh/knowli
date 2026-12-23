@@ -170,6 +170,7 @@ function KidAppContent({
             <DeckScreen
               decks={screen.decks}
               childName={screen.profiles.find((profile) => profile.childId === screen.childId)?.displayName ?? ""}
+              avatarKey={screen.profiles.find((profile) => profile.childId === screen.childId)?.avatarKey}
               todayActivitySeconds={screen.profiles.find((profile) => profile.childId === screen.childId)?.todayActivitySeconds}
               mediaUrl={(assetId) => controller.mediaUrl(assetId)}
               microphone={screen.microphone}
@@ -206,6 +207,7 @@ function KidAppContent({
               summary={screen.summary}
               finished={screen.finished}
               profiles={screen.profiles}
+              avatarKey={screen.profiles.find((profile) => profile.childId === screen.childId)?.avatarKey}
               onChooseDeck={() => void controller.backToDecks()}
               onSwitchProfile={() => void controller.switchProfile()}
               guidance={<GuidanceButton audioKey="summary" onPlay={(key) => controller.playGuidance(key)} testId="kid-summary-guidance" />}

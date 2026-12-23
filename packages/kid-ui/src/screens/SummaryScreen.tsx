@@ -9,6 +9,7 @@ import { m } from "motion/react";
 import { kidEntranceAnimate, kidEntranceInitial, kidSpringGentle, kidStaggerDelay } from "../motion/kid-motion";
 import { KidScreen } from "../layout/KidScreen";
 import { SessionActivityResultView } from "./SessionActivityResultView";
+import { ProfileAvatar } from "../illustrations/ProfileAvatar";
 import { useAutoFocus } from "./useAutoFocus";
 
 /** Ekran końca: odnosi się do faktycznych wyników, nie obiecuje opanowania. */
@@ -16,6 +17,7 @@ export function SummaryScreen({
   summary,
   finished = false,
   profiles,
+  avatarKey,
   onChooseDeck,
   onSwitchProfile,
   guidance,
@@ -24,6 +26,7 @@ export function SummaryScreen({
   /** Sesja doszła do końca planu; przerwana albo nieznana kończy się spokojnie, bez świętowania. */
   finished?: boolean;
   profiles: KidProfileDto[];
+  avatarKey?: string;
   onChooseDeck: () => void;
   onSwitchProfile: () => void;
   guidance?: ReactNode;
@@ -54,7 +57,12 @@ export function SummaryScreen({
     <KidScreen role="main" className="kid-screen kid-screen--summary">
       <KidScreen.Header variant="band">
         {guidance && <header className="kid-top-bar">{guidance}</header>}
-        <CelebrationBurst active={finished}><h1 ref={titleRef} tabIndex={-1} data-testid="kid-summary">{finished ? messages.kid.summaryTitle : messages.kid.summaryTitleEnded}</h1></CelebrationBurst>
+        <CelebrationBurst active={finished}>
+          <div className="kid-avatar-line">
+            <span className="kid-inline-avatar"><ProfileAvatar avatarKey={avatarKey} size={40} /></span>
+            <h1 ref={titleRef} tabIndex={-1} data-testid="kid-summary">{finished ? messages.kid.summaryTitle : messages.kid.summaryTitleEnded}</h1>
+          </div>
+        </CelebrationBurst>
       </KidScreen.Header>
       <KidScreen.Content>
       {(neutral || summary.recognition !== undefined) && (

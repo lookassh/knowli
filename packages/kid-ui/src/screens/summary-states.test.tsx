@@ -34,6 +34,17 @@ describe("summary screen states", () => {
     expect(onSwitchProfile).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the avatar of the child who learned, hidden from the screen reader", () => {
+    const props = { summary, profiles: [profile], onChooseDeck: vi.fn(), onSwitchProfile: vi.fn() };
+    const view = renderKid(<SummaryScreen {...props} avatarKey="owl" />);
+    const avatar = document.querySelector("svg[data-avatar]")!;
+    expect(avatar.getAttribute("data-avatar")).toBe("owl");
+    expect(avatar.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Na dziś koniec");
+    view.rerender(<SummaryScreen {...props} />);
+    expect(document.querySelector("svg[data-avatar='fallback']")).toBeTruthy();
+  });
+
   it("renders a summary without activity as a kid screen and does not invent a reward", () => {
     renderKid(<SummaryScreen summary={summary} profiles={[profile]} onChooseDeck={vi.fn()} onSwitchProfile={vi.fn()} />);
     expect(screen.getByRole("main").getAttribute("data-kid-screen")).toBe("true");
