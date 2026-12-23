@@ -609,6 +609,7 @@ export const messages = {
     rewardError: "Nauka zapisana. Nie udało się naliczyć punktów.",
     rewardAlreadyStarted: "Punkty z tej nauki są jeszcze liczone.",
     noDecks: "Nie masz jeszcze zestawów do nauki.",
+    noDecksAskParent: "Poproś rodzica o zestaw do nauki.",
     testDateLabel: "Sprawdzian",
     deckStarsLabel: "Przypominasz samodzielnie: {n} z 6 gwiazdek",
     wordSingular: "słowo",

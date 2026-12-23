@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { messages, UiAudioKeySchema } from "@learning/contracts";
-import { isUiAudioAssetMetadata, UI_AUDIO_STYLES, UI_AUDIO_TEXTS } from "./ui-audio-catalog";
+import { messages, UiAudioExtraKeySchema, UiAudioKeySchema } from "@learning/contracts";
+import { isUiAudioAssetMetadata, UI_AUDIO_EXTRA_TEXTS, UI_AUDIO_STYLES, UI_AUDIO_TEXTS } from "./ui-audio-catalog";
 
 describe("katalog stałych wskazówek audio", () => {
   it("ma polski, niepersonalizowany tekst dla każdego z 17 kluczy", () => {
@@ -14,9 +14,21 @@ describe("katalog stałych wskazówek audio", () => {
   });
 
   it("przypisuje styl wypowiedzi każdemu z kluczy", () => {
-    expect(Object.keys(UI_AUDIO_STYLES).sort()).toEqual([...UiAudioKeySchema.options].sort());
+    expect(Object.keys(UI_AUDIO_STYLES).sort()).toEqual([...UiAudioKeySchema.options, ...UiAudioExtraKeySchema.options].sort());
     expect(UI_AUDIO_STYLES.correct).toBe("ui_praise");
     expect(UI_AUDIO_STYLES.summary).toBe("ui_closing");
+  });
+
+  it("dodatkowe nagrania mówią to samo, co widać na ekranie, i są rozpoznawane jak pozostałe", () => {
+    expect(UI_AUDIO_EXTRA_TEXTS).toEqual({
+      recognition: "Które słowo pasuje do obrazka?",
+      end_question: "Kończymy na dziś?",
+      ask_parent_deck: "Poproś rodzica o zestaw do nauki.",
+    });
+    expect(isUiAudioAssetMetadata({
+      purpose: "kid_ui_guidance", uiAudioKey: "end_question", text: UI_AUDIO_EXTRA_TEXTS.end_question,
+      locale: "pl-PL", voice: "alloy", format: "mp3",
+    })).toBe(true);
   });
 
   it("rozpoznaje tylko metadane UI z kluczem i stałym polskim TTS", () => {

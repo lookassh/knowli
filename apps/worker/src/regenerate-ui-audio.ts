@@ -1,11 +1,11 @@
-import { UiAudioKeySchema, type UiAudioKey } from "@learning/contracts";
+import { UiAudioAnyKeySchema, type UiAudioAnyKey } from "@learning/contracts";
 import { createDatabase, createServices, mediaSettingsFromEnv, regenerateUiAudio, withConfigDefaults } from "@learning/server";
 
 /** Argumenty to klucze komunikatów Kid UI; nieznany klucz lub brak argumentów = błąd użycia. */
-function parseKeys(args: readonly string[]): UiAudioKey[] {
+function parseKeys(args: readonly string[]): UiAudioAnyKey[] {
   if (args.length === 0) throw new Error("Invalid arguments");
   return args.map((arg) => {
-    const parsed = UiAudioKeySchema.safeParse(arg);
+    const parsed = UiAudioAnyKeySchema.safeParse(arg);
     if (!parsed.success) throw new Error("Invalid arguments");
     return parsed.data;
   });

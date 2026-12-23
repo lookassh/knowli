@@ -621,6 +621,27 @@ describe("bezpieczna sesja obrazkowa bez czytania", () => {
     expect(evidence.submittedAnswers).toEqual([expect.objectContaining({ modality: "choice", supportDisclosedBefore: false })]);
   });
 
+  it("„Nie pamiętam” w picture_recognition to samodzielna trudność, a słowo i nagranie odsłania dopiero zapisany wynik", async () => {
+    const recognition = await firstPictureRecognition();
+    const result = await submitAttempt(recognition.reviewed, { taskId: recognition.taskId, clientAttemptId: randomUUID(), modality: "dont_remember" });
+    expect(result).toMatchObject({ taskState: "answered", feedback: { kind: "incorrect", correctText: expect.stringMatching(/^(red|blue|green)$/) } });
+    expect(result.feedback?.correctAudioAssetId).toMatch(/^[0-9a-f-]{36}$/i);
+
+    // Bez ujawnienia przed odpowiedzią; odsłonięcie jest zamknięte, zanim wynik wyszedł do dziecka.
+    const events = (await pool.query<{ kind: string; sealed: boolean; occurred_at: Date }>(
+      "select kind, sealed, occurred_at from learning_app.learning_events where task_id=$1 and kind <> 'prompt_issued'", [recognition.taskId],
+    )).rows;
+    const evidence = await recognitionEvidence(recognition, result.attemptId);
+    expect(events.map((event) => event.kind)).toContain("audio_issued");
+    for (const event of events.filter((candidate) => candidate.kind === "audio_issued")) {
+      expect(event.sealed).toBe(true);
+      expect(event.occurred_at.getTime()).toBeGreaterThan(evidence.assessment.received_at.getTime());
+    }
+    expect(evidence.assessment).toMatchObject({ outcome: "incorrect", independent: true });
+    expect(evidence.historyEntry).toMatchObject({ outcome: "incorrect", independent: true });
+    expect(evidence.submittedAnswers).toEqual([expect.objectContaining({ modality: "dont_remember", supportDisclosedBefore: false })]);
+  });
+
   it("jawny odsłuch przed odpowiedzią picture_recognition jest wsparciem także w tej samej chwili co odpowiedź", async () => {
     const recognition = await firstPictureRecognition();
     // ManualClock stoi: zdarzenie ma occurredAt równe receivedAt odpowiedzi (granica <=)

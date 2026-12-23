@@ -1,16 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import {
+  UiAudioAnyKeySchema,
   UiAudioCatalogDtoSchema,
+  UiAudioExtraKeySchema,
   UiAudioKeySchema,
+  type UiAudioAnyKey,
   type UiAudioCatalogDto,
-  type UiAudioKey,
 } from "@learning/contracts";
 import { ttsVoiceFor, type Services } from "../../config";
 import { generationRuns, mediaAssets } from "../../db/schema";
 import { AppError } from "../../errors";
 import { ttsFingerprint } from "../../domain/media-fingerprint";
-import { isUiAudioAssetMetadata, UI_AUDIO_STYLES, UI_AUDIO_TEXTS } from "../../domain/ui-audio-catalog";
+import { isUiAudioAssetMetadata, UI_AUDIO_ALL_TEXTS, UI_AUDIO_STYLES } from "../../domain/ui-audio-catalog";
 import { ttsRequestInstructions } from "../../providers/tts-style-profile";
 
 function settingsOf(services: Services) {
@@ -18,9 +20,9 @@ function settingsOf(services: Services) {
   return services.media.tts;
 }
 
-function requestOf(services: Services, key: UiAudioKey) {
+function requestOf(services: Services, key: UiAudioAnyKey) {
   const settings = settingsOf(services);
-  const text = UI_AUDIO_TEXTS[key];
+  const text = UI_AUDIO_ALL_TEXTS[key];
   const voice = ttsVoiceFor(settings, "pl-PL");
   const instructions = ttsRequestInstructions(settings, "pl-PL", UI_AUDIO_STYLES[key]);
   return {
@@ -97,9 +99,8 @@ async function enqueueUiAudioTx(
 
 /** Zleca brakujące stałe pliki audio przez kolejkę media_assets. Idempotentne i bez wywołania TTS. */
 export async function prepareUiAudio(services: Services): Promise<void> {
-  const keys = UiAudioKeySchema.options;
   const byFingerprint = new Map<string, UiAudioRequest>();
-  for (const key of keys) {
+  for (const key of UiAudioAnyKeySchema.options) {
     const request = requestOf(services, key);
     if (!byFingerprint.has(request.fingerprint)) byFingerprint.set(request.fingerprint, request);
   }
@@ -116,10 +117,10 @@ export async function prepareUiAudio(services: Services): Promise<void> {
  */
 export async function regenerateUiAudio(
   services: Services,
-  keys: readonly UiAudioKey[],
-): Promise<{ queued: UiAudioKey[]; skipped: UiAudioKey[] }> {
+  keys: readonly UiAudioAnyKey[],
+): Promise<{ queued: UiAudioAnyKey[]; skipped: UiAudioAnyKey[] }> {
   if (keys.length === 0) throw new Error("At least one UI audio key is required");
-  const requests = new Map<string, { request: UiAudioRequest; keys: UiAudioKey[] }>();
+  const requests = new Map<string, { request: UiAudioRequest; keys: UiAudioAnyKey[] }>();
   for (const key of new Set(keys)) {
     const request = requestOf(services, key);
     const entry = requests.get(request.fingerprint);
@@ -127,8 +128,8 @@ export async function regenerateUiAudio(
     else requests.set(request.fingerprint, { request, keys: [key] });
   }
 
-  const queued: UiAudioKey[] = [];
-  const skipped: UiAudioKey[] = [];
+  const queued: UiAudioAnyKey[] = [];
+  const skipped: UiAudioAnyKey[] = [];
   for (const { request, keys: sharing } of requests.values()) {
     const enqueued = await services.db.transaction((tx) => enqueueUiAudioTx(tx, services, request, { force: true }));
     (enqueued ? queued : skipped).push(...sharing);
@@ -138,9 +139,9 @@ export async function regenerateUiAudio(
 
 /** Odczytuje gotowe immutable asset_id; nigdy nie zleca generacji. */
 export async function readUiAudio(services: Services): Promise<UiAudioCatalogDto> {
-  const assets: Partial<Record<UiAudioKey, string>> = {};
-  const byFingerprint = new Map<string, UiAudioKey[]>();
-  for (const key of UiAudioKeySchema.options) {
+  const found: Partial<Record<UiAudioAnyKey, string>> = {};
+  const byFingerprint = new Map<string, UiAudioAnyKey[]>();
+  for (const key of UiAudioAnyKeySchema.options) {
     const { fingerprint } = requestOf(services, key);
     byFingerprint.set(fingerprint, [...(byFingerprint.get(fingerprint) ?? []), key]);
   }
@@ -149,27 +150,32 @@ export async function readUiAudio(services: Services): Promise<UiAudioCatalogDto
       .where(and(eq(mediaAssets.fingerprint, fingerprint), eq(mediaAssets.state, "ready")))
       .orderBy(desc(mediaAssets.generationNumber)));
     const asset = ready.find((candidate) => isUiAudioAssetMetadata(candidate.metadata));
-    if (asset) for (const key of keys) assets[key] = asset.id;
+    if (asset) for (const key of keys) found[key] = asset.id;
   }
   // Odczyt zapasowy (spec tonu TTS §3.4): dopóki nagranie o bieżącym fingerprincie nie jest gotowe (zmiana stylu,
   // głosu lub instrukcji), dziecko słyszy ostatnie gotowe nagranie tego samego komunikatu i tego samego tekstu.
   // Nagranie o bieżącym fingerprincie zawsze wygrywa; zasób pozostaje niezmienny, a zapytanie nic nie zleca.
-  for (const key of UiAudioKeySchema.options) {
-    if (assets[key]) continue;
+  for (const key of UiAudioAnyKeySchema.options) {
+    if (found[key]) continue;
     const candidates = await services.db.select().from(mediaAssets)
       .where(and(
         eq(mediaAssets.kind, "tts"),
         eq(mediaAssets.state, "ready"),
         sql`${mediaAssets.metadata}->>'purpose' = 'kid_ui_guidance'`,
         sql`${mediaAssets.metadata}->>'uiAudioKey' = ${key}`,
-        sql`${mediaAssets.metadata}->>'text' = ${UI_AUDIO_TEXTS[key]}`,
+        sql`${mediaAssets.metadata}->>'text' = ${UI_AUDIO_ALL_TEXTS[key]}`,
       ))
       .orderBy(desc(mediaAssets.createdAt));
     const fallback = candidates.find((candidate) => isUiAudioAssetMetadata(candidate.metadata));
-    if (fallback) assets[key] = fallback.id;
+    if (fallback) found[key] = fallback.id;
   }
+  const pick = (keys: readonly UiAudioAnyKey[]) => Object.fromEntries(keys.flatMap((key) => found[key] ? [[key, found[key]]] : []));
+  const assets = pick(UiAudioKeySchema.options);
+  const extraAssets = pick(UiAudioExtraKeySchema.options);
   return UiAudioCatalogDtoSchema.parse({
+    // Dodatkowe nagrania nie liczą się do gotowości: od niej zależy start nauki dziecka, które nie czyta.
     ready: Object.keys(assets).length === UiAudioKeySchema.options.length,
     assets,
+    ...(Object.keys(extraAssets).length > 0 ? { extraAssets } : {}),
   });
 }
