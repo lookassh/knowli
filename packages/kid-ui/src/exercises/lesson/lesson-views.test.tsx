@@ -817,6 +817,13 @@ describe("lesson exercise views", () => {
       expect(fireEvent.keyDown(screen.getByRole("button", { name: "Dodaj klocek: plays" }), { key: "Tab", repeat: true })).toBe(true);
       expect(fireEvent.keyDown(screen.getByTestId("kid-lesson-check"), { key: "Enter", repeat: true })).toBe(false);
     });
+
+    it("grupy: przytrzymany Enter na nazwie grupy nie wkłada kolejnych słów", () => {
+      renderKid(<LessonGroupView {...makeExerciseProps(task({ kind: "lesson_group", instructionPl: "Pogrupuj", groups: [{ id: id(8), text: "ssaki" }, { id: id(9), text: "ptaki" }], items: [{ id: id(3), text: "pies" }, { id: id(4), text: "kot" }] }))} />);
+      const target = screen.getAllByTestId("kid-lesson-group-target")[0]!;
+      expect(fireEvent.keyDown(target, { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(target, { key: "Enter" })).toBe(true);
+    });
   });
 
   it("order blocks are buttons inside list items", () => {

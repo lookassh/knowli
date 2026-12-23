@@ -60,6 +60,7 @@ export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: 
                     type="button"
                     className="kid-lesson-block kid-lesson-group__target"
                     data-testid="kid-lesson-group-target"
+                    onKeyDown={ignoreHeldEnter}
                     aria-pressed={active}
                     disabled={disabled}
                     aria-label={selectedItem
