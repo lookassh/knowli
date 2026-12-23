@@ -1128,6 +1128,23 @@ describe("LearningSessionController", () => {
       expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
     });
 
+    it("limit czasu jest powodem końca, chyba że dziecko samo zakończyło", async () => {
+      const summaryAfter = async (act: (harness: Awaited<ReturnType<typeof startAtTask>>) => Promise<void>, timeLimitReached?: true) => {
+        const harness = await startAtTask(baseState(), recallTask(6));
+        const end = harness.api.endSession.bind(harness.api);
+        vi.spyOn(harness.api, "endSession").mockImplementation(async (...args) => ({ ...(await end(...args)), ...(timeLimitReached ? { timeLimitReached } : {}) }));
+        await harness.controller.answerText("Thursday");
+        await act(harness);
+        const screen = harness.controller.getScreen();
+        if (screen.kind !== "summary") throw new Error(screen.kind);
+        return screen;
+      };
+      expect((await summaryAfter((h) => h.controller.continueLearning(), true)).timeLimitReached).toBe(true);
+      // Następne zadanie pobiera się już przy wyniku, więc serwer mógł zapisać limit przed ręcznym końcem.
+      expect((await summaryAfter((h) => h.controller.endNow(), true)).timeLimitReached).toBeFalsy();
+      expect((await summaryAfter((h) => h.controller.continueLearning())).timeLimitReached).toBeFalsy();
+    });
+
     it("sesja zamknięta gdzie indziej, zanim dziecko zrobiło ostatnie zadanie, nie jest ukończeniem", async () => {
       const harness = await startAtTask(baseState(), recallTask(1));
       await harness.controller.refreshStep();

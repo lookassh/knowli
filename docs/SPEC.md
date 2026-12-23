@@ -456,6 +456,8 @@ Wynik mowy pokazuje w jednej karcie „Słychać: {tekst}” tylko dla transkryp
 
 Domyślna sesja zależy od budżetu zestawu: limit czasu to 45 sekund na zadanie oceniane, ale nie mniej niż 10 minut — przy domyślnych 20 zadaniach do 15 minut. Algorytm dobiera skończoną porcję zadań, uwzględniając czas i trudności. Dziecko może zakończyć wcześniej.
 
+Gdy naukę zatrzyma limit czasu, choć plan miał jeszcze zadania, podsumowanie mówi dziecku dlaczego: „Czas nauki minął. Do następnego razu!”. Tego zdania nie ma po zwykłym końcu, po końcu wybranym przez dziecko, po dłuższej przerwie ani po lekcji domkniętej zapowiedzianą historyjką.
+
 Zestaw można ćwiczyć w dowolnym momencie; harmonogram nie blokuje wyboru. Gdy dla danego dziecka nic nie jest w danym momencie należne (żadne sprawdzenie, powtórka ani nowy materiał), sesja wydaje lekkie utrwalanie rozpoznawania już rozpoczętych elementów. Takie dodatkowe ćwiczenie mieści się w zwykłym budżecie sesji, a próby klasyfikujemy według reguł niezależności (§18) — utrwalanie tuż po ujawnieniu wzorca nie zalicza się jako samodzielne sprawdzenie i nie zawyża postępu. Listę zestawów dziecka porządkuje sekcja „Polecane”: zestawy, w których harmonogram ma teraz zaplanowaną pracę (należne sprawdzenia, powtórki albo nowy materiał).
 
 Zamiast „37 kart do zrobienia” pokazujemy krótki, osiągalny cel. Jeśli aplikacja informuje „Jeszcze 3 i koniec”, nie dokłada potem niezapowiedzianych zadań.

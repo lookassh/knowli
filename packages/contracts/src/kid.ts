@@ -622,6 +622,8 @@ export const SessionSummaryDtoSchema = SessionSummaryResultsSchema.extend({
     practiced: z.number().int().nonnegative(),
     correct: z.number().int().nonnegative(),
   }).strict()).optional(),
+  /** Sesję zatrzymał limit czasu, choć plan miał jeszcze zadania. Brak pola = inny powód albo starsze podsumowanie. */
+  timeLimitReached: z.literal(true).optional(),
 });
 export type SessionSummaryDto = z.infer<typeof SessionSummaryDtoSchema>;
 

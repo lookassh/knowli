@@ -720,6 +720,7 @@ export const messages = {
     summaryTitle: "Gotowe!",
     summaryTitleEnded: "Na dziś koniec",
     summaryNeutral: "Do następnego razu!",
+    summaryTimeLimit: "Czas nauki minął. Do następnego razu!",
     summaryPracticed: "Ćwiczone słowa: {n}",
     summaryFirstTryLabel: "Rozpoznane od razu",
     summaryRecallLabel: "Z pamięci, bez pomocy",

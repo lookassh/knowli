@@ -43,10 +43,11 @@ afterAll(async () => {
 });
 
 describe("contextOf — kontekst przypięty do sesji", () => {
-  it("zapis kontekstu nie gubi chwili wznowienia", () => {
+  it("zapis kontekstu nie gubi chwili wznowienia ani powodu końca", () => {
     const resumedAt = "2026-10-07T16:00:00.000Z";
-    expect(contextOf({ context: { resumedAt } })).toMatchObject({ resumedAt });
+    expect(contextOf({ context: { resumedAt, timeLimitReached: true } })).toMatchObject({ resumedAt, timeLimitReached: true });
     expect(contextOf({ context: {} })).not.toHaveProperty("resumedAt");
+    expect(contextOf({ context: {} })).not.toHaveProperty("timeLimitReached");
   });
 
   it("zachowuje testDate tylko wtedy, gdy pole istnieje w kontekście", () => {
@@ -879,9 +880,34 @@ describe("cykl życia sesji (integracja)", () => {
     // budżet domyślny 20 → efektywny limit 20 × 45 s = 15 minut (arch §9.3)
     clock.advanceMs(16 * 60_000);
     expect(await nextTask(services, session.sessionId)).toBeNull();
+    // Powód końca przeżywa wznowienie i zostaje w zamrożonym podsumowaniu.
+    await startSession(services, { childId, deckId, microphoneEnabled: true });
+    expect(await nextTask(services, session.sessionId)).toBeNull();
 
     const summary = await endSession(services, session.sessionId);
-    expect(summary.state).toBe("completed");
+    expect(summary).toMatchObject({ state: "completed", timeLimitReached: true });
+    clock.advanceMs(60_000);
+    expect(await endSession(services, session.sessionId)).toEqual(summary);
+
+    // Podsumowanie zapisane przed tym polem nie zyskuje powodu przy ponownym odczycie.
+    await pool.query("update learning_app.learning_sessions set context = context #- '{summary,timeLimitReached}' where id = $1", [session.sessionId]);
+    expect(await endSession(services, session.sessionId)).not.toHaveProperty("timeLimitReached");
+  });
+
+  it("koniec na życzenie dziecka po limicie czasu i koniec z bezczynności nie podają limitu jako powodu", async () => {
+    const { deckId } = await publishDeckWithAssignment(services, childId, DAY_ITEMS.slice(0, 2));
+    const manual = await startSession(services, { childId, deckId, microphoneEnabled: true });
+    await nextTask(services, manual.sessionId);
+    clock.advanceMs(16 * 60_000);
+    // zadanie na ekranie zostaje także po limicie
+    expect(await nextTask(services, manual.sessionId)).not.toBeNull();
+    expect(await endSession(services, manual.sessionId)).not.toHaveProperty("timeLimitReached");
+
+    const idle = await startSession(services, { childId, deckId, microphoneEnabled: true });
+    await completePresentation(services, { taskId: (await nextTask(services, idle.sessionId))!.taskId });
+    clock.advanceMs(31 * 60_000);
+    expect(await nextTask(services, idle.sessionId)).toBeNull();
+    expect(await endSession(services, idle.sessionId)).not.toHaveProperty("timeLimitReached");
   });
 
   it("budżet 20 nie rośnie i obietnica „Jeszcze 3” wygrywa z limitem czasu", async () => {
@@ -920,6 +946,8 @@ describe("cykl życia sesji (integracja)", () => {
     }
 
     expect(await nextTask(services, session.sessionId)).toBeNull();
+    // Dziecko zrobiło wszystkie obiecane zadania, choć już po limicie.
+    expect(await endSession(services, session.sessionId)).not.toHaveProperty("timeLimitReached");
     const assessedRows = await query<{ count: number }>(
       `select count(*)::int as count from learning_app.session_tasks
         where session_id = $1 and exercise_type <> 'exposure'`,

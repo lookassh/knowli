@@ -269,6 +269,7 @@ function KidAppContent({
             <SummaryScreen
               summary={screen.summary}
               finished={screen.finished}
+              timeLimitReached={screen.timeLimitReached}
               profiles={screen.profiles}
               avatarKey={screen.profiles.find((profile) => profile.childId === screen.childId)?.avatarKey}
               onChooseDeck={() => void controller.backToDecks()}

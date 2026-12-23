@@ -172,7 +172,7 @@ export type KidScreen =
     }
   | LearningScreen
   /** `finished`: dziecko doszło do ostatniego zadania; ręczny, wcześniejszy i nieznany koniec to `false`. */
-  | { kind: "summary"; childId: string; profiles: KidProfileDto[]; summary: SessionSummaryDto; finished: boolean };
+  | { kind: "summary"; childId: string; profiles: KidProfileDto[]; summary: SessionSummaryDto; finished: boolean; timeLimitReached?: boolean };
 
 /** Czym skończyła się sesja: domkniętym zadaniem, zadaniem bez odpowiedzi (zamknięta gdzie indziej) czy przyciskiem „Koniec”. */
 type SessionEnd = "task_done" | "task_open" | "manual";
@@ -1511,7 +1511,9 @@ export class LearningSessionController {
         this.#stopPlayback();
         const finished = end === "task_done" && summary.state === "completed" &&
           lastTask !== null && (lastTask.remainingScreens ?? lastTask.remainingAssessed) <= 1;
-        this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary, finished };
+        // Serwer mógł zapisać limit już przy pobraniu z wyprzedzeniem, zanim dziecko samo zakończyło.
+        const timeLimitReached = end !== "manual" && summary.timeLimitReached === true;
+        this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary, finished, timeLimitReached };
         // Sesja mogła się skończyć pod otwartym pytaniem: zamykany panel nie może uciszyć podsumowania.
         this.#endConfirmSessionId = null;
         this.#emit();

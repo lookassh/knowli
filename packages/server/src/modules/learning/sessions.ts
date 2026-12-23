@@ -91,7 +91,7 @@ import type { SessionActivityReport } from "@learning/contracts";
 import { SKILL_PROJECTION_VERSION } from "./skill-projections";
 import { RESUME_WINDOW_MS, sessionTimeLimitMs, sessionTimeRemainingSeconds } from "../../domain/session-limits";
 import { isNonAssessedLessonTaskType, NON_ASSESSED_LESSON_TASK_TYPES } from "../../domain/lessons/session-task-types";
-import { withStoryCounters } from "./lessons/lesson-story-tasks";
+import { unissuedPlanSlots, withStoryCounters } from "./lessons/lesson-story-tasks";
 
 /** Po komunikacie „Jeszcze N” obietnica wobec dziecka waży więcej niż limit. */
 const PROMISE_REMAINING = 3;
@@ -199,6 +199,11 @@ interface SessionActivityCounts {
 }
 
 /** Liczniki zadań i ostatnia aktywność sesji jednym zapytaniem (gorąca ścieżka nextTask). */
+async function markTimeLimitReached(tx: Tx, session: typeof learningSessions.$inferSelect): Promise<void> {
+  if (contextOf(session).timeLimitReached) return;
+  await tx.update(learningSessions).set({ context: { ...session.context, timeLimitReached: true } }).where(eq(learningSessions.id, session.id));
+}
+
 async function sessionActivityAndCounts(
   tx: Tx,
   sessionId: string,
@@ -1129,8 +1134,15 @@ export async function nextTask(services: Services, sessionId: string): Promise<T
       const timeUp = now.getTime() - session.startedAt.getTime() > sessionTimeLimitMs(session.taskBudget) && remaining > PROMISE_REMAINING;
       const closing = remaining <= 0 || timeUp;
       if (session.trainingPlan && "kind" in session.trainingPlan && session.trainingPlan.kind === "lesson") {
-        return issueNextLessonPlanTask(tx, session, now, counts, { closing });
+        const task = await issueNextLessonPlanTask(tx, session, now, counts, { closing });
+        // Wydana historyjka domyka lekcję: limit nie jest wtedy powodem jej końca.
+        if (!task && timeUp && counts.story === 0) {
+          const plan = readLessonTrainingSessionPlan(session.trainingPlan);
+          if (plan && unissuedPlanSlots(plan, counts).regular.length > 0) await markTimeLimitReached(tx, session);
+        }
+        return task;
       }
+      if (timeUp) await markTimeLimitReached(tx, session);
       if (closing) return null;
       return issueNextLessonTask(services, tx, session, now, remaining, counts.total);
     }
@@ -1168,6 +1180,7 @@ export async function nextTask(services: Services, sessionId: string): Promise<T
     // Bez testu integracyjnego: plan ze slotami mowy wymaga historii dziecka; regułę pokrywa `remainingPlanScreens`.
     if (now.getTime() - session.startedAt.getTime() > sessionTimeLimitMs(session.taskBudget) && remaining > PROMISE_REMAINING &&
         (planScreensFrom(session, counts.total, remaining) ?? remaining) > PROMISE_REMAINING) {
+      await markTimeLimitReached(tx, session);
       return null;
     }
 
@@ -1443,6 +1456,7 @@ async function closeSessionKnowledge(services: Services, sessionId: string, requ
       endedAt: endedAt!.toISOString(),
       ...summarizeSessionAssessments(rows.map(row => ({ ...row, target: payloadToItem(row.payload).target }))),
       ...(lessonObjectives ? { objectives: lessonObjectives } : {}),
+      ...(contextOf(session).timeLimitReached ? { timeLimitReached: true } : {}),
     };
     if (!saved.success) {
       await tx.update(learningSessions)
