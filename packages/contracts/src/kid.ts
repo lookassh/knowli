@@ -653,7 +653,7 @@ export const KidDeckDtoSchema = z.object({
   /**
    * Czy harmonogram ma teraz dla dziecka zaplanowaną pracę w tym zestawie
    * (należne sprawdzenia/powtórki albo nowy materiał)? Podstawa sekcji
-   * „Rekomendowane”; ćwiczyć można każdy zestaw w dowolnym momencie.
+   * „Polecane”; ćwiczyć można każdy zestaw w dowolnym momencie.
    */
   recommended: z.boolean(),
 });

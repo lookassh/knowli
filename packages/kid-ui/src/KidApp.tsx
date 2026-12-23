@@ -189,7 +189,7 @@ function KidAppContent({
     case "lessonMockTestSummary":
       return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><LessonMockTestSummaryScreen summary={screen.summary} activity={controller.getActivityResult()} detailsLoading={screen.detailsLoading ?? false} detailsError={screen.detailsError ?? false} onRetryDetails={() => controller.retryMockTestSummaryDetails()} timedOut={screen.timedOut} onPractice={() => controller.learnAgain()} onChooseDeck={() => controller.backToDecks()} onSwitchProfile={controller.hasManyProfiles() ? () => controller.switchProfile() : undefined} /></ScreenTransition></KidPage>;
     case "sessionConflict":
-      return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><SessionConflictScreen onResume={() => controller.resumeConflictingSession()} onClose={() => controller.closeConflictingSession()} /></ScreenTransition></KidPage>;
+      return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><SessionConflictScreen title={screen.active.title} mockTest={screen.active.activeSession?.mode === "mock_test"} onResume={() => controller.resumeConflictingSession()} onClose={() => controller.closeConflictingSession()} /></ScreenTransition></KidPage>;
     case "summary":
       return (
         <KidPage mode="flow">

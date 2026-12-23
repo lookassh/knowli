@@ -69,11 +69,13 @@ describe("profile and deck screens", () => {
     expect(screen.getAllByTestId("kid-deck-title").map((title) => title.textContent)).toEqual(["Zestaw 11", "Zestaw 10", "Zestaw 12"]);
     expect(screen.getAllByTestId("kid-deck-meta").map((meta) => meta.textContent)).toEqual(["7 słów", "7 słów", "Lekcja: Język angielski"]);
     expect(screen.getAllByTestId("kid-deck")[0]!.tagName).toBe("BUTTON");
-    expect(screen.getByTestId("kid-section-recommended").closest("article")?.getAttribute("data-deck-id")).toBe(id(11));
+    expect(screen.getByTestId("kid-section-started").closest("article")?.getAttribute("data-deck-id")).toBe(id(11));
+    expect(screen.getByTestId("kid-section-recommended").closest("article")?.getAttribute("data-deck-id")).toBe(id(10));
     screen.getAllByTestId("kid-deck").forEach(button => fireEvent.click(button));
     fireEvent.click(screen.getByTestId("kid-mock-start"));
     fireEvent.click(screen.getByTestId("kid-resume-session"));
     fireEvent.click(screen.getByTestId("kid-end-active-session"));
+    fireEvent.click(screen.getByTestId("kid-end-confirm-end"));
     expect(onStart).toHaveBeenCalledWith(id(10));
     expect(onStart).toHaveBeenCalledWith(id(11));
     expect(onStart).toHaveBeenCalledWith(id(12));
@@ -136,23 +138,26 @@ describe("profile and deck screens", () => {
     expect(rows[0]!.getAttribute("data-kind")).toBe("vocabulary");
   });
 
-  it("shows the Rekomendowane label on every recommended card with one heading and one testid", () => {
+  it("shows the Polecane label on every recommended card with one heading and one testid", () => {
     renderKid(<DeckScreen decks={[deck(10, { recommended: true }), deck(12, { recommended: true })]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
     const cards = screen.getAllByTestId("kid-deck-card");
     expect(cards).toHaveLength(2);
-    for (const card of cards) expect(card.querySelector(".kid-deck-card__label")?.textContent).toBe("Rekomendowane");
+    for (const card of cards) expect(card.querySelector(".kid-deck-card__label")?.textContent).toBe("Polecane");
     expect(screen.getAllByTestId("kid-section-recommended")).toHaveLength(1);
     expect(document.querySelectorAll("section[data-kind='recommended'] h2")).toHaveLength(1);
     expect(cards[1]!.querySelector(".kid-deck-card__label")?.tagName).toBe("P");
   });
 
-  it("names each row's arrow button after its deck and runs the row's own actions", () => {
+  it("names each row's labelled start button after its deck and runs the row's own actions", () => {
     const onStart = vi.fn();
     const onMockTest = vi.fn();
     renderKid(<DeckScreen decks={[deck(11, { recommended: false, mockTestAvailable: true })]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={onStart} onMockTest={onMockTest} />);
     expect(screen.queryByTestId("kid-section-recommended")).toBeNull();
     const start = screen.getByRole("button", { name: "Ucz się: Zestaw 11" });
     expect(start.getAttribute("data-testid")).toBe("kid-deck");
+    // The label is on screen, not only in the accessible name, and the mock test is the weaker action.
+    expect(start.firstChild?.textContent).toBe("Ucz się");
+    expect(screen.getByTestId("kid-mock-start").getAttribute("data-variant")).toBe("text");
     fireEvent.click(start);
     fireEvent.click(screen.getByTestId("kid-mock-start"));
     expect(onStart).toHaveBeenCalledWith(id(11));
@@ -168,10 +173,11 @@ describe("profile and deck screens", () => {
       deck(12, { recommended: false, resumeOnly: true, activeSession: { sessionId: id(30), mode: "training" } }),
     ];
     renderKid(<DeckScreen decks={assigned} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={onStart} onEndActive={onEndActive} />);
-    const cards = document.querySelectorAll("section[data-kind='recommended'] article");
+    expect(document.querySelector("section[data-kind='recommended']")).toBeNull();
+    const cards = document.querySelectorAll("section[data-kind='started'] article");
     expect(cards).toHaveLength(1);
     expect(cards[0]!.getAttribute("data-deck-id")).toBe(id(12));
-    expect(screen.getByTestId("kid-section-recommended").closest("article")).toBe(cards[0]);
+    expect(screen.getByTestId("kid-section-started").closest("article")).toBe(cards[0]);
     const resume = screen.getByTestId("kid-resume-session");
     expect(resume.closest("article")).toBe(cards[0]);
     expect(resume.getAttribute("data-variant")).toBe("filled");
@@ -185,6 +191,7 @@ describe("profile and deck screens", () => {
     expect(document.activeElement).toBe(resume);
     fireEvent.click(resume);
     fireEvent.click(screen.getByTestId("kid-end-active-session"));
+    fireEvent.click(screen.getByTestId("kid-end-confirm-end"));
     expect(onStart).toHaveBeenCalledWith(id(12));
     expect(onEndActive).toHaveBeenCalledWith(id(12));
   });
@@ -195,10 +202,95 @@ describe("profile and deck screens", () => {
       deck(12, { recommended: false, resumeOnly: true, activeSession: { sessionId: id(30), mode: "training" } }),
     ];
     renderKid(<DeckScreen decks={assigned} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} onEndActive={vi.fn()} />);
-    const cards = Array.from(document.querySelectorAll("section[data-kind='recommended'] article"));
+    const cards = Array.from(document.querySelectorAll("section article"));
     expect(cards.map((card) => card.getAttribute("data-deck-id"))).toEqual([id(12), id(10)]);
+    expect(cards.map((card) => card.querySelector(".kid-deck-card__label")?.textContent)).toEqual(["Zaczęte", "Polecane"]);
     expect(document.activeElement).toBe(screen.getByTestId("kid-resume-session"));
     expect(screen.getAllByTestId("kid-section-recommended")).toHaveLength(1);
+  });
+
+  describe("a started deck of a reader", () => {
+    const started = deck(12, { recommended: false, mockTestAvailable: true, resumeOnly: false, activeSession: { sessionId: id(30), mode: "training" } });
+    const props = () => ({ childName: "Ola", microphone: false, micDenied: false, onToggleMicrophone: vi.fn(), onStart: vi.fn(), onMockTest: vi.fn(), onEndActive: vi.fn() });
+
+    it("comes first, says so and offers to resume, without starting a mock test the server would refuse", () => {
+      const callbacks = props();
+      renderKid(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), deck(11, { recommended: false }), started]} />);
+      const card = screen.getAllByTestId("kid-deck-card")[0]!;
+      expect(card.getAttribute("data-deck-id")).toBe(id(12));
+      expect(screen.getByRole("heading", { name: "Zaczęte" }).closest("article")).toBe(card);
+      const resume = screen.getByRole("button", { name: /Wznów naukę/ });
+      expect(card.contains(resume)).toBe(true);
+      expect(document.activeElement).toBe(resume);
+      expect(card.querySelector("[data-testid='kid-mock-start']")).toBeNull();
+      fireEvent.click(resume);
+      expect(callbacks.onStart.mock.calls).toEqual([[id(12)]]);
+    });
+
+    it("asks before ending; „Ćwiczę dalej” resumes, „Zakończ” ends once", () => {
+      const callbacks = props();
+      renderKid(<DeckScreen {...callbacks} decks={[started]} />);
+      const end = screen.getByRole("button", { name: /Zakończ naukę/ });
+      fireEvent.click(end);
+      expect(screen.getByRole("alertdialog").textContent).toContain("Twoje odpowiedzi są już zapisane.");
+      expect(callbacks.onEndActive).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId("kid-end-continue"));
+      expect(callbacks.onStart.mock.calls).toEqual([[id(12)]]);
+      expect(callbacks.onEndActive).not.toHaveBeenCalled();
+      cleanup();
+      renderKid(<DeckScreen {...callbacks} decks={[started]} />);
+      fireEvent.click(screen.getByRole("button", { name: /Zakończ naukę/ }));
+      fireEvent.click(screen.getByTestId("kid-end-confirm-end"));
+      expect(callbacks.onEndActive.mock.calls).toEqual([[id(12)]]);
+      expect(callbacks.onStart).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes the question on Escape without starting anything and gives the focus back", () => {
+      const callbacks = props();
+      renderKid(<DeckScreen {...callbacks} decks={[started]} />);
+      const end = screen.getByRole("button", { name: /Zakończ naukę/ });
+      fireEvent.click(end);
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      expect(callbacks.onStart).not.toHaveBeenCalled();
+      expect(callbacks.onEndActive).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(end);
+    });
+
+    it("does not label an active mock test, which resumes by itself, and leaves its actions alone", () => {
+      renderKid(<DeckScreen {...props()} decks={[{ ...started, activeSession: { sessionId: id(30), mode: "mock_test" } }]} />);
+      expect(screen.queryByText("Zaczęte")).toBeNull();
+      expect(screen.getByTestId("kid-deck").textContent).toContain("Ucz się");
+      expect(screen.getByTestId("kid-mock-start")).toBeTruthy();
+    });
+
+    it("warns a non-reader's started mock test about unchecked tasks", () => {
+      renderKid(<DeckScreen {...props()} decks={[{ ...started, resumeOnly: true, activeSession: { sessionId: id(30), mode: "mock_test" } }]} />);
+      fireEvent.click(screen.getByTestId("kid-end-active-session"));
+      expect(screen.getByRole("alertdialog").textContent).toContain("Niezrobione zadania zostaną niesprawdzone.");
+    });
+  });
+
+  it.each([["card", true], ["row", false]])("starts learning once from anywhere on a %s, except around its weaker action", (_kind, recommended) => {
+    const onStart = vi.fn();
+    const onMockTest = vi.fn();
+    renderKid(<DeckScreen decks={[deck(10, { recommended, mockTestAvailable: true })]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={onStart} onMockTest={onMockTest} />);
+    fireEvent.click(screen.getByTestId("kid-deck-title"));
+    fireEvent.click(screen.getByTestId("kid-deck-stars"));
+    fireEvent.click(screen.getByTestId("kid-deck-card"));
+    expect(onStart.mock.calls).toEqual([[id(10)], [id(10)], [id(10)]]);
+    onStart.mockClear();
+    fireEvent.click(screen.getByTestId("kid-deck"));
+    expect(onStart).toHaveBeenCalledTimes(1);
+    onStart.mockClear();
+    fireEvent.click(screen.getByTestId("kid-mock-start"));
+    fireEvent.click(screen.getByTestId("kid-mock-start").parentElement!);
+    expect(onMockTest).toHaveBeenCalledTimes(1);
+    expect(onStart).not.toHaveBeenCalled();
+    // Keyboard and screen reader: one control per action, the surface itself is not one.
+    const surface = screen.getByTestId("kid-deck-card");
+    expect(surface.querySelectorAll("button, a, [role='button'], [tabindex]")).toHaveLength(2);
+    expect(surface.getAttribute("role")).toBeNull();
+    expect(surface.getAttribute("tabindex")).toBeNull();
   });
 
   it("shows the test date as a warm chip and the real stars on a recommended card", () => {

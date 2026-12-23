@@ -139,7 +139,7 @@ Wymagania:
 - widoczny przycisk ponownego odsłuchania;
 - feedback przez tekst, symbol i dźwięk tam, gdzie pomaga; kolor nie jest jedyną informacją;
 - możliwość zakończenia sesji bez utraty już zapisanych prób;
-- lista zestawów z sekcją „Rekomendowane” (zestawy z zaplanowaną pracą) i możliwością wyboru dowolnego przypisanego zestawu w każdym momencie;
+- lista zestawów z zaczętym zestawem na początku („Zaczęte”: „Wznów naukę” i „Zakończ naukę”), sekcją „Polecane” (zestawy z zaplanowaną pracą) i możliwością wyboru dowolnego przypisanego zestawu w każdym momencie;
 - po wybraniu profilu u góry listy zestawów pokazujemy dzisiejszy czas aktywności sesji z tego samego raportu, którego używa panel rodzica;
 - brak ustawień AI, modeli, promptów, CEFR i administracji zestawami;
 - brak procentowych ocen i technicznych wyników wymowy, także w omówieniu próby kartkówki (§19.1, 2026-12-23).
@@ -456,7 +456,7 @@ Wynik mowy pokazuje w jednej karcie „Usłyszałem: {tekst}” tylko dla transk
 
 Domyślna sesja zależy od budżetu zestawu: limit czasu to 45 sekund na zadanie oceniane, ale nie mniej niż 10 minut — przy domyślnych 20 zadaniach do 15 minut. Algorytm dobiera skończoną porcję zadań, uwzględniając czas i trudności. Dziecko może zakończyć wcześniej.
 
-Zestaw można ćwiczyć w dowolnym momencie; harmonogram nie blokuje wyboru. Gdy dla danego dziecka nic nie jest w danym momencie należne (żadne sprawdzenie, powtórka ani nowy materiał), sesja wydaje lekkie utrwalanie rozpoznawania już rozpoczętych elementów. Takie dodatkowe ćwiczenie mieści się w zwykłym budżecie sesji, a próby klasyfikujemy według reguł niezależności (§18) — utrwalanie tuż po ujawnieniu wzorca nie zalicza się jako samodzielne sprawdzenie i nie zawyża postępu. Listę zestawów dziecka porządkuje sekcja „Rekomendowane”: zestawy, w których harmonogram ma teraz zaplanowaną pracę (należne sprawdzenia, powtórki albo nowy materiał).
+Zestaw można ćwiczyć w dowolnym momencie; harmonogram nie blokuje wyboru. Gdy dla danego dziecka nic nie jest w danym momencie należne (żadne sprawdzenie, powtórka ani nowy materiał), sesja wydaje lekkie utrwalanie rozpoznawania już rozpoczętych elementów. Takie dodatkowe ćwiczenie mieści się w zwykłym budżecie sesji, a próby klasyfikujemy według reguł niezależności (§18) — utrwalanie tuż po ujawnieniu wzorca nie zalicza się jako samodzielne sprawdzenie i nie zawyża postępu. Listę zestawów dziecka porządkuje sekcja „Polecane”: zestawy, w których harmonogram ma teraz zaplanowaną pracę (należne sprawdzenia, powtórki albo nowy materiał).
 
 Zamiast „37 kart do zrobienia” pokazujemy krótki, osiągalny cel. Jeśli aplikacja informuje „Jeszcze 3 i koniec”, nie dokłada potem niezapowiedzianych zadań.
 

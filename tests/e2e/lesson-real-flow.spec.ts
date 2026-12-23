@@ -383,7 +383,7 @@ test("approved lesson survives reload and support without duplicate or independe
     const resumedSessionResponse = kid.waitForResponse((response) =>
       response.request().method() === "POST" && /\/api\/v1\/kid\/sessions$/.test(new URL(response.url()).pathname),
     );
-    await kid.locator(`[data-testid="kid-deck-card"][data-deck-id="${deckId}"]`).getByTestId("kid-deck").click();
+    await kid.locator(`[data-testid="kid-deck-card"][data-deck-id="${deckId}"]`).getByTestId("kid-resume-session").click();
     const resumed = SessionDtoSchema.parse(await (await resumedSessionResponse).json());
     expect(resumed).toMatchObject({ sessionId, deckVersionId: versionId, resumed: true });
     await expect(kid.locator(`main[data-task-id="${difficultyTaskId}"]`)).toBeVisible();
@@ -616,7 +616,7 @@ test("question, negative and short-answer objectives complete a no-audio child a
     const resume = kid.waitForResponse((response) =>
       response.request().method() === "POST" && /\/api\/v1\/kid\/sessions$/.test(new URL(response.url()).pathname),
     );
-    await kid.locator(`[data-testid="kid-deck-card"][data-deck-id="${deckId}"]`).getByTestId("kid-deck").click();
+    await kid.locator(`[data-testid="kid-deck-card"][data-deck-id="${deckId}"]`).getByTestId("kid-resume-session").click();
     expect(SessionDtoSchema.parse(await (await resume).json())).toMatchObject({ sessionId: started.sessionId, resumed: true });
     expect(Number((await query<{ attempts: string }>(
       "select count(*)::text as attempts from learning_app.attempts where task_id in (select id from learning_app.session_tasks where session_id = $1)",

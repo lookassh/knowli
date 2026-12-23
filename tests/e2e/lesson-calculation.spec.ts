@@ -208,11 +208,12 @@ async function reachCalculationTask(page: Page, childId: string, deckId: string)
   throw new Error("Sesja nie wydała zadania rachunkowego");
 }
 
+/** The session was started through the API, so the deck is „Zaczęte”. */
 async function openKidDeck(page: Page, childId: string, deckId: string) {
   await page.goto("/kids/" + childId + "/learn");
   const deck = page.locator('[data-testid="kid-deck-card"][data-deck-id="' + deckId + '"]');
   await expect(deck).toBeVisible();
-  await deck.getByTestId("kid-deck").click();
+  await deck.getByTestId("kid-resume-session").click();
 }
 
 test("child answers a published calculation in Polish notation; reload keeps the task and never duplicates the attempt", async ({ page }) => {

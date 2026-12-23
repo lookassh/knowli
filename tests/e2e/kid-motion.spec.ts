@@ -378,24 +378,40 @@ test.describe("a double tap acts once", () => {
           await expect.poll(() => deckReads, { message: "a deliberate tap opens it" }).toBe(1);
         });
 
-        test("„Zakończ” on a deck does not start the mock test of the card that takes its place", async ({ page }) => {
+        test("„Zakończ naukę” on the deck list keeps its question open, and „Zakończ” keeps the summary on screen", async ({ page }) => {
           const card = { itemCount: 12, independentlyRecalledCount: 5, testDate: null, recommended: true, mockTestAvailable: true };
           const decks: KidDeckDto[] = [
-            { ...card, deckId: uid(21), title: "Zwierzęta 1", resumeOnly: true, activeSession: { sessionId: uid(3), mode: "training" } },
+            { ...card, deckId: uid(21), title: "Zwierzęta 1", activeSession: { sessionId: uid(3), mode: "training" } },
             { ...card, deckId: uid(22), title: "Zwierzęta 2", activeSession: null },
           ];
           await boot(page, { decks, tasks: [reading(4)], summary });
+          let ends = 0;
           let sessions = 0;
           page.on("request", (request) => {
             if (request.method() !== "POST") return;
-            if (request.url().endsWith("/end") && decks.length > 1) decks.shift();
+            if (request.url().endsWith("/end")) ends += 1;
             if (request.url().endsWith("/kid/sessions")) sessions += 1;
           });
           await page.getByTestId("kid-profile").first().tap();
           await doubleTap(page, page.getByTestId("kid-end-active-session"), gap);
-          await expect(page.getByTestId("kid-end-active-session")).toHaveCount(0);
-          await expect(page.getByTestId("kid-deck-screen")).toBeVisible();
-          expect(sessions).toBe(0);
+          await expect(page.getByTestId("kid-end-confirm")).toBeVisible();
+          expect([ends, sessions]).toEqual([0, 0]);
+          let deckReads = 0;
+          page.on("request", (request) => { if (request.url().includes("/kid/decks")) deckReads += 1; });
+          await doubleTap(page, page.getByTestId("kid-end-confirm-end"), gap);
+          await expect(page.getByTestId("kid-summary")).toBeVisible();
+          expect([ends, sessions, deckReads]).toEqual([1, 0, 0]);
+        });
+
+        test("a row starts one session and does not answer its first task", async ({ page }) => {
+          const sent = await boot(page, { tasks: [reading(4), reading(6)], attempts: [wrong(4)] });
+          let sessions = 0;
+          page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/kid/sessions")) sessions += 1; });
+          await page.getByTestId("kid-profile").first().tap();
+          await doubleTap(page, page.getByTestId("kid-deck-title").nth(1), gap);
+          await expect(currentTask(page)).toHaveAttribute("data-task-id", uid(4));
+          expect(sessions).toBe(1);
+          expect(sent).toEqual([]);
         });
 
         test("a profile does not start a deck", async ({ page }) => {

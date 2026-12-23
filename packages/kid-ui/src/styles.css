@@ -769,11 +769,24 @@
   max-width: 100%;
 }
 
-.kid-deck-card__actions {
+.kid-deck-tappable {
+  cursor: pointer;
+}
+
+.kid-deck-actions {
   display: flex;
   flex-direction: column;
   width: 100%;
-  gap: 8px;
+}
+
+/* Pas 8 px wokół słabszej akcji nie zaczyna nauki (`startOnTap`); dolny leży na dopełnieniu karty. */
+.kid-deck-secondary {
+  align-self: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-bottom: -8px;
+  padding: 8px;
+  cursor: default;
 }
 
 .kid-deck-rows {
@@ -806,15 +819,6 @@
 
 .kid-deck-row .kid-deck-stars {
   font-size: var(--kid-type-body-size);
-}
-
-.kid-deck-row__start {
-  --action-fg: var(--md-sys-color-primary);
-}
-
-.kid-deck-row .kid-deck-row__start .kid-icon {
-  width: 24px;
-  height: 24px;
 }
 
 .kid-visually-hidden {
@@ -2465,6 +2469,7 @@
   background: var(--kid-surface);
   text-align: center;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 /* Konflikt sesji: scena nad komunikatem. */
@@ -3460,7 +3465,8 @@
   --action-border: var(--md-sys-color-primary);
 }
 
-/* A freshly shown pane ignores taps for a moment (`motion/useTapGuard.ts`): only its controls, so it still scrolls. */
-[data-tap-guard] :is(button, a, input, textarea, select, summary) {
+/* A freshly shown pane ignores taps for a moment (`motion/useTapGuard.ts`): only its controls, so it still scrolls.
+   A deck card is one of them: the tap its button ignores would land on the card and start learning. */
+[data-tap-guard] :is(button, a, input, textarea, select, summary, .kid-deck-tappable) {
   pointer-events: none;
 }

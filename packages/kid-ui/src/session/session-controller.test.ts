@@ -1311,8 +1311,8 @@ describe("LearningSessionController", () => {
     await controller.startMockTest(deck.deckId); await controller.beginMockTest();
 
     const ending = controller.endNow();
-    await Promise.resolve(); await Promise.resolve();
-    expect(controller.getScreen().kind).toBe(screen);
+    // Szczegóły czekają na bramkę, więc ekran, który się pojawi, to ten sprzed ich odczytu.
+    await vi.waitFor(() => expect(controller.getScreen()).toMatchObject({ kind: screen, detailsLoading: true }));
     expect(controller.getActivityResult()).toMatchObject({ status: "already_started" });
 
     release();
@@ -2039,6 +2039,128 @@ describe("LearningSessionController", () => {
     expect(state.endReports[0]).toEqual(exactPayload);
     expect(drafts.load("55555555-5555-5555-5555-555555555555")).toBeNull();
     restored.controller.teardown();
+  });
+
+  describe("kończenie zaczętej sesji poza ekranem nauki", () => {
+    const SESSION = "55555555-5555-5555-5555-555555555555";
+    const OTHER_DECK = { ...DECK, deckId: "44444444-4444-4444-8444-444444444444", title: "Pory roku" };
+    const started = (mode: "training" | "mock_test" | "daily_round" = "training"): KidDeckDto => ({ ...DECK, resumeOnly: false, activeSession: { sessionId: SESSION, mode } });
+    /** Karta zamknięta w trakcie nauki: na urządzeniu zostaje kopia robocza pomiaru, na serwerze aktywna sesja. */
+    async function interrupted(state: ApiState) {
+      const drafts = createMemoryActivityDraftStore();
+      const first = await startAtTask(state, taskDto("left", { kind: "recall", prompt: "czwartek" }), { activityDrafts: drafts });
+      await first.controller.answerText("Thursday");
+      first.controller.teardown();
+      expect(drafts.load(SESSION)).not.toBeNull();
+      state.decks = [started(), OTHER_DECK];
+      const harness = makeHarness(state, { activityDrafts: drafts });
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      return { ...harness, drafts };
+    }
+
+    it("z listy oddaje raport aktywności i pokazuje podsumowanie z punktami, jak ✕", async () => {
+      const state = baseState();
+      const { controller, drafts } = await interrupted(state);
+      state.endActivityResult = { status: "evaluated", pointsAwarded: 3, errorCode: null };
+      const ending = controller.endActiveSession(DECK.deckId);
+      expect(controller.getScreen()).toEqual({ kind: "loading" });
+      await ending;
+      expect(state.endedSessions).toEqual([SESSION]);
+      expect(state.endReports).toHaveLength(1);
+      expect(state.endReports[0]!.tasks[0]!.submittedAttempts).toHaveLength(1);
+      expect(drafts.load(SESSION)).toBeNull();
+      expect(controller.getScreen()).toMatchObject({ kind: "summary", childId: PROFILE_A.childId, finished: false,
+        summary: { sessionId: SESSION, activity: { pointsAwarded: 3 } } });
+      expect(controller.getActivityResult()).toMatchObject({ pointsAwarded: 3 });
+      controller.teardown();
+    });
+
+    it("bez pomiaru na tym urządzeniu kończy bez raportu", async () => {
+      const state = baseState();
+      state.decks = [started()];
+      const { controller } = makeHarness(state);
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      await controller.endActiveSession(DECK.deckId);
+      expect(state.endedSessions).toEqual([SESSION]);
+      expect(state.endReports).toEqual([]);
+      expect(controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+      controller.teardown();
+    });
+
+    it("bez sieci mówi o tym i ponawia ten sam koniec z tym samym raportem", async () => {
+      const state = baseState();
+      const { controller, api } = await interrupted(state);
+      const end = vi.spyOn(api, "endSession");
+      state.endSessionError = new TypeError("fetch failed");
+      await controller.endActiveSession(DECK.deckId);
+      expect(controller.getScreen()).toMatchObject({ kind: "initError", offline: true });
+      state.endSessionError = undefined;
+      await controller.retry();
+      expect(controller.getScreen()).toMatchObject({ kind: "summary" });
+      expect(end).toHaveBeenCalledTimes(2);
+      expect(end.mock.calls[1]).toEqual(end.mock.calls[0]);
+      controller.teardown();
+    });
+
+    it("sesja zakończona już na innym urządzeniu pokazuje jej zapisane podsumowanie, nie błąd", async () => {
+      const state = baseState();
+      const { controller, api, drafts } = await interrupted(state);
+      // Serwer ma już raport z tamtego urządzenia i odrzuca inny; bez raportu oddaje zapisany wynik.
+      const stored = await api.endSession(SESSION);
+      vi.spyOn(api, "endSession").mockImplementation(async (_id, report) => {
+        if (report !== undefined) throw new KidApiError("conflict", false);
+        return { ...stored, activity: { status: "evaluated", pointsAwarded: 5, errorCode: null } };
+      });
+      await controller.endActiveSession(DECK.deckId);
+      expect(controller.getScreen()).toMatchObject({ kind: "summary", summary: { activity: { pointsAwarded: 5 } } });
+      expect(drafts.load(SESSION)).toBeNull();
+      controller.teardown();
+    });
+
+    it.each(["mock_test", "daily_round"] as const)("%s z listy nieczytającego wraca na listę, jak dotąd", async (mode) => {
+      const state = baseState();
+      state.decks = [{ ...started(mode), resumeOnly: true }];
+      const { controller, api } = makeHarness(state);
+      vi.spyOn(api, "startSession").mockRejectedValue(new KidApiError("internal", true));
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      await controller.backToDecks();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck" });
+      const ending = controller.endActiveSession(DECK.deckId);
+      state.decks = [DECK];
+      await ending;
+      expect(state.endedSessions).toEqual([SESSION]);
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", decks: [DECK] });
+      controller.teardown();
+    });
+
+    it("z ekranu konfliktu oddaje raport i wraca na listę bez zaczętego zestawu", async () => {
+      const state = baseState();
+      const { controller, api, drafts } = await interrupted(state);
+      vi.spyOn(api, "startSession").mockRejectedValueOnce(new KidApiError("conflict", false));
+      await controller.startLearning(OTHER_DECK.deckId);
+      expect(controller.getScreen()).toMatchObject({ kind: "sessionConflict", active: { title: DECK.title } });
+      const closing = controller.closeConflictingSession();
+      state.decks = [DECK, OTHER_DECK];
+      await closing;
+      expect(state.endReports).toHaveLength(1);
+      expect(drafts.load(SESSION)).toBeNull();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId, decks: [DECK, OTHER_DECK] });
+      controller.teardown();
+    });
+
+    it("nieudany koniec z ekranu konfliktu zostawia dziecko na nim z komunikatem", async () => {
+      const state = baseState();
+      const { controller, api } = await interrupted(state);
+      vi.spyOn(api, "startSession").mockRejectedValueOnce(new KidApiError("conflict", false));
+      await controller.startLearning(OTHER_DECK.deckId);
+      state.endSessionError = new TypeError("fetch failed");
+      await expect(controller.closeConflictingSession()).rejects.toThrow("fetch failed");
+      expect(controller.getScreen()).toMatchObject({ kind: "sessionConflict" });
+      controller.teardown();
+    });
   });
 
   it("odświeża deck po odzyskaniu ACK, zanim wznowi kartkówkę z pierwszego snapshotu", async () => {

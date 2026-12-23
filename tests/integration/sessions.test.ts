@@ -697,6 +697,39 @@ describe("cykl życia sesji (integracja)", () => {
     expect(Object.keys(context.previousContact ?? {}).length).toBeGreaterThan(0);
   });
 
+  it("lista zestawów pokazuje zaczętą sesję tylko tak długo, jak serwer ją wznowi", async () => {
+    const { deckId } = await publishDeckWithAssignment(services, childId, DAY_ITEMS.slice(0, 2));
+    const session = await startSession(services, { childId, deckId, microphoneEnabled: false });
+    clock.advanceMs(10 * 60_000);
+    await nextTask(services, session.sessionId);
+
+    // Okno liczy się od ostatniej aktywności, nie od startu.
+    clock.advanceMs(30 * 60_000);
+    expect(await listKidDecks(services, childId)).toMatchObject([
+      { deckId, resumeOnly: false, activeSession: { sessionId: session.sessionId, mode: "training" }, recommended: false },
+    ]);
+    await expect(startSession(services, { childId, deckId, microphoneEnabled: false })).resolves.toMatchObject({ sessionId: session.sessionId, resumed: true });
+
+    clock.advanceMs(1);
+    expect(await listKidDecks(services, childId)).toMatchObject([
+      { deckId, resumeOnly: false, activeSession: null, recommended: true },
+    ]);
+    // Odczyt listy niczego nie zamyka; robi to dopiero następny start.
+    expect(await query("select state from learning_app.learning_sessions where id = $1", [session.sessionId])).toEqual([{ state: "active" }]);
+    await expect(startSession(services, { childId, deckId, microphoneEnabled: false })).resolves.toMatchObject({ resumed: false });
+  });
+
+  it("po oknie wznowienia lista nie oferuje zestawu, którego serwer nie rozpocznie na nowo", async () => {
+    const { deckId } = await publishDeckWithAssignment(services, childId, DAY_ITEMS.slice(0, 2));
+    await startSession(services, { childId, deckId, microphoneEnabled: false });
+    await updateChild(services, childId, { canRead: false });
+    expect(await listKidDecks(services, childId)).toMatchObject([{ deckId, resumeOnly: true }]);
+    clock.advanceMs(30 * 60_000 + 1);
+    expect(await listKidDecks(services, childId)).toEqual([]);
+    await expect(startSession(services, { childId, deckId, microphoneEnabled: false }))
+      .rejects.toMatchObject({ code: "validation", details: { reason: "vocabulary_requires_reading" } });
+  });
+
   it("start bez przypisania kończy się not_found", async () => {
     const { deckId } = await publishDeckWithAssignment(services, childId, DAY_ITEMS.slice(0, 2));
     const other = await createChild(services, { displayName: "Iga", avatarKey: "owl" });

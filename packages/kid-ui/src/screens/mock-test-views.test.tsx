@@ -187,22 +187,25 @@ describe("mock test screens", () => {
     expect(alert.getAttribute("style")).toBeNull();
   });
 
-  it("renders the conflict illustration above the message with both actions", () => {
-    renderKid(<SessionConflictScreen onResume={vi.fn(async () => {})} onClose={vi.fn(async () => {})} />);
-    const info = screen.getByTestId("kid-conflict-info");
-    const scene = document.querySelector("svg.kid-conflict-scene");
-    expect(scene).toBeTruthy();
-    expect(scene!.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Wróć do sesji" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Zakończ rozpoczętą sesję" })).toBeTruthy();
-  });
+  it.each([["training", "Twoje odpowiedzi są już zapisane."], ["mock_test", "Niezrobione zadania zostaną niesprawdzone."]] as const)(
+    "says which deck is started and what ending it does (%s), below the illustration", (mode, consequence) => {
+      renderKid(<SessionConflictScreen title="Dni tygodnia" mockTest={mode === "mock_test"} onResume={vi.fn(async () => {})} onClose={vi.fn(async () => {})} />);
+      const info = screen.getByTestId("kid-conflict-info");
+      const scene = document.querySelector("svg.kid-conflict-scene");
+      expect(scene).toBeTruthy();
+      expect(scene!.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(info.textContent).toBe(`Masz zaczęty zestaw: Dni tygodnia. ${consequence}`);
+      expect(document.body.textContent).not.toMatch(/sesj/i);
+      // „Wróć do niego” means nothing alone: the screen reader starts from the sentence that names the deck.
+      expect(document.activeElement).toBe(info);
+    });
 
   it("wires conflict resume and close", () => {
     const onResume = vi.fn(async () => {});
     const onClose = vi.fn(async () => {});
-    renderKid(<SessionConflictScreen onResume={onResume} onClose={onClose} />);
-    fireEvent.click(screen.getByRole("button", { name: "Wróć do sesji" }));
-    fireEvent.click(screen.getByRole("button", { name: "Zakończ rozpoczętą sesję" }));
+    renderKid(<SessionConflictScreen title="Dni tygodnia" mockTest={false} onResume={onResume} onClose={onClose} />);
+    fireEvent.click(screen.getByRole("button", { name: "Wróć do niego" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zakończ go i wybierz inny" }));
     expect(onResume).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalledOnce();
   });

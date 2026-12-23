@@ -1040,16 +1040,41 @@ export class LearningSessionController {
   async closeConflictingSession(): Promise<void> {
     if (this.#screen.kind !== "sessionConflict") return;
     const { childId, active } = this.#screen;
-    await this.#api.endSession(active.activeSession!.sessionId);
-    await this.#openDeckScreen(childId);
+    const { sessionId } = active.activeSession!;
+    this.#beginActivityMeasurement(sessionId);
+    if (await this.#endWithReport(this.#epoch, sessionId, childId)) await this.#showDecks(childId);
   }
 
+  /** Koniec zaczętej sesji z listy zestawów: ten sam raport i podsumowanie co po ✕ w trakcie nauki. */
   async endActiveSession(deckId: string): Promise<void> {
     if (this.#screen.kind !== "deck") return;
-    const deck = this.#screen.decks.find((item) => item.deckId === deckId);
-    if (!deck?.resumeOnly || !deck.activeSession) return;
-    await this.#api.endSession(deck.activeSession.sessionId);
-    await this.#openDeckScreen(this.#screen.childId);
+    const deckScreen = this.#screen;
+    const { childId } = deckScreen;
+    const active = deckScreen.decks.find((item) => item.deckId === deckId)?.activeSession;
+    if (!active) return;
+    const epoch = ++this.#epoch;
+    this.#stopPlayback();
+    this.#screen = { kind: "loading" };
+    this.#emit();
+    this.#beginActivityMeasurement(active.sessionId);
+    try {
+      const summary = await this.#endWithReport(epoch, active.sessionId, childId);
+      if (summary === null) return;
+      if (active.mode !== "training") {
+        await this.#openDeckScreen(childId);
+        return;
+      }
+      this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary, finished: false };
+      this.#emit();
+      void this.refreshProfiles();
+    } catch (error) {
+      if (epoch !== this.#epoch) return;
+      this.#showInitError(error, () => {
+        this.#screen = deckScreen;
+        return this.endActiveSession(deckId);
+      });
+      this.#emit();
+    }
   }
 
   /**
@@ -1174,12 +1199,11 @@ export class LearningSessionController {
     }
   }
 
-  async #finishSession(epoch: number, end: SessionEnd): Promise<void> {
-    if (this.#screen.kind !== "learning") return;
-    const { sessionId, childId, mode } = this.#screen.session;
-    const lastTask = this.#screen.task;
-    const timedOut = end !== "manual" && this.#timeIsUp();
-    this.#setResume(() => this.#finishSession(epoch, end));
+  /**
+   * Kończy sesję na serwerze razem z raportem aktywności z tego urządzenia
+   * i zapamiętuje jego wynik. `null`: dziecko jest już na innym ekranie.
+   */
+  async #endWithReport(epoch: number, sessionId: string, childId: string): Promise<SessionSummaryDto | null> {
     // Zamrożenie raportu PRZED zakończeniem, dokładnie raz na sesję: retry
     // transportowe ponawia żądanie z tym SAMYM obiektem (identyczny fingerprint),
     // więc serwer zwraca zapisany wynik zamiast konfliktu (macierz „Retry transportu").
@@ -1197,19 +1221,34 @@ export class LearningSessionController {
       }
     }
     const report = this.#frozenActivityReport ?? undefined;
+    const summary = await this.#api.endSession(sessionId, report).catch((error: unknown) => {
+      // Sesję zakończyło już inne urządzenie z własnym raportem: bez raportu serwer oddaje zapisany wynik.
+      if (report === undefined || !(error instanceof KidApiError) || error.code !== "conflict") throw error;
+      return this.#api.endSession(sessionId);
+    });
+    if (epoch !== this.#epoch) return null;
+    this.#lastActivityResult = summary.activity ?? null;
+    this.#lastActivitySessionId = sessionId;
+    this.#lastActivityChildId = childId;
+    // Po zaakceptowaniu raportu nie zachowujemy już payloadu aktywności.
+    // Pending zawiera tylko identyfikator sesji i właściciela wyniku.
+    if (report !== undefined && summary.activity?.status === "already_started") {
+      this.#rememberPendingActivityResult(sessionId, childId);
+    } else if (report !== undefined) {
+      this.#activityDrafts.remove(sessionId);
+    }
+    return summary;
+  }
+
+  async #finishSession(epoch: number, end: SessionEnd): Promise<void> {
+    if (this.#screen.kind !== "learning") return;
+    const { sessionId, childId, mode } = this.#screen.session;
+    const lastTask = this.#screen.task;
+    const timedOut = end !== "manual" && this.#timeIsUp();
+    this.#setResume(() => this.#finishSession(epoch, end));
     try {
-      const summary = await this.#api.endSession(sessionId, report);
-      if (epoch !== this.#epoch) return;
-      this.#lastActivityResult = summary.activity ?? null;
-      this.#lastActivitySessionId = sessionId;
-      this.#lastActivityChildId = childId;
-      // Po zaakceptowaniu raportu nie zachowujemy już payloadu aktywności.
-      // Pending zawiera tylko identyfikator sesji i właściciela wyniku.
-      if (report !== undefined && summary.activity?.status === "already_started") {
-        this.#rememberPendingActivityResult(sessionId, childId);
-      } else if (report !== undefined) {
-        this.#activityDrafts.remove(sessionId);
-      }
+      const summary = await this.#endWithReport(epoch, sessionId, childId);
+      if (summary === null || this.#screen.kind !== "learning") return;
       if (mode !== "mock_test") {
         this.#teardownRecording();
         this.#stopPlayback();

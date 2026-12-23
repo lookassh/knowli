@@ -182,6 +182,11 @@ async function lastActivityAt(tx: Tx, sessionId: string, startedAt: Date): Promi
   return latestDate.getTime() > startedAt.getTime() ? latestDate : startedAt;
 }
 
+/** Czy start zamknie tę aktywną sesję zamiast ją wznowić; lista zestawów dziecka pyta o to samo. */
+export async function isPastResumeWindow(tx: Tx, session: { id: string; startedAt: Date }, now: Date): Promise<boolean> {
+  return now.getTime() - (await lastActivityAt(tx, session.id, session.startedAt)).getTime() > RESUME_WINDOW_MS;
+}
+
 interface SessionActivityCounts {
   total: number;
   assessed: number;
@@ -328,9 +333,7 @@ export async function startSession(services: Services, input: SessionInput): Pro
       .for("update")
     )[0];
     if (active) {
-      const stale =
-        now.getTime() - (await lastActivityAt(tx, active.id, active.startedAt)).getTime() >
-        RESUME_WINDOW_MS;
+      const stale = await isPastResumeWindow(tx, active, now);
       if (active.deckId === valid.deckId && active.mode === mode && !stale) {
         const activeContext = contextOf(active);
         if ((activeContext.vocabularyFormat === "picture" || activeContext.supportsPictureVocabulary) && !valid.supportsPictureVocabulary) {

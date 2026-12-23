@@ -1,16 +1,16 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { messages, type KidDeckDto, type UiAudioKey } from "@learning/contracts";
 import { GuidanceButton } from "../components/GuidanceButton";
 import { MicrophoneSettingsButton } from "../components/MicrophoneSettingsButton";
 import { KidIcon } from "../components/KidIcon";
 import { ActionButton } from "../components/ActionButton";
 import { Chip } from "../components/Chip";
-import { IconActionButton } from "../components/IconActionButton";
+import { EndSessionConfirm } from "../components/EndSessionConfirm";
 import { RowList, RowListItem } from "../components/RowList";
 import { EmptyScene } from "../illustrations/EmptyScene";
 import { format } from "../format";
 import { KidScreen } from "../layout/KidScreen";
-import { formatDeckTestDate, groupDecks } from "./deck-presentation";
+import { formatDeckTestDate, groupDecks, isStartedDeck } from "./deck-presentation";
 import { MASTERY_STAR_MAX, starsForFraction } from "./stars";
 import { MeaningVisualView } from "../visuals/MeaningVisualView";
 import { useAutoFocus } from "./useAutoFocus";
@@ -63,7 +63,7 @@ function DeckTestDate({ deck }: { deck: KidDeckDto }) {
   );
 }
 
-/** Ekran wyboru zestawu: rekomendowane jako duże karty, pozostałe w jednej liście z podziałem na wiersze. */
+/** Ekran wyboru zestawu: zaczęty i polecane jako duże karty, pozostałe w jednej liście z podziałem na wiersze. */
 export function DeckScreen({
   decks,
   childName,
@@ -99,7 +99,15 @@ export function DeckScreen({
   const firstButtonRef = useAutoFocus<HTMLButtonElement>(true);
   const minutesToday = Math.floor((todayActivitySeconds ?? 0) / 60);
   const minutesPlural = new Intl.PluralRules("pl-PL").select(minutesToday);
-  const rowsAreFirst = groups.recommended.length === 0;
+  const cardSections = [
+    { kind: "started", title: messages.kid.startedTitle, decks: groups.started },
+    { kind: "recommended", title: messages.kid.recommendedTitle, decks: groups.recommended },
+  ].filter((section) => section.decks.length > 0);
+  // Dziecko ma najwyżej jedną aktywną sesję, więc jedno pytanie i jeden przycisk do oddania fokusu.
+  const started = groups.started[0];
+  const [confirmingEnd, setConfirmingEnd] = useState(false);
+  const endButtonRef = useRef<HTMLButtonElement>(null);
+  const onAskEnd = onEndActive && (() => setConfirmingEnd(true));
 
   return (
     <KidScreen role="main" className="kid-screen kid-deck-screen" data-testid="kid-deck-screen">
@@ -135,26 +143,27 @@ export function DeckScreen({
           </div>
         ) : (
           <>
-            {groups.recommended.length > 0 && (
-              <section aria-label={messages.kid.recommendedTitle} data-kind="recommended">
+            {cardSections.map((section, sectionIndex) => (
+              <section key={section.kind} aria-label={section.title} data-kind={section.kind}>
                 <ul className="kid-deck-list">
-                  {groups.recommended.map((deck, index) => (
+                  {section.decks.map((deck, index) => (
                     <DeckCard
                       key={deck.deckId}
                       deck={deck}
                       mediaUrl={resolveMediaUrl}
                       onStart={onStart}
                       onMockTest={onMockTest}
-                      onEndActive={onEndActive}
-                      buttonRef={index === 0 ? firstButtonRef : undefined}
-                      index={index}
-                      sectionLabel={messages.kid.recommendedTitle}
-                      sectionHeading={index === 0}
+                      onAskEnd={onAskEnd}
+                      buttonRef={sectionIndex === 0 && index === 0 ? firstButtonRef : undefined}
+                      endButtonRef={endButtonRef}
+                      index={sectionIndex * groups.started.length + index}
+                      sectionLabel={section.title}
+                      sectionTestId={index === 0 ? `kid-section-${section.kind}` : undefined}
                     />
                   ))}
                 </ul>
               </section>
-            )}
+            ))}
             {groups.other.length > 0 && (
               <section aria-label={messages.kid.otherDecksTitle} data-kind="other">
                 <h2 className="kid-deck-group-title" data-testid="kid-section-other">{messages.kid.otherDecksTitle}</h2>
@@ -166,14 +175,23 @@ export function DeckScreen({
                       mediaUrl={resolveMediaUrl}
                       onStart={onStart}
                       onMockTest={onMockTest}
-                      onEndActive={onEndActive}
-                      buttonRef={rowsAreFirst && index === 0 ? firstButtonRef : undefined}
+                      buttonRef={cardSections.length === 0 && index === 0 ? firstButtonRef : undefined}
                     />
                   ))}
                 </RowList>
               </section>
             )}
           </>
+        )}
+        {started && (
+          <EndSessionConfirm
+            open={confirmingEnd}
+            mockTest={started.activeSession?.mode === "mock_test"}
+            busy={false}
+            onContinue={() => { setConfirmingEnd(false); onStart(started.deckId); }}
+            onEnd={() => { setConfirmingEnd(false); onEndActive?.(started.deckId); }}
+            onDismiss={() => { setConfirmingEnd(false); endButtonRef.current?.focus({ preventScroll: true }); }}
+          />
         )}
       </KidScreen.Content>
     </KidScreen>
@@ -182,28 +200,68 @@ export function DeckScreen({
 
 interface DeckActionProps {
   deck: KidDeckDto;
-  mediaUrl: (assetId: string) => string;
   onStart: (deckId: string) => void;
   onMockTest?: (deckId: string) => void;
-  onEndActive?: (deckId: string) => void;
-  buttonRef?: React.Ref<HTMLButtonElement>;
+  onAskEnd?: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
+  endButtonRef?: Ref<HTMLButtonElement>;
 }
 
-/** Duża karta zestawu rekomendowanego; `sectionLabel` to etykieta sekcji wewnątrz karty. */
-export function DeckCard({ deck, mediaUrl, onStart, onMockTest, onEndActive, buttonRef, index = 0, sectionLabel, sectionHeading = true }: DeckActionProps & {
+/**
+ * Dotknięcie karty albo wiersza zaczyna naukę tak jak główny przycisk. To ułatwienie dla palca:
+ * klawiatura i czytnik ekranu mają tylko przyciski, a pas wokół słabszej akcji nie zaczyna niczego.
+ */
+function startOnTap(start: () => void) {
+  return (event: MouseEvent) => {
+    if ((event.target as Element).closest("button, .kid-deck-secondary") === null) start();
+  };
+}
+
+function DeckActions({ deck, onStart, onMockTest, onAskEnd, buttonRef, endButtonRef, mainVariant }: DeckActionProps & { mainVariant: "filled" | "tonal" }) {
+  const started = isStartedDeck(deck);
+  const startLabel = started ? messages.kid.resumeSession : messages.kid.deckStart;
+  return (
+    <div className="kid-deck-actions">
+      <ActionButton ref={buttonRef} variant={mainVariant} data-testid={started ? "kid-resume-session" : "kid-deck"} aria-label={`${startLabel}: ${deck.title}`} onClick={() => onStart(deck.deckId)}>
+        {startLabel}
+        <span className="kid-visually-hidden">{deck.title}</span>
+        <KidIcon name="arrow-right" />
+      </ActionButton>
+      {started && onAskEnd && (
+        <div className="kid-deck-secondary">
+          <ActionButton ref={endButtonRef} variant="tonal" size="sm" fullWidth={false} data-testid="kid-end-active-session" aria-label={`${messages.kid.endSession}: ${deck.title}`} onClick={onAskEnd}>
+            {messages.kid.endSession}
+          </ActionButton>
+        </div>
+      )}
+      {!started && !deck.resumeOnly && deck.mockTestAvailable && onMockTest && (
+        <div className="kid-deck-secondary">
+          <ActionButton variant="text" size="sm" fullWidth={false} data-testid="kid-mock-start" aria-label={`${messages.kid.mockTest}: ${deck.title}`} onClick={() => onMockTest(deck.deckId)}>
+            {messages.kid.mockTest}
+          </ActionButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Duża karta zestawu zaczętego albo polecanego; `sectionLabel` to etykieta sekcji wewnątrz karty. */
+export function DeckCard({ mediaUrl, index = 0, sectionLabel, sectionTestId, ...actions }: DeckActionProps & {
+  mediaUrl: (assetId: string) => string;
   index?: number;
   sectionLabel?: string;
-  /** Tylko jedna karta w grupie niesie nagłówek sekcji; pozostałe pokazują ten sam napis jako zwykły tekst. */
-  sectionHeading?: boolean;
+  /** Tylko pierwsza karta w grupie niesie nagłówek sekcji; pozostałe pokazują ten sam napis jako zwykły tekst. */
+  sectionTestId?: string;
 }) {
+  const { deck, onStart } = actions;
   // Cover zoom is a Motion effect, but only precise pointers get hover.
   const [canHover] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function"
     && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
   return (
     <m.li initial={kidEntranceInitial} animate={kidEntranceAnimate} whileHover={{ y: -4 }} transition={{ ...kidSpringGentle, delay: kidStaggerDelay(index) }}>
-      <article className="kid-deck-card" data-testid="kid-deck-card" data-deck-id={deck.deckId} data-kind={deck.kind ?? "vocabulary"}>
-        {sectionLabel && (sectionHeading
-          ? <h2 className="kid-deck-card__label" data-testid="kid-section-recommended">{sectionLabel}</h2>
+      <article className="kid-deck-card kid-deck-tappable" data-testid="kid-deck-card" data-deck-id={deck.deckId} data-kind={deck.kind ?? "vocabulary"} onClick={startOnTap(() => onStart(deck.deckId))}>
+        {sectionLabel && (sectionTestId
+          ? <h2 className="kid-deck-card__label" data-testid={sectionTestId}>{sectionLabel}</h2>
           : <p className="kid-deck-card__label">{sectionLabel}</p>)}
         <div className="kid-deck-card__details">
           <DeckCover deck={deck} mediaUrl={mediaUrl} canHover={canHover} />
@@ -214,57 +272,22 @@ export function DeckCard({ deck, mediaUrl, onStart, onMockTest, onEndActive, but
             <DeckTestDate deck={deck} />
           </div>
         </div>
-        <div className="kid-deck-card__actions">
-          <ActionButton
-            ref={buttonRef}
-            type="button"
-            variant="filled"
-           
-            data-testid={deck.resumeOnly ? "kid-resume-session" : "kid-deck"}
-            onClick={() => onStart(deck.deckId)}
-          >
-            <span className="kid-visually-hidden">{deck.title}: </span>{deck.resumeOnly ? messages.kid.resumeSession : messages.kid.deckStart}
-            <KidIcon name="arrow-right" />
-          </ActionButton>
-          {deck.resumeOnly && deck.activeSession && onEndActive && (
-            <ActionButton type="button" variant="tonal" size="sm" data-testid="kid-end-active-session" onClick={() => onEndActive(deck.deckId)}>
-              <span className="kid-visually-hidden">{deck.title}: </span>{messages.kid.endSession}
-            </ActionButton>
-          )}
-          {!deck.resumeOnly && deck.mockTestAvailable && onMockTest && (
-            <ActionButton type="button" variant="tonal" size="sm" data-testid="kid-mock-start" onClick={() => onMockTest(deck.deckId)}>
-              <span className="kid-visually-hidden">{deck.title}: </span>{messages.kid.mockTest}
-            </ActionButton>
-          )}
-        </div>
+        <DeckActions {...actions} mainVariant="filled" />
       </article>
     </m.li>
   );
 }
 
-/** Wiersz zestawu z listy „Wszystkie zestawy”: kafelkowa strzałka i drugorzędna akcja pod opisem. */
-export function DeckRow({ deck, mediaUrl, onStart, onMockTest, onEndActive, buttonRef }: DeckActionProps) {
-  const startLabel = deck.resumeOnly ? messages.kid.resumeSession : messages.kid.deckStart;
-  let secondary: ReactNode = null;
-  if (deck.resumeOnly && deck.activeSession && onEndActive) {
-    secondary = (
-      <ActionButton type="button" variant="tonal" size="sm" fullWidth={false} data-testid="kid-end-active-session" onClick={() => onEndActive(deck.deckId)}>
-        <span className="kid-visually-hidden">{deck.title}: </span>{messages.kid.endSession}
-      </ActionButton>
-    );
-  } else if (!deck.resumeOnly && deck.mockTestAvailable && onMockTest) {
-    secondary = (
-      <ActionButton type="button" variant="tonal" size="sm" fullWidth={false} data-testid="kid-mock-start" onClick={() => onMockTest(deck.deckId)}>
-        <span className="kid-visually-hidden">{deck.title}: </span>{messages.kid.mockTest}
-      </ActionButton>
-    );
-  }
+/** Wiersz zestawu z listy „Wszystkie zestawy”: te same akcje co na karcie, spokojniejszy główny przycisk. */
+export function DeckRow({ mediaUrl, ...actions }: DeckActionProps & { mediaUrl: (assetId: string) => string }) {
+  const { deck, onStart } = actions;
   return (
     <RowListItem
-      className="kid-deck-row"
+      className="kid-deck-row kid-deck-tappable"
       data-testid="kid-deck-card"
       data-deck-id={deck.deckId}
       data-kind={deck.kind ?? "vocabulary"}
+      onClick={startOnTap(() => onStart(deck.deckId))}
       leading={hasCover(deck) ? <DeckCover deck={deck} mediaUrl={mediaUrl} /> : null}
       title={<h3 className="kid-deck-row__title" data-testid="kid-deck-title">{deck.title}</h3>}
       description={
@@ -276,20 +299,7 @@ export function DeckRow({ deck, mediaUrl, onStart, onMockTest, onEndActive, butt
           </div>
         </>
       }
-      trailing={
-        <IconActionButton
-          ref={buttonRef}
-          variant="outlined"
-          className="kid-deck-row__start"
-          data-testid={deck.resumeOnly ? "kid-resume-session" : "kid-deck"}
-          aria-label={`${startLabel}: ${deck.title}`}
-          onClick={() => onStart(deck.deckId)}
-        >
-          <span className="kid-visually-hidden">{deck.title}</span>
-          <KidIcon name="arrow-right" />
-        </IconActionButton>
-      }
-      below={secondary}
+      actions={<DeckActions {...actions} mainVariant="tonal" />}
     />
   );
 }

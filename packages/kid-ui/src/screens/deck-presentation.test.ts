@@ -20,31 +20,39 @@ describe("groupDecks", () => {
     const input = [deck("01", false), deck("02", true), deck("03", false), deck("04", true)];
 
     expect(groupDecks(input)).toEqual({
+      started: [],
       recommended: [input[1], input[3]],
       other: [input[0], input[2]],
     });
   });
 
   it("returns empty groups for an empty deck list", () => {
-    expect(groupDecks([])).toEqual({ recommended: [], other: [] });
+    expect(groupDecks([])).toEqual({ started: [], recommended: [], other: [] });
   });
 
-  it("promotes a deck with an active session to the first card even when the server does not recommend it", () => {
-    const resume: KidDeckDto = { ...deck("05", false), resumeOnly: true, activeSession: { sessionId: "20000000-0000-4000-8000-000000000001", mode: "training" } };
-    const input = [deck("01", false), deck("02", true), resume];
+  it.each([
+    ["a reader's training", false, "training", true],
+    ["a non-reader's training", true, "training", true],
+    ["a non-reader's mock test (it cannot resume by itself)", true, "mock_test", true],
+    ["a reader's mock test (it resumes by itself)", false, "mock_test", false],
+    ["a retired daily round", false, "daily_round", false],
+  ] as const)("puts %s in the started group: resumeOnly %s, %s -> %s", (_name, resumeOnly, mode, started) => {
+    const active: KidDeckDto = { ...deck("05", false), resumeOnly, activeSession: { sessionId: "20000000-0000-4000-8000-000000000001", mode } };
+    const input = [deck("01", false), deck("02", true), active];
 
-    expect(groupDecks(input)).toEqual({ recommended: [resume, input[1]], other: [input[0]] });
-    expect(groupDecks([resume, deck("03", false)]).recommended).toEqual([resume]);
+    expect(groupDecks(input)).toEqual(started
+      ? { started: [active], recommended: [input[1]], other: [input[0]] }
+      : { started: [], recommended: [input[1]], other: [input[0], active] });
   });
 
   it("does not promote a resumeOnly deck without an active session", () => {
     const stale: KidDeckDto = { ...deck("06", false), resumeOnly: true };
-    expect(groupDecks([stale])).toEqual({ recommended: [], other: [stale] });
+    expect(groupDecks([stale])).toEqual({ started: [], recommended: [], other: [stale] });
   });
 
   it("keeps a pure split when every deck is recommended", () => {
     const input = [deck("01", true), deck("02", true)];
-    expect(groupDecks(input)).toEqual({ recommended: input, other: [] });
+    expect(groupDecks(input)).toEqual({ started: [], recommended: input, other: [] });
   });
 });
 

@@ -96,16 +96,20 @@ export function MockTestSummaryScreen({ summary, timedOut = false, activity, det
   </KidScreen>;
 }
 
-export function SessionConflictScreen({ onResume, onClose }: { onResume: () => Promise<void>; onClose: () => Promise<void> }) {
+export function SessionConflictScreen({ title, mockTest, onResume, onClose }: { title: string; mockTest: boolean; onResume: () => Promise<void>; onClose: () => Promise<void> }) {
   const [error, setError] = useState(false);
+  // „Wróć do niego” samo nic nie znaczy: czytnik ekranu zaczyna od zdania z nazwą zestawu.
+  const infoRef = useAutoFocus<HTMLParagraphElement>(true);
   return <KidScreen className="kid-screen kid-screen--conflict">
     <KidScreen.Content>
       <EmptyScene className="kid-conflict-scene" />
-      <p className="kid-conflict-info" data-testid="kid-conflict-info">{messages.kid.sessionConflict}</p>
+      <p ref={infoRef} tabIndex={-1} className="kid-conflict-info" data-testid="kid-conflict-info">
+        {format(messages.kid.sessionConflict, { title })} {mockTest ? messages.kid.endConfirmMockTest : messages.kid.endConfirmSaved}
+      </p>
       {error && <p role="alert" className="kid-alert">{messages.kid.offlineMessage}</p>}
     </KidScreen.Content>
-    <KidScreen.Actions secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-flow-secondary" onClick={() => void onClose().catch(() => setError(true))}>{messages.kid.sessionClose}</ActionButton>}>
-      <ActionButton onClick={() => void onResume().catch(() => setError(true))}>{messages.kid.sessionResume}</ActionButton>
+    <KidScreen.Actions className="kid-mock-actions" secondary={<ActionButton priority="secondary" fullWidth={false} className="kid-flow-secondary" data-testid="kid-conflict-close" onClick={() => void onClose().catch(() => setError(true))}>{messages.kid.sessionClose}</ActionButton>}>
+      <ActionButton data-testid="kid-conflict-resume" onClick={() => void onResume().catch(() => setError(true))}>{messages.kid.sessionResume}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;
 }
