@@ -157,6 +157,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     const [box, noticeBox, end] = [(await next.boundingBox())!, (await notice.boundingBox())!, (await page.getByTestId("kid-end").boundingBox())!];
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
     expect(noticeBox.y).toBeGreaterThanOrEqual(end.y + end.height - 1);
+    expect(noticeBox.y + noticeBox.height, "notice covers the task").toBeLessThanOrEqual((await page.getByTestId("kid-material").boundingBox())!.y + 1);
     expect(noticeBox.x).toBeGreaterThanOrEqual(0);
     expect(noticeBox.x + noticeBox.width).toBeLessThanOrEqual(viewport.width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -170,6 +171,94 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await expect(notice).toHaveCount(0);
   });
 }
+
+/** Odpowiedź pisemna lekcji bez wyniku: w treningu milczy sama wysyłka, w kartkówce serwer potwierdził ją (202) i dalej ocenia. */
+async function openStuckAnswer(page: Page, mode: "training" | "mock_test", viewport: { width: number; height: number }) {
+  // W kartkówce pytanie jest drugie z kolei: pasek statusu niesie wtedy także „Zapisano odpowiedź”.
+  const savedTaskId = "10000000-0000-4000-8000-000000000022";
+  const fixture = lessonAudioFixture({ childId, deckId, sessionId, deckVersionId: deckId }, [
+    ...(mode === "mock_test" ? [{ ...taskFor("recall"), taskId: savedTaskId }] : []), {
+    taskId, sessionId, ordinal: 1, exerciseType: "lesson_open_answer", direction: null, state: "issued", remainingAssessed: 4,
+    prompt: { kind: "lesson_open_answer", instructionPl: "Odpowiedz własnymi słowami.", promptLocale: "pl-PL",
+      prompt: "Na czym polega fotosynteza i dlaczego jest ważna dla organizmów żyjących na Ziemi?" },
+  }, { ...taskFor("recall"), taskId: nextTaskId }]);
+  await page.setViewportSize(viewport);
+  await page.clock.install();
+  await installKidUiFixture(page, { ...fixture,
+    decks: fixture.decks.map((deck) => ({ ...deck, mockTestAvailable: true })), session: { ...fixture.session, mode } });
+  const posted: string[] = [];
+  const attempt = (modality: string, extra: object) => ({ attemptId, taskId, stepId: null, modality, feedback: null,
+    receivedAt: "2026-10-11T10:00:00.000Z", completedAt: null, ...extra });
+  const processing = attempt("text", { state: "processing", taskState: "issued" });
+  await page.route("**/kid/attempts/*", (route) => route.fulfill({ json: processing }));
+  await page.route("**/tasks/*/attempts", async (route) => {
+    const { modality } = route.request().postDataJSON() as { modality: string };
+    if (route.request().url().includes(savedTaskId)) return route.fulfill({ json: attempt(modality, { attemptId: savedTaskId, taskId: savedTaskId, state: "completed", taskState: "answered" }) });
+    posted.push(modality);
+    if (modality === "skip") return route.fulfill({ json: attempt("skip", { attemptId: "10000000-0000-4000-8000-000000000021", state: "completed", taskState: "skipped", feedback: { kind: "not_assessed" } }) });
+    if (mode === "mock_test") return route.fulfill({ status: 202, json: processing });
+  });
+  await page.goto("/");
+  await page.getByTestId("kid-profile").click();
+  if (mode === "mock_test") {
+    await page.getByTestId("kid-mock-start").click();
+    await page.getByTestId("kid-mock-confirm").click();
+    await page.getByTestId("kid-input").fill("cat");
+    await page.getByTestId("kid-submit").click();
+  } else await page.getByTestId("kid-deck").click();
+  await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
+  await page.getByTestId("kid-lesson-input").fill("Roślina robi cukier ze światła.");
+  await page.getByTestId("kid-lesson-check").click();
+  await expect.poll(() => posted).toEqual(["text"]);
+  if (mode === "mock_test") await expect(page.getByTestId("kid-processing")).toBeVisible();
+  return { posted };
+}
+
+for (const mode of ["training", "mock_test"] as const) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }, { width: 844, height: 390 }]) {
+    test(`a slow check of a written answer keeps the question readable (${mode}, ${viewport.width}x${viewport.height})`, async ({ page }, testInfo) => {
+      const { posted } = await openStuckAnswer(page, mode, viewport);
+      await expect(page.getByTestId("kid-end")).toBeEnabled({ timeout: 1_500 });
+      const slots = ["kid-session-status", "kid-exercise", "kid-instruction", "kid-material", "kid-lesson-input", "kid-end"]
+        .map((id) => `[data-testid='${id}']`).join(", ");
+      const before = await boxes(page, slots);
+      expect(before).toHaveLength(6);
+      await page.screenshot({ path: testInfo.outputPath("checking.png") });
+      await page.clock.fastForward(12_000);
+      const notice = page.getByTestId("kid-slow-result");
+      await expect(notice).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: testInfo.outputPath("slow.png") });
+      expectRectsUnchanged(before, await boxes(page, slots), "slow check");
+      const noticeBox = (await notice.boundingBox())!;
+      expect(noticeBox.y + noticeBox.height, "notice covers the question").toBeLessThanOrEqual((await page.getByTestId("kid-material").boundingBox())!.y + 1);
+      if (mode === "mock_test") {
+        const info = (await page.getByText("Odpowiedzi omówimy na końcu.").boundingBox())!;
+        expect(noticeBox.y, "notice covers the mock test info").toBeGreaterThanOrEqual(info.y + info.height - 1);
+      }
+      const next = page.getByTestId("kid-slow-next");
+      const nextBox = (await next.boundingBox())!;
+      expect(Math.min(nextBox.width, nextBox.height)).toBeGreaterThanOrEqual(48);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await next.click();
+      await expect(page.locator("main.kid-learning")).toHaveAttribute("data-task-id", nextTaskId);
+      expect(posted).toEqual(["text", "skip"]);
+    });
+  }
+}
+
+test("on a poor network the next step says it is loading and the session can still be ended", async ({ page }, testInfo) => {
+  await openStuckRecording(page, { width: 320, height: 640 });
+  await page.clock.fastForward(8_000);
+  await page.route("**/tasks/*/attempts", () => undefined);
+  await page.getByTestId("kid-slow-next").click();
+  await expect(page.locator("[role=status][aria-live=polite]").getByTestId("kid-loading-next")).toHaveText("Chwilka…");
+  await page.screenshot({ path: testInfo.outputPath("loading-next.png") });
+  await expect(page.getByTestId("kid-end")).toBeEnabled({ timeout: 1_500 });
+  await page.getByTestId("kid-end").click();
+  await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
+  await page.getByTestId("kid-end-confirm-end").click({ timeout: 1_500 });
+  await expect(page.getByTestId("kid-summary")).toBeVisible();
+});
 
 test("the session can be ended while a recording is being checked", async ({ page }) => {
   await openStuckRecording(page, { width: 390, height: 844 }, "picture_recall");

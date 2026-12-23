@@ -117,8 +117,10 @@ export interface LearningScreen {
   automaticRecording?: boolean;
   /** Odpowiedź ustna w drodze/oceniana przez serwer. */
   processing: boolean;
-  /** Na wynik czeka się już `SLOW_RESULT_MS`: dziecko może iść dalej bez niego. */
+  /** Na wynik czeka się już długo (`SLOW_*_MS`): dziecko może iść dalej bez niego. */
   slowResult?: boolean;
+  /** Na co czeka ekran przy `busy`: wynik odpowiedzi albo następne zadanie po „Dalej” ze sprawdzania. Oba można przerwać „Końcem”. */
+  awaiting?: "result" | "next" | null;
   /** Błąd aplikacji (nie sieci) z przyciskiem ponowienia. */
   error: string | null;
   guidanceError?: boolean;
@@ -189,8 +191,10 @@ type AnswerPayload =
 
 const POLL_INTERVAL_MS = 1_000;
 const POLL_DEADLINE_MS = 90_000;
-/** Od wysłania odpowiedzi, wliczając samo żądanie, które klient API trzyma do 30 s. */
-const SLOW_RESULT_MS = 8_000;
+/** Od wysłania nagrania, wliczając samo żądanie, które klient API trzyma do 30 s. */
+const SLOW_RECORDING_MS = 8_000;
+/** Dłużej niż limit modelu oceniającego (8 s): inaczej „Dalej” mignęłoby tuż przed „nieocenione”, które można powtórzyć. */
+const SLOW_ANSWER_MS = 12_000;
 const REMAINING_BANNER_FROM = 3;
 /** „Posłuchaj i wybierz”: bez startu odtwarzania po tym czasie od żądania autoryzacji — „Pomiń”. */
 const LISTEN_NO_START_MS = 6_000;
@@ -317,7 +321,7 @@ export class LearningSessionController {
   #loadGeneration = 0;
   /** Próby z pokazanym wynikiem: ta sama odpowiedź wracająca drugą drogą (wysyłka, ponowienie, odpytywanie) nie rusza już ekranu. */
   readonly #shownAttemptIds = new Set<string>();
-  /** Zadanie, na którego wynik dziecko nie czekało („Dalej” albo „Koniec”): spóźniony wynik nie rusza ekranu. */
+  /** Zadanie, na którego wynik dziecko nie czekało („Dalej”): spóźniony wynik nie rusza ekranu. */
   #abandonedTaskId: string | null = null;
   #slowResultTimer: ReturnType<typeof setTimeout> | undefined;
   /** Zadanie, które po podpowiedzi czeka na poprawkę („Dalej” idzie wtedy prosto do następnego). */
@@ -426,12 +430,12 @@ export class LearningSessionController {
     this.#resume = { run, keepsTaskVisible };
   }
 
-  #watchSlowResult(taskId: string): void {
+  #watchSlowResult(taskId: string, delayMs: number): void {
     this.#clearSlowResult();
     this.#slowResultTimer = setTimeout(() => {
       const screen = this.#learning();
       if (screen?.task?.taskId === taskId && screen.busy && !screen.offline && this.#abandonedTaskId !== taskId) this.#setLearning({ slowResult: true });
-    }, SLOW_RESULT_MS);
+    }, delayMs);
   }
 
   #clearSlowResult(): void {
@@ -439,7 +443,7 @@ export class LearningSessionController {
     if (this.#learning()?.slowResult) this.#setLearning({ slowResult: false });
   }
 
-  /** Dziecko nie czeka na wynik: ekran przestaje sprawdzać, a serwer zamknie próbę przy „Dalej” albo końcu sesji. */
+  /** Dziecko nie czeka na wynik: ekran przestaje sprawdzać, a serwer zamknie próbę przy „Dalej”. */
   #abandonResult(): void {
     const screen = this.#learning();
     if (!screen?.task || !(screen.processing || screen.slowResult)) return;
@@ -1090,6 +1094,7 @@ export class LearningSessionController {
         offline: false,
         processing: false,
         slowResult: false,
+        awaiting: null,
         recordingPhase: "idle",
         inputLevel: null,
         recordingNotice: keptNotice, technicalRecordingIssue: false,
@@ -1109,8 +1114,8 @@ export class LearningSessionController {
       if (task.pendingAttemptId) {
         this.#activity?.pause("technical_wait");
         this.#saveActivityDraft();
-        this.#setLearning({ processing: true, busy: true });
-        this.#watchSlowResult(task.taskId);
+        this.#setLearning({ processing: true, busy: true, awaiting: "result" });
+        this.#watchSlowResult(task.taskId, SLOW_RECORDING_MS);
         await this.#pollAttempt(task.pendingAttemptId, epoch, Date.now() + POLL_DEADLINE_MS, task.taskId);
         return;
       }
@@ -1249,12 +1254,14 @@ export class LearningSessionController {
   }
 
   async endNow(): Promise<void> {
-    this.#abandonResult();
     const screen = this.#learning();
-    if (!screen || screen.busy) return;
+    if (!screen || (screen.busy && !screen.awaiting)) return;
+    // Odpowiedź albo następne zadanie w drodze nie ruszają już kończonego ekranu.
+    this.#epoch += 1;
+    this.#clearSlowResult();
     this.#teardownRecording();
     this.#stopPlayback();
-    this.#setLearning({ busy: true, transitioning: true });
+    this.#setLearning({ busy: true, transitioning: true, processing: false, awaiting: null });
     await this.#finishSession(this.#epoch);
   }
 
@@ -1406,6 +1413,7 @@ export class LearningSessionController {
     // feedbackiem pominięcia); w pozostałych typach zostaje, żeby układ był stabilny do werdyktu.
     const clearTaskAudioError = screen.task.prompt.kind === "lesson_listen_choice";
     this.#setLearning({ busy: true, transitioning: true, questionAudioError: false,
+      awaiting: this.#abandonedTaskId === taskId ? "next" : "result",
       ...(clearTaskAudioError ? { taskAudioError: null } : {}),
       // Odpowiedź wysłana: zachęta do mówienia jest już nieaktualna.
       ...(SPEAK_NOTICES.includes(screen.recordingNotice) ? { recordingNotice: null } : {}),
@@ -1418,7 +1426,7 @@ export class LearningSessionController {
     const send = async (): Promise<void> => {
       // Kartkówka liczy czas dopiero od potwierdzenia serwera: „Dalej” mogłoby wyprzedzić
       // odpowiedź, której zapis jeszcze trwa, i ją zastąpić.
-      if (input.modality !== "skip" && screen.session.mode !== "mock_test") this.#watchSlowResult(taskId);
+      if (input.modality !== "skip" && screen.session.mode !== "mock_test") this.#watchSlowResult(taskId, SLOW_ANSWER_MS);
       const attempt = await this.#api.submitAnswer({ ...input, taskId, clientAttemptId });
       await this.#applyAttempt(attempt, epoch, taskId);
     };
@@ -1453,7 +1461,7 @@ export class LearningSessionController {
     this.#activity?.attemptSubmitted(attempt.attemptId);
     if (attempt.state === "processing") {
       this.#setLearning({ processing: true, busy: true });
-      if (this.#screen.session.mode === "mock_test") this.#watchSlowResult(expectedTaskId);
+      if (this.#screen.session.mode === "mock_test") this.#watchSlowResult(expectedTaskId, SLOW_ANSWER_MS);
       await this.#pollAttempt(attempt.attemptId, epoch, Date.now() + POLL_DEADLINE_MS, expectedTaskId);
       return;
     }
@@ -1466,7 +1474,7 @@ export class LearningSessionController {
     const stale = (): boolean =>
       epoch !== this.#epoch || this.#learning()?.task?.taskId !== taskId || this.#shownAttemptIds.has(attemptId) || this.#abandonedTaskId === taskId;
     this.#setResume(() => {
-      this.#watchSlowResult(taskId);
+      this.#watchSlowResult(taskId, this.#learning()?.session.mode === "mock_test" ? SLOW_ANSWER_MS : SLOW_RECORDING_MS);
       return this.#pollAttempt(attemptId, epoch, deadline, taskId);
     });
     try {
@@ -1524,6 +1532,7 @@ export class LearningSessionController {
       ...this.#screen,
       busy: false,
       transitioning: false,
+      awaiting: null,
       pendingChoiceId: null,
       processing: false,
       // feedback zastępuje panel ujawnienia podpowiedzi
@@ -2327,12 +2336,12 @@ export class LearningSessionController {
       // dla dziecka, nigdy w nagraniu i nigdy blokada submitSpeech
       if (autoCapture) void this.#media.playBeep("end").catch(() => undefined);
       this.#recorder = null;
-      this.#setLearning({ recordingPhase: "idle", recordingNotice: null, technicalRecordingIssue: false, processing: true, busy: true });
+      this.#setLearning({ recordingPhase: "idle", recordingNotice: null, technicalRecordingIssue: false, processing: true, busy: true, awaiting: "result" });
       const clientAttemptId = randomUUID();
       this.#activity?.recordInteraction();
       this.#activity?.pause("technical_wait");
       const send = async (): Promise<void> => {
-        this.#watchSlowResult(taskId);
+        this.#watchSlowResult(taskId, SLOW_RECORDING_MS);
         this.#pendingChoice = null;
         const attempt = await this.#api.submitSpeech(taskId, clientAttemptId, audio);
         await this.#applyAttempt(attempt, epoch, taskId);

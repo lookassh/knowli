@@ -1458,10 +1458,21 @@
 }
 
 /* Długie sprawdzanie: komunikat z „Dalej” nie mieści się w wierszu statusu, więc
-   zajmuje też miejsce polecenia nieaktywnego zadania, zamiast przesuwać ekran. */
+   wystaje na miejsce polecenia nieaktywnego zadania, zamiast przesuwać ekran.
+   Informacja o kartkówce zostaje w wierszu nad nim. */
+.kid-learning[data-slow-result="true"] .kid-session-status {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: flex-start;
+}
+
+.kid-learning[data-slow-result="true"] .kid-session-status > .kid-notice {
+  padding-block: 4px;
+  line-height: 1.4;
+}
+
 .kid-session-status > .kid-slow-result {
-  position: absolute;
-  inset: 0 0 auto;
+  position: relative;
   z-index: 2;
   flex-wrap: nowrap;
   text-align: start;
