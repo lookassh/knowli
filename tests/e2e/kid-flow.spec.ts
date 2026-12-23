@@ -278,8 +278,6 @@ async function settled(page: Page): Promise<void> {
     await page.waitForFunction(
       () => {
         if (document.querySelector('[data-testid="kid-record"][data-phase="recording"]') !== null) return true;
-        // Obrazki do usłyszanego słowa otwiera pierwszy odsłuch, a czytającemu dziecku słowo nie gra samo.
-        document.querySelector<HTMLElement>('[data-testid="kid-play"][data-attention="true"]')?.click();
         const disabled = [...document.querySelectorAll("[data-testid][disabled]")];
         const input = document.querySelector('[data-testid="kid-input"]');
         if (input !== null && !input.hasAttribute("disabled")) {

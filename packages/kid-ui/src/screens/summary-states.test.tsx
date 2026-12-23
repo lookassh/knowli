@@ -128,7 +128,8 @@ describe("summary screen states", () => {
     renderKid(<SummaryScreen summary={summary} profiles={[profile]} onChooseDeck={vi.fn()} onSwitchProfile={vi.fn()} />);
     const choose = screen.getByRole("button", { name: "Wybierz zestaw" });
     expect(choose.getAttribute("data-variant")).toBe("filled");
-    expect(choose.querySelector("svg")).toBeNull();
+    // Dziecko, które nie czyta, rozpoznaje akcję po ikonie; ta sama stoi przy pustej liście zestawów.
+    expect(choose.querySelector("svg")?.getAttribute("data-icon")).toBe("book");
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
 

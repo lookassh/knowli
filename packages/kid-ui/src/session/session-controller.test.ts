@@ -49,12 +49,17 @@ function sessionDto(childId: string, sessionId: string, microphoneEnabled: boole
   };
 }
 
+/** Jak serwer: zadanie obrazkowe ma typ ćwiczenia bez przedrostka; tylko wybór słowa do obrazka ma własny. */
+const PICTURE_EXERCISES: Partial<Record<TaskDto["prompt"]["kind"], TaskDto["exerciseType"]>> = {
+  picture_exposure: "exposure", picture_listening: "listening", picture_recall: "recall", picture_speech: "speech",
+};
+
 function taskDto(taskId: string, prompt: TaskDto["prompt"], remaining = 5): TaskDto {
   return {
     taskId,
     sessionId: "55555555-5555-5555-5555-555555555555",
     ordinal: 0,
-    exerciseType: prompt.kind as TaskDto["exerciseType"],
+    exerciseType: PICTURE_EXERCISES[prompt.kind] ?? prompt.kind as TaskDto["exerciseType"],
     direction: null,
     state: "issued",
     prompt,
@@ -630,16 +635,16 @@ describe("LearningSessionController", () => {
     harness.controller.teardown();
   });
 
-  it("deklaruje wsparcie zestawów obrazkowych i odtwarza słuchanie po jawnej akcji", async () => {
+  it("deklaruje wsparcie zestawów obrazkowych i odtwarza słuchanie od razu i na prośbę", async () => {
     const listening = taskDto("picture-listening", { kind: "picture_listening", audioAssetId: "asset-listening", options: [
       { id: "option-1", labelPl: "czerwony", visual: { kind: "color", color: "#ff0000" } },
       { id: "option-2", labelPl: "niebieski", visual: { kind: "color", color: "#0000ff" } },
     ] });
     const harness = await startAtTask(baseState(), listening);
     expect(harness.state.startedSessions[0]).toMatchObject({ supportsPictureVocabulary: true });
-    expect(harness.media.playUrls).toEqual([]);
-    await harness.controller.playTaskAudio();
     expect(harness.media.playUrls).toEqual(["https://media.test/asset-listening"]);
+    await harness.controller.playTaskAudio();
+    expect(harness.media.playUrls).toEqual(["https://media.test/asset-listening", "https://media.test/asset-listening"]);
   });
 
   it("nie odtwarza instrukcji podczas uruchamiania ani nagrywania mikrofonu", async () => {
@@ -1206,7 +1211,7 @@ describe("LearningSessionController", () => {
     expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "recording" });
     harness.controller.cancelRecording();
   });
-  it("shows offline state when mock audio disclosure authorization fails and retries playback", async () => {
+  it("shows offline state when mock audio disclosure authorization fails and waits for a tap after retry", async () => {
     const state = baseState();
     state.tasks = [taskDto("mock-1", { kind: "listening", options: [{ id: "option-1", text: "poniedziałek" }], audioAssetId: "audio-1" })];
     state.disclosureError = new TypeError("fetch failed");
@@ -1222,8 +1227,10 @@ describe("LearningSessionController", () => {
 
     state.disclosureError = undefined;
     await controller.retry();
+    expect(media.playUrls).toEqual([]);
+    expect(controller.getScreen()).toMatchObject({ kind: "learning", offline: false, listenStimulus: { state: "blocked" } });
+    await controller.playTaskAudio();
     expect(media.playUrls).toEqual(["https://media.test/audio-1"]);
-    expect(controller.getScreen()).toMatchObject({ kind: "learning", offline: false });
   });
   it("refreshes a closed mock listening slot after disclosure authorization conflicts", async () => {
     const state = baseState();
@@ -6186,7 +6193,7 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
   const PICTURE_DECK: KidDeckDto = { ...DECK, vocabularyFormat: "picture" };
   const WORD = "99999999-9999-4999-8999-999999999999";
   const red = { kind: "color" as const, color: "#ff0000" };
-  const exposure = (taskId: string) => ({ ...taskDto(taskId, { kind: "picture_exposure", visual: red, audioAssetId: "model" }), exerciseType: "exposure" as const });
+  const exposure = (taskId: string) => taskDto(taskId, { kind: "picture_exposure", visual: red, audioAssetId: "model" });
   const listening = (taskId: string) => taskDto(taskId, { kind: "picture_listening", audioAssetId: "model", options: [{ id: "o1", labelPl: "czerwony", visual: red }, { id: "o2", labelPl: "drugi", visual: red }] });
   const recognition = (taskId: string) => taskDto(taskId, { kind: "picture_recognition", visual: red, source: "czerwony", options: [{ id: "o1", text: "red" }, { id: "o2", text: "blue" }] });
   const speech = (taskId: string) => taskDto(taskId, { kind: "picture_speech", visual: red, audioAssetId: "model" });
@@ -6333,7 +6340,8 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     await harness.controller.endNow();
     await flush();
     expect(harness.controller.getScreen().kind).toBe("summary");
-    expect(harness.names()).toEqual([]);
+    // Samo słowo do usłyszenia, jak dotąd.
+    expect(harness.names()).toEqual(["model"]);
   });
 
   it("nagrywanie startuje dopiero po poleceniu, a przerwane polecenie nie włącza mikrofonu", async () => {
@@ -6492,6 +6500,31 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     expect(harness.names()).toEqual(["voice:dont_remember", WORD]);
   });
 
+  it("„Nie pamiętam” przy przypominaniu: ujawnione słowo gra samo, czytającemu dziecku dopiero po dotknięciu", async () => {
+    for (const reader of [false, true]) {
+      const harness = await atTask([recall("t1")], { reader });
+      await harness.controller.notRemember();
+      await flush();
+      const { audioAssetId } = harness.screen().reveal!;
+      expect(audioAssetId).toBeTruthy();
+      expect(harness.names()).toEqual(reader ? [] : [audioAssetId]);
+      // Jedna zgoda: podpowiedź zapisała już ujawnienie słowa.
+      expect(harness.state.disclosures).toEqual([{ taskId: "t1", kind: "hint" }]);
+      expect(harness.screen()).toMatchObject({ busy: false, offline: false, error: null });
+    }
+  });
+
+  it.each(["end", "background"] as const)("ujawnione słowo milczy: %s", async (action) => {
+    const harness = await atTask([recall("t1")]);
+    const revealing = harness.controller.notRemember();
+    if (action === "end") harness.controller.holdForEndConfirm();
+    else harness.controller.pauseActivity("background");
+    await revealing;
+    await flush();
+    expect(harness.screen().reveal).not.toBeNull();
+    expect(harness.names()).toEqual(action === "end" ? ["voice:end_question"] : []);
+  });
+
   it("pytanie o koniec odzywa się także podczas sprawdzania i milknie po zamknięciu", async () => {
     const harness = await atTask([recognition("t1")]);
     vi.spyOn(harness.api, "submitAnswer").mockImplementation(() => new Promise(() => {}));
@@ -6539,15 +6572,61 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
       await harness.controller.start();
       await harness.controller.selectProfile(PROFILE_A.childId);
       const start = vi.spyOn(harness.api, "startSession").mockRejectedValueOnce(new KidApiError("validation", false, "picture_guidance_unavailable"));
+      harness.plays.length = 0;
       await harness.controller.startLearning(DECK.deckId);
+      await flush();
       const failed = harness.controller.getScreen() as { kind: string; retryAndExit?: boolean };
       expect(failed.kind).toBe("initError");
       expect(failed.retryAndExit === true).toBe(!reader);
+      expect(harness.names()).toEqual(reader ? [] : ["voice:retry"]);
       if (reader) continue;
       await harness.controller.retry();
       expect(start).toHaveBeenCalledTimes(2);
       expect(harness.screen().task?.taskId).toBe("t1");
     }
+  });
+
+  it("błąd startu bez wczytanego katalogu głosu milczy", async () => {
+    const state = baseState();
+    state.profiles = [NON_READER];
+    const harness = voiceHarness(state);
+    const catalog = vi.spyOn(harness.api, "readUiAudio").mockRejectedValue(new TypeError("Failed to fetch"));
+    await harness.controller.start();
+    vi.spyOn(harness.api, "listDecks").mockRejectedValue(new KidApiError("internal", true));
+    await harness.controller.selectProfile(PROFILE_A.childId);
+    await flush();
+    expect(harness.controller.getScreen()).toMatchObject({ kind: "initError", retryAndExit: true });
+    expect(harness.names()).toEqual([]);
+    expect(catalog).toHaveBeenCalledTimes(1);
+  });
+
+  it("sieć wracająca do karty w tle wczytuje listę po cichu", async () => {
+    for (const background of [true, false]) {
+      const state = baseState();
+      state.profiles = [NON_READER];
+      state.decks = [PICTURE_DECK];
+      const harness = voiceHarness(state, { initialChildId: PROFILE_A.childId });
+      vi.spyOn(harness.api, "listProfiles").mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await harness.controller.start();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "initError", offline: true });
+      if (background) harness.controller.pauseActivity("background");
+      await harness.controller.retry();
+      await flush();
+      expect(harness.controller.getScreen().kind).toBe("deck");
+      expect(harness.names()).toEqual(background ? [] : ["voice:deck_select"]);
+    }
+  });
+
+  it("ten sam kontroler uruchomiony ponownie po odmontowaniu odzyskuje głos", async () => {
+    const state = baseState();
+    state.profiles = [NON_READER];
+    state.decks = [PICTURE_DECK];
+    const harness = voiceHarness(state, { initialChildId: PROFILE_A.childId });
+    void harness.controller.start();
+    harness.controller.teardown();
+    await harness.controller.start();
+    await flush();
+    expect(harness.names()).toEqual(["voice:deck_select"]);
   });
 
   describe("„Posłuchaj i wybierz” w słówkach", () => {
@@ -6610,12 +6689,25 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
       expect(harness.screen().taskAudioError ?? null).toBeNull();
     });
 
-    it("obrazki dziecka, które czyta, czekają na dotknięcie głośnika", async () => {
+    it.each(["end", "background"] as const)("sieć wracająca w ciszy (%s) nie odtwarza słowa, tylko wskazuje głośnik", async (action) => {
+      for (const task of [written("t1"), listening("t1")]) {
+        const harness = await readerAt(task);
+        harness.last().reject(new TypeError("Failed to fetch"));
+        await flush();
+        expect(harness.screen().offline).toBe(true);
+        if (action === "end") harness.controller.holdForEndConfirm();
+        else harness.controller.pauseActivity("background");
+        void harness.controller.retry();
+        await flush();
+        expect(harness.names()).toEqual(["model"]);
+        expect(harness.screen()).toMatchObject({ offline: false, busy: false, listenStimulus: { state: "blocked" } });
+      }
+    });
+
+    it("obrazki grają słowo od razu także dziecku, które czyta", async () => {
       const harness = await readerAt(listening("t1"));
-      expect(harness.names()).toEqual([]);
-      expect(stimulus(harness)?.state).toBe("blocked");
-      void harness.controller.playTaskAudio();
-      await flush();
+      expect(harness.names()).toEqual(["model"]);
+      expect(stimulus(harness)?.state).toBe("pending");
       await harness.finish();
       expect(stimulus(harness)?.state).toBe("open");
     });

@@ -82,6 +82,17 @@ test("mówione instrukcje prowadzą od profilu przez ćwiczenia i feedback do po
   const audioIds = Object.fromEntries(keys.map((key, index) => [key, `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`]));
   fixture.uiAudio = { ready: true, assets: audioIds };
   const requested = recordMedia(page);
+  // Przebieg w odtwarzaczu: kolejność pobrań nie mówi, czy słowo nie weszło na polecenie.
+  await page.addInitScript(() => {
+    const log: string[] = [];
+    (window as unknown as { __played: string[] }).__played = log;
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      log.push("start");
+      this.addEventListener("ended", () => log.push("end"), { once: true });
+      return play.call(this);
+    };
+  });
   await installKidUiFixture(page, fixture);
   await page.goto("/");
   const heard = async (...ids: string[]) => { await expect.poll(() => requested).toEqual(ids); };
@@ -103,6 +114,8 @@ test("mówione instrukcje prowadzą od profilu przez ćwiczenia i feedback do po
   // Najpierw polecenie, potem słowo; dopiero po słowie da się wybrać.
   spoken.push(audioIds.listening!, word);
   await heard(...spoken);
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __played: string[] }).__played)).slice(-4))
+    .toEqual(["start", "end", "start", "end"]);
   await expect(page.getByTestId("kid-instruction").getByTestId("kid-guidance-play")).toHaveCount(1);
   await page.getByTestId("kid-option").first().click();
   spoken.push(audioIds.correct!);
@@ -157,7 +170,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     const fixture = pictureVocabularyFixture();
     fixture.tasks = [{ ...fixture.tasks[0]!, taskId: recognitionTaskId, exerciseType: "picture_recognition",
       prompt: { kind: "picture_recognition", visual: { kind: "number", count: 4 }, source: "cztery", options: [
-        { id: "10000000-0000-4000-8000-000000000008", text: "five" }, { id: "10000000-0000-4000-8000-000000000009", text: "seventeen" }] } }, null];
+        { id: "10000000-0000-4000-8000-000000000008", text: "five" }, { id: "10000000-0000-4000-8000-000000000009", text: "seventeen" },
+        { id: "10000000-0000-4000-8000-000000000010", text: "three" }, { id: "10000000-0000-4000-8000-000000000011", text: "twelve" }] } }, null];
     fixture.attempts = [{ ...fixture.attempts![0]!, taskId: recognitionTaskId, modality: "dont_remember", feedback: { kind: "incorrect", correctText: "seventeen", correctAudioAssetId: word } }];
     fixture.uiAudio = { ready: true, assets: { dont_remember: "20000000-0000-4000-8000-000000000102" }, extraAssets: extra };
     const requested = recordMedia(page);
@@ -168,6 +182,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await page.getByTestId("kid-profile").click();
     await page.getByTestId("kid-deck").first().click();
     await expect.poll(() => requested).toEqual([extra.recognition]);
+    // Bez przewijania: dziecko, które nie czyta, nie wie, że niżej jest coś jeszcze.
+    await expect(page.getByTestId("kid-option")).toHaveCount(4);
+    for (const target of [page.locator(".kid-recognition-prompt"), ...await page.getByTestId("kid-option").all(), page.getByTestId("kid-not-remember")]) {
+      await expect(target).toBeInViewport({ ratio: 0.99 });
+    }
+    // „?” zostaje tylko przy „Nie pamiętam”, które kończy zadanie; polecenie powtarza głośnik.
+    await expect(page.getByTestId("kid-guidance-play")).toHaveAttribute("data-guidance-icon", "speaker");
     await expectIconAction(page, "kid-not-remember", "question");
     await assertKidLayout(page);
     await page.getByTestId("kid-not-remember").click();
@@ -185,7 +206,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await expect.poll(() => requested).toEqual([extra.recognition, "20000000-0000-4000-8000-000000000102", word]);
     expect(posts.some((post) => post.startsWith("disclosures"))).toBe(false);
     expect(posts.filter((post) => post.startsWith("attempts")).map((post) => JSON.parse(post.slice("attempts ".length)))).toMatchObject([{ modality: "dont_remember" }]);
-    await expect(page.getByTestId("kid-next")).toBeInViewport({ ratio: 0.99 });
+    for (const target of [page.getByTestId("kid-next"), page.locator(".kid-recognition-prompt"), ...await page.getByTestId("kid-option").all()]) {
+      await expect(target).toBeInViewport({ ratio: 0.99 });
+    }
   });
 
   test(`„Posłuchaj i wybierz” z nieudanym nagraniem: ponowienie albo „Dalej”, bez zgadywania ${at}`, async ({ page }) => {

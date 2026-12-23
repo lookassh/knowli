@@ -295,8 +295,6 @@ test("in landscape the picture to name stays visible with the result", async ({ 
 
 test("in landscape the chosen and the right picture stay whole above the panel", async ({ page }) => {
   await open(page, LANDSCAPE, task({ kind: "picture_listening", audioAssetId: u(900), options: pictures }, "listening"), [attempt({ kind: "incorrect", correctText: "czerwony" }, "choice")]);
-  // Dziecku, które czyta, słowo nie gra samo: obrazki otwiera pierwszy odsłuch.
-  await page.getByTestId("kid-play").click();
   await page.getByTestId("kid-option").nth(1).click();
   await settled(page);
   const dock = (await page.getByTestId("kid-feedback-dock").boundingBox())!;

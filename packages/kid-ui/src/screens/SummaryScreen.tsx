@@ -112,6 +112,7 @@ export function SummaryScreen({
         </ActionButton>
       )}>
         <ActionButton type="button" className="kid-primary" data-testid="kid-choose-deck" onClick={onChooseDeck}>
+          <KidIcon name="book" />
           {messages.kid.chooseDeck}
         </ActionButton>
       </KidScreen.Actions>

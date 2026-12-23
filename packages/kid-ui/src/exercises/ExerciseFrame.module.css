@@ -274,6 +274,23 @@
   height: 112px;
 }
 
+/* Telefon w poziomie: obrazek obok słów, żeby wszystkie słowa i „Nie pamiętam” mieściły się bez przewijania.
+   Słowa dostają trzy czwarte szerokości, bo po wyniku obok słowa stoi jeszcze znak i głośnik. */
+@media (min-width: 600px) {
+  :global(.kid-page[data-viewport-very-short="true"]) .root[data-prompt-kind="picture_recognition"] .materialContent {
+    flex-direction: row;
+  }
+
+  :global(.kid-page[data-viewport-very-short="true"]) .root[data-prompt-kind="picture_recognition"] .materialContent > * {
+    flex: 3;
+    min-width: 0;
+  }
+
+  :global(.kid-page[data-viewport-very-short="true"]) .root[data-prompt-kind="picture_recognition"] .materialContent > :global(.kid-recognition-prompt) {
+    flex: 1;
+  }
+}
+
 /* With page scrolling there is no definite material height to contain,
    and the material must stay unclipped (overflow visible). */
 :global(.kid-page[data-zoomed="true"]) .material,

@@ -4,6 +4,7 @@ import type { KidDeckDto, TaskDto } from "@learning/contracts";
 import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
 import { makeExerciseProps } from "../test/exercise-fixtures";
 import { EndSessionConfirm } from "../components/EndSessionConfirm";
+import { GuidanceButton } from "../components/GuidanceButton";
 import { ListeningView } from "../exercises/ListeningView";
 import { PictureListeningView } from "../exercises/PictureListeningView";
 import { PictureRecallView } from "../exercises/PictureRecallView";
@@ -65,6 +66,12 @@ describe("„Nie pamiętam” przy obrazku", () => {
     cleanup();
     renderKid(<PictureRecallView {...makeExerciseProps(task({ kind: "picture_recall", visual: red }))} />);
     expect(icon("kid-not-remember")).toBe("question");
+  });
+
+  it("polecenie powtarza głośnik, bo „?” kończy zadanie", () => {
+    renderKid(<GuidanceButton audioKey="recognition" onPlay={vi.fn(async () => undefined)} testId="kid-guidance-play" placement="instruction" icon="speaker" />);
+    expect(icon("kid-guidance-play")).toBe("volume");
+    expect(screen.getByTestId("kid-guidance-play").getAttribute("aria-label")).toBe("Posłuchaj polecenia");
   });
 
   it("pokazane słowo da się odsłuchać, ale nie świętuje jak trafienie", () => {

@@ -670,7 +670,6 @@ export class LearningSessionController {
         !await this.#speak(instruction, () => this.#instructed.add(instruction))) return;
     if (task.exerciseType === "exposure") await this.playTaskAudio({ auto: true });
     else if (isListenTask(task)) await this.playListenStimulus({ auto: true });
-    else if (task.prompt.kind === "lesson_story") await this.autoPlayStoryAudio(taskId);
     else if (capture) await this.autoCaptureSpeech();
   }
 
@@ -682,17 +681,13 @@ export class LearningSessionController {
     if (!screen || !task || !feedback) return;
     const key = feedbackGuidanceKey(feedback, task.exerciseType, screen.session.canRead !== false);
     if (!await this.#speak(key)) return;
-    if (isLessonTask(task)) {
-      if (feedback.dto?.correctAudioAssetId !== undefined) await this.#playSentence("normal", { manual: false });
-      return;
-    }
     if (key !== "incorrect" && key !== "dont_remember") return;
     if (feedback.dto?.correctAudioAssetId !== undefined) await this.playCorrectOptionAudio();
     else if (isListenTask(task)) await this.#playWord(audioAssetOf(task));
     else await this.playFeedbackAudio({ auto: true });
   }
 
-  /** Cichy odsłuch słowa przy wyniku; awaria pliku nie psuje feedbacku. */
+  /** Cichy odsłuch słowa przy wyniku i po „Nie pamiętam”; awaria pliku nie psuje feedbacku. */
   async #playWord(assetId: string | null | undefined): Promise<void> {
     if (!assetId) return;
     this.#beginPlayback();
@@ -887,9 +882,10 @@ export class LearningSessionController {
   }
 
   async start(): Promise<void> {
-    // React StrictMode może ponownie uruchomić efekt z tym samym kontrolerem.
+    // React StrictMode może ponownie uruchomić efekt z tym samym kontrolerem. Tylko wtedy znika też
+    // tło ustawione przez teardown: ponowienie po powrocie sieci w ukrytej karcie ma zostać ciche.
+    if (this.#disposed) this.#hidden = false;
     this.#disposed = false;
-    this.#hidden = false;
     const epoch = this.#epoch;
     try {
       const profiles = await this.#api.listProfiles();
@@ -927,6 +923,8 @@ export class LearningSessionController {
     this.#initRetry = offline || retryAndExit ? retry : null;
     this.#screen = { kind: "initError", message: offline ? messages.kid.offlineMessage : messageForError(error), offline,
       ...(retryAndExit ? { retryAndExit } : {}) };
+    // Bez katalogu cisza: jego brak mógł być częścią tej samej awarii.
+    if (retryAndExit && this.#guidance) void this.#speak("retry");
   }
 
   async selectProfile(childId: string): Promise<void> {
@@ -1368,8 +1366,8 @@ export class LearningSessionController {
         if (!quiet) void this.playTaskAudio().catch(() => undefined);
       } else if (isListenTask(task) && !(task.prompt.kind === "lesson_listen_choice" && this.#screen.session.mode === "mock_test")) {
         // „Posłuchaj i wybierz”: nagranie jest treścią zadania — gramy je raz od razu (także zadanie
-        // z prefetchu; nie przy pendingAttemptId). Obrazki dziecko, które czyta, odsłuchuje samo.
-        if (quiet || task.prompt.kind === "picture_listening") void this.#listenResume(task.taskId)();
+        // z prefetchu; nie przy pendingAttemptId).
+        if (quiet) void this.#listenResume(task.taskId)();
         else void this.playListenStimulus({ auto: true }).catch(() => undefined);
       }
       if (task.prompt.kind === "lesson_listen_choice" && this.#screen.session.mode !== "mock_test") {
@@ -1635,6 +1633,8 @@ export class LearningSessionController {
       // Ujawnienie, które zastąpiło ponowienie, nie może pokazać słowa na następnym zadaniu.
       if (epoch !== this.#epoch || this.#learning() === null || this.#resume?.run !== disclose) return;
       this.#setLearning({ reveal: { target: disclosure.reveal?.target ?? "", ...(task.prompt.kind === "picture_recall" ? { visual: task.prompt.visual, ...(disclosure.audioAssetId ? { audioAssetId: disclosure.audioAssetId } : {}) } : {}) }, busy: false, transitioning: false });
+      // Serwer zapisał ujawnienie, zanim odesłał słowo, więc pierwszy odsłuch nie prosi o drugą zgodę.
+      if (this.#voiceLed() && !this.#hidden && this.#endConfirmSessionId === null) void this.#playWord(disclosure.audioAssetId);
     };
     this.#setResume(disclose);
     try {
@@ -2152,7 +2152,7 @@ export class LearningSessionController {
       if (isNetworkError(error)) {
         this.#clearListenTimers();
         // Ponowienie po powrocie sieci zostawia zadanie i przycisk — bez autoodtwarzania.
-        this.#setResume(lesson ? this.#listenResume(taskId) : () => this.playListenStimulus(), true);
+        this.#setResume(this.#listenResume(taskId), true);
         this.#handleFailure(error);
         return;
       }
