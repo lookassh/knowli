@@ -72,7 +72,7 @@ export async function paintedContrast(element: Locator): Promise<{ text: number;
       const [a, b] = [luminance(left), luminance(right)];
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
-    const edge = style.borderTopStyle === "none" || parseFloat(style.borderTopWidth) === 0 ? fill : over(fill, style.borderTopColor);
+    const edge = style.borderTopStyle === "none" || Number.parseFloat(style.borderTopWidth) === 0 ? fill : over(fill, style.borderTopColor);
     return { text: ratio(fade(over(fill, style.color)), fade(fill)), border: ratio(fade(edge), around) };
   });
 }

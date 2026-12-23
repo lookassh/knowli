@@ -78,7 +78,7 @@ function SolutionRows({ rows }: { rows: readonly SolutionRow[] }): ReactElement 
       {rows.map((row) => (
         <li key={row.id} className="kid-solution__row" data-testid="kid-solution-row">
           {row.from && <>{part(row.from, 0)}<span className="kid-visually-hidden">: </span><KidIcon name="arrow-right" /></>}
-          <span>{row.to.map(part)}</span>
+          <span>{row.to.map((text, index) => part(text, index))}</span>
         </li>
       ))}
     </ul>

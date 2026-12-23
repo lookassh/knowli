@@ -190,7 +190,7 @@ describe("system Back in the child's app", () => {
     await tap("kid-end-confirm-end");
     await screen.findByTestId("kid-mock-summary");
     app.pressBack();
-    await screen.findByTestId("kid-deck-screen");
+    expect(await screen.findByTestId("kid-deck-screen")).toBeTruthy();
   });
 
   it("goes from the conflict to the deck list without ending a session, and waits while an action runs", async () => {
@@ -215,7 +215,7 @@ describe("system Back in the child's app", () => {
     await tap("kid-deck");
     await screen.findByTestId("kid-init-error");
     app.pressBack();
-    await screen.findByTestId("kid-deck-screen");
+    expect(await screen.findByTestId("kid-deck-screen")).toBeTruthy();
   });
 
   it.each([
