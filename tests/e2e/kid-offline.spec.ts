@@ -83,13 +83,13 @@ const DRAFTS: { name: string; task: TaskDto; act: (page: Page) => Promise<unknow
   },
 ];
 
-async function open(page: Page, tasks: TaskDto[], overrides: Partial<KidUiFixture> = {}): Promise<void> {
+async function open(page: Page, tasks: TaskDto[], overrides: Partial<KidUiFixture> = {}, reducedMotion = true): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
   await installKidUiFixture(page, {
     profiles: [{ childId, displayName: "Ola", avatarKey: "fox", recordingMode: "hold" }],
     decks: [{ deckId, title: "Zwierzęta", itemCount: 6, independentlyRecalledCount: 0, testDate: null, recommended: true, mockTestAvailable: false, activeSession: null }],
     session, tasks, ...overrides,
-  });
+  }, { reducedMotion });
   await page.goto("/");
 }
 
@@ -138,17 +138,20 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
     await expect(page.getByTestId("kid-input")).toHaveValue("");
   });
 
-  test("następne zadanie tego samego typu zaczyna z pustym polem", async ({ page }) => {
-    await open(page, [recall(), recall(), recall(812)], { attempts: [attempt(891, 811, {})] });
-    await enter(page);
-    await page.getByTestId("kid-input").fill("rabbit");
-    await loseConnection(page);
-    await page.getByTestId("kid-submit").click();
-    await page.getByTestId("kid-next").click();
-    await expect(page.locator(`[data-task-id="${id(812)}"]`)).toBeVisible();
-    await expect(page.getByTestId("kid-input")).toHaveValue("");
-    await expect(page.getByTestId("kid-input")).toBeFocused();
-  });
+  // Z ruchem stare zadanie wychodzi, zanim wejdzie nowe: szkic nie może przejść między nimi.
+  for (const reducedMotion of [true, false]) {
+    test(`następne zadanie tego samego typu zaczyna z pustym polem (${reducedMotion ? "bez ruchu" : "z ruchem"})`, async ({ page }) => {
+      await open(page, [recall(), recall(), recall(812)], { attempts: [attempt(891, 811, {})] }, reducedMotion);
+      await enter(page);
+      await page.getByTestId("kid-input").fill("rabbit");
+      await loseConnection(page);
+      await page.getByTestId("kid-submit").click();
+      await page.getByTestId("kid-next").click();
+      await expect(page.locator(`[data-task-id="${id(812)}"]`)).toBeVisible();
+      await expect(page.getByTestId("kid-input")).toHaveValue("");
+      await expect(page.getByTestId("kid-input")).toBeFocused();
+    });
+  }
 
   test("„Spróbuj jeszcze raz” czyści pole także wtedy, gdy sieć zniknęła przy wyniku", async ({ page }) => {
     await open(page, [recall()], { attempts: [attempt(891, 811, { taskState: "issued", feedback: { kind: "incorrect" } })] });

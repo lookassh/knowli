@@ -363,6 +363,17 @@ test("a lesson reveal names the answer, keeps the question and fits a long answe
   await expect(reveal.getByText(LONG)).toHaveAttribute("lang", "pl-PL");
 });
 
+test("the text typed before „Nie pamiętam” stays visible above the solution", async ({ page }) => {
+  await open(page, PHONE, openAnswer, [attempt({ kind: "lesson_hint", hintPl: "Porównaj swoją odpowiedź z poprawną.", correctText: "Pająk ma osiem nóg, a owad sześć." }, "dont_remember")], { reveal: "Pająk ma osiem nóg, a owad sześć." });
+  await page.getByTestId("kid-lesson-input").fill("Pająk ma osiem nóg");
+  await page.getByTestId("kid-not-remember").click();
+  await page.getByTestId("kid-reveal").waitFor();
+  await page.getByTestId("kid-next").click();
+  await expect(page.getByTestId("kid-feedback")).toContainText("Pająk ma osiem nóg, a owad sześć.");
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue("Pająk ma osiem nóg");
+  await expect(page.getByTestId("kid-lesson-input")).toBeInViewport({ ratio: 1 });
+});
+
 test("a revealed word keeps its own title and size", async ({ page }) => {
   await open(page, PHONE, recall, [], { reveal: "rabbit" });
   await page.getByTestId("kid-not-remember").click();
