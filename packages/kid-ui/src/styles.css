@@ -3665,6 +3665,25 @@
   --action-border: var(--md-sys-color-primary);
 }
 
+/* The page's scripts never ran: only CSS can show the retry (`StartStalled` in KidApp.tsx). A timer, not motion,
+   so it also runs under reduced motion, and the tap guard, which only a script lifts, does not cover it. */
+.kid-ui .kid-start-stalled {
+  display: grid;
+  gap: 12px;
+  visibility: hidden;
+  animation: kid-start-stalled 0s 15s forwards;
+}
+
+@keyframes kid-start-stalled {
+  to {
+    visibility: visible;
+  }
+}
+
+.kid-ui .kid-start-stalled button {
+  pointer-events: auto;
+}
+
 /* A freshly shown pane ignores taps for a moment (`motion/useTapGuard.ts`): only its controls, so it still scrolls.
    A deck card is one of them: the tap its button ignores would land on the card and start learning. */
 [data-tap-guard] :is(button, a, input, textarea, select, summary, .kid-deck-tappable) {

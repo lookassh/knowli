@@ -278,3 +278,46 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await expect(page.getByTestId("kid-profile")).toHaveCount(2);
   });
 }
+
+/** Strona, której skrypty nie doszły: żaden kod aplikacji nie działa, zostaje HTML z serwera i style. */
+for (const reducedMotion of [false, true]) {
+  test(`utracony plik aplikacji przy starcie: „Chwilka…”, potem ponowienie${reducedMotion ? " (ograniczony ruch)" : ""}`, async ({ page }) => {
+    let lost = 0;
+    await page.route("**/_next/static/chunks/**", (route) => {
+      if (route.request().resourceType() !== "script" || lost > 0) return route.fallback();
+      lost += 1;
+      return route.abort("failed");
+    });
+    // Bez `open`: przy ograniczonym ruchu fixture wyłącza osłonę dotknięć, a przycisk ma działać także pod nią.
+    await installKidUiFixture(page, {
+      profiles: [{ childId, displayName: "Ola", avatarKey: "fox", recordingMode: "hold" }], decks: [], session, tasks: [],
+    }, { reducedMotion: false });
+    await page.emulateMedia({ reducedMotion: reducedMotion ? "reduce" : "no-preference" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    expect(lost).toBe(1);
+    const pane = page.getByTestId("kid-screen-transition");
+    await expect(pane.getByRole("status")).toContainText("Chwilka…");
+    await expect(pane).toHaveCSS("opacity", "1");
+    const retry = page.getByRole("button", { name: "Spróbuj ponownie" });
+    await expect(retry).toBeHidden();
+    await expect(retry).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Coś długo się wczytuje.")).toBeVisible();
+    const box = (await retry.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(54);
+    await retry.click();
+    await expect(page.getByTestId("kid-profile")).toBeVisible();
+  });
+}
+
+test("zwykły start: po wczytaniu aplikacji nie ma ukrytego ponowienia", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await open(page, []);
+  await page.route("**/api/v1/kid/profiles", async (route) => { await held; await route.fallback(); });
+  await page.reload();
+  await expect(page.getByRole("status")).toContainText("Chwilka…");
+  await expect(page.getByTestId("kid-start-stalled")).toHaveCount(0);
+  release();
+  await expect(page.getByTestId("kid-profile")).toBeVisible();
+});

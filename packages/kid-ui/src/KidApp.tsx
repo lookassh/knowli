@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { messages, type UiAudioAnyKey } from "@learning/contracts";
 import type { KidApi } from "./api/KidApi";
 import type { PlatformMedia } from "./media/platform";
@@ -99,6 +99,22 @@ function leaveInitError(exit: "decks" | "profiles", controller: LearningSessionC
   void (exit === "decks" ? controller.backToDecks() : controller.switchProfile());
 }
 
+/**
+ * Ponowienie dla strony z serwera, której skrypty nie doszły albo się nie uruchomiły: nie ma wtedy
+ * żadnego kodu, więc pokazuje je sam CSS po 15 s (`.kid-start-stalled`), a formularz wczytuje stronę od nowa.
+ */
+function StartStalled() {
+  return (
+    <form className="kid-start-stalled" data-testid="kid-start-stalled">
+      <p className="kid-hint">{messages.kid.startStalled}</p>
+      <ActionButton type="submit" className="kid-primary">
+        <KidIcon name="retry" />
+        {messages.kid.offlineRetry}
+      </ActionButton>
+    </form>
+  );
+}
+
 /** Bouncing dots next to the loading message; the text stays the accessible status. */
 function LoadingDots() {
   return (
@@ -141,6 +157,9 @@ function KidAppContent({
 
   useSystemBack(screenBack(screen, controller));
 
+  const [started, setStarted] = useState(false);
+  useEffect(() => setStarted(true), []);
+
   const actions = headerActions ?? (parentLink ? (
     <a href={parentLink.href} className="kid-parent-link" data-testid="kid-parent-link">
       {parentLink.label}
@@ -154,6 +173,7 @@ function KidAppContent({
           <ScreenTransition screenId={screen.kind}>
             <KidScreen role="main" className="kid-screen">
               <KidScreen.Content><p className="kid-hint" role="status">{messages.kid.loading}<LoadingDots /></p></KidScreen.Content>
+              {!started && <KidScreen.Actions><StartStalled /></KidScreen.Actions>}
             </KidScreen>
           </ScreenTransition>
         </KidPage>

@@ -102,6 +102,19 @@ describe("Kid API picture support transport", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("bounds a response whose body stalls after the headers", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(new ReadableStream(), { status: 200, headers: { "content-type": "application/json" } }));
+      const settled = vi.fn();
+      void createKidApiClient({ fetchImpl }).listProfiles().catch(settled);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(settled).toHaveBeenCalledExactlyOnceWith(expect.any(TypeError));
+      expect(fetchImpl.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("sends the frozen activity report once with the session-end request", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(response({
       sessionId: SESSION_ID, state: "completed", tasksIssued: 1, assessedTasksIssued: 1,
