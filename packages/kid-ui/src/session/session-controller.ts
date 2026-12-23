@@ -250,8 +250,9 @@ export function isLessonTask(task: TaskDto | null | undefined): boolean {
   return task !== null && task !== undefined && task.exerciseType.startsWith("lesson_");
 }
 
-/** Komunikaty mikrofonu, które zachęcają do mówienia; gasną po wysłaniu odpowiedzi. */
-const SPEAK_NOTICES: ReadonlyArray<string | null> = [messages.kid.dictationInterrupted, ...Object.values(messages.kid.recordingMicReady)];
+/** Komunikaty mikrofonu o odpowiedzi jeszcze niewysłanej (mów, sprawdź zapis, napisz); gasną po jej wysłaniu. */
+const ANSWER_NOTICES: readonly string[] = [messages.kid.dictationInterrupted, messages.kid.dictationHeard, messages.kid.dictationNotHeard,
+  messages.kid.dictationTooLong, messages.kid.dictationUnavailable, ...Object.values(messages.kid.recordingMicReady)];
 const AUDIO_DISCLOSURE_EXERCISES = new Set(["recall", "spelling", "letter_completion", "speech", "picture_speech", "lesson_gap", "lesson_error_fix", "lesson_transform", "lesson_open_answer"]);
 
 /**
@@ -1428,8 +1429,8 @@ export class LearningSessionController {
     this.#setLearning({ busy: true, transitioning: true, questionAudioError: false,
       awaiting: this.#abandonedTaskId === taskId ? "next" : "result",
       ...(clearTaskAudioError ? { taskAudioError: null } : {}),
-      // Odpowiedź wysłana: zachęta do mówienia jest już nieaktualna.
-      ...(SPEAK_NOTICES.includes(screen.recordingNotice) ? { recordingNotice: null } : {}),
+      // Początek tekstu: po dwóch nieudanych dyktowaniach dochodzi „Napisz odpowiedź w polu.”
+      ...(ANSWER_NOTICES.some((notice) => screen.recordingNotice?.startsWith(notice)) ? { recordingNotice: null } : {}),
       pendingChoiceId: input.modality === "choice" ? input.optionId : null });
     this.#activity?.recordInteraction();
     this.#activity?.pause("technical_wait");
@@ -1518,7 +1519,7 @@ export class LearningSessionController {
       this.#setLearning({ feedback: null, reveal: null, processing: false, busy: true, answerSaved: true });
       await this.#loadNext(epoch, this.#screen.session.sessionId); return;
     }
-    // „Dalej” po poprawce, której nie udało się ocenić: odpowiedź jest już oceniona, a pominięcie nie ma własnego wyniku do pokazania.
+    // Pominięcie zadania z już policzonym błędem nie ma własnego wyniku do pokazania.
     // Tak samo „Dalej” ze sprawdzania: dziecko już zdecydowało, że nie czeka.
     if (attempt.modality === "skip" && attempt.taskState !== "issued" &&
         (this.#correctableTaskId === attempt.taskId || this.#abandonedTaskId === attempt.taskId)) {

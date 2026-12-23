@@ -334,6 +334,9 @@ export function LearnScreen({
     correctionRef.current = { taskId: task.taskId, hint: feedback.dto.hintPl, answer: submitted?.taskId === task.taskId ? submitted.text : "" };
   }
 
+  // Także po poprawce, której nie udało się ocenić: błąd jest już policzony, więc zadanie nie kończy się bez rozwiązania.
+  const correcting = task !== null && correctionRef.current?.taskId === task.taskId;
+
   // Odsłuch stoi w panelu wyniku, gdy ten jest widoczny; w pozostałych stanach
   // (zadanie, odsłonięcie wzorca) — obok tekstu instrukcji.
   const guidanceInDock = hasFeedback && feedback !== null && screen.reveal === null;
@@ -366,8 +369,8 @@ export function LearnScreen({
         primary={<AnswerFeedbackActions dto={feedback.dto} retry={feedback.retry} correction={correction} busy={busy}
           onNext={() => void controller.continueLearning()} />}
         secondary={(correction || lessonFeedbackView(feedback.dto)?.technical === true) && feedback.retry ? (
-          <AnswerFeedbackSecondaryActions dto={feedback.dto} retry={feedback.retry} correction={correction} busy={busy}
-            onNext={() => void controller.continueLearning()} onSkip={() => void (correction ? controller.notRemember() : controller.skip())} />
+          <AnswerFeedbackSecondaryActions dto={feedback.dto} retry={feedback.retry} correction={correcting} busy={busy}
+            onNext={() => void controller.continueLearning()} onSkip={() => void (correcting ? controller.notRemember() : controller.skip())} />
         ) : undefined}
       >
         <AnswerFeedbackContent dto={feedback.dto} busy={busy} />
@@ -460,7 +463,7 @@ export function LearnScreen({
                 optionOutcomes={outcomes}
                 dock={screen.reveal === null ? dock : undefined}
                 keepDraftOnRetry={hasFeedback && feedback !== null && (correction || feedback.dto === null || feedback.dto.kind === "not_assessed")}
-                correction={correctionRef.current?.taskId === task.taskId ? correctionRef.current : null}
+                correction={correcting ? correctionRef.current : null}
                 listenStimulus={screen.listenStimulus?.taskId === task.taskId ? screen.listenStimulus : null}
                 feedbackAudio={hasFeedback && feedback !== null && listenChoice && feedback.dto?.correctAudioAssetId !== undefined
                   ? { assetId: feedback.dto.correctAudioAssetId, onPlay: () => void controller.playSentenceAudio() }

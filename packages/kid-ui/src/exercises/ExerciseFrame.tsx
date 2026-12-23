@@ -186,7 +186,7 @@ export function ExerciseFrame({
       // Prostokąty są w px ekranu, a offsetHeight i scrollTop w px wewnętrznych
       // (zoom dużego okna) — krawędzie z prostokątów przeliczamy przed porównaniem.
       const contentBottom = content && content.children.length > 0
-        ? toLayoutPx(Math.max(...[...content.children].map((child) => child.getBoundingClientRect().bottom)), material)
+        ? toLayoutPx(visibleBottomOf(content), material)
         : null;
       // Górna krawędź panelu z prostokąta nakładki — ułamkowa, bez zaokrąglenia
       // offsetHeight. Nakładka nie ma transformacji: animacja wejścia działa na
@@ -409,6 +409,15 @@ function syncFrameFull(overlay: HTMLElement): void {
 }
 
 /**
+ * Dolna krawędź widocznej treści. Mikrofon rezerwuje pod przyciskiem stały wiersz komunikatu;
+ * pusty wiersz pod panelem niczego nie zasłania, a liczony jako treść wypychał pytanie za górną krawędź.
+ */
+function visibleBottomOf(content: HTMLElement): number {
+  return Math.max(...[...content.children].map((child) =>
+    ((child.matches(".kid-record-controls") && child.lastElementChild) || child).getBoundingClientRect().bottom));
+}
+
+/**
  * Geometria ramy dla `feedbackCardMax`: prostokąty względem górnej krawędzi ramy, w px
  * wewnętrznych; `null`, gdy brak treści albo rama się przepełnia (komunikat z przewijaną ramą
  * nie ma wiarygodnej dolnej krawędzi).
@@ -420,7 +429,7 @@ function cardGeometry(frame: HTMLElement, card: HTMLElement, overlay: HTMLElemen
   // Pełny odstęp to podstawa elementu-odstępu zwartej ramy; gdzie go nie ma — `auto`, czyli 0.
   const fullOffset = Number.parseFloat(getComputedStyle(frame, "::before").flexBasis) || 0;
   const frameTop = frame.getBoundingClientRect().top;
-  const contentBottom = Math.max(...[...content.children].map((child) => child.getBoundingClientRect().bottom));
+  const contentBottom = visibleBottomOf(content);
   return {
     frameHeight: frame.offsetHeight,
     contentBottom: toLayoutPx(contentBottom - frameTop, material),

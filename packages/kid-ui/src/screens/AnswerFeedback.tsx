@@ -73,6 +73,11 @@ export function AnswerFeedbackContent({ dto, busy }: Pick<AnswerFeedbackProps, "
 
   const feedback = dto ?? { kind: "not_assessed" as const };
   const lesson = lessonFeedbackView(dto);
+  const hint = lesson !== null && lesson.hint !== null && (
+    <p className="kid-lesson-feedback__hint" data-testid="kid-lesson-feedback-hint">{lesson.hint}</p>
+  );
+  // Samo rozwiązanie stoi przed podpowiedzią: w niskim panelu długa podpowiedź spychała je pod krawędź.
+  const solutionFirst = lesson !== null && lesson.answerSegments === null && lesson.correctText !== null;
   return (
     <section
       className={["kid-answer-feedback", feedbackTone(dto)].filter(Boolean).join(" ")}
@@ -145,14 +150,13 @@ export function AnswerFeedbackContent({ dto, busy }: Pick<AnswerFeedbackProps, "
             nośnikiem — każdy wiersz ma etykietę tekstową. */}
         {lesson !== null && (lesson.answerSegments !== null || lesson.correctText !== null || lesson.hint !== null) && (
           <div className="kid-lesson-feedback" data-testid="kid-lesson-feedback">
-            {lesson.hint !== null && (
-              <p className="kid-lesson-feedback__hint" data-testid="kid-lesson-feedback-hint">{lesson.hint}</p>
-            )}
+            {!solutionFirst && hint}
             <LessonAnswerComparison
               answerSegments={lesson.answerSegments}
               correctText={lesson.correctText}
               correctSegments={lesson.correctSegments}
             />
+            {solutionFirst && hint}
           </div>
         )}
       </div>

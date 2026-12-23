@@ -4212,6 +4212,25 @@ describe("LearningSessionController — dyktowanie odpowiedzi lekcji (Etap 3 szk
     }
   });
 
+  it.each([
+    ["zapisany tekst", [{ status: "heard" as const, text: "Poziomica to linia." }], messages.kid.dictationHeard],
+    ["nic nie słychać", [{ status: "no_speech" as const }], messages.kid.dictationNotHeard],
+    ["za długo", [{ status: "too_long" as const }], messages.kid.dictationTooLong],
+    ["brak rozpoznawania", [{ status: "unavailable" as const }], messages.kid.dictationUnavailable],
+    ["dwa razy nic", [{ status: "no_speech" as const }, { status: "no_speech" as const }], `${messages.kid.dictationNotHeard} ${messages.kid.dictationTypeInstead}`],
+  ])("wysłanie odpowiedzi gasi komunikat po dyktowaniu: %s", async (_name, results, notice) => {
+    vi.useFakeTimers();
+    try {
+      const harness = await dictationHarness([...results]);
+      for (const _ of results) await record(harness);
+      expect(harness.controller.getScreen()).toMatchObject({ recordingNotice: notice });
+      await harness.controller.answerText("Poziomica to linia na mapie.");
+      expect(harness.controller.getScreen()).toMatchObject({ recordingNotice: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("przerwanie bez trwającego dyktowania czyści jak dotąd: bezczynny mikrofon i inne zadania bez komunikatu", async () => {
     vi.useFakeTimers();
     try {

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { AttemptDto, TaskDto } from "@learning/contracts";
 import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
-import { expectFrameFillsViewport } from "./helpers/kid-frame";
+import { expectDockSettled, expectFrameFillsViewport, expectSolutionInView } from "./helpers/kid-frame";
 
 /**
  * Geometria zadania rachunkowego (`lesson_calculation`) na wspólnym widoku
@@ -112,6 +112,7 @@ test("a wrong result waits for one correction next to the method hint and never 
   await expect(page.getByTestId("kid-next")).toHaveText("Popraw odpowiedź");
   await expect(page.getByTestId("kid-technical-next")).toHaveText("Pokaż odpowiedź");
   await expect(page.getByTestId("kid-lesson-correct")).toHaveCount(0);
+  await expectDockSettled(page);
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await expectReachable(page, viewport, ["kid-lesson-feedback-hint", "kid-next", "kid-technical-next"]);
@@ -134,6 +135,7 @@ test("a wrong result waits for one correction next to the method hint and never 
   await page.getByTestId("kid-lesson-check").click();
   await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
   await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
+  await expectDockSettled(page);
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await page.screenshot({ path: testInfo.outputPath(`calculation-corrected-${viewport.width}x${viewport.height}.png`) });
@@ -155,6 +157,7 @@ for (const from of ["result", "correcting"] as const) {
     await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
     await expect(page.getByTestId("kid-technical-next")).toHaveCount(0);
     expect(sent.map((body) => body.modality)).toEqual(["text", "dont_remember"]);
+    await expectDockSettled(page);
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
       await expectReachable(page, viewport, ["kid-feedback-correct-answer", "kid-next"]);
@@ -198,9 +201,23 @@ test("a second wrong result ends the task with the method and the solution", asy
   await expect(page.getByTestId("kid-lesson-correct")).toContainText("3125 m");
   await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
   await expect(page.getByTestId("kid-technical-next")).toHaveCount(0);
+  await expectDockSettled(page);
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await expectReachable(page, viewport, ["kid-lesson-feedback-hint", "kid-lesson-correct", "kid-next"]);
     await page.screenshot({ path: testInfo.outputPath(`calculation-closed-${viewport.width}x${viewport.height}.png`) });
   }
+});
+
+test("a second wrong result starts the solution inside the visible card, before any scrolling", async ({ page }, testInfo) => {
+  await openCalculation(page, [firstError, attempt(6, { feedback: { kind: "lesson_hint", hintPl: HINT, correctText: "3125 m" } })]);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByTestId("kid-lesson-input").fill("312,5 m");
+  await page.getByTestId("kid-lesson-check").click();
+  await page.getByTestId("kid-next").click();
+  await page.getByTestId("kid-lesson-input").fill("31,25 m");
+  await page.getByTestId("kid-lesson-check").click();
+  await expect(page.getByTestId("kid-lesson-correct")).toContainText("3125 m");
+  await expectSolutionInView(page);
+  await page.screenshot({ path: testInfo.outputPath("calculation-closed-unscrolled-844x390.png") });
 });

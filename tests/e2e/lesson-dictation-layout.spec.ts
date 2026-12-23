@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { AttemptDto, DictationDto, TaskDto } from "@learning/contracts";
 import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
-import { expectFrameFillsViewport } from "./helpers/kid-frame";
+import { expectDockSettled, expectFrameFillsViewport, expectSolutionInView } from "./helpers/kid-frame";
 import { installFakeMicrophone } from "./helpers/fake-microphone";
 import { paintedContrast } from "./helpers/contrast";
 
@@ -214,6 +214,7 @@ test("open answer: one correction keeps the text and the hint and fits every for
   await page.getByTestId("kid-lesson-check").click();
   await expect(page.getByTestId("kid-next")).toHaveText("Popraw odpowiedź");
   await expect(page.getByTestId("kid-technical-next")).toHaveText("Pokaż odpowiedź");
+  await expectDockSettled(page);
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await expectReachable(page, viewport, [{ testId: "kid-next", minHeight: 54 }, { testId: "kid-technical-next", minHeight: 48 }]);
@@ -235,6 +236,7 @@ test("open answer: one correction keeps the text and the hint and fits every for
   await page.getByTestId("kid-lesson-check").click();
   await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
   await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
+  await expectDockSettled(page);
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await page.screenshot({ path: testInfo.outputPath(`corrected-${viewport.width}x${viewport.height}.png`) });
@@ -256,6 +258,7 @@ test("open answer: the correction survives a lost connection and „Pokaż odpow
   await page.getByTestId("kid-technical-next").click();
   await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText(EDITED);
   await expect(page.getByTestId("kid-feedback-dock")).toHaveAttribute("data-tone", "neutral");
+  await expectDockSettled(page);
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await expectReachable(page, viewport, [{ testId: "kid-feedback-correct-answer" }, { testId: "kid-next", minHeight: 54 }]);
@@ -264,6 +267,45 @@ test("open answer: the correction survives a lost connection and „Pokaż odpow
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue("");
   await expect(page.locator("#kid-feedback-title")).toHaveCount(0);
+});
+
+test("open answer: the result panel does not cut the question while empty microphone space is left above it", async ({ page }, testInfo) => {
+  const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000735", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dobra część odpowiedzi już jest. Dodaj brakującą część." } };
+  const shown: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000736", openTaskId), modality: "dont_remember", feedback: { kind: "incorrect", correctText: EDITED } };
+  await open(page, fixture([openTask], [first, shown]), [{ status: "heard", text: HEARD }]);
+  await dictate(page);
+  await page.getByTestId("kid-lesson-check").click();
+  for (const state of ["error", "shown"] as const) {
+    if (state === "shown") await page.getByTestId("kid-technical-next").click();
+    await expect(page.getByTestId(state === "error" ? "kid-technical-next" : "kid-feedback-correct-answer")).toBeVisible();
+    await expect(page.getByTestId("kid-record-status")).toHaveCount(0);
+    await expectDockSettled(page);
+    const [question, material] = await page.getByTestId("kid-lesson-source").evaluate((source) =>
+      [source, source.closest("[data-testid='kid-material']")!].map((element) => element.getBoundingClientRect().top));
+    expect(question!, state).toBeGreaterThanOrEqual(material!);
+    await page.screenshot({ path: testInfo.outputPath(`question-${state}-390x844.png`) });
+  }
+});
+
+test("open answer: a correction that could not be assessed still offers the solution instead of „Dalej”", async ({ page }) => {
+  const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000732", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } };
+  const failed: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000733", openTaskId), taskState: "issued", feedback: { kind: "not_assessed" } };
+  const shown: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000734", openTaskId), modality: "dont_remember", feedback: { kind: "incorrect", correctText: EDITED } };
+  await open(page, fixture([openTask], [first, failed, shown]), []);
+  await page.getByTestId("kid-lesson-input").fill("Poziomica to linia.");
+  await page.getByTestId("kid-lesson-check").click();
+  await page.getByTestId("kid-next").click();
+  await page.getByTestId("kid-lesson-input").fill(HEARD);
+  await page.getByTestId("kid-lesson-check").click();
+  await expect(page.locator("#kid-feedback-title")).toHaveText("Nie udało się ocenić. Spróbuj jeszcze raz");
+  await expect(page.getByTestId("kid-next")).toHaveText("Spróbuj jeszcze raz");
+  await expect(page.getByTestId("kid-technical-next")).toHaveText("Pokaż odpowiedź");
+  const [sent] = await Promise.all([
+    page.waitForRequest((request) => /\/attempts$/.test(new URL(request.url()).pathname) && request.method() === "POST"),
+    page.getByTestId("kid-technical-next").click(),
+  ]);
+  expect(sent.postDataJSON()).toMatchObject({ modality: "dont_remember" });
+  await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText(EDITED);
 });
 
 test("open answer: a corrected dictation survives a lost connection and is still sent as speech", async ({ page }) => {
@@ -370,3 +412,26 @@ test("shorten: dictation replaces the field while the marked original stays visi
     await page.screenshot({ path: testInfo.outputPath(`dictation-shorten-${viewport.width}x${viewport.height}.png`) });
   }
 });
+
+// Wzorzec szkolny ma do 300 znaków: jego początek stoi w panelu od razu, bez przewijania karty.
+const LONG_SOLUTION = "Poziomica to linia na mapie, która łączy punkty położone na tej samej wysokości nad poziomem morza. Dzięki poziomicom można odczytać wysokość miejsca, rozpoznać wzniesienia i doliny oraz ocenić, czy zbocze jest strome, czy łagodne: im gęściej leżą poziomice, tym bardziej stromy jest stok w terenie.";
+const CLOSED_FEEDBACK: AttemptDto["feedback"] = {
+  kind: "lesson_hint", hintPl: "Porównaj swoją odpowiedź z poprawną.", correctText: LONG_SOLUTION,
+};
+for (const viewport of [VIEWPORTS[0]!, VIEWPORTS[1]!]) {
+  test(`open answer: a closed task starts the solution inside the visible card at ${viewport.width}x${viewport.height}`, async ({ page }, testInfo) => {
+    const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000730", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } };
+    const closed: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000731", openTaskId), feedback: CLOSED_FEEDBACK };
+    await open(page, fixture([openTask], [first, closed]), []);
+    await page.setViewportSize(viewport);
+    await page.getByTestId("kid-lesson-input").fill("Poziomica to linia.");
+    await page.getByTestId("kid-lesson-check").click();
+    await page.getByTestId("kid-next").click();
+    await page.getByTestId("kid-lesson-input").fill(HEARD);
+    await page.getByTestId("kid-lesson-check").click();
+    await expect(page.getByTestId("kid-lesson-correct")).toContainText(LONG_SOLUTION);
+    await expect(page.getByTestId("kid-lesson-answer-segments")).toHaveCount(0);
+    await expectSolutionInView(page);
+    await page.screenshot({ path: testInfo.outputPath(`closed-solution-${viewport.width}x${viewport.height}.png`) });
+  });
+}

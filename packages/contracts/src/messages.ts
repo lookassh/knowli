@@ -783,6 +783,8 @@ export const messages = {
     lessonCorrectAction: "Popraw odpowiedź",
     /** Zamiast poprawki: rozwiązanie od razu, bez drugiej liczonej oceny. */
     lessonShowAnswer: "Pokaż odpowiedź",
+    /** Zamknięte zadanie szkolne z rozwiązaniem: zamiast podpowiedzi, która prosi o poprawkę. */
+    lessonCompareAnswer: "Porównaj swoją odpowiedź z poprawną.",
     lessonYourAnswer: "Twoja odpowiedź",
     lessonCorrectAnswer: "Poprawnie",
     // Układanie klocków (lesson_order): dostępność i zdanie.

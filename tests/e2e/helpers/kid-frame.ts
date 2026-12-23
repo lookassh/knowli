@@ -366,3 +366,32 @@ export async function lineLengths(page: Page, selector: string, exclude?: string
     return lines.map((line) => line.characters);
   }, exclude);
 }
+
+/** Bez przewijania karty: tytuł nieprzycięty i co najmniej pierwszy wiersz poprawnej odpowiedzi w widocznej części. */
+export async function expectSolutionInView(page: Page): Promise<void> {
+  await expectDockSettled(page);
+  const { card, title, line, scrollTop } = await page.getByTestId("kid-lesson-correct").evaluate((solution) => {
+    const content = solution.closest(".kid-feedback-content")!;
+    const range = document.createRange();
+    range.selectNodeContents(solution.querySelector("[aria-hidden]")!);
+    const edges = (rect: DOMRect) => ({ top: rect.top, bottom: rect.bottom });
+    return {
+      card: edges(content.getBoundingClientRect()), title: edges(document.getElementById("kid-feedback-title")!.getBoundingClientRect()),
+      line: edges(range.getClientRects()[0]!), scrollTop: content.scrollTop,
+    };
+  });
+  const measured = JSON.stringify({ card, title, line, scrollTop });
+  expect(scrollTop, measured).toBe(0);
+  expect(title.top, measured).toBeGreaterThanOrEqual(card.top - 1);
+  expect(line.top, measured).toBeGreaterThanOrEqual(card.top - 1);
+  expect(line.bottom, measured).toBeLessThanOrEqual(card.bottom + 1);
+}
+
+/** Koniec animacji wejścia panelu wyniku: zrzut i pomiar bez półprzezroczystego ani przesuniętego doku. */
+export async function expectDockSettled(page: Page): Promise<void> {
+  await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(1);
+  await expect.poll(() => page.getByTestId("kid-feedback-dock").evaluate((dock) => {
+    const style = getComputedStyle(dock);
+    return style.opacity === "1" && (style.transform === "none" || style.transform === "matrix(1, 0, 0, 1, 0, 0)");
+  })).toBe(true);
+}

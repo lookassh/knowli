@@ -1106,16 +1106,19 @@ export function repairedLessonFeedback(feedback: FeedbackDto | null): FeedbackDt
 /**
  * Zadanie skończone błędem pokazuje rozwiązanie: podpowiedź bez `correctText` dostaje
  * je tutaj, więc `discloseLessonFeedback` zapisze ekspozycję przed odpowiedzią HTTP.
+ * Odpowiedź szkolna traci wtedy podpowiedź „dodaj, sprawdź jeszcze raz” (poprawki już nie
+ * ma) i powtórzenie tekstu dziecka (stoi w polu); metoda rachunku zostaje, bo tłumaczy wynik.
  * Poza „Skróć odpowiedź” — tam dziecko porównuje dwie własne wersje.
  */
-export function withClosingSolution(
+function withClosingSolution(
   feedback: FeedbackDto | null,
   key: LessonTaskAnswerKey,
   outcome: ObjectiveGrade["outcome"],
   taskEnds: boolean,
 ): FeedbackDto | null {
   if (!taskEnds || outcome !== "incorrect" || key.revisionOf || feedback?.kind !== "lesson_hint" || feedback.correctText !== undefined) return feedback;
-  return { ...feedback, correctText: correctTextFor(key) };
+  const correctText = correctTextFor(key);
+  return key.schoolCriteria ? { kind: "lesson_hint", hintPl: messages.kid.lessonCompareAnswer, correctText } : { ...feedback, correctText };
 }
 
 /**

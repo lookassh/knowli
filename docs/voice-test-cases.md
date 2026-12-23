@@ -69,7 +69,7 @@ Słabe miejsca samej drogi, potwierdzone w kodzie:
 | O2 | Kolejne dyktowanie kasuje poprzedni tekst, więc zapomnianego zdania nie da się dopowiedzieć. Dopisywanie (CAP-8) wycofano do czasu odbioru rodzinnego. Zastępowanie służy też poprawieniu złego zapisu: przy dopisywaniu zostałyby obie daty, zła i dobra. | `useDictation.ts` |
 | O3 | Za długi zapis (ponad 600 znaków) albo niska średnia pewność odrzuca całą wypowiedź; dziecko mówi od nowa. | `classifyDictation` |
 | O4 | Błędnie usłyszana data lub nazwa liczy się jak odpowiedź dziecka, jeśli jej nie zauważy. Pewność STT tego nie wykrywa, a model celowo nie zgaduje. | prompt mowy w `grader.ts` |
-| O5 | **Naprawione.** Niepełna lub błędna odpowiedź zostawia zadanie na jedną poprawkę: tekst i podpowiedź zostają na ekranie, a „Dalej” kończy bez poprawiania. Pierwszy wynik się nie zmienia. | `taskStateAfterAttempt` w `lesson-attempts.ts` |
+| O5 | **Naprawione.** Niepełna lub błędna odpowiedź zostawia zadanie na jedną poprawkę: tekst i podpowiedź zostają na ekranie, a „Pokaż odpowiedź” kończy bez poprawiania. Pierwszy wynik się nie zmienia. | `taskStateAfterAttempt` w `lesson-attempts.ts` |
 | O6 | **Naprawione.** Wyjście z aplikacji, gdy nagranie jest skończone i trwa sam zapis, nie kasuje tekstu. Utrata internetu nadal przerywa zapis. | `interruptRecording` w `session-controller.ts` |
 
 ## Kolejność poprawek

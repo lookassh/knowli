@@ -19,7 +19,7 @@ import {
   submitAttempt,
 } from "@learning/server/testing";
 import { loadLessonPlanningSnapshot } from "../../packages/server/src/modules/learning/lessons/lesson-sessions";
-import type { TaskDto } from "@learning/contracts";
+import { messages, type TaskDto } from "@learning/contracts";
 import { buildTestServices, testDatabase, truncateCoreTables } from "./helpers";
 import { SCHOOL_OBJECTIVE_ID, seedSchoolDeck as seedSchoolDeckFixture, type SchoolDeckOptions } from "../fixtures/school-world";
 
@@ -355,7 +355,9 @@ describe("jedna poprawka odpowiedzi otwartej (integracja)", () => {
     const { deckId } = await seedSchoolDeck(child.id, { secondObjective: true });
     const openTask = await reachOpenTask(services, child.id, deckId);
     const only = await answer(services, openTask.taskId, partialAnswer);
-    expect(only).toMatchObject({ taskState: "answered", feedback: { kind: "lesson_hint", hintPl: expect.any(String), correctText: expect.stringMatching(/światł/i) } });
+    // zamknięte zadanie: bez prośby o poprawkę i bez powtórzenia odpowiedzi dziecka (stoi w polu)
+    expect(only).toMatchObject({ taskState: "answered" });
+    expect(only.feedback).toEqual({ kind: "lesson_hint", hintPl: messages.kid.lessonCompareAnswer, correctText: expect.stringMatching(/światł/i) });
     expect(await feedbackExposures(openTask.taskId)).toBe(1);
     expect(await taskAssessments(openTask.taskId)).toHaveLength(1);
   });
@@ -402,7 +404,9 @@ describe("jedna poprawka odpowiedzi otwartej (integracja)", () => {
     const { services, child, deckId, openTask } = await openWithPartial();
     const second = await answer(services, openTask.taskId, "Roślina wytwarza cukry z wody i ziemi.");
     // Koniec zadania po błędzie: podpowiedź i rozwiązanie, z ekspozycją zapisaną przed odpowiedzią.
-    expect(second).toMatchObject({ taskState: "answered", feedback: { kind: "lesson_hint", correctText: expect.stringMatching(/światł/i) } });
+    // zamknięte zadanie: bez prośby o poprawkę i bez powtórzenia odpowiedzi dziecka (stoi w polu)
+    expect(second).toMatchObject({ taskState: "answered" });
+    expect(second.feedback).toEqual({ kind: "lesson_hint", hintPl: messages.kid.lessonCompareAnswer, correctText: expect.stringMatching(/światł/i) });
     expect(await feedbackExposures(openTask.taskId)).toBe(1);
     const [objective] = await lessonObjectiveProgress(services, deckId, child.id);
     expect(objective!.school!.knowledge).toMatchObject({ partial: 1 });
