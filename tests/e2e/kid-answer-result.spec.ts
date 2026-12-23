@@ -162,6 +162,39 @@ test("groups: every placed item is marked and stays reachable with the panel ope
   }
 });
 
+// Wiersz bez zawijania ściskał obie strony naraz: słowa pękały w środku i wychodziły poza panel.
+const LONG_WORD = "Konstantynopolitańczykowianeczkaprzedwczorajsza";
+const wideMatch = (last: string) => task({ kind: "lesson_match", instructionPl: "Połącz w pary.", left: items(140, "krzyżak", "It", "krzyżak ogrodowy", "osa"),
+  right: items(150, "pajęczaki", "is my favourite animal", "pajęczaki sieciowe", last), contentLocale: "pl-PL" }, "lesson_match");
+const wideAttempt = attempt({ kind: "incorrect", correctText: "krzyżak → pajęczaki" }, "assignment",
+  result([[140, false, 150], [141, false, 151], [142, false, 152], [143, false, 153]]));
+for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }]) for (const last of ["owady", LONG_WORD]) {
+  test(`every word of the solution rows stays whole and inside the panel at ${viewport.width} px (${last})`, async ({ page }) => {
+    await open(page, viewport, wideMatch(last), [wideAttempt]);
+    await answerMatch(page);
+    await expect(solutionRows(page)).toHaveText(["krzyżak: pajęczaki", "It: is my favourite animal", "krzyżak ogrodowy: pajęczaki sieciowe", `osa: ${last}`]);
+    const broken = await page.locator(".kid-feedback-content").evaluate((panel, longWord) => {
+      const box = panel.getBoundingClientRect();
+      const found: string[] = [];
+      const walker = document.createTreeWalker(panel.querySelector(".kid-solution")!, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (node.parentElement?.closest(".kid-visually-hidden")) continue;
+        for (const match of node.textContent!.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const rects = [...range.getClientRects()];
+          if (match[0] !== longWord && rects.length !== 1) found.push(`${match[0]}: ${rects.length} lines`);
+          if (rects.some((rect) => rect.left < box.left - 0.5 || rect.right > box.right + 0.5)) found.push(`${match[0]}: outside`);
+        }
+      }
+      return found;
+    }, LONG_WORD);
+    expect(broken).toEqual([]);
+  });
+}
+
 test("text with gaps: wrong gaps are marked and the solution text points at the corrected words", async ({ page }) => {
   await open(page, PHONE, cloze, [clozeAttempt]);
   for (const word of ["sześć", "osiem", "sieć"]) await page.getByTestId("kid-lesson-cloze-option").filter({ hasText: word }).click();

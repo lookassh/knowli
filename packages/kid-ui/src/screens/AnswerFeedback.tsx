@@ -199,8 +199,8 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
             </div>
           );
         })()}
-        {/* Feedback lekcji: podpowiedź kategorii, a pod nią odpowiedź dziecka
-            i poprawna odpowiedź z zaznaczonymi literami. Kolor nie jest jedynym
+        {/* Feedback lekcji: odpowiedź dziecka i poprawna odpowiedź z zaznaczonymi
+            literami, a pod nimi podpowiedź; bez rozwiązania podpowiedź stoi pierwsza. Kolor nie jest jedynym
             nośnikiem — każdy wiersz ma etykietę tekstową. */}
         {lesson !== null && (lesson.answerSegments !== null || lesson.correctText !== null || lesson.hint !== null) && (
           <div className="kid-lesson-feedback" data-testid="kid-lesson-feedback">

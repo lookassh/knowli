@@ -3513,18 +3513,22 @@
   list-style: none;
   justify-content: center;
   margin: 4px 0 0;
+  /* Bez `minmax(0, …)` najdłuższe słowo poszerza kolumnę poza panel. */
+  grid-template-columns: minmax(0, max-content);
   padding: 0;
   display: grid;
   gap: 4px;
   font-size: var(--kid-type-title-md-size);
   line-height: 1.35;
   text-align: start;
+/* Druga strona schodzi w całości do nowego wiersza: bez zawijania obie się ściskały i słowa pękały w środku. */
 }
 
+  flex-wrap: wrap;
 .kid-solution__row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0 8px;
   overflow-wrap: break-word;
 }
 
