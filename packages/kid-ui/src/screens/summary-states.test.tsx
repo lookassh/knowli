@@ -45,13 +45,13 @@ describe("summary screen states", () => {
     renderKid(<SummaryScreen summary={{ ...summary, independentSuccesses: { recall: 3, spelling: 1 } }} profiles={[profile]} onChooseDeck={vi.fn()} onSwitchProfile={vi.fn()} />);
     const recall = screen.getByTestId("kid-summary-recall");
     expect(recall.querySelector(".kid-stat__value")?.textContent).toBe("3");
-    expect(recall.querySelector(".kid-stat__label")?.textContent).toBe("Samodzielne przypominanie");
+    expect(recall.querySelector(".kid-stat__label")?.textContent).toBe("Z pamięci, bez pomocy");
     expect(recall.textContent).toContain("3 słowa");
     // Czytnik ekranu dostaje frazę „Etykieta: 3 słowa”: etykieta pierwsza w DOM, ukryty separator, potem liczba.
-    expect(recall.textContent).toBe("Samodzielne przypominanie: 3 słowa");
+    expect(recall.textContent).toBe("Z pamięci, bez pomocy: 3 słowa");
     const spelling = screen.getByTestId("kid-summary-spelling");
     expect(spelling.querySelector(".kid-stat__value")?.textContent).toBe("1");
-    expect(spelling.querySelector(".kid-stat__label")?.textContent).toBe("Samodzielna pisownia");
+    expect(spelling.querySelector(".kid-stat__label")?.textContent).toBe("Napisane bez pomocy");
     expect(spelling.textContent).toContain("1 słowo");
   });
 
@@ -68,6 +68,40 @@ describe("summary screen states", () => {
     expect(screen.queryByTestId("kid-summary-recall")).toBeNull();
     expect(screen.queryByTestId("kid-summary-spelling")).toBeNull();
     expect(document.querySelector(".kid-stat")).toBeNull();
+  });
+
+  const results = (over: Partial<SessionSummaryDto>, finished = true) => renderKid(<SummaryScreen finished={finished}
+    summary={{ ...summary, independentSuccesses: { recall: 0, spelling: 0 }, ...over }} profiles={[profile]} onChooseDeck={vi.fn()} onSwitchProfile={vi.fn()} />);
+
+  it("tells a child who only recognised words what went well", () => {
+    results({ recognition: { practicedWords: 6, firstTryWords: 4 } });
+    expect(screen.getByTestId("kid-summary-practiced").textContent).toBe("Ćwiczone słowa: 6");
+    expect(screen.getByTestId("kid-summary-first-try").textContent).toBe("Rozpoznane od razu: 4 słowa");
+    expect(screen.queryByTestId("kid-summary-neutral")).toBeNull();
+  });
+
+  it("shows no zero and no blame when nothing was recognised at once", () => {
+    results({ recognition: { practicedWords: 6, firstTryWords: 0 } });
+    expect(screen.getByTestId("kid-summary-practiced").textContent).toBe("Ćwiczone słowa: 6");
+    expect(document.querySelector(".kid-stat")).toBeNull();
+    expect(screen.getByTestId("kid-summary-neutral").textContent).toBe("Do następnego razu!");
+    expect(screen.getByRole("main").textContent).not.toContain("0");
+  });
+
+  it("only says goodbye when no word was practised or the summary was frozen without the counts", () => {
+    results({});
+    expect(screen.queryByTestId("kid-summary-practiced")).toBeNull();
+    expect(screen.getByTestId("kid-summary-neutral").textContent).toBe("Do następnego razu!");
+  });
+
+  it.each([[1, "1 słowo"], [2, "2 słowa"], [5, "5 słów"], [12, "12 słów"], [22, "22 słowa"]])("uses the right plural for %i", (n, text) => {
+    results({ recognition: { practicedWords: n, firstTryWords: n }, independentSuccesses: { recall: n, spelling: n } });
+    expect([...document.querySelectorAll(".kid-stat__figure")].map(figure => figure.textContent)).toEqual([text, text, text]);
+  });
+
+  it.each([[1, "Jeszcze do niego wrócimy."], [3, "Jeszcze do nich wrócimy."]])("promises to come back to %i word(s)", (n, text) => {
+    results({ practiceItems: Array.from({ length: n }, (_, i) => ({ itemId: `10000000-0000-4000-8000-00000000010${i}`, target: `word-${i}`, skills: ["recall" as const] })) });
+    expect(screen.getByTestId("kid-summary-practice").querySelector("p")?.textContent).toBe(text);
   });
 
   it("celebrates only a finished session", () => {
@@ -115,7 +149,7 @@ describe("summary screen states", () => {
     const practice = screen.getByRole("list", { name: "Jeszcze poćwiczymy" });
     expect(practice.querySelectorAll("li")).toHaveLength(1);
     expect(practice.textContent).toContain("cat");
-    expect(practice.textContent).toContain("przypominanie, pisownia");
+    expect(practice.textContent).toContain("przypominanie, pisanie");
     const objectives = screen.getByRole("list", { name: "Dziś ćwiczyliśmy" });
     expect(objectives.querySelectorAll("li")).toHaveLength(2);
     expect(screen.getAllByTestId("kid-summary-objective")).toHaveLength(2);

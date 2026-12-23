@@ -217,12 +217,15 @@ test("session summary tiles, band and actions fit portrait, landscape, tablet an
   const richSummary: SessionSummaryDto = {
     ...summary(3),
     independentSuccesses: { recall: 3, spelling: 2 },
+    recognition: { practicedWords: 7, firstTryWords: 5 },
     activity: { status: "evaluated", pointsAwarded: 4, approvedSeconds: 245, errorCode: null },
   };
   await setup(page, { profiles: [profile(), profile(otherChildId, "Maja")], tasks: [null], summary: richSummary });
   await page.getByTestId("kid-profile").first().click();
   await page.getByTestId("kid-deck").click();
   await expect(page.getByTestId("kid-summary")).toBeVisible();
+  await expect(page.getByTestId("kid-summary-practiced")).toHaveText("Ćwiczone słowa: 7");
+  await expect(page.getByTestId("kid-summary-first-try").locator(".kid-stat__value")).toHaveText("5");
   await expect(page.getByTestId("kid-summary-recall").locator(".kid-stat__value")).toHaveText("3");
   await expect(page.getByTestId("kid-summary-spelling").locator(".kid-stat__value")).toHaveText("2");
   await expect(page.getByRole("list", { name: "Jeszcze poćwiczymy" }).getByRole("listitem")).toHaveCount(3);
@@ -239,11 +242,16 @@ test("session summary tiles, band and actions fit portrait, landscape, tablet an
     const tiles = await page.locator(".kid-stat").evaluateAll((elements) => elements.map((tile) => {
       const { left, top, right, bottom, width, height } = tile.getBoundingClientRect();
       const label = tile.querySelector(".kid-stat__label")!;
-      return { left, top, right, bottom, width, height, overflowX: tile.scrollWidth > tile.clientWidth + 1, labelClipped: label.scrollWidth > label.clientWidth + 1 };
+      const valueTop = tile.querySelector(".kid-stat__value")!.getBoundingClientRect().top;
+      return { valueTop, left, top, right, bottom, width, height, overflowX: tile.scrollWidth > tile.clientWidth + 1, labelClipped: label.scrollWidth > label.clientWidth + 1 };
     }));
     expect(layout.scrollWidth, `horizontal overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     expectBandSpansRoot(layout, name);
-    expect(tiles, `tiles: ${name}`).toHaveLength(2);
+    expect(tiles, `tiles: ${name}`).toHaveLength(3);
+    for (const tile of tiles.slice(1)) {
+      const neighbour = tiles.find((other) => other !== tile && Math.abs(other.top - tile.top) < 1);
+      if (neighbour) expect(tile.valueTop, `numbers in one line: ${name}`).toBeCloseTo(neighbour.valueTop, 0);
+    }
     for (const [index, tile] of tiles.entries()) {
       expectInsideRoot(tile, layout.root, `tile ${index}: ${name}`);
       expect(tile.overflowX, `tile ${index} content overflow: ${name}`).toBe(false);
@@ -464,6 +472,32 @@ test("a session ended early says goodbye calmly and its main action opens the de
   }
   await choose.click();
   await expect(page.getByTestId("kid-deck-card")).toBeVisible();
+});
+
+test("a session ended early with results shows them and the main action without scrolling", async ({ page }) => {
+  await setup(page, {
+    tasks: [{ ...recallTask(), remainingAssessed: 6 }],
+    summary: { ...summary(), recognition: { practicedWords: 2, firstTryWords: 1 },
+      activity: { status: "evaluated", pointsAwarded: 3, approvedSeconds: 185, errorCode: null } },
+  });
+  await page.getByTestId("kid-profile").first().click();
+  await page.getByTestId("kid-deck").click();
+  await page.getByTestId("kid-end").click();
+  await page.getByTestId("kid-end-confirm").getByRole("button", { name: "Zakończ" }).click();
+  await expect(page.getByTestId("kid-summary-first-try")).toContainText("1 słowo");
+  for (const viewport of EXIT_VIEWPORTS) {
+    const name = `${viewport.width}x${viewport.height}`;
+    await resizeAndSettle(page, viewport);
+    const layout = await measure(page, { root: "[data-kid-screen]", hint: "[data-testid='kid-summary-neutral']", practiced: "[data-testid='kid-summary-practiced']",
+      reward: "[data-testid='kid-summary-reward']", tile: "[data-testid='kid-summary-first-try']", choose: "[data-testid='kid-choose-deck']" });
+    expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+    expectInsideRoot(layout.practiced, layout.root, `practised words: ${name}`);
+    expect(layout.practiced.left >= layout.hint.right || layout.practiced.top >= layout.hint.bottom, `texts apart: ${name}`).toBe(true);
+    expect(layout.reward.top, `points under the words: ${name}`).toBeGreaterThanOrEqual(layout.practiced.bottom);
+    expect(layout.tile.top, `tile under the points: ${name}`).toBeGreaterThanOrEqual(layout.reward.bottom);
+    expect(layout.choose.height, `main action height: ${name}`).toBeGreaterThanOrEqual(54);
+    expect(layout.choose.bottom, `main action without scrolling: ${name}`).toBeLessThanOrEqual(viewport.height);
+  }
 });
 
 test("mock-test exits fit side by side, with another profile as the weakest one", async ({ page }) => {

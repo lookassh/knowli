@@ -1904,10 +1904,39 @@
   align-self: center;
 }
 
+.kid-summary-lead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+/* Telefon poziomo: oba krótkie teksty w jednym wierszu, żeby główny przycisk został na ekranie. */
+@media (max-height: 479px) and (min-width: 600px) {
+  .kid-summary-lead {
+    flex-direction: row;
+    justify-content: center;
+  }
+}
+
+.kid-summary-practiced {
+  margin: 0;
+  text-align: center;
+  font-size: var(--kid-type-title-md-size);
+  font-weight: var(--kid-type-title-weight);
+}
+
+/* Zawijanie zamiast siatki: trzeci kafelek na telefonie zajmuje cały wiersz. */
 .kid-summary-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+}
+
+.kid-summary-stats > .kid-stat {
+  flex: 1 1 140px;
+  /* Liczby w jednej linii także wtedy, gdy etykieta sąsiada się zawija (kolumna jest odwrócona). */
+  justify-content: flex-end;
 }
 
 .kid-stat {
@@ -1964,6 +1993,14 @@
   margin: 0;
   padding: 14px 16px 8px;
   font-family: var(--kid-font-display);
+  text-align: start;
+}
+
+.kid-ui .kid-summary-practice > .kid-hint {
+  margin: 0;
+  padding: 0 16px 12px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--kid-type-body-sm-size);
   text-align: start;
 }
 

@@ -477,7 +477,7 @@ Trudne elementy pojawiają się częściej, ale nie wypierają wszystkich łatwi
 
 Powtórkę planujemy osobno dla danej umiejętności. Aplikacja może zbiorczo wybrać słowo do sesji, lecz musi wiedzieć, czy ćwiczy jego znaczenie, wymowę czy zapis.
 
-Podsumowanie sesji odnosi się do faktycznych wyników, np. „Dziś samodzielnie przypomniałeś 5 słów. Pisownię 2 jeszcze poćwiczymy”. Nie obiecuje trwałego opanowania na podstawie jednej sesji.
+Podsumowanie sesji odnosi się do faktycznych wyników, np. „Ćwiczone słowa: 6”, „Rozpoznane od razu: 4 słowa”, „Z pamięci, bez pomocy: 3 słowa”, a trudniejsze słowa zapowiada listą „Jeszcze poćwiczymy”. „Rozpoznane od razu” (od 2026-12-23) to słowa, których pierwsza oceniona odpowiedź na słuch lub czytanie w tej sesji była poprawna za pierwszym razem i bez pomocy; zera nie pokazujemy. Nie obiecuje trwałego opanowania na podstawie jednej sesji.
 
 ## 18. Kiedy słowo jest „opanowane”
 

@@ -1016,6 +1016,44 @@ describe("cykl życia sesji (integracja)", () => {
     expect(await endSession(services, second.sessionId)).toMatchObject({ independentSuccesses: { recall: 0, spelling: 0 }, practiceItems: [] });
   });
 
+  it("podsumowanie liczy słowa ćwiczone i rozpoznane od razu, a ponowny odczyt niczego nie przelicza", async () => {
+    const { deckId } = await publishDeckWithAssignment(services, childId, DAY_ITEMS.slice(0, 4));
+    const session = await startSession(services, { childId, deckId, microphoneEnabled: false });
+    const answered = new Map<string, number>();
+    for (let task = await nextTask(services, session.sessionId); task; task = await nextTask(services, session.sessionId)) {
+      if (task.exerciseType === "exposure") {
+        await completePresentation(services, { taskId: task.taskId });
+        continue;
+      }
+      const taskId = task.taskId;
+      const [key] = await query<{ target: string; right: string | null }>(
+        "select answer_key->>'target' as target, answer_key->>'correctOptionId' as right from learning_app.session_tasks where id = $1", [taskId]);
+      const answer = (input: { modality: "skip" } | { modality: "choice"; optionId: string }) =>
+        submitAttempt(services, { taskId, clientAttemptId: randomUUID(), ...input });
+      if (!("options" in task.prompt) || key!.target === "Wednesday") {
+        await answer({ modality: "skip" });
+        continue;
+      }
+      answered.set(key!.target, (answered.get(key!.target) ?? 0) + 1);
+      if (key!.target === "Tuesday") {
+        await answer({ modality: "choice", optionId: task.prompt.options.find(option => option.id !== key!.right)!.id });
+      }
+      if (key!.target === "Thursday") await authorizeDisclosure(services, { taskId, kind: "hint" });
+      expect((await answer({ modality: "choice", optionId: key!.right! })).feedback?.kind).toBe("great");
+    }
+    expect([...answered.keys()].sort()).toEqual(["Monday", "Thursday", "Tuesday"]);
+    // Od razu tylko poniedziałek: wtorek po poprawce, czwartek po podpowiedzi, środa pominięta.
+    const summary = await endSession(services, session.sessionId);
+    expect(summary.recognition).toEqual({ practicedWords: 3, firstTryWords: 1 });
+    clock.advanceMs(60_000);
+    expect(await endSession(services, session.sessionId)).toEqual(summary);
+
+    // Podsumowanie zamrożone przed tą zmianą zostaje takie, jakie dziecko widziało.
+    await pool.query("update learning_app.learning_sessions set context = context #- '{summary,recognition}' where id = $1", [session.sessionId]);
+    const { recognition: _recognition, ...frozenEarlier } = summary;
+    expect(await endSession(services, session.sessionId)).toEqual(frozenEarlier);
+  });
+
   it("spóźniona finalizacja próby mowy nie przepisuje pokazanego podsumowania", async () => {
     const { deckId, versionId } = await publishDeckWithAssignment(services, childId, DAY_ITEMS.slice(0, 1));
     await seedSummaryCheck(childId, versionId);
@@ -1051,6 +1089,8 @@ describe("cykl życia sesji (integracja)", () => {
     expect(summary.tasksIssued).toBe(1);
     expect(summary.assessedTasksIssued).toBe(0);
     expect(summary).toMatchObject({ independentSuccesses: { recall: 0, spelling: 0 }, practiceItems: [] });
+    // Samo obejrzenie nowego słowa nie jest ćwiczeniem.
+    expect(summary).not.toHaveProperty("recognition");
     expect(summary.endedAt).not.toBeNull();
 
     const again = await endSession(services, session.sessionId);

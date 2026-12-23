@@ -564,6 +564,15 @@ export const SessionSummaryResultsSchema = z.object({
     target: z.string().min(1),
     skills: z.array(z.enum(["recall", "spelling"])).min(1),
   })),
+  /**
+   * Różne słowa ćwiczone w sesji (wszystkie umiejętności) i te rozpoznane za
+   * pierwszym razem, bez pomocy. Fakt o sesji, nie dowód opanowania. Brak pola:
+   * nic nie ćwiczono, lekcja, kartkówka albo podsumowanie sprzed 2026-12-23.
+   */
+  recognition: z.object({
+    practicedWords: z.number().int().positive(),
+    firstTryWords: z.number().int().nonnegative(),
+  }).optional(),
 });
 export type SessionSummaryResults = z.infer<typeof SessionSummaryResultsSchema>;
 

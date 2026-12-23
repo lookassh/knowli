@@ -1408,7 +1408,7 @@ async function closeSessionKnowledge(services: Services, sessionId: string): Pro
     const rows = saved.success ? [] : await tx
       .select({
         itemId: itemRevisions.itemId, payload: itemRevisions.payload,
-        skill: assessments.skill, outcome: assessments.outcome, independent: assessments.independent,
+        skill: assessments.skill, outcome: assessments.outcome, reason: assessments.reason, independent: assessments.independent,
       })
       .from(assessments)
       .innerJoin(attempts, eq(attempts.id, assessments.attemptId))

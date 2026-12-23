@@ -31,6 +31,9 @@ export function SummaryScreen({
   const titleRef = useAutoFocus<HTMLHeadingElement>(true);
 
   const { recall, spelling } = summary.independentSuccesses;
+  const firstTry = summary.recognition?.firstTryWords ?? 0;
+  const hasStats = firstTry > 0 || recall > 0 || spelling > 0;
+  const neutral = !finished || !hasStats;
   const wordUnit = (n: number) => {
     const plural = new Intl.PluralRules("pl-PL").select(n);
     return format(plural === "one" ? messages.kid.summaryWordOne
@@ -54,14 +57,20 @@ export function SummaryScreen({
         <CelebrationBurst active={finished}><h1 ref={titleRef} tabIndex={-1} data-testid="kid-summary">{finished ? messages.kid.summaryTitle : messages.kid.summaryTitleEnded}</h1></CelebrationBurst>
       </KidScreen.Header>
       <KidScreen.Content>
-      {(!finished || (recall === 0 && spelling === 0)) && (
-        <p className="kid-hint" data-testid="kid-summary-neutral">{messages.kid.summaryNeutral}</p>
+      {(neutral || summary.recognition !== undefined) && (
+        <div className="kid-summary-lead">
+          {neutral && <p className="kid-hint" data-testid="kid-summary-neutral">{messages.kid.summaryNeutral}</p>}
+          {summary.recognition !== undefined && (
+            <p className="kid-summary-practiced" data-testid="kid-summary-practiced">{format(messages.kid.summaryPracticed, { n: summary.recognition.practicedWords })}</p>
+          )}
+        </div>
       )}
       {summary.activity !== undefined && <SessionActivityResultView activity={summary.activity} />}
-      {(recall > 0 || spelling > 0) && (
+      {hasStats && (
         <div className="kid-summary-stats">
-          {recall > 0 && stat("kid-summary-recall", messages.kid.summaryRecallLabel, recall, 1)}
-          {spelling > 0 && stat("kid-summary-spelling", messages.kid.summarySpellingLabel, spelling, 2)}
+          {firstTry > 0 && stat("kid-summary-first-try", messages.kid.summaryFirstTryLabel, firstTry, 1)}
+          {recall > 0 && stat("kid-summary-recall", messages.kid.summaryRecallLabel, recall, 2)}
+          {spelling > 0 && stat("kid-summary-spelling", messages.kid.summarySpellingLabel, spelling, 3)}
         </div>
       )}
       {summary.objectives !== undefined && summary.objectives.length > 0 && (
@@ -82,6 +91,7 @@ export function SummaryScreen({
       {summary.practiceItems.length > 0 && (
         <section className="kid-summary-practice" aria-labelledby="kid-summary-practice-title" data-testid="kid-summary-practice">
           <h2 id="kid-summary-practice-title">{messages.kid.summaryPractice}</h2>
+          <p className="kid-hint">{summary.practiceItems.length === 1 ? messages.kid.summaryPracticeNoteOne : messages.kid.summaryPracticeNoteMany}</p>
           <RowList aria-labelledby="kid-summary-practice-title" className="kid-summary-rows">
             {summary.practiceItems.map(item => (
               <RowListItem

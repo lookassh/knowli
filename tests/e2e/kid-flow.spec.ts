@@ -1179,7 +1179,9 @@ test("szczegółowe podsumowanie pokazuje samodzielne wyniki i słowa do ćwicze
     await expect(page.getByTestId("kid-summary-recall")).toContainText("1 słowo");
     await expect(page.getByTestId("kid-summary-spelling")).toHaveCount(0);
     await expect(page.getByTestId("kid-summary-practice")).toContainText(target);
-    await expect(page.getByTestId("kid-summary-practice")).toContainText("pisownia");
+    await expect(page.getByTestId("kid-summary-practice")).toContainText("pisanie");
+    await expect(page.getByTestId("kid-summary-practiced")).toHaveText("Ćwiczone słowa: 1");
+    await expect(page.getByTestId("kid-summary-first-try")).toHaveCount(0);
     await expect(page.getByTestId("kid-summary-practice")).not.toContainText("przypominanie");
     for (const width of [390, 768]) {
       await page.setViewportSize({ width, height: 1024 });
@@ -1194,6 +1196,7 @@ test("szczegółowe podsumowanie pokazuje samodzielne wyniki i słowa do ćwicze
     await endSessionFromHeader(page);
     await expect(page.getByTestId("kid-summary-neutral")).toBeVisible();
     await expect(page.getByTestId("kid-summary-recall")).toHaveCount(0);
+    await expect(page.getByTestId("kid-summary-practiced")).toHaveCount(0);
     await expect(page.getByTestId("kid-summary-practice")).toHaveCount(0);
   } finally {
     // Sprzątanie syntetycznego profilu izoluje kolejne testy.

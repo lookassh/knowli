@@ -290,8 +290,8 @@ test.describe("a double tap acts once", () => {
   // `profile`: a spot on a profile card where the deck list then shows a start button. `ending`: how many words to practise
   // move the summary's „Wybierz zestaw” under „Dalej”, and the height at which the two overlap.
   for (const { viewport, profile, ending } of [
-    { viewport: { width: 844, height: 390 }, profile: { index: 3, position: { x: 222, y: 27 } }, ending: { words: 2, y: 38 } },
-    { viewport: { width: 390, height: 844 }, profile: { index: 1, position: { x: 137, y: 161 } }, ending: { words: 7, y: 16 } },
+    { viewport: { width: 844, height: 390 }, profile: { index: 3, position: { x: 222, y: 27 } }, ending: { words: 1, y: 38 } },
+    { viewport: { width: 390, height: 844 }, profile: { index: 1, position: { x: 137, y: 161 } }, ending: { words: 7, y: 38 } },
   ]) {
     for (const gap of [180, 450]) {
       test.describe(`${viewport.width}x${viewport.height}, ${gap} ms apart`, () => {
