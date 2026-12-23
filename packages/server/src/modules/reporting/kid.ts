@@ -216,7 +216,7 @@ async function listKidDecksSnapshot(
     const isActive = active?.deckId === row.deckId;
     const versionId = isActive ? active.deckVersionId : row.versionId!;
     const vocabularyFormat = isActive ? activeVersion?.vocabularyFormat ?? row.vocabularyFormat : row.vocabularyFormat;
-    const activeSession = isActive ? { sessionId: active.id, mode: active.mode } : null;
+    const activeSession = isActive ? { sessionId: active.id, mode: active.mode, serverTime: now } : null;
     if (row.kind === "lesson") {
       // Tytuł przedmiotu z wstrzykniętego rejestru (NIE import globalny); liczniki
       // lekcji z silnika lekcji (zadanie 13).
@@ -269,7 +269,7 @@ async function listKidDecksSnapshot(
       result.unshift({
         deckId: active.deckId, title: resumable.title, kind: resumable.kind as "vocabulary" | "lesson",
         vocabularyFormat: pinnedVersion.vocabularyFormat, coverAssetId: resumable.coverAssetId, coverVisual: coverVisualByVersion.get(active.deckVersionId) ?? null,
-        resumeOnly: true, activeSession: { sessionId: active.id, mode: active.mode }, mockTestAvailable: false,
+        resumeOnly: true, activeSession: { sessionId: active.id, mode: active.mode, serverTime: now }, mockTestAvailable: false,
         itemCount: count.length, independentlyRecalledCount: recalledCountByVersion.get(active.deckVersionId) ?? 0, testDate: null, recommended: false,
         ...(resumable.kind === "lesson" ? { subjectTitle: null } : {}),
       });

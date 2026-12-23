@@ -43,6 +43,12 @@ afterAll(async () => {
 });
 
 describe("contextOf — kontekst przypięty do sesji", () => {
+  it("zapis kontekstu nie gubi chwili wznowienia", () => {
+    const resumedAt = "2026-10-07T16:00:00.000Z";
+    expect(contextOf({ context: { resumedAt } })).toMatchObject({ resumedAt });
+    expect(contextOf({ context: {} })).not.toHaveProperty("resumedAt");
+  });
+
   it("zachowuje testDate tylko wtedy, gdy pole istnieje w kontekście", () => {
     expect(contextOf({ context: { testDate: "2026-10-11" } }).testDate).toBe("2026-10-11");
     expect(contextOf({ context: { testDate: null } }).testDate).toBeNull();
@@ -1128,6 +1134,79 @@ describe("cykl życia sesji (integracja)", () => {
 
     const again = await endSession(services, session.sessionId);
     expect(again.endedAt).toBe(summary.endedAt);
+  });
+
+  const resumedError = { code: "conflict", details: { reason: "session_resumed" } };
+  const stateOf = async (sessionId: string) =>
+    (await query<{ state: string }>("select state from learning_app.learning_sessions where id = $1", [sessionId]))[0]!.state;
+
+  it("koniec sprzed wznowienia nie zamyka wznowionej sesji, a koniec po nim zamyka ją raz", async () => {
+    const { deckId } = await publishDeckWithAssignment(services, childId, DAY_ITEMS.slice(0, 2));
+    const started = await startSession(services, { childId, deckId, microphoneEnabled: false });
+    expect(started.serverTime).toBe(clock.now().toISOString());
+    clock.advanceMs(60_000);
+    const stale = clock.now().toISOString();
+    clock.advanceMs(8_000);
+    const resumed = await startSession(services, { childId, deckId, microphoneEnabled: false });
+    expect(resumed).toMatchObject({ sessionId: started.sessionId, resumed: true, serverTime: clock.now().toISOString() });
+
+    await expect(endSession(services, started.sessionId, undefined, stale)).rejects.toMatchObject(resumedError);
+    expect(await stateOf(started.sessionId)).toBe("active");
+    expect(await nextTask(services, started.sessionId)).not.toBeNull();
+
+    // Druga karta: koniec potwierdzony po wznowieniu zamyka sesję, kto by jej nie wznowił.
+    const confirmed = resumed.serverTime!;
+    const summary = await endSession(services, started.sessionId, undefined, confirmed);
+    clock.advanceMs(60_000);
+    expect(await endSession(services, started.sessionId, undefined, confirmed)).toEqual(summary);
+    // Zamknięta sesja nie ma już czego chronić: spóźnione powtórzenie dostaje ten sam wynik.
+    expect(await endSession(services, started.sessionId, undefined, stale)).toEqual(summary);
+  });
+
+  it("koniec bez czasu (starszy klient) zamyka także wznowioną sesję", async () => {
+    const { deckId } = await publishDeckWithAssignment(services, childId, DAY_ITEMS.slice(0, 2));
+    const { sessionId } = await startSession(services, { childId, deckId, microphoneEnabled: false });
+    clock.advanceMs(1_000);
+    await startSession(services, { childId, deckId, microphoneEnabled: false });
+    expect(await endSession(services, sessionId)).toMatchObject({ state: "completed" });
+  });
+
+  it.each(["koniec", "wznowienie"] as const)("wyścig o blokadę sesji, pierwszy jest %s: wznowiona sesja nigdy nie zostaje zamknięta", async (first) => {
+    const { deckId } = await publishDeckWithAssignment(services, childId, DAY_ITEMS.slice(0, 2));
+    const { sessionId } = await startSession(services, { childId, deckId, microphoneEnabled: false });
+    clock.advanceMs(1_000);
+    const requestedAt = clock.now().toISOString();
+    clock.advanceMs(1_000);
+    const operations = {
+      koniec: () => endSession(services, sessionId, undefined, requestedAt),
+      wznowienie: () => startSession(services, { childId, deckId, microphoneEnabled: false }),
+    };
+    const gate = await pool.connect();
+    const waiting = (count: number) => expect.poll(async () => (await query(
+      "select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and pid <> pg_backend_pid()",
+    )).length, { timeout: 10_000 }).toBe(count);
+    try {
+      await gate.query("begin");
+      await gate.query("select id from learning_app.learning_sessions where id = $1 for update", [sessionId]);
+      const leading = operations[first]();
+      void leading.catch(() => undefined);
+      await waiting(1);
+      const following = operations[first === "koniec" ? "wznowienie" : "koniec"]();
+      void following.catch(() => undefined);
+      await waiting(2);
+      await gate.query("commit");
+      if (first === "koniec") {
+        await expect(leading).resolves.toMatchObject({ sessionId, state: "completed" });
+        await expect(following).resolves.toMatchObject({ resumed: false });
+      } else {
+        await expect(leading).resolves.toMatchObject({ sessionId, resumed: true });
+        await expect(following).rejects.toMatchObject(resumedError);
+        expect(await stateOf(sessionId)).toBe("active");
+      }
+    } finally {
+      await gate.query("rollback");
+      gate.release();
+    }
   });
 });
 

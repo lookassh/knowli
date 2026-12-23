@@ -239,6 +239,11 @@ function isListenTask(task: TaskDto | null | undefined): boolean {
   return kind === "listening" || kind === "picture_listening" || kind === "lesson_listen_choice";
 }
 
+/** Serwer odrzucił koniec zlecony, zanim dziecko wznowiło sesję: sesja trwa dalej. */
+function isSessionResumed(error: unknown): boolean {
+  return error instanceof KidApiError && error.reason === "session_resumed";
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -309,6 +314,10 @@ export class LearningSessionController {
   readonly #initialChildId: string | undefined;
   readonly #activityDrafts: SessionActivityDraftStore;
   readonly #activityClock: ActivityClock;
+  /** O ile zegar serwera wyprzedza zegar urządzenia; `null` = serwer go nie podaje. */
+  #serverClockOffsetMs: number | null = null;
+  /** Chwila końca zamrożona razem z raportem: ponowienia nie udają nowej prośby. */
+  #endRequestedAt: string | undefined;
   /** Termin twardego limitu kartkówki na zegarze klienta; null = sesja bez limitu albo starszy serwer. */
   #deadlineMs: number | null = null;
 
@@ -776,11 +785,21 @@ export class LearningSessionController {
    * Bez tego pomiar stanąłby na nim, a ponowne otwarcie aplikacji zakończyłoby nim wznowioną sesję.
    */
   #discardFinalReport(sessionId: string): void {
-    this.#frozenActivityReport = undefined;
+    if (this.#activitySessionId === sessionId) this.#frozenActivityReport = undefined;
     const draft = this.#activityDrafts.load(sessionId);
     if (!draft || !("state" in draft) || draft.finalPayload === undefined) return;
-    const { finalPayload: _rejected, ...measured } = draft;
+    const { finalPayload: _rejected, endRequestedAt: _asked, ...measured } = draft;
     this.#activityDrafts.save(measured);
+  }
+
+  #syncServerClock(serverTime: string | undefined): void {
+    if (serverTime !== undefined) this.#serverClockOffsetMs = Date.parse(serverTime) - this.#activityClock.now();
+  }
+
+  async #listDecks(childId: string, options?: { microphoneEnabled?: boolean }): Promise<KidDeckDto[]> {
+    const decks = await this.#api.listDecks(childId, options);
+    this.#syncServerClock(decks.find((deck) => deck.activeSession)?.activeSession?.serverTime);
+    return decks;
   }
 
   #saveActivityDraft(): void {
@@ -796,7 +815,10 @@ export class LearningSessionController {
       savedAtMs: this.#activityClock.now(),
       state: activity.state,
       childId: this.#learning()?.session.childId ?? existing?.childId,
-      ...(existing && "state" in existing && existing.finalPayload !== undefined ? { finalPayload: existing.finalPayload } : {}),
+      ...(existing && "state" in existing && existing.finalPayload !== undefined ? {
+        finalPayload: existing.finalPayload,
+        ...(existing.endRequestedAt === undefined ? {} : { endRequestedAt: existing.endRequestedAt }),
+      } : {}),
     });
     if (!saved) activity.markStorageUnavailable();
   }
@@ -992,7 +1014,7 @@ export class LearningSessionController {
       const draft = this.#activityDrafts.load(sessionId);
       if (!draft || !("state" in draft) || !draft.finalPayload) continue;
       try {
-        const summary = await this.#api.endSession(draft.sessionId, draft.finalPayload);
+        const summary = await this.#api.endSession(draft.sessionId, draft.finalPayload, draft.endRequestedAt);
         acknowledged = true;
         acknowledgedSessionIds.add(draft.sessionId);
         if (summary.activity?.status === "already_started") {
@@ -1001,8 +1023,12 @@ export class LearningSessionController {
         }
         if (epoch === this.#epoch && this.#childId === childId) this.#lastActivityResult = summary.activity ?? null;
         this.#activityDrafts.remove(draft.sessionId);
-      } catch {
-        // Keep the exact payload for a later profile selection/network retry.
+      } catch (error) {
+        // Keep the exact payload for a later profile selection/network retry, unless the child has resumed
+        // the session since: that end is void. A newer end asked for in the meantime stays.
+        if (!isSessionResumed(error)) continue;
+        const current = this.#activityDrafts.load(sessionId);
+        if (current && "state" in current && current.endRequestedAt === draft.endRequestedAt) this.#discardFinalReport(sessionId);
       }
     }
     // The first deck snapshot may still advertise a mock test whose /end ACK
@@ -1010,7 +1036,7 @@ export class LearningSessionController {
     // asynchronous result overwrite a later profile/view selection.
     if (acknowledged && epoch === this.#epoch && this.#screen.kind === "deck" && this.#screen.childId === childId) {
       try {
-        const decks = await this.#api.listDecks(childId, { microphoneEnabled: false });
+        const decks = await this.#listDecks(childId, { microphoneEnabled: false });
         if (epoch === this.#epoch && this.#screen.kind === "deck" && this.#screen.childId === childId) {
           this.#screen = { ...this.#screen, decks };
           this.#emit();
@@ -1035,7 +1061,7 @@ export class LearningSessionController {
       // Przed żądaniem: po nieudanej liście nic nie może wrócić do poprzedniego dziecka.
       this.#childId = childId;
       this.#micDenied = this.#storage.read(MIC_DENIED_KEY) === "1";
-      const decks = await this.#api.listDecks(childId, { microphoneEnabled: false });
+      const decks = await this.#listDecks(childId, { microphoneEnabled: false });
       if (epoch !== this.#epoch) return;
       this.#recordingMode = this.#profiles.find((profile) => profile.childId === childId)?.recordingMode ?? "hold";
       this.#screen = {
@@ -1081,7 +1107,7 @@ export class LearningSessionController {
     this.#emit();
     const epoch = ++this.#epoch;
     try {
-      const decks = await this.#api.listDecks(this.#screen.childId, { microphoneEnabled: on });
+      const decks = await this.#listDecks(this.#screen.childId, { microphoneEnabled: on });
       if (epoch !== this.#epoch || this.#screen.kind !== "deck") return;
       this.#screen = { ...this.#screen, decks };
       this.#emit();
@@ -1099,7 +1125,7 @@ export class LearningSessionController {
     const epoch = this.#epoch;
     const activeIds = (decks: KidDeckDto[]) => decks.flatMap((deck) => deck.activeSession?.sessionId ?? []).join();
     try {
-      const decks = await this.#api.listDecks(this.#screen.childId, { microphoneEnabled: this.#screen.microphone });
+      const decks = await this.#listDecks(this.#screen.childId, { microphoneEnabled: this.#screen.microphone });
       if (epoch !== this.#epoch || this.#screen.kind !== "deck" || activeIds(decks) === activeIds(this.#screen.decks)) return;
       this.#screen = { ...this.#screen, decks };
       this.#emit();
@@ -1154,13 +1180,14 @@ export class LearningSessionController {
     this.#pendingChoice = null;
     this.#instructed.clear();
     this.#pendingNotice = null;
-    // Zaległy raport kończy swoją sesję na serwerze: wznowiona wcześniej zamknęłaby się dziecku pod ręką.
-    // Po limicie start rusza mimo to: rzadki wyścig kosztuje wtedy najwyżej jedną odpowiedź.
+    // Zaległy raport kończy swoją sesję na serwerze, więc zwykle zdąży przed wznowieniem.
+    // Po limicie start rusza mimo to: koniec sprzed wznowienia serwer wtedy odrzuca (`requestedAt`).
     await Promise.race([this.#pendingDeliveries.get(childId), sleep(DELIVERY_WAIT_MS)]);
     if (epoch !== this.#epoch) return;
     const requestedAtMs = this.#activityClock.now();
     try {
       const session = await this.#api.startSession({ childId, deckId, microphoneEnabled: mode === "mock_test" ? false : microphone, mode, supportsPictureVocabulary: true, supportsPictureRecognition: true });
+      this.#syncServerClock(session.serverTime);
       if (epoch !== this.#epoch) return;
       this.#beginActivityMeasurement(session.sessionId);
       this.#discardFinalReport(session.sessionId);
@@ -1199,7 +1226,7 @@ export class LearningSessionController {
       let failure = error;
       if (error instanceof KidApiError && error.code === "conflict") {
         try {
-          const decks = await this.#api.listDecks(childId);
+          const decks = await this.#listDecks(childId);
           if (epoch !== this.#epoch) return;
           const active = decks.find(d => d.activeSession);
           if (active) { this.#screen = { kind: "sessionConflict", active, childId }; this.#emit(); return; }
@@ -1428,6 +1455,8 @@ export class LearningSessionController {
     // więc serwer zwraca zapisany wynik zamiast konfliktu (macierz „Retry transportu").
     if (this.#frozenActivityReport === undefined) {
       this.#frozenActivityReport = this.#activity !== null && this.#activity.started ? this.#activity.freeze() : null;
+      this.#endRequestedAt = this.#serverClockOffsetMs === null ? undefined
+        : new Date(this.#activityClock.now() + this.#serverClockOffsetMs).toISOString();
       if (this.#frozenActivityReport) {
         const state = this.#activity!.state;
         if (!this.#activityDrafts.save({
@@ -1436,16 +1465,25 @@ export class LearningSessionController {
           savedAtMs: this.#activityClock.now(),
           state,
           finalPayload: this.#frozenActivityReport,
+          ...(this.#endRequestedAt === undefined ? {} : { endRequestedAt: this.#endRequestedAt }),
         })) this.#activity!.markStorageUnavailable();
       }
     }
     const report = this.#frozenActivityReport ?? undefined;
-    const summary = await this.#api.endSession(sessionId, report).catch((error: unknown) => {
+    const requestedAt = this.#endRequestedAt;
+    const summary = await this.#api.endSession(sessionId, report, requestedAt).catch((error: unknown) => {
+      // Dziecko wznowiło już tę sesję na innej karcie: ten koniec jest nieważny.
+      if (isSessionResumed(error)) return null;
       // Sesję zakończyło już inne urządzenie z własnym raportem: bez raportu serwer oddaje zapisany wynik.
       if (report === undefined || !(error instanceof KidApiError) || error.code !== "conflict") throw error;
-      return this.#api.endSession(sessionId);
+      return this.#api.endSession(sessionId, undefined, requestedAt);
     });
     if (epoch !== this.#epoch) return null;
+    if (summary === null) {
+      this.#discardFinalReport(sessionId);
+      await this.#showDecks(childId);
+      return null;
+    }
     this.#lastActivityResult = summary.activity ?? null;
     this.#lastActivitySessionId = sessionId;
     this.#lastActivityChildId = childId;

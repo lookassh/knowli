@@ -2598,6 +2598,88 @@ describe("LearningSessionController", () => {
       });
     });
 
+    describe("chwila końca w czasie serwera", () => {
+      const at = (seconds: number) => new Date(Date.parse("2026-10-07T16:00:00.000Z") + seconds * 1_000).toISOString();
+      const staleEnd = () => new KidApiError("conflict", false, "session_resumed");
+      /** Zegar tabletu jest przestawiony o lata; liczy się tylko różnica względem serwera. */
+      async function learning(state: ApiState) {
+        let now = 1_000_000;
+        state.startSessionResponse = { serverTime: at(0) };
+        const drafts = createMemoryActivityDraftStore(() => now);
+        const clock = { now: () => now };
+        const harness = await startAtTask(state, taskDto("left", { kind: "recall", prompt: "czwartek" }), { activityClock: clock, activityDrafts: drafts });
+        const end = vi.spyOn(harness.api, "endSession");
+        return { ...harness, drafts, clock, end, advance: (seconds: number) => { now += seconds * 1_000; } };
+      }
+      const timesOf = (end: { mock: { calls: unknown[][] } }) => end.mock.calls.map((call) => call[2]);
+
+      it("ponowienie i wysyłka po ponownym otwarciu aplikacji niosą chwilę pierwszej prośby", async () => {
+        const state = baseState();
+        const { controller, drafts, clock, end, advance } = await learning(state);
+        advance(30);
+        state.endSessionError = new TypeError("fetch failed");
+        await controller.endNow();
+        advance(20);
+        await controller.retry();
+        expect(timesOf(end)).toEqual([at(30), at(30)]);
+        // zapis pomiaru przy zamykaniu karty nie gubi tej chwili
+        controller.teardown();
+        const reopened = makeHarness(state, { activityDrafts: drafts, activityClock: clock });
+        const resent = vi.spyOn(reopened.api, "endSession");
+        state.endSessionError = undefined;
+        await reopened.controller.start();
+        await reopened.controller.selectProfile(PROFILE_A.childId);
+        expect(timesOf(resent)).toEqual([at(30)]);
+        expect(state.endedSessions).toEqual([SESSION]);
+        reopened.controller.teardown();
+      });
+
+      it("starszy serwer bez zegara dostaje koniec bez chwili", async () => {
+        const state = baseState();
+        const { controller, api } = await startAtTask(state, taskDto("left", { kind: "recall", prompt: "czwartek" }));
+        const end = vi.spyOn(api, "endSession");
+        await controller.endNow();
+        expect(timesOf(end)).toEqual([undefined]);
+        controller.teardown();
+      });
+
+      it("koniec starszy niż wznowienie na innej karcie wraca na listę, nie kończy sesji i nie zostawia raportu", async () => {
+        const state = baseState();
+        const { controller, drafts, end, advance } = await learning(state);
+        state.decks = [{ ...started(), activeSession: { sessionId: SESSION, mode: "training", serverTime: at(100) } }];
+        state.endSessionError = staleEnd();
+        await controller.endNow();
+        // bez ponowienia „bez raportu”, które zamknęłoby wznowioną sesję
+        expect(end).toHaveBeenCalledTimes(1);
+        expect(controller.getScreen()).toMatchObject({ kind: "deck", decks: [{ activeSession: { sessionId: SESSION } }] });
+        expect(drafts.load(SESSION)).not.toHaveProperty("finalPayload");
+
+        // Koniec z listy to nowa prośba, z nową chwilą.
+        state.endSessionError = undefined;
+        advance(5);
+        await controller.endActiveSession(state.decks[0]!);
+        expect(timesOf(end)).toEqual([at(0), at(105)]);
+        expect(controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+        controller.teardown();
+      });
+
+      it("odrzucona wysyłka w tle nie wraca przy następnym wejściu na listę", async () => {
+        const state = baseState();
+        const { controller, drafts, end } = await learning(state);
+        state.endSessionError = new TypeError("fetch failed");
+        await controller.endNow();
+        state.endSessionError = staleEnd();
+        await controller.backToDecks();
+        expect(end).toHaveBeenCalledTimes(2);
+        expect(drafts.load(SESSION)).toHaveProperty("state");
+        expect(drafts.load(SESSION)).not.toHaveProperty("finalPayload");
+        expect(drafts.load(SESSION)).not.toHaveProperty("endRequestedAt");
+        await controller.selectProfile(PROFILE_A.childId);
+        expect(end).toHaveBeenCalledTimes(2);
+        controller.teardown();
+      });
+    });
+
     describe("lista otwarta dłużej niż okno wznowienia", () => {
       it("po powrocie na stronę przestaje oferować wznowienie, a bez zmiany sesji nie rusza kart", async () => {
         const state = baseState();

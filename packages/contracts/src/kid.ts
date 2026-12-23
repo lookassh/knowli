@@ -494,6 +494,8 @@ export const SessionDtoSchema = z.object({
   timeRemainingSeconds: z.number().int().nonnegative().optional(),
   /** True, gdy zwrócono istniejącą aktywną sesję zamiast tworzyć nową. */
   resumed: z.boolean(),
+  /** Zegar serwera w chwili odpowiedzi — podstawa `requestedAt` końca sesji; brak = starszy serwer. */
+  serverTime: InstantSchema.optional(),
 });
 export type SessionDto = z.input<typeof SessionDtoSchema>;
 
@@ -645,7 +647,7 @@ export type KidProfileDto = z.input<typeof KidProfileDtoSchema>;
 /** Zestaw przypisany dziecku, dostępny do nauki (arch §12). */
 export const KidDeckDtoSchema = z.object({
   mockTestAvailable: z.boolean().default(false),
-  activeSession: z.object({ sessionId: UuidSchema, mode: z.enum(["training", "mock_test", "daily_round"]) }).nullable().default(null),
+  activeSession: z.object({ sessionId: UuidSchema, mode: z.enum(["training", "mock_test", "daily_round"]), serverTime: InstantSchema.optional() }).nullable().default(null),
   /**
    * Rodzaj zestawu. OPCJONALNE dla zgodności wstecznej — brak pola oznacza
    * „vocabulary” (konsumenci traktują `undefined` jak słówka). Nie `.default()`,
@@ -685,6 +687,8 @@ export const KidValidationReasonSchema = z.enum([
   "picture_audio_unavailable",
   /** Raport aktywności ma nieznaną wersję formatu — klient musi się odświeżyć. */
   "activity_report_update_required",
+  /** Koniec zlecony, zanim dziecko wznowiło tę sesję: sesja trwa dalej, raport nie został przyjęty. */
+  "session_resumed",
 ]);
 export type KidValidationReason = z.infer<typeof KidValidationReasonSchema>;
 export const KidValidationDetailsSchema = z.object({ reason: KidValidationReasonSchema }).strict();

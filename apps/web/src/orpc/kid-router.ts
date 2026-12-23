@@ -176,7 +176,7 @@ const next = kidOs.sessions.next
 const end = kidSessionEndOs.end
   .use(sameOriginMiddleware)
   .handler(async ({ context, input }) =>
-    endSession(context.services, input.sessionId, input.activityReport),
+    endSession(context.services, input.sessionId, input.activityReport, input.requestedAt),
   );
 
 const disableMicrophone = kidOs.sessions.disableMicrophone

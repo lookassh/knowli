@@ -256,6 +256,7 @@ async function sessionDto(tx: Tx, row: typeof learningSessions.$inferSelect, res
     // Tylko kartkówka ma twardy limit; w nauce jest miękki (między zadaniami), więc go nie zapowiadamy.
     ...(row.mode === "mock_test" ? { timeRemainingSeconds: sessionTimeRemainingSeconds(row.taskBudget, row.startedAt, now) } : {}),
     resumed,
+    serverTime: now.toISOString(),
   };
 }
 
@@ -340,6 +341,9 @@ export async function startSession(services: Services, input: SessionInput): Pro
         if ((activeContext.vocabularyFormat === "picture" || activeContext.supportsPictureVocabulary) && !valid.supportsPictureVocabulary) {
           throw new AppError("validation", { details: { reason: "picture_client_update_required" } });
         }
+        await tx.update(learningSessions)
+          .set({ context: { ...active.context, resumedAt: now.toISOString() } })
+          .where(eq(learningSessions.id, active.id));
         return sessionDto(tx, active, true, now);
       }
       if (!stale) throw new AppError("conflict", { message: "Wróć do rozpoczętej sesji albo zakończ ją przed nową." });
@@ -1346,13 +1350,15 @@ export async function completePresentation(
  * Opcjonalny raport aktywności (zebrany lokalnie przez FE) uruchamia JEDNĄ
  * ocenę poza transakcją zamknięcia wiedzy; wynik/błąd zwracany jest w polu
  * `activity` bez wpisywania punktów do zamrożonego raportu wiedzy.
+ * `requestedAt` sprzed ostatniego wznowienia: 409 `session_resumed`, sesja trwa, raport nieprzyjęty.
  */
 export async function endSession(
   services: Services,
   sessionId: string,
   activityReport?: SessionActivityReport,
+  requestedAt?: string,
 ): Promise<SessionSummaryDto> {
-  const summary = await closeSessionKnowledge(services, sessionId);
+  const summary = await closeSessionKnowledge(services, sessionId, requestedAt);
   if (activityReport !== undefined) {
     const result = await beginSessionActivityReview(services, sessionId, activityReport);
     return { ...summary, activity: result };
@@ -1361,11 +1367,15 @@ export async function endSession(
   return stored === null ? summary : { ...summary, activity: stored };
 }
 
-async function closeSessionKnowledge(services: Services, sessionId: string): Promise<SessionSummaryDto> {
+async function closeSessionKnowledge(services: Services, sessionId: string, requestedAt?: string): Promise<SessionSummaryDto> {
   const id = UuidSchema.parse(sessionId);
   return services.db.transaction(async (tx) => {
     let session = await lockSession(tx, id);
     let state = session.state as "active" | "completed" | "ended";
+    const { resumedAt } = contextOf(session);
+    if (state === "active" && requestedAt !== undefined && resumedAt !== undefined && Date.parse(requestedAt) < Date.parse(resumedAt)) {
+      throw new AppError("conflict", { message: "session was resumed after this end request", details: { reason: "session_resumed" } });
+    }
     if (session.mode === "mock_test") {
       if (isLessonMockPlan(session.mockTestPlan)) {
         // Kartkówka lekcji: zamknięcie wspólną ścieżką lekcji (raport per cel do
