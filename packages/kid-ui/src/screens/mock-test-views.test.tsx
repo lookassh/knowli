@@ -330,6 +330,17 @@ describe("mock test screens", () => {
     expect(screen.getByRole("button", { name: "Spróbuj ponownie" }).style.minHeight).toBe("48px");
   });
 
+  it("tells a failed practice in the action area, above the buttons", async () => {
+    const reject = vi.fn(async () => { throw new Error("500"); });
+    renderKid(<LessonMockTestSummaryScreen activity={null} detailsLoading={false} detailsError={false}
+      summary={{ sessionId: id(1), deckId: id(3), state: "completed", complete: true, taskBudget: 1, answeredCount: 0, solutions: [] }}
+      onRetryDetails={vi.fn(async () => {})} onPractice={reject} onChooseDeck={vi.fn(async () => {})} />);
+    fireEvent.click(screen.getByTestId("kid-lesson-mock-practice"));
+    const alert = await screen.findByRole("alert");
+    expect(alert.parentElement).toBe(document.querySelector(".kid-sticky-actions"));
+    expect(alert.compareDocumentPosition(screen.getByTestId("kid-lesson-mock-practice")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("repeats the right answer only when the child wrote something else", () => {
     const solution = { objectiveId: "o1", titlePl: "Cel", exerciseType: "lesson_gap" as const, prompt: "He ___ .", correctAnswer: "plays" };
     renderKid(<LessonMockTestSummaryScreen activity={null} detailsLoading={false} detailsError={false}

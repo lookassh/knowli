@@ -62,9 +62,8 @@ export function LessonMockTestSummaryScreen({ summary, timedOut = false, activit
         <h2 id="kid-lesson-mock-review-title">{messages.kid.mockTestReviewObjectives}</h2>
         <ul className="kid-mock-review__list">{summary.reviewObjectives.map((objective) => <li key={objective.objectiveId}>{objective.titlePl}</li>)}</ul>
       </section>}
-      {error !== null && <p role="alert" className="kid-alert">{error}</p>}
     </KidScreen.Content>
-    <KidScreen.Actions className="kid-mock-actions kid-sticky-actions" secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
+    <KidScreen.Actions className="kid-mock-actions kid-sticky-actions" notice={error !== null && <p role="alert" className="kid-alert">{error}</p>} secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
       <ActionButton data-testid="kid-lesson-mock-practice" onClick={() => run(onPractice())}>{messages.kid.mockTestPractice}</ActionButton>
     </KidScreen.Actions>
   </KidScreen>;

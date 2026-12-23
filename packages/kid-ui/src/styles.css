@@ -2207,13 +2207,17 @@
 @media (max-height: 479px) and (min-width: 560px) {
   .kid-ui .kid-sticky-actions {
     display: flex;
-    flex-direction: row;
+    flex-flow: row wrap;
     justify-content: center;
     align-items: center;
   }
 
   .kid-ui .kid-sticky-actions > * {
     flex: 0 1 auto;
+  }
+
+  .kid-ui .kid-sticky-actions > .kid-alert {
+    flex-basis: 100%;
   }
 
   .kid-ui .kid-sticky-actions > [data-testid="kid-primary-slot"] {
