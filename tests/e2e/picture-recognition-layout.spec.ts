@@ -165,7 +165,7 @@ for (const optionCount of [3, 4] as const) {
 }
 
 // Głośnik i znak wyniku wchodzą na miejsce, które kafelek ma od początku: dziecko patrzy na słowo, które właśnie wybrało.
-for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 360, height: 740 }]) {
+for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 360, height: 740 }, { width: 320, height: 640 }]) {
   for (const options of [["elephant", "five", "seven", "three"], ["seventeen", "caterpillar", "red"]]) {
     test(`głośnik przy poprawnym słowie nie rusza kafelków (${options.length} słowa, ${viewport.width}x${viewport.height})`, async ({ page }, testInfo) => {
       const { fixture, task, audioAssetId, attempt } = pictureRecognitionLayoutFixture(3);

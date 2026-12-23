@@ -289,6 +289,20 @@
   font-weight: var(--kid-type-label-weight);
 }
 
+/* Najwęższy telefon: obok siebie stoją tylko słowa, które mieszczą się razem z miejscem na głośnik; dłuższe bierze cały wiersz. */
+@media (max-width: 359px) {
+  :global(.kid-ui .kid-options).compactChoiceGrid {
+    display: flex;
+    flex-flow: row wrap;
+  }
+
+  :global(.kid-ui .kid-options).compactChoiceGrid .item {
+    flex: 1 1 max-content;
+    min-width: calc(50% - 4px);
+    max-width: 100%;
+  }
+}
+
 @media (max-height: 780px) {
   :global(.kid-ui .kid-options).compactChoiceGrid {
     gap: 6px;

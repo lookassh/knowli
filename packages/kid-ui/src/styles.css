@@ -1224,48 +1224,33 @@
 
 /* Słowo stoi od lewej, a miejsce po prawej czeka na znak wyniku albo głośnik poprawnego słowa,
    więc po odpowiedzi żaden kafelek nie rośnie ani się nie przesuwa. */
-@media (min-width: 360px) {
-  .kid-ui ul.kid-options .kid-recognition-option > button:not(.kid-option-audio) {
-    justify-content: flex-start;
-    padding-inline: 14px 50px;
-    text-align: start;
-  }
-
-  .kid-ui .kid-recognition-option > .kid-option-audio {
-    position: absolute;
-    inset-block-start: calc(50% - 24px);
-    inset-inline-end: 0;
-  }
-
-  /* Obok głośnika nie ma już miejsca na znak: siada na rogu kafelka, nad słowem. */
-  .kid-ui ul.kid-options .kid-recognition-option:has(.kid-option-audio) > button:not(.kid-option-audio) {
-    overflow: visible;
-  }
-
-  .kid-ui ul.kid-options .kid-recognition-option:has(.kid-option-audio) .kid-picture-outcome {
-    inset-block-start: -12px;
-    inset-inline: 8px auto;
-    width: 22px;
-    height: 22px;
-  }
-
-  .kid-ui .kid-recognition-option:has(.kid-option-audio) .kid-picture-outcome .kid-icon {
-    width: 14px;
-    height: 14px;
-  }
+.kid-ui ul.kid-options .kid-recognition-option > button:not(.kid-option-audio) {
+  justify-content: flex-start;
+  padding-inline: 14px 50px;
+  text-align: start;
 }
 
-/* Najwęższy telefon: długie słowo obok głośnika by się złamało, więc głośnik schodzi pod nie. */
-@media (max-width: 359px) {
-  .kid-recognition-option:has(.kid-option-audio) {
-    flex-wrap: wrap;
-  }
+.kid-ui .kid-recognition-option > .kid-option-audio {
+  position: absolute;
+  inset-block-start: calc(50% - 24px);
+  inset-inline-end: 0;
+}
 
-  .kid-ui ul.kid-options .kid-recognition-option:has(.kid-option-audio) > button:not(.kid-option-audio) {
-    flex: 1 1 max-content;
-    width: auto;
-    padding-inline-end: 52px;
-  }
+/* Obok głośnika nie ma już miejsca na znak: siada na rogu kafelka, nad słowem. */
+.kid-ui ul.kid-options .kid-recognition-option:has(.kid-option-audio) > button:not(.kid-option-audio) {
+  overflow: visible;
+}
+
+.kid-ui ul.kid-options .kid-recognition-option:has(.kid-option-audio) .kid-picture-outcome {
+  inset-block-start: -12px;
+  inset-inline: 8px auto;
+  width: 22px;
+  height: 22px;
+}
+
+.kid-ui .kid-recognition-option:has(.kid-option-audio) .kid-picture-outcome .kid-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .kid-written {
