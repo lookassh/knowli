@@ -265,13 +265,16 @@ test("nieudane wysłanie: karta jest ogłaszana, a odpowiedź i fokus wracają p
 test("brak internetu przy starcie aplikacji: właściwy komunikat, ponowienie i samoczynny powrót", async ({ page }) => {
   await open(page, [recall()]);
   let offline = true;
-  await page.route("**/api/v1/kid/profiles", (route) => offline ? route.abort("internetdisconnected") : route.fallback());
+  let reads = 0;
+  await page.route("**/api/v1/kid/profiles", (route) => { reads += 1; return offline ? route.abort("internetdisconnected") : route.fallback(); });
   await page.reload();
   const alert = page.getByTestId("kid-init-error");
   await expect(alert).toHaveText("Nie ma internetu. Zaczekaj chwilę.");
   await expect(alert).toHaveAttribute("role", "alert");
   await expect(page.getByTestId("kid-retry")).toHaveText("Spróbuj ponownie");
+  const before = reads;
   await page.getByTestId("kid-retry").click();
+  await expect.poll(() => reads).toBe(before + 1);
   await expect(alert).toBeVisible();
   offline = false;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
@@ -386,7 +389,9 @@ test("zwykły start: kropki „Chwilka…” się ruszają, a ukrytego ponowieni
   await page.reload();
   await expect(page.getByRole("status")).toContainText("Chwilka…");
   await expect(page.getByTestId("kid-start-stalled")).toHaveCount(0);
-  for (const dot of await page.getByTestId("kid-loading-dots").locator("span").all()) {
+  const dots = page.getByTestId("kid-loading-dots").locator("span");
+  await expect(dots).toHaveCount(3);
+  for (const dot of await dots.all()) {
     const seen = await dot.evaluate(async (element) => {
       const values = new Set<string>();
       for (const until = performance.now() + 1_500; performance.now() < until;) {

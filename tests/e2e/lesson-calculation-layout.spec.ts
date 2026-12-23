@@ -119,9 +119,8 @@ test("a wrong result waits for one correction next to the method hint and never 
     await page.screenshot({ path: testInfo.outputPath(`calculation-first-error-${viewport.width}x${viewport.height}.png`) });
   }
 
-  // Podwójne dotknięcie „Popraw odpowiedź” nie trafia w przyciski, które stanęły w tym miejscu.
-  const box = (await page.getByTestId("kid-next").boundingBox())!;
-  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  // Podwójne dotknięcie tego przycisku sprawdza kid-motion.spec.ts: tu osłona jest wyłączona razem z ruchem.
+  await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue("312,5 m");
   await expect(page.getByTestId("kid-correction-hint")).toHaveText(HINT);
   await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();

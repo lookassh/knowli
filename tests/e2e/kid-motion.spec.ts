@@ -342,6 +342,20 @@ test.describe("a double tap acts once", () => {
           expect(sent).toEqual([uid(4)]);
         });
 
+        test("„Popraw odpowiedź” opens the correction and does not press what appears in its place", async ({ page }) => {
+          const calculation: TaskDto = { ...base, taskId: uid(11), exerciseType: "lesson_calculation", direction: null,
+            prompt: { kind: "lesson_calculation", instructionPl: "Oblicz i wpisz wynik.", prompt: "Ile to jest 12 · 5?" } };
+          const sent = await boot(page, { tasks: [calculation, reading(6)], attempts: [
+            { ...wrong(11, "issued"), modality: "text", feedback: { kind: "lesson_hint", hintPl: "Sprawdź mnożenie." } }, wrong(11)] });
+          await enter(page);
+          await page.getByTestId("kid-lesson-input").fill("50");
+          await page.getByTestId("kid-lesson-check").tap();
+          await doubleTap(page, page.getByTestId("kid-next"), gap);
+          await expect(page.getByTestId("kid-correction-hint")).toHaveText("Sprawdź mnożenie.");
+          await expect(page.getByTestId("kid-lesson-input")).toHaveValue("50");
+          expect(sent).toEqual([uid(11)]);
+        });
+
         test("„Nie pamiętam” keeps the revealed word and the focus on its action", async ({ page }) => {
           await boot(page, { tasks: [recall, reading(6)], disclosure: { taskId: uid(10), stepId: "hint", kind: "hint", reveal: { target: "rabbit" } } });
           await enter(page);

@@ -248,6 +248,9 @@ test("without item results the panel keeps the plain solution text", async ({ pa
 test("in landscape the marks, the rows and the action fit without cut lines", async ({ page }) => {
   await open(page, LANDSCAPE, match, [matchAttempt]);
   await answerMatch(page);
+  await expect(page.getByTestId("kid-lesson-match-left").getByTestId("kid-item-correct")).toHaveCount(2);
+  await expect(page.getByTestId("kid-lesson-match-left").getByTestId("kid-item-wrong")).toHaveCount(2);
+  await expect(solutionRows(page)).toHaveCount(2);
   const next = (await page.getByTestId("kid-next").boundingBox())!;
   for (const row of await solutionRows(page).all()) {
     const box = (await row.boundingBox())!;

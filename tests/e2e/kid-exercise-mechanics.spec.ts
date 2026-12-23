@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { AttemptDto, SessionDto, TaskDto } from "@learning/contracts";
 import { installFakeMicrophone } from "./helpers/fake-microphone";
 import { nextFrames } from "./helpers/kid-frame";
@@ -138,16 +138,19 @@ for (const { name, shown, box, moves } of [
   { name: "matching", shown: match, box: "kid-lesson-match", moves: ["kid-lesson-match-left", "kid-lesson-match-right"] },
   { name: "text with gaps", shown: cloze, box: "kid-lesson-cloze-text", moves: ["kid-lesson-cloze-option"] },
   { name: "choosing key ideas", shown: keywords, box: "kid-lesson-keywords", moves: ["kid-option"] },
+  // One tap answers this task, so there is no half-done state to compare.
   { name: "pointing at a word", shown: notice, box: "kid-lesson-notice", moves: [] },
 ]) {
-  test(`${name}: the content stands under the instruction and keeps its place after a tap`, async ({ page }) => {
+  test(`${name}: the content stands under the instruction${moves.length > 0 ? " and keeps its place after a tap" : ""}`, async ({ page }) => {
     await open(page, PHONE, [shown]);
     const top = async () => { await nextFrames(page); return (await page.getByTestId(box).first().boundingBox())!.y; };
     const instruction = (await page.getByTestId("kid-instruction-text").boundingBox())!;
     const start = await top();
     expect(start - instruction.y - instruction.height).toBeLessThanOrEqual(32);
-    for (const testId of moves) await page.getByTestId(testId).first().click();
-    expect(await top()).toBe(start);
+    for (const testId of moves) {
+      await page.getByTestId(testId).first().click();
+      expect(await top(), testId).toBe(start);
+    }
   });
 }
 
@@ -170,6 +173,55 @@ test("keyboard alone: blocks and groups can be filled and checked without losing
     await expect(grouping.getByTestId("kid-lesson-group-member")).toHaveCount(placed);
   }
   await expect(grouping.getByTestId("kid-lesson-check")).toBeFocused();
+});
+
+test("keyboard alone: pairs, gaps and key terms can be filled and checked with Tab and Enter", async ({ page, context }) => {
+  const sent: unknown[] = [];
+  context.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/attempts")) sent.push(request.postDataJSON()); });
+  /** Tab from wherever the focus is now: a focus lost to the page would start again at the header. */
+  const tabTo = async (target: Page, control: Locator, back = false) => {
+    for (let step = 0; step < 12; step += 1) {
+      if (await control.evaluate((node) => node === document.activeElement)) return;
+      expect(await target.evaluate(() => document.activeElement !== document.body), "the focus is on a control").toBe(true);
+      await target.keyboard.press(back ? "Shift+Tab" : "Tab");
+    }
+    await expect(control).toBeFocused();
+  };
+  const press = async (target: Page, control: Locator, back = false) => { await tabTo(target, control, back); await target.keyboard.press("Enter"); };
+  const check = async (target: Page) => {
+    await press(target, target.getByTestId("kid-lesson-check"));
+    // The result takes the focus with its title; the next action follows it.
+    await expect(target.locator("#kid-feedback-title")).toBeFocused();
+    await tabTo(target, target.getByTestId("kid-next"));
+  };
+
+  await open(page, PHONE, [match], [attempt(994, 922, { modality: "assignment" })]);
+  const [left, right] = [page.getByTestId("kid-lesson-match-left"), page.getByTestId("kid-lesson-match-right")];
+  for (const [from, to] of [[0, 1], [1, 0], [2, 2]] as const) {
+    await press(page, left.nth(from), from > 0);
+    await press(page, right.nth(to));
+  }
+  await check(page);
+
+  const gaps = await context.newPage();
+  await open(gaps, PHONE, [cloze], [attempt(995, 923, { modality: "assignment" })]);
+  await press(gaps, gaps.getByTestId("kid-lesson-cloze-option").filter({ hasText: "osiem" }));
+  await press(gaps, gaps.getByTestId("kid-lesson-cloze-option").filter({ hasText: "sześć" }), true);
+  await expect(gaps.getByTestId("kid-lesson-cloze-gap")).toContainText(["osiem", "sześć"]);
+  await check(gaps);
+
+  const terms = await context.newPage();
+  await open(terms, PHONE, [keywords], [attempt(996, 926, { modality: "selection" })]);
+  await press(terms, terms.getByTestId("kid-option").nth(0));
+  await press(terms, terms.getByTestId("kid-option").nth(2));
+  await expect(terms.getByTestId("kid-option").nth(2)).toHaveAttribute("aria-pressed", "true");
+  await check(terms);
+
+  expect(sent).toEqual([
+    expect.objectContaining({ modality: "assignment", assignments: expect.arrayContaining([{ itemId: id(960), targetId: id(966) }, { itemId: id(961), targetId: id(965) }, { itemId: id(962), targetId: id(967) }]) }),
+    expect.objectContaining({ modality: "assignment", assignments: expect.arrayContaining([{ itemId: id(970), targetId: id(976) }, { itemId: id(971), targetId: id(975) }]) }),
+    expect.objectContaining({ modality: "selection", itemIds: [id(985), id(987)] }),
+  ]);
 });
 
 test("error fix: typing continues at the end of the sentence, also after a second try", async ({ page }) => {

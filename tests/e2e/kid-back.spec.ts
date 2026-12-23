@@ -126,12 +126,24 @@ test("in learning Back asks about the end and the next Back closes the question,
 test("a quick double Back in learning ends where it started", async ({ page }) => {
   const { requests } = await open(page, { profiles: [olaProfile, maja] });
   await openLearning(page);
+  // The question lives for one tenth of a second: the page itself notes that it opened.
+  await page.evaluate(() => {
+    const seen = window as unknown as { sheets: number };
+    seen.sheets = 0;
+    let open = false;
+    new MutationObserver(() => {
+      const now = document.querySelector("[data-testid='kid-end-confirm']") !== null;
+      if (now && !open) seen.sheets += 1;
+      open = now;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
   await page.goBack();
   // As fast as a finger can repeat the gesture; `goBack` alone would press again within a few milliseconds.
   await page.waitForTimeout(100);
   await page.goBack();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page.getByTestId("kid-input")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { sheets: number }).sheets)).toBe(1);
   expect(requests).toEqual({ end: 0, navigation: [] });
 });
 
@@ -321,6 +333,13 @@ test("repeated deck, learning and summary rounds keep one history entry", async 
 });
 
 test("after a visit in the parent zone Back works as before in both places", async ({ page }) => {
+  const reached: string[] = [];
+  await page.route("**/api/v1/parent/**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/v1/parent/login") return route.fulfill({ json: { authenticated: false, setupRequired: false } });
+    reached.push(pathname);
+    return route.abort("failed");
+  });
   await open(page, { profiles: [olaProfile, maja] }, "/parent");
   await page.getByTestId("to-learning").click();
   await openDecks(page);
@@ -342,6 +361,8 @@ test("after a visit in the parent zone Back works as before in both places", asy
   await expectGuard(page, false);
   await page.goBack();
   await expect(page.getByTestId("auth-secret")).toBeVisible();
+  // The parent zone asked only whether somebody is signed in, and the browser answered.
+  expect(reached).toEqual([]);
 });
 
 test("a direct link to a profile adds its entry only after the first tap", async ({ page }) => {
