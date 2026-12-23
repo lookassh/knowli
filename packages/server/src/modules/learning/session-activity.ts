@@ -302,6 +302,8 @@ function answerTextOf(modality: string, answer: Record<string, unknown> | null, 
 }
 
 function uncertainAttempt(attempt: typeof attempts.$inferSelect): boolean {
+  // Nagranie bez transkrypcji (awaria, wyjście ze sprawdzania): nie wiadomo, co w nim padło.
+  if (attempt.modality === "audio" && typeof attempt.answer?.transcript !== "string") return true;
   const feedback = attempt.feedback as { speech?: { recognition?: unknown } } | null;
   return feedback?.speech?.recognition === "uncertain" || feedback?.speech?.recognition === "no_speech";
 }

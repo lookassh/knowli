@@ -938,7 +938,9 @@ async function startLessonAttempt(
     return { kind: "dto", dto: dtoOf(fresh, state) };
   }
 
-  const lazy = await lazyFinalizeStale(tx, services, task, session, itemId, now, taskAttempts);
+  // „Dalej” z ekranu sprawdzania zamyka trwającą próbę jako techniczną. W kartkówce
+  // przyjęta odpowiedź kończy przy tym slot, więc samo „Dalej” dostaje niżej 409.
+  const lazy = await lazyFinalizeStale(tx, services, task, session, itemId, now, taskAttempts, valid.modality === "skip");
 
   if (session.state !== "active") {
     return { kind: "conflict", error: new AppError("conflict", { message: "session is closed" }) };
@@ -1350,8 +1352,8 @@ async function objectiveTopicId(
   throw new AppError("internal", { message: `lesson topic missing for objective: ${key.subjectId}/${key.objectiveId}` });
 }
 
-/** Leniwa finalizacja przeterminowanej próby processing lekcji (arch §9.2a). */
-async function lazyFinalizeStale(
+/** Leniwa finalizacja przeterminowanej próby processing lekcji (arch §9.2a); `force` pomija próg wieku. */
+export async function lazyFinalizeStale(
   tx: Tx,
   services: Services,
   task: TaskRow,
@@ -1359,6 +1361,7 @@ async function lazyFinalizeStale(
   itemId: string,
   now: Date,
   preloadedTaskAttempts?: readonly AttemptRow[],
+  force = false,
 ): Promise<{ taskChanged: boolean; finalizedIds: ReadonlySet<string> }> {
   void services;
   let taskChanged = false;
@@ -1366,7 +1369,7 @@ async function lazyFinalizeStale(
   const taskAttempts = preloadedTaskAttempts ?? await tx.select().from(attempts).where(eq(attempts.taskId, task.id));
   const stale = taskAttempts.filter((attempt) => attempt.state === "processing");
   for (const attempt of stale) {
-    if (now.getTime() - attempt.receivedAt.getTime() <= LESSON_ATTEMPT_PROCESSING_TIMEOUT_MS) continue;
+    if (!force && now.getTime() - attempt.receivedAt.getTime() <= LESSON_ATTEMPT_PROCESSING_TIMEOUT_MS) continue;
     // technical: żadnej oceny wiedzy; zadanie zostaje issued; feedback not_assessed bez ekspozycji
     const completed = await tx
       .update(attempts)

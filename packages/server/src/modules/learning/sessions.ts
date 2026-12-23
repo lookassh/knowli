@@ -65,6 +65,7 @@ import {
 import { readLearningSnapshot, type LearningSnapshotItem } from "./learning-snapshot";
 import { createMockTestPlan, issueMockTestTask, closeMockTest } from "./mock-tests";
 import { assertVocabularyDeck, type DeckKind } from "../materials";
+import { finalizeProcessingOfSession } from "./attempts";
 import {
   buildLessonSessionContext,
   createLessonTrainingSessionPlan,
@@ -1356,7 +1357,7 @@ export async function endSession(
 async function closeSessionKnowledge(services: Services, sessionId: string): Promise<SessionSummaryDto> {
   const id = UuidSchema.parse(sessionId);
   return services.db.transaction(async (tx) => {
-    const session = await lockSession(tx, id);
+    let session = await lockSession(tx, id);
     let state = session.state as "active" | "completed" | "ended";
     if (session.mode === "mock_test") {
       if (isLessonMockPlan(session.mockTestPlan)) {
@@ -1385,6 +1386,11 @@ async function closeSessionKnowledge(services: Services, sessionId: string): Pro
         independentSuccesses: { recall: new Set(summaryRows.filter(r => r.skill === "recall").map(r => r.itemRevisionId)).size,
           spelling: new Set(summaryRows.filter(r => r.skill === "spelling").map(r => r.itemRevisionId)).size }, practiceItems: [] };
     }
+    // Trwające próby kończą się przed podsumowaniem: spóźniony wynik nie zmieni
+    // postępu, którego zamrożony raport nie pokazuje. Domknięcie może zmienić kontekst
+    // sesji. Kartkówka lekcji wyżej sama odrzuca wynik po zamknięciu, a przerwany slot
+    // zostaje w jej raporcie nieodpowiedziany.
+    if (await finalizeProcessingOfSession(tx, services, id)) session = await lockSession(tx, id);
     let endedAt = session.endedAt;
     if (state === "active") {
       endedAt = services.clock.now();

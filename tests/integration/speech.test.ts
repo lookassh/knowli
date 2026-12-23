@@ -7,6 +7,7 @@ import {
   createChild,
   createDraft,
   createServices,
+  disableSessionMicrophone,
   endSession,
   ensureLearningPolicy,
   nextTask,
@@ -720,6 +721,134 @@ describe("ocena mowy bez trwałego audio (integracja)", () => {
     expect(again.feedback).toEqual(done.feedback);
     expect((await readAttempt(services, done.attemptId)).feedback).toEqual(done.feedback);
     expect(fakes.calls.stt).toBe(1);
+  });
+
+  /** Nagranie, którego analiza stoi na bramce: próba jest `processing`, a żądanie nadal trwa. */
+  async function stuckRecording(open: typeof recallSession = recallSession) {
+    if (open === pictureRecallSession) childId = (await createChild(baseServices, { displayName: "Ola bez czytania", avatarKey: "fox", canRead: false })).id;
+    const { deckId, versionId } = await publishDeckWithAssignment(baseServices, childId, ITEMS, open === pictureRecallSession ? "picture" : "standard");
+    const fakes = makeFakes(clock);
+    const services = speechServices(clock, fakes);
+    const { sessionId, task } = await open(services, childId, deckId, versionId, 0);
+    fakes.transcription = { status: "ok", text: await answerKeyTarget(task.taskId), confidence: 0.9 };
+    let release!: () => void;
+    fakes.gate = new Promise<void>((resolve) => { release = resolve; });
+    const audioKey = randomUUID();
+    const recording = submitSpeechAttempt(services, { taskId: task.taskId, clientAttemptId: audioKey }, wavInput(1));
+    await expect.poll(() => fakes.calls.stt, { timeout: 10_000 }).toBe(1);
+    return { fakes, services, sessionId, task, audioKey, recording, release };
+  }
+
+  /** Wszystko, co spóźniony wynik mógłby dopisać: próby, oceny, zdarzenia, ekspozycje, postęp i sesja. */
+  async function learningRecord(sessionId: string) {
+    return {
+      attempts: await query(`select p.* from learning_app.attempts p join learning_app.session_tasks t on t.id = p.task_id where t.session_id = $1 order by p.task_id, p.attempt_number`, [sessionId]),
+      assessments: await query(`select a.* from learning_app.assessments a where a.child_id = $1 order by a::text`, [childId]),
+      events: await query(`select e.* from learning_app.learning_events e where e.child_id = $1 order by e::text`, [childId]),
+      exposures: await query(`select x.* from learning_app.event_exposures x join learning_app.learning_events e on e.id = x.event_id where e.child_id = $1 order by x::text`, [childId]),
+      progress: await query(`select * from learning_app.child_skill_progress where child_id = $1 order by skill_version_id, policy_id`, [childId]),
+      session: await query(`select * from learning_app.learning_sessions where id = $1`, [sessionId]),
+      tasks: await query(`select * from learning_app.session_tasks where session_id = $1 order by ordinal`, [sessionId]),
+    };
+  }
+
+  it("„Dalej” w trakcie sprawdzania zamyka nagranie jako techniczne i pomija zadanie; późny wynik niczego nie dopisuje", async () => {
+    const { fakes, services, sessionId, task, audioKey, recording, release } = await stuckRecording();
+    const progressBefore = (await learningRecord(sessionId)).progress;
+    const skip = { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "skip" as const };
+
+    const skipped = await submitAttempt(services, skip);
+    expect(skipped).toMatchObject({ state: "completed", modality: "skip", taskState: "skipped", feedback: { kind: "not_assessed" } });
+    const rows = await attemptRows(task.taskId);
+    expect(rows.map((row) => [row.modality, row.state, row.attempt_number, row.feedback?.kind])).toEqual([
+      ["audio", "completed", 1, "not_assessed"],
+      ["skip", "completed", 2, "not_assessed"],
+    ]);
+    for (const assessment of await assessmentsOf(rows[0]!.id)) {
+      expect(assessment).toMatchObject({ outcome: "unassessed", reason: "technical" });
+    }
+    const afterSkip = await learningRecord(sessionId);
+    expect(afterSkip.progress).toEqual(progressBefore);
+
+    release();
+    const late = await recording;
+    expect(late).toMatchObject({ attemptId: rows[0]!.id, state: "completed", taskState: "skipped", feedback: { kind: "not_assessed" } });
+    expect(await learningRecord(sessionId)).toEqual(afterSkip);
+
+    // Powtórzone żądania z tymi samymi kluczami: te same próby, bez kolejnej analizy.
+    expect((await submitAttempt(services, skip)).attemptId).toBe(skipped.attemptId);
+    expect((await submitSpeechAttempt(services, { taskId: task.taskId, clientAttemptId: audioKey }, wavInput(1))).attemptId).toBe(rows[0]!.id);
+    expect(await attemptRows(task.taskId)).toHaveLength(2);
+    expect(fakes.calls.stt).toBe(1);
+
+    // Mikrofon zostaje: następne zadania sesji dalej mogą być mówione.
+    const [session] = await query<{ microphone_enabled: boolean; context: { microphoneDisabledTaskIds?: string[] } }>(
+      "select microphone_enabled, context from learning_app.learning_sessions where id = $1", [sessionId]);
+    expect(session!.microphone_enabled).toBe(true);
+    expect(session!.context.microphoneDisabledTaskIds ?? []).toEqual([]);
+    const next = await nextTask(services, sessionId);
+    expect(next?.taskId).not.toBe(task.taskId);
+  });
+
+  it("pominięcie, które wyprzedziło nagranie, odrzuca je bez próby i bez analizy", async () => {
+    const { deckId, versionId } = await publishDeckWithAssignment(baseServices, childId, ITEMS);
+    const fakes = makeFakes(clock);
+    const services = speechServices(clock, fakes);
+    const { task } = await recallSession(services, childId, deckId, versionId, 0);
+    await submitAttempt(services, { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "skip" });
+    await expectAppError(submitSpeechAttempt(services, { taskId: task.taskId, clientAttemptId: randomUUID() }, wavInput(1)), "conflict");
+    expect(fakes.calls.stt).toBe(0);
+    expect(await attemptRows(task.taskId)).toHaveLength(1);
+  });
+
+  it("inna odpowiedź niż „Dalej” nadal czeka na trwające sprawdzanie", async () => {
+    const { services, task, recording, release } = await stuckRecording();
+    const other = await submitAttempt(services, { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "dont_remember" });
+    expect(other.state).toBe("processing");
+    release();
+    expect((await recording).feedback?.kind).toBe("great");
+  });
+
+  it("„Dalej” działa też, gdy rodzic wyłączył mikrofon w trakcie sprawdzania", async () => {
+    const { services, sessionId, task, recording, release } = await stuckRecording(pictureRecallSession);
+    await disableSessionMicrophone(services, sessionId);
+    expect((await nextTask(services, sessionId))?.pendingAttemptId).toBe((await attemptRows(task.taskId))[0]!.id);
+    const skip = { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "skip" as const };
+    const skipped = await submitAttempt(services, skip);
+    expect(skipped.taskState).toBe("skipped");
+    const afterSkip = await learningRecord(sessionId);
+    release();
+    await recording;
+    expect(await learningRecord(sessionId)).toEqual(afterSkip);
+    expect((await submitAttempt(services, skip)).attemptId).toBe(skipped.attemptId);
+  });
+
+  it("koniec sesji w trakcie sprawdzania zamyka nagranie jako techniczne; podsumowanie i postęp zostają zgodne", async () => {
+    const { services, sessionId, task, recording, release } = await stuckRecording();
+    const progressBefore = (await learningRecord(sessionId)).progress;
+    const summary = await endSession(services, sessionId);
+    expect(summary.independentSuccesses).toEqual({ recall: 0, spelling: 0 });
+    const rows = await attemptRows(task.taskId);
+    expect(rows.map((row) => [row.modality, row.state, row.feedback?.kind])).toEqual([["audio", "completed", "not_assessed"]]);
+    const afterEnd = await learningRecord(sessionId);
+    expect(afterEnd.progress).toEqual(progressBefore);
+
+    release();
+    await recording;
+    expect(await learningRecord(sessionId)).toEqual(afterEnd);
+    expect(await endSession(services, sessionId)).toEqual(summary);
+
+    // Zrzut do oceny aktywności: nagranie było, ale nikt nie wie, co w nim padło.
+    await endSession(services, sessionId, {
+      version: 1, elapsedMs: 5_000, activeMs: 5_000, compacted: false,
+      tasks: [{
+        taskId: task.taskId, exerciseType: task.exerciseType, shownFromMs: 0, shownToMs: 5_000, activeIntervals: [[0, 5_000]],
+        editCount: 0, editWindows: [], submittedAttempts: [rows[0]!.id], playbacks: [], pauses: [],
+      }],
+    });
+    const [stored] = await query<{ report: { tasks: { attempts: unknown[]; processingExcluded: number }[] } }>(
+      "select activity_report as report from learning_app.learning_sessions where id = $1", [sessionId]);
+    expect(stored!.report.tasks.at(-1)).toMatchObject({ processingExcluded: 0, attempts: [{ modality: "audio", text: null, uncertain: true }] });
   });
 
   it("30 sekund analizy nie zamienia próby z 299 sekund w niezależną", async () => {

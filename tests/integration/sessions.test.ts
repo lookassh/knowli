@@ -1036,8 +1036,9 @@ describe("cykl życia sesji (integracja)", () => {
       attempt: { independent: true, confirmationEligible: false },
     });
     expect(await endSession(services, session.sessionId)).toEqual(summary);
-    const rows = await query<{ count: number }>(`select count(*)::int as count from learning_app.assessments where attempt_id = $1`, [attemptId]);
-    expect(rows[0]!.count).toBe(1);
+    // Koniec sesji zamknął próbę jako techniczną: spóźniony błąd nie obniża postępu, którego podsumowanie nie pokazało.
+    const rows = await query<{ outcome: string; reason: string }>(`select distinct outcome, reason from learning_app.assessments where attempt_id = $1`, [attemptId]);
+    expect(rows).toEqual([{ outcome: "unassessed", reason: "technical" }]);
   });
 
   it("endSession jest idempotentny i zwraca podsumowanie", async () => {
