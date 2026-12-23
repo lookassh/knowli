@@ -3747,10 +3747,12 @@
   margin: 0;
 }
 
-/* Pusty żywy region zostaje w drzewie, ale nie zabiera kafelkom odstępu siatki. */
+/* Pusty żywy region zostaje w drzewie, ale nie zabiera kafelkom odstępu siatki. U góry, bo dolna krawędź
+   treści (`visibleBottomOf` w ExerciseFrame) wyznacza rezerwę pod panelem wyniku. */
 .kid-ui .kid-listen-status:empty,
 .kid-ui .kid-record-status:empty {
   position: absolute;
+  inset-block-start: 0;
 }
 
 /* Głośnik polecenia wyróżniony wypełnieniem (wariant filled, nie obrys jak fokus), gdy przeglądarka

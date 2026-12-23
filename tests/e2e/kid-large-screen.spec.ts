@@ -1235,7 +1235,7 @@ test("result card follows the content", async ({ page }) => {
   await openShortPromptAnswer(page, ULTRAWIDE, ULTRAWIDE_SCALE, longSpellingHintFeedback);
   await sendAndSettle(page);
   const before = await cardState(page);
-  await page.addStyleTag({ content: ".kid-material-content > :last-child { padding-block-end: 40px !important; }" });
+  await page.addStyleTag({ content: ".kid-material-content > :nth-last-child(1 of :not(:empty)) { padding-block-end: 40px !important; }" });
   await nextFrames(page);
   await settledDockReserve(page);
   const after = await cardState(page);
