@@ -1659,6 +1659,14 @@
   cursor: pointer;
 }
 
+.kid-offline > p {
+  text-align: center;
+}
+
+/* Drugie zdanie przechodzi do nowej linii w całości. */
+.kid-offline > p > span {
+  display: inline-block;
+}
 
 .kid-ui .kid-error {
   border-color: var(--md-sys-color-error);
@@ -1907,6 +1915,7 @@
 }
 
 .kid-feedback-text {
+  text-wrap: balance;
   font-family: var(--kid-font-display);
   font-size: var(--kid-type-headline-sm-size);
   font-weight: var(--kid-type-headline-sm-weight);
@@ -2381,6 +2390,7 @@
 }
 
 .kid-mock-score__value {
+  text-wrap: balance;
   margin: 0;
   font-size: var(--kid-type-headline-sm-size);
   font-weight: var(--kid-type-headline-weight);
