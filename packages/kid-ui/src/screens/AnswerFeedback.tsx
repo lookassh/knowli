@@ -119,8 +119,8 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
   const hint = lesson !== null && lesson.hint !== null && (
     <p className="kid-lesson-feedback__hint" data-testid="kid-lesson-feedback-hint">{lesson.hint}</p>
   );
-  // Samo rozwiązanie stoi przed podpowiedzią: w niskim panelu długa podpowiedź spychała je pod krawędź.
-  const solutionFirst = lesson !== null && lesson.answerSegments === null && lesson.correctText !== null;
+  // Rozwiązanie stoi przed podpowiedzią: w niskim panelu długa podpowiedź spychała je pod krawędź.
+  const solutionFirst = lesson !== null && lesson.correctText !== null;
   const title = feedbackText(dto, closed);
   const rows = prompt ? solutionRows(prompt, itemResults) : null;
   const solutionLang = prompt && solutionLocale(prompt);

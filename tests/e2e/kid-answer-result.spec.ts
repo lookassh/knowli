@@ -383,6 +383,17 @@ test("a revealed word keeps its own title and size", async ({ page }) => {
   await expect(page.getByTestId("kid-reveal-question")).toHaveCount(0);
 });
 
+test("on a small phone the correct result of a closed calculation is visible without scrolling, before the hint", async ({ page }) => {
+  await open(page, { width: 320, height: 640 }, task({ kind: "lesson_calculation", instructionPl: "Oblicz i podaj jednostkę.", prompt: "Na mapie w skali 1 : 1000 droga ma 5 cm. Ile to metrów w terenie?" }, "lesson_calculation"), [
+    attempt({ kind: "lesson_hint", hintPl: "Pomnóż odległość na mapie przez drugą liczbę skali. Jeśli trzeba, zamień jednostkę.", correctText: "50 m", answerSegments: [{ text: "75 m", state: "plain" }] }, "text"),
+  ]);
+  await write(page, "75 m");
+  const correct = (await page.getByTestId("kid-lesson-correct").boundingBox())!;
+  const card = (await page.locator(".kid-feedback-content").boundingBox())!;
+  expect(correct.y + correct.height).toBeLessThanOrEqual(card.y + card.height);
+  expect(correct.y).toBeLessThan((await page.getByTestId("kid-lesson-feedback-hint").boundingBox())!.y);
+});
+
 test("a closed lesson task is titled as a solution, in the language of the answer", async ({ page }) => {
   await open(page, PHONE, openAnswer, [attempt({ kind: "lesson_hint", hintPl: "Porównaj swoją odpowiedź z poprawną.", correctText: LONG }, "text")]);
   await write(page, "Pająk ma więcej nóg niż owad i nie ma skrzydeł.");
