@@ -2467,6 +2467,20 @@ describe("LearningSessionController", () => {
           controller.teardown();
         });
 
+        it("„Poćwicz ten zestaw” nie zaczyna nauki na koncie rodzeństwa wybranego w trakcie wysyłki", async () => {
+          const { controller, starts, release } = await resending();
+          await controller.reviewMockTest(SESSION);
+          expect(controller.getScreen().kind).toBe("mockTestSummary");
+          const practising = controller.learnAgain();
+          await vi.waitFor(() => expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId }));
+          await controller.selectProfile(PROFILE_B.childId);
+          release();
+          await practising;
+          expect(starts).not.toHaveBeenCalled();
+          expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_B.childId });
+          controller.teardown();
+        });
+
         it("wisząca wysyłka wstrzymuje start najwyżej 5 s", async () => {
           const { controller, starts } = await resending();
           vi.useFakeTimers();

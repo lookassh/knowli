@@ -2853,8 +2853,11 @@ export class LearningSessionController {
   async learnAgain(): Promise<void> {
     if ((this.#screen.kind !== "mockTestSummary" && this.#screen.kind !== "lessonMockTestSummary") || this.#childId === null) return;
     const { deckId } = this.#screen.summary;
-    await this.selectProfile(this.#childId);
-    await this.startLearning(deckId);
+    const childId = this.#childId;
+    await this.selectProfile(childId);
+    // Lista jest widoczna już w trakcie wysyłki zaległego raportu: dziecko mogło zmienić profil.
+    const screen = this.getScreen();
+    if (screen.kind === "deck" && screen.childId === childId) await this.startLearning(deckId);
   }
 
   async switchProfile(): Promise<void> {

@@ -864,7 +864,7 @@ export type LessonMockTestReportDto = z.infer<typeof LessonMockTestReportDtoSche
  * SPEC §19.1). Lista rozwiązanych slotów z odpowiedzią dziecka i poprawną
  * odpowiedzią oraz prostym wynikiem per zadanie (bez procentów, bez kategorii
  * błędów, bez werdyktu modelu). `score`/`answeredCount` dają wynik X/Y
- * (wyjątek procentowy omówienia liczy UI). Odpowiada roli `MockTestSummaryDto`
+ * (dziecko widzi go słowami, bez procentu). Odpowiada roli `MockTestSummaryDto`
  * słówek, ale per cel lekcji zamiast per umiejętność słówkową.
  */
 export const LessonMockTestSummaryDtoSchema = z.object({

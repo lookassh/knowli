@@ -12,6 +12,11 @@ function onGuard(): boolean {
  * akcję i wraca na strażnika przez `history.go(1)`. Nowy `pushState` byłby tu bez gestu, a wpisy
  * dodane bez gestu Chrome przeskakuje, więc drugie „Wstecz” z rzędu wyrzuciłoby dziecko z aplikacji.
  * Z tego samego powodu pierwszy wpis czeka na dotknięcie. Na ekranie bez akcji strażnika nie ma.
+ * Po przeładowaniu w sesji strażnik z poprzedniego dokumentu jest przejmowany, nie dokładany.
+ *
+ * Przyjęte okno: drugie „Wstecz”, zanim strażnik wróci (kilkanaście milisekund, dłużej na zablokowanej
+ * stronie), może wyjść z aplikacji. Przepada wtedy tylko niewysłany szkic albo nagranie: sesję
+ * i zapisane odpowiedzi trzyma serwer.
  *
  * Stan routera Next.js zostaje nietknięty: jego `pushState` sam kopiuje swoje dane do naszego wpisu,
  * a przejście między wpisami o tym samym adresie i drzewie niczego nie pobiera.

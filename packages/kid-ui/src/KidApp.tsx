@@ -102,6 +102,8 @@ function leaveInitError(exit: "decks" | "profiles", controller: LearningSessionC
 /**
  * Ponowienie dla strony z serwera, której skrypty nie doszły albo się nie uruchomiły: nie ma wtedy
  * żadnego kodu, więc pokazuje je sam CSS po 15 s (`.kid-start-stalled`), a odnośnik do tego samego adresu wczytuje stronę od nowa (bez nowego wpisu w historii).
+ * „Chwilka…” musi być widoczna już w HTML z serwera: daje to poza startowa panelu (`still` w `ScreenTransition`),
+ * nie `initial={false}` na `AnimatePresence`, które zatrzymuje też wszystkie animacje w środku.
  */
 function StartStalled() {
   return (
