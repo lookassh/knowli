@@ -382,6 +382,8 @@ export class LearningSessionController {
    * undefined = jeszcze nie zamrożony; null = brak raportu (sesja bez zadań).
    */
   #frozenActivityReport: SessionActivityReport | null | undefined = undefined;
+  /** Trwające wysyłki zaległych raportów, po jednym łańcuchu na dziecko. */
+  readonly #pendingDeliveries = new Map<string, Promise<void>>();
   /** Wynik oceny aktywności ostatnio zakończonej sesji (punkty/błąd). */
   #lastActivityResult: SessionActivityResultDto | null = null;
   #lastActivitySessionId: string | null = null;
@@ -817,8 +819,15 @@ export class LearningSessionController {
     await this.#deliverPendingActivity(childId, epoch);
   }
 
+  /** One delivery at a time per child, so the same report is not sent twice in parallel. */
+  #deliverPendingActivity(childId: string, epoch: number): Promise<void> {
+    const delivery = (this.#pendingDeliveries.get(childId) ?? Promise.resolve()).then(() => this.#sendPendingActivity(childId, epoch));
+    this.#pendingDeliveries.set(childId, delivery);
+    return delivery;
+  }
+
   /** Redelivers an exact final report left by a closed tab; no new evaluation is made. */
-  async #deliverPendingActivity(childId: string, epoch: number): Promise<void> {
+  async #sendPendingActivity(childId: string, epoch: number): Promise<void> {
     const pendingDrafts = this.#activityDrafts.listForChild(childId);
     let acknowledged = false;
     const acknowledgedSessionIds = new Set<string>();
@@ -980,6 +989,10 @@ export class LearningSessionController {
     this.#emit();
     // nowa sesja nie dziedziczy wyboru z poprzedniej (np. przerwanego awarią)
     this.#pendingChoice = null;
+    // Zaległy raport kończy swoją sesję na serwerze: wznowiona wcześniej zamknęłaby się dziecku pod ręką.
+    // Czekanie ogranicza limit czasu żądania `/end` w kliencie API; nieudana wysyłka startu nie blokuje.
+    await this.#pendingDeliveries.get(childId);
+    if (epoch !== this.#epoch) return;
     const requestedAtMs = this.#activityClock.now();
     try {
       const session = await this.#api.startSession({ childId, deckId, microphoneEnabled: mode === "mock_test" ? false : microphone, mode, supportsPictureVocabulary: true, supportsPictureRecognition: true });

@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { messages, type KidDeckDto, type UiAudioKey } from "@learning/contracts";
 import { GuidanceButton } from "../components/GuidanceButton";
 import { MicrophoneSettingsButton } from "../components/MicrophoneSettingsButton";
@@ -63,6 +63,11 @@ function DeckTestDate({ deck }: { deck: KidDeckDto }) {
   );
 }
 
+/** Z DOM, nie z refa: Motion podpina ref tylko przy montowaniu, więc przycisk, który dopiero stał się pierwszy, by go nie dostał. */
+function focusFirstMainAction(): void {
+  document.querySelector<HTMLElement>(".kid-deck-actions button")?.focus({ preventScroll: true });
+}
+
 /** Ekran wyboru zestawu: zaczęty i polecane jako duże karty, pozostałe w jednej liście z podziałem na wiersze. */
 export function DeckScreen({
   decks,
@@ -108,6 +113,11 @@ export function DeckScreen({
   // Dziecko ma najwyżej jedną aktywną sesję, więc jeden przycisk do oddania fokusu.
   const endButtonRef = useRef<HTMLButtonElement>(null);
   const onAskEnd = onEndActive && setAskedDeck;
+  // Zmiana zaczętej sesji przebudowuje karty: fokus z przycisku, który zniknął, przechodzi na pierwszą główną akcję.
+  const focusedBefore = typeof document === "undefined" ? null : document.activeElement;
+  useEffect(() => {
+    if (focusedBefore && !focusedBefore.isConnected) focusFirstMainAction();
+  }, [groups.started[0]?.activeSession?.sessionId]);
 
   return (
     <KidScreen role="main" className="kid-screen kid-deck-screen" data-testid="kid-deck-screen">
@@ -189,7 +199,11 @@ export function DeckScreen({
           busy={false}
           onContinue={() => { setAskedDeck(null); if (askedDeck) onStart(askedDeck.deckId); }}
           onEnd={() => { setAskedDeck(null); if (askedDeck) onEndActive?.(askedDeck); }}
-          onDismiss={() => { setAskedDeck(null); (endButtonRef.current ?? firstButtonRef.current)?.focus({ preventScroll: true }); }}
+          onDismiss={() => {
+            setAskedDeck(null);
+            if (endButtonRef.current) endButtonRef.current.focus({ preventScroll: true });
+            else focusFirstMainAction();
+          }}
         />
       </KidScreen.Content>
     </KidScreen>

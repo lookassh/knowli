@@ -2213,6 +2213,79 @@ describe("LearningSessionController", () => {
         reopened.controller.teardown();
       });
 
+      describe("zaległy raport wysyłany w tle, gdy lista jest już widoczna", () => {
+        const NEXT = "99999999-9999-4999-8999-999999999999";
+        /** Nieudany koniec z listy i powrót na nią: ponowna wysyłka raportu wisi do `release`. */
+        async function resending() {
+          const state = baseState();
+          const harness = await interrupted(state);
+          const { controller, api } = harness;
+          state.endSessionError = new TypeError("fetch failed");
+          await controller.endActiveSession(started());
+          state.endSessionError = undefined;
+          let release!: () => void;
+          state.endSessionGate = new Promise((resolve) => { release = resolve; });
+          // Jak serwer: zakończona sesja nie wraca, trwająca jest wznawiana.
+          const start = api.startSession.bind(api);
+          const starts = vi.spyOn(api, "startSession").mockImplementation(async (input) => {
+            const ended = state.endedSessions.includes(SESSION);
+            return { ...await start(input), sessionId: ended ? NEXT : SESSION, resumed: !ended };
+          });
+          void controller.backToDecks();
+          await vi.waitFor(() => expect(controller.getScreen()).toMatchObject({ kind: "deck" }));
+          state.tasks = later();
+          return { ...harness, state, starts, release };
+        }
+
+        it.each(["training", "mock_test"] as const)("%s: start czeka i daje jedną nową sesję, a oba raporty są pełne", async (mode) => {
+          const { controller, state, starts, release } = await resending();
+          const starting = controller.startLearning(DECK.deckId, mode);
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          expect(controller.getScreen()).toEqual({ kind: "loading" });
+          expect(starts).not.toHaveBeenCalled();
+          release();
+          await starting;
+          if (mode === "mock_test") await controller.beginMockTest();
+          expect(controller.getScreen()).toMatchObject({ kind: "learning", session: { sessionId: NEXT }, task: { taskId: LATER } });
+          await controller.answerText("Friday");
+          await controller.endNow();
+          expect(starts).toHaveBeenCalledTimes(1);
+          expect(state.endedSessions).toEqual([SESSION, NEXT]);
+          expect(attemptsIn(state)).toEqual([[["left", 1]], [[LATER, 1]]]);
+          controller.teardown();
+        });
+
+        it("nieudana wysyłka nie blokuje startu: sesja trwa dalej z jednym pełnym raportem", async () => {
+          const { controller, state, release } = await resending();
+          const starting = controller.startLearning(DECK.deckId);
+          state.endSessionError = new TypeError("fetch failed");
+          release();
+          await starting;
+          state.endSessionError = undefined;
+          expect(controller.getScreen()).toMatchObject({ kind: "learning", session: { sessionId: SESSION } });
+          await controller.answerText("Friday");
+          await controller.endNow();
+          expect(state.endedSessions).toEqual([SESSION]);
+          expect(attemptsIn(state)).toEqual([[["left", 1], [LATER, 1]]]);
+          controller.teardown();
+        });
+
+        it("po przejściu przez inny profil start czeka też na wcześniejszą wysyłkę, a raport idzie raz", async () => {
+          const { controller, state, starts, release } = await resending();
+          await controller.selectProfile(PROFILE_B.childId);
+          void controller.selectProfile(PROFILE_A.childId);
+          await vi.waitFor(() => expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId }));
+          const starting = controller.startLearning(DECK.deckId);
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          expect(starts).not.toHaveBeenCalled();
+          release();
+          await starting;
+          expect(state.endedSessions).toEqual([SESSION]);
+          expect(controller.getScreen()).toMatchObject({ kind: "learning", session: { sessionId: NEXT } });
+          controller.teardown();
+        });
+      });
+
       it("stary raport znika już ze startem sesji, zanim uda się pobrać zadanie", async () => {
         const state = baseState();
         const harness = await interrupted(state);

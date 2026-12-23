@@ -268,6 +268,37 @@ describe("profile and deck screens", () => {
       expect(screen.queryByTestId("kid-end-confirm-scrim")).toBeNull();
     });
 
+    it.each(["kid-resume-session", "kid-end-active-session"])("moves the focus to the first main action when a refresh takes the focused %s away", (testId) => {
+      const callbacks = props();
+      const view = renderKid(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), started]} />);
+      screen.getByTestId(testId).focus();
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      view.rerender(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), { ...started, activeSession: null }]} />);
+      expect(document.activeElement).toBe(screen.getAllByTestId("kid-deck")[0]);
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+      focus.mockRestore();
+    });
+
+    it("leaves the focus alone on a refresh when it was elsewhere or the question is open", () => {
+      const callbacks = props();
+      const without = [deck(10, { recommended: true }), { ...started, activeSession: null }];
+      const view = renderKid(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), started]} />);
+      const microphone = screen.getByTestId("kid-mic-settings");
+      microphone.focus();
+      view.rerender(<DeckScreen {...callbacks} decks={without} />);
+      expect(document.activeElement).toBe(microphone);
+      view.rerender(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), started]} />);
+      microphone.blur();
+      view.rerender(<DeckScreen {...callbacks} decks={without} />);
+      expect(document.activeElement).toBe(document.body);
+      view.rerender(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), started]} />);
+      fireEvent.click(screen.getByTestId("kid-end-active-session"));
+      view.rerender(<DeckScreen {...callbacks} decks={without} />);
+      expect(document.activeElement).toBe(screen.getByTestId("kid-end-continue"));
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      expect(document.activeElement).toBe(screen.getAllByTestId("kid-deck")[0]);
+    });
+
     it("does not label an active mock test, which resumes by itself, and leaves its actions alone", () => {
       renderKid(<DeckScreen {...props()} decks={[{ ...started, activeSession: { sessionId: id(30), mode: "mock_test" } }]} />);
       expect(screen.queryByText("Zaczęte")).toBeNull();
