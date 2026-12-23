@@ -2270,6 +2270,62 @@ describe("LearningSessionController", () => {
           controller.teardown();
         });
 
+        it("wisząca wysyłka wstrzymuje start najwyżej 5 s", async () => {
+          const { controller, starts } = await resending();
+          vi.useFakeTimers();
+          try {
+            const starting = controller.startLearning(DECK.deckId);
+            await vi.advanceTimersByTimeAsync(4_999);
+            expect(starts).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(starts).toHaveBeenCalledTimes(1);
+            await starting;
+            expect(controller.getScreen()).toMatchObject({ kind: "learning", session: { sessionId: SESSION } });
+            controller.teardown();
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it("raport czekający w kolejce nie kończy sesji, którą dziecko zdążyło wznowić", async () => {
+          const state = baseState();
+          const { controller, drafts } = await interrupted(state);
+          const measured = drafts.load(SESSION)!;
+          if (!("state" in measured)) throw new Error("brak kopii roboczej");
+          const finalPayload = { version: 1 as const, elapsedMs: 1, activeMs: 0, compacted: false, tasks: [] };
+          drafts.remove(SESSION);
+          for (const sessionId of [NEXT, SESSION]) drafts.save({ ...measured, sessionId, finalPayload });
+          let release!: () => void;
+          state.endSessionGate = new Promise((resolve) => { release = resolve; });
+          const opening = controller.backToDecks();
+          await vi.waitFor(() => expect(controller.getScreen()).toMatchObject({ kind: "deck" }));
+          state.tasks = later();
+          vi.useFakeTimers();
+          try {
+            const starting = controller.startLearning(DECK.deckId);
+            await vi.advanceTimersByTimeAsync(5_000);
+            await starting;
+          } finally {
+            vi.useRealTimers();
+          }
+          expect(controller.getScreen()).toMatchObject({ kind: "learning", session: { sessionId: SESSION } });
+          release();
+          await opening;
+          expect(state.endedSessions).toEqual([NEXT]);
+          controller.teardown();
+        });
+
+        it("błąd samej wysyłki nie blokuje późniejszych startów", async () => {
+          const state = baseState();
+          const { controller, drafts } = await interrupted(state);
+          vi.spyOn(drafts, "listForChild").mockImplementationOnce(() => { throw new Error("storage"); });
+          await expect(controller.backToDecks()).rejects.toThrow("storage");
+          state.tasks = later();
+          await controller.startLearning(DECK.deckId);
+          expect(controller.getScreen()).toMatchObject({ kind: "learning" });
+          controller.teardown();
+        });
+
         it("po przejściu przez inny profil start czeka też na wcześniejszą wysyłkę, a raport idzie raz", async () => {
           const { controller, state, starts, release } = await resending();
           await controller.selectProfile(PROFILE_B.childId);

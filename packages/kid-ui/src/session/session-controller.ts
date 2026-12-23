@@ -202,6 +202,8 @@ const SLOW_RECORDING_MS = 8_000;
 /** Dłużej niż limit modelu oceniającego (8 s): inaczej „Dalej” mignęłoby tuż przed „nieocenione”, które można powtórzyć. */
 const SLOW_ANSWER_MS = 12_000;
 const CHECKING_NOTICE_MS = 500;
+/** Najdłuższe czekanie startu nauki na zaległy raport: dłuższe wyglądałoby dla dziecka jak awaria. */
+const DELIVERY_WAIT_MS = 5_000;
 const REMAINING_BANNER_FROM = 3;
 /** „Posłuchaj i wybierz”: bez startu odtwarzania po tym czasie od żądania autoryzacji — „Pomiń”. */
 const LISTEN_NO_START_MS = 6_000;
@@ -822,7 +824,7 @@ export class LearningSessionController {
   /** One delivery at a time per child, so the same report is not sent twice in parallel. */
   #deliverPendingActivity(childId: string, epoch: number): Promise<void> {
     const delivery = (this.#pendingDeliveries.get(childId) ?? Promise.resolve()).then(() => this.#sendPendingActivity(childId, epoch));
-    this.#pendingDeliveries.set(childId, delivery);
+    this.#pendingDeliveries.set(childId, delivery.catch(() => undefined));
     return delivery;
   }
 
@@ -831,8 +833,10 @@ export class LearningSessionController {
     const pendingDrafts = this.#activityDrafts.listForChild(childId);
     let acknowledged = false;
     const acknowledgedSessionIds = new Set<string>();
-    for (const draft of pendingDrafts) {
-      if (!draft.finalPayload) continue;
+    for (const { sessionId } of pendingDrafts) {
+      // Read again: the child may have resumed this session while an earlier report was being sent.
+      const draft = this.#activityDrafts.load(sessionId);
+      if (!draft || !("state" in draft) || !draft.finalPayload) continue;
       try {
         const summary = await this.#api.endSession(draft.sessionId, draft.finalPayload);
         acknowledged = true;
@@ -990,8 +994,8 @@ export class LearningSessionController {
     // nowa sesja nie dziedziczy wyboru z poprzedniej (np. przerwanego awarią)
     this.#pendingChoice = null;
     // Zaległy raport kończy swoją sesję na serwerze: wznowiona wcześniej zamknęłaby się dziecku pod ręką.
-    // Czekanie ogranicza limit czasu żądania `/end` w kliencie API; nieudana wysyłka startu nie blokuje.
-    await this.#pendingDeliveries.get(childId);
+    // Po limicie start rusza mimo to: rzadki wyścig kosztuje wtedy najwyżej jedną odpowiedź.
+    await Promise.race([this.#pendingDeliveries.get(childId), sleep(DELIVERY_WAIT_MS)]);
     if (epoch !== this.#epoch) return;
     const requestedAtMs = this.#activityClock.now();
     try {
