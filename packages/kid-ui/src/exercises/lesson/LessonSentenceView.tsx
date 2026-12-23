@@ -25,6 +25,7 @@ import type { ExerciseProps } from "../types";
  *
  * Poprawka (`correction`): tekst dziecka zostaje w polu, podpowiedź nad nim,
  * a „Sprawdź” czeka na zmianę, żeby ten sam tekst nie zużył jedynej poprawki.
+ * Zamiast „Nie pamiętam” stoi „Pokaż odpowiedź”.
  */
 export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry, correction = null }: ExerciseProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -166,7 +167,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
       )}
       secondaryActions={<div className="kid-secondary-actions">
         <ActionButton priority="secondary" size="sm" fullWidth={false} type="button" data-testid="kid-not-remember" disabled={disabled} onClick={handlers.onNotRemember}>
-          {messages.kid.notRemember}
+          {correcting ? messages.kid.lessonShowAnswer : messages.kid.notRemember}
         </ActionButton>
       </div>}
     />

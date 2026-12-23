@@ -213,6 +213,7 @@ test("open answer: one correction keeps the text and the hint and fits every for
   await page.getByTestId("kid-lesson-input").fill(HEARD);
   await page.getByTestId("kid-lesson-check").click();
   await expect(page.getByTestId("kid-next")).toHaveText("Popraw odpowiedź");
+  await expect(page.getByTestId("kid-technical-next")).toHaveText("Pokaż odpowiedź");
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await expectReachable(page, viewport, [{ testId: "kid-next", minHeight: 54 }, { testId: "kid-technical-next", minHeight: 48 }]);
@@ -222,6 +223,7 @@ test("open answer: one correction keeps the text and the hint and fits every for
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
   await expect(page.getByTestId("kid-correction-hint")).toHaveText(hint);
   await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
+  await expect(page.getByTestId("kid-not-remember")).toHaveText("Pokaż odpowiedź");
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await expectReachable(page, viewport, [{ testId: "kid-correction-hint" }, ...FIELD_TARGETS, { testId: "kid-not-remember", minHeight: 48 }]);
@@ -233,13 +235,17 @@ test("open answer: one correction keeps the text and the hint and fits every for
   await page.getByTestId("kid-lesson-check").click();
   await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
   await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await page.screenshot({ path: testInfo.outputPath(`corrected-${viewport.width}x${viewport.height}.png`) });
+  }
 });
 
-test("open answer: the correction survives a lost connection and Dalej goes straight to the next task", async ({ page }) => {
+test("open answer: the correction survives a lost connection and „Pokaż odpowiedź” shows the solution before the next task", async ({ page }, testInfo) => {
   const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000726", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } };
-  const skipped: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000727", openTaskId), modality: "skip", feedback: null };
+  const shown: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000727", openTaskId), modality: "dont_remember", feedback: { kind: "incorrect", correctText: EDITED } };
   const nextTask: TaskDto = { ...openTask, taskId: "10000000-0000-4000-8000-000000000728" };
-  await open(page, fixture([openTask, nextTask], [first, skipped]), []);
+  await open(page, fixture([openTask, nextTask], [first, shown]), []);
   await page.getByTestId("kid-lesson-input").fill(HEARD);
   await page.getByTestId("kid-lesson-check").click();
   await expect(page.getByTestId("kid-next")).toHaveText("Popraw odpowiedź");
@@ -248,6 +254,14 @@ test("open answer: the correction survives a lost connection and Dalej goes stra
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
   await page.getByTestId("kid-technical-next").click();
+  await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText(EDITED);
+  await expect(page.getByTestId("kid-feedback-dock")).toHaveAttribute("data-tone", "neutral");
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await expectReachable(page, viewport, [{ testId: "kid-feedback-correct-answer" }, { testId: "kid-next", minHeight: 54 }]);
+    await page.screenshot({ path: testInfo.outputPath(`correction-shown-${viewport.width}x${viewport.height}.png`) });
+  }
+  await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue("");
   await expect(page.locator("#kid-feedback-title")).toHaveCount(0);
 });

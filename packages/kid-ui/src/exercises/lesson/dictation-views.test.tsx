@@ -170,6 +170,7 @@ describe("jedna poprawka odpowiedzi otwartej", () => {
     const { props } = renderCorrection();
     expect(field().value).toBe("Poziomica to linia");
     expect(screen.getByTestId("kid-correction-hint").textContent).toBe(correction.hint);
+    expect(screen.getByTestId("kid-not-remember").textContent).toBe("Pokaż odpowiedź");
     expect(check().disabled).toBe(true);
     fireEvent.submit(field().form!);
     expect(props.handlers.onSubmitText).toHaveBeenCalledTimes(1);

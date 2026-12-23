@@ -341,6 +341,25 @@ describe("jedna poprawka odpowiedzi otwartej (integracja)", () => {
     `select a.outcome, a.independent, a.details from learning_app.assessments a
        join learning_app.attempts t on t.id = a.attempt_id where t.task_id = $1 order by t.attempt_number`, [taskId])).rows;
 
+  const feedbackExposures = async (taskId: string) => (await pool.query<{ n: number }>(`select count(*)::int as n from learning_app.event_exposures x
+    join learning_app.learning_events e on e.id = x.event_id where e.task_id = $1 and e.kind = 'feedback_issued' and e.sealed`, [taskId])).rows[0]!.n;
+
+  it("bez wolnego wywołania gradera pierwszy błąd od razu kończy zadanie i pokazuje rozwiązanie", async () => {
+    const { services: base, clock } = buildTestServices();
+    const services = createServices({
+      db: (base as unknown as { db: Parameters<typeof createServices>[0]["db"] }).db,
+      clock,
+      grader: { provider: new FakeAnswerGrader(), maxCallsPerSession: 1, timeoutMs: 8000 },
+    });
+    const child = await createChild(services, { displayName: "Bez zapasu", avatarKey: "cat" });
+    const { deckId } = await seedSchoolDeck(child.id, { secondObjective: true });
+    const openTask = await reachOpenTask(services, child.id, deckId);
+    const only = await answer(services, openTask.taskId, partialAnswer);
+    expect(only).toMatchObject({ taskState: "answered", feedback: { kind: "lesson_hint", hintPl: expect.any(String), correctText: expect.stringMatching(/światł/i) } });
+    expect(await feedbackExposures(openTask.taskId)).toBe(1);
+    expect(await taskAssessments(openTask.taskId)).toHaveLength(1);
+  });
+
   it("poprawka jest wspomagana, zamyka zadanie i nie zmienia pierwszego wyniku w raportach", async () => {
     const { services, child, deckId, openTask, first } = await openWithPartial();
     const before = await lessonObjectiveProgress(services, deckId, child.id);
@@ -382,7 +401,9 @@ describe("jedna poprawka odpowiedzi otwartej (integracja)", () => {
   it("jest tylko jedna: druga niepełna odpowiedź zamyka zadanie, a błąd liczy się raz", async () => {
     const { services, child, deckId, openTask } = await openWithPartial();
     const second = await answer(services, openTask.taskId, "Roślina wytwarza cukry z wody i ziemi.");
-    expect(second).toMatchObject({ taskState: "answered", feedback: { kind: "lesson_hint" } });
+    // Koniec zadania po błędzie: podpowiedź i rozwiązanie, z ekspozycją zapisaną przed odpowiedzią.
+    expect(second).toMatchObject({ taskState: "answered", feedback: { kind: "lesson_hint", correctText: expect.stringMatching(/światł/i) } });
+    expect(await feedbackExposures(openTask.taskId)).toBe(1);
     const [objective] = await lessonObjectiveProgress(services, deckId, child.id);
     expect(objective!.school!.knowledge).toMatchObject({ partial: 1 });
     expect(objective!.topErrors.reduce((sum, row) => sum + row.count, 0)).toBe(1);
@@ -402,7 +423,8 @@ describe("jedna poprawka odpowiedzi otwartej (integracja)", () => {
   it("„Nie pamiętam” zamiast poprawki kończy zadanie i nie dokłada drugiego błędu", async () => {
     const { services, child, deckId, openTask } = await openWithPartial();
     const revealed = await submitAttempt(services, { taskId: openTask.taskId, clientAttemptId: randomUUID(), modality: "dont_remember" });
-    expect(revealed.taskState).toBe("answered");
+    expect(revealed).toMatchObject({ taskState: "answered", feedback: { kind: "incorrect", correctText: expect.stringMatching(/światł/i) } });
+    expect(await feedbackExposures(openTask.taskId)).toBe(1);
     const rows = await taskAssessments(openTask.taskId);
     expect(rows[1]!.details.correctionOf).toBeDefined();
     const [objective] = await lessonObjectiveProgress(services, deckId, child.id);

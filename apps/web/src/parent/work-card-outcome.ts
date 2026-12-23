@@ -38,12 +38,12 @@ export function responseMark(response: Response): OutcomeMark {
 export type StepOutcome = NonNullable<Response["outcome"]> | "corrected";
 
 /**
- * Rozstrzygająca odpowiedź kroku: ostatnia. W odpowiedzi otwartej pierwsza oceniona,
- * bo jej jedyna poprawka zmienia wynik tylko wtedy, gdy jest poprawna.
+ * Rozstrzygająca odpowiedź kroku: ostatnia. W odpowiedzi otwartej i rachunku pierwsza oceniona,
+ * bo ich jedyna poprawka zmienia wynik tylko wtedy, gdy jest poprawna.
  */
 function decisiveResponse(step: Step): Response | undefined {
   const last = step.responses.at(-1);
-  if (step.exerciseType !== "lesson_open_answer" || last?.outcome === "correct") return last;
+  if ((step.exerciseType !== "lesson_open_answer" && step.exerciseType !== "lesson_calculation") || last?.outcome === "correct") return last;
   return step.responses.find((response) => response.outcome !== null) ?? last;
 }
 

@@ -119,6 +119,8 @@ export interface LearningScreen {
   processing: boolean;
   /** Na wynik czeka się już długo (`SLOW_*_MS`): dziecko może iść dalej bez niego. */
   slowResult?: boolean;
+  /** Odpowiedź pisemna sprawdza się dłużej niż `CHECKING_NOTICE_MS`: krótsze sprawdzanie nie miga komunikatem. */
+  checkingAnswer?: boolean;
   /** Na co czeka ekran przy `busy`: wynik odpowiedzi albo następne zadanie po „Dalej” ze sprawdzania. Oba można przerwać „Końcem”. */
   awaiting?: "result" | "next" | null;
   /** Błąd aplikacji (nie sieci) z przyciskiem ponowienia. */
@@ -195,6 +197,7 @@ const POLL_DEADLINE_MS = 90_000;
 const SLOW_RECORDING_MS = 8_000;
 /** Dłużej niż limit modelu oceniającego (8 s): inaczej „Dalej” mignęłoby tuż przed „nieocenione”, które można powtórzyć. */
 const SLOW_ANSWER_MS = 12_000;
+const CHECKING_NOTICE_MS = 500;
 const REMAINING_BANNER_FROM = 3;
 /** „Posłuchaj i wybierz”: bez startu odtwarzania po tym czasie od żądania autoryzacji — „Pomiń”. */
 const LISTEN_NO_START_MS = 6_000;
@@ -324,6 +327,7 @@ export class LearningSessionController {
   /** Zadanie, na którego wynik dziecko nie czekało („Dalej”): spóźniony wynik nie rusza ekranu. */
   #abandonedTaskId: string | null = null;
   #slowResultTimer: ReturnType<typeof setTimeout> | undefined;
+  #checkingTimer: ReturnType<typeof setTimeout> | undefined;
   /** Zadanie, które po podpowiedzi czeka na poprawkę („Dalej” idzie wtedy prosto do następnego). */
   #correctableTaskId: string | null = null;
   /** Wybrana opcja próby w toku; do podświetlenia w feedbacku (design 2026-10-09). */
@@ -430,17 +434,21 @@ export class LearningSessionController {
     this.#resume = { run, keepsTaskVisible };
   }
 
-  #watchSlowResult(taskId: string, delayMs: number): void {
+  #watchSlowResult(taskId: string, delayMs: number, typed = false): void {
     this.#clearSlowResult();
-    this.#slowResultTimer = setTimeout(() => {
+    const notice = (patch: Pick<LearningScreen, "slowResult" | "checkingAnswer">, afterMs: number) => setTimeout(() => {
       const screen = this.#learning();
-      if (screen?.task?.taskId === taskId && screen.busy && !screen.offline && this.#abandonedTaskId !== taskId) this.#setLearning({ slowResult: true });
-    }, delayMs);
+      if (screen?.task?.taskId === taskId && screen.busy && !screen.offline && this.#abandonedTaskId !== taskId) this.#setLearning(patch);
+    }, afterMs);
+    this.#slowResultTimer = notice({ slowResult: true }, delayMs);
+    if (typed) this.#checkingTimer = notice({ checkingAnswer: true }, CHECKING_NOTICE_MS);
   }
 
   #clearSlowResult(): void {
     clearTimeout(this.#slowResultTimer);
-    if (this.#learning()?.slowResult) this.#setLearning({ slowResult: false });
+    clearTimeout(this.#checkingTimer);
+    const screen = this.#learning();
+    if (screen?.slowResult || screen?.checkingAnswer) this.#setLearning({ slowResult: false, checkingAnswer: false });
   }
 
   /** Dziecko nie czeka na wynik: ekran przestaje sprawdzać, a serwer zamknie próbę przy „Dalej”. */
@@ -1094,6 +1102,7 @@ export class LearningSessionController {
         offline: false,
         processing: false,
         slowResult: false,
+        checkingAnswer: false,
         awaiting: null,
         recordingPhase: "idle",
         inputLevel: null,
@@ -1356,7 +1365,8 @@ export class LearningSessionController {
   async notRemember(): Promise<void> {
     const screen = this.#learning();
     if (!screen?.task || screen.busy || screen.offline) return;
-    if (screen.session.mode === "mock_test") { await this.#submitAnswer({ modality: "dont_remember" }); return; }
+    // Przy poprawce („Pokaż odpowiedź”) wynik sam niesie rozwiązanie: bez karty podpowiedzi przed nim.
+    if (screen.session.mode === "mock_test" || this.#correctableTaskId === screen.task.taskId) { await this.#submitAnswer({ modality: "dont_remember" }); return; }
     const epoch = this.#epoch;
     const taskId = screen.task.taskId;
     const task = screen.task;
@@ -1429,7 +1439,7 @@ export class LearningSessionController {
     const send = async (): Promise<void> => {
       // Kartkówka liczy czas dopiero od potwierdzenia serwera: „Dalej” mogłoby wyprzedzić
       // odpowiedź, której zapis jeszcze trwa, i ją zastąpić.
-      if (input.modality !== "skip" && screen.session.mode !== "mock_test") this.#watchSlowResult(taskId, SLOW_ANSWER_MS);
+      if (input.modality !== "skip" && screen.session.mode !== "mock_test") this.#watchSlowResult(taskId, SLOW_ANSWER_MS, input.modality === "text");
       const attempt = await this.#api.submitAnswer({ ...input, taskId, clientAttemptId });
       await this.#applyAttempt(attempt, epoch, taskId);
     };
@@ -1508,7 +1518,7 @@ export class LearningSessionController {
       this.#setLearning({ feedback: null, reveal: null, processing: false, busy: true, answerSaved: true });
       await this.#loadNext(epoch, this.#screen.session.sessionId); return;
     }
-    // „Dalej” zamiast poprawki: odpowiedź jest już oceniona, a pominięcie nie ma własnego wyniku do pokazania.
+    // „Dalej” po poprawce, której nie udało się ocenić: odpowiedź jest już oceniona, a pominięcie nie ma własnego wyniku do pokazania.
     // Tak samo „Dalej” ze sprawdzania: dziecko już zdecydowało, że nie czeka.
     if (attempt.modality === "skip" && attempt.taskState !== "issued" &&
         (this.#correctableTaskId === attempt.taskId || this.#abandonedTaskId === attempt.taskId)) {
@@ -2631,6 +2641,7 @@ export class LearningSessionController {
     this.pauseActivity("background");
     this.#disposed = true;
     clearTimeout(this.#slowResultTimer);
+    clearTimeout(this.#checkingTimer);
     for (const timer of this.#activityResultTimers.values()) clearTimeout(timer);
     this.#activityResultTimers.clear();
     this.#activityResultRetryAttempts.clear();

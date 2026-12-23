@@ -13,7 +13,7 @@ it("offers neutral continuation for an unassessed lesson", () => {
   expect(skip).toHaveBeenCalledTimes(1);
 });
 
-it("offers one correction of an open answer and a way on without it", () => {
+it("offers one correction and showing the answer instead of it", () => {
   const [next, skip] = [vi.fn(), vi.fn()];
   const dto = { kind: "lesson_hint" as const, hintPl: "Dodaj brakującą część." };
   renderKid(<>
@@ -21,7 +21,8 @@ it("offers one correction of an open answer and a way on without it", () => {
     <AnswerFeedbackSecondaryActions dto={dto} retry correction busy={false} onNext={next} onSkip={skip} />
   </>);
   expect(screen.getByRole("button", { name: "Popraw odpowiedź" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Dalej" }));
+  expect(screen.queryByRole("button", { name: "Dalej" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Pokaż odpowiedź" }));
   expect(skip).toHaveBeenCalledTimes(1);
 });
 

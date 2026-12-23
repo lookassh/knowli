@@ -281,6 +281,104 @@ describe("calculation grading on PostgreSQL", () => {
     }
   });
 
+  describe("jedna poprawka rachunku", () => {
+    const send = (active: typeof services, taskId: string, text: string, clientAttemptId = randomUUID()) =>
+      submitAttempt(active, { taskId, clientAttemptId, modality: "text", text });
+    const exposuresOf = async (taskId: string) => (await pool.query(`select x.target_key from learning_app.event_exposures x
+      join learning_app.learning_events e on e.id = x.event_id where e.task_id = $1 and e.kind = 'feedback_issued' and e.sealed`, [taskId])).rows;
+    const knowledgeOf = async (childId: string) => (await progressOf(childId)).map(({ updated_at: _updatedAt, ...row }) => row);
+    const rowsInOrder = async (taskId: string) => (await pool.query(`select a.outcome, a.independent, a.reason, a.details from learning_app.assessments a
+      join learning_app.attempts t on t.id = a.attempt_id where t.task_id = $1 order by t.attempt_number`, [taskId])).rows;
+
+    async function afterFirstError(withGrader = true) {
+      const world = await calculationWorld(withGrader);
+      const clientAttemptId = randomUUID();
+      const first = await send(world.activeServices, world.task.taskId, "749 m", clientAttemptId);
+      expect(first).toMatchObject({ taskState: "issued", feedback: { kind: "lesson_hint", hintPl: expect.any(String) } });
+      expect(JSON.stringify(first.feedback)).not.toContain("750");
+      expect(await exposuresOf(world.task.taskId)).toEqual([]);
+      return { ...world, first, clientAttemptId, knowledge: await knowledgeOf(world.child.id) };
+    }
+
+    it.each([true, false])("dobra poprawka zamyka zadanie, a liczy się tylko pierwsza ocena (grader: %s)", async (withGrader) => {
+      const { activeServices, task, first, clientAttemptId, child, knowledge } = await afterFirstError(withGrader);
+      // Wznowienie i powtórzone żądanie w trakcie poprawki: to samo zadanie i ten sam wynik.
+      expect(await nextTask(activeServices, task.sessionId)).toMatchObject({ taskId: task.taskId, remainingAssessed: task.remainingAssessed });
+      const { stepId: _a, ...replayed } = await send(activeServices, task.taskId, "749 m", clientAttemptId);
+      const { stepId: _b, ...original } = first;
+      expect(replayed).toEqual(original);
+
+      const second = await send(activeServices, task.taskId, "750 m");
+      expect(second).toMatchObject({ taskState: "answered", feedback: { kind: "great" } });
+      await expect(send(activeServices, task.taskId, "750 m")).rejects.toMatchObject({ code: "conflict" });
+      const rows = await rowsInOrder(task.taskId);
+      expect(rows.map((row) => [row.outcome, row.independent])).toEqual([["incorrect", expect.any(Boolean)], ["correct", false]]);
+      expect(rows[1]!.details.correctionOf).toEqual({ attemptId: first.attemptId });
+      expect(await knowledgeOf(child.id)).toEqual(knowledge);
+
+      const next = await nextTask(activeServices, task.sessionId);
+      if (next?.remainingAssessed !== undefined) expect(next.remainingAssessed).toBe(task.remainingAssessed - 1);
+      const summary = await endSession(activeServices, task.sessionId);
+      expect(summary.objectives).toEqual([{ objectiveId: OBJECTIVE, titlePl: "Skala mapy", practiced: 1, correct: 0 }]);
+    });
+
+    it("druga błędna odpowiedź zamyka zadanie z rozwiązaniem i zapisaną ekspozycją", async () => {
+      const { activeServices, task, child, knowledge } = await afterFirstError();
+      const second = await send(activeServices, task.taskId, "740 m");
+      expect(second).toMatchObject({ taskState: "answered", feedback: { kind: "lesson_hint", correctText: "750 m" } });
+      expect(await exposuresOf(task.taskId)).toHaveLength(1);
+      expect(await knowledgeOf(child.id)).toEqual(knowledge);
+      expect((await rowsInOrder(task.taskId))[1]).toMatchObject({ outcome: "incorrect", independent: false });
+    });
+
+    it("„Pokaż odpowiedź” kończy zadanie rozwiązaniem bez drugiej liczonej oceny; powtórka klucza daje to samo", async () => {
+      const { activeServices, task, first, child, knowledge } = await afterFirstError();
+      const input = { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "dont_remember" as const };
+      const { stepId: _a, ...shown } = await submitAttempt(activeServices, input);
+      expect(shown).toMatchObject({ taskState: "answered", feedback: { kind: "incorrect", correctText: "750 m" } });
+      const { stepId: _b, ...replayed } = await submitAttempt(activeServices, input);
+      expect(replayed).toEqual(shown);
+      const rows = await rowsInOrder(task.taskId);
+      expect(rows).toHaveLength(2);
+      expect(rows[1]).toMatchObject({ reason: "dont_remember", independent: false, details: { correctionOf: { attemptId: first.attemptId } } });
+      expect(await knowledgeOf(child.id)).toEqual(knowledge);
+      expect((await exposuresOf(task.taskId)).length).toBeGreaterThan(0);
+      const summary = await endSession(activeServices, task.sessionId);
+      expect(summary.objectives).toEqual([{ objectiveId: OBJECTIVE, titlePl: "Skala mapy", practiced: 1, correct: 0 }]);
+    });
+
+    it("nieczytelny zapis nie zużywa poprawki", async () => {
+      const { activeServices, task } = await afterFirstError();
+      expect(await send(activeServices, task.taskId, "nie wiem jak")).toMatchObject({ taskState: "issued", feedback: { kind: "not_assessed" } });
+      expect(await send(activeServices, task.taskId, "750 m")).toMatchObject({ taskState: "answered", feedback: { kind: "great" } });
+    });
+
+    it("koniec sesji przed poprawką zostawia jedną ocenę", async () => {
+      const { activeServices, task } = await afterFirstError();
+      const summary = await endSession(activeServices, task.sessionId);
+      expect(summary.objectives).toEqual([{ objectiveId: OBJECTIVE, titlePl: "Skala mapy", practiced: 1, correct: 0 }]);
+      await expect(send(activeServices, task.taskId, "750 m")).rejects.toMatchObject({ code: "conflict" });
+      expect(await assessmentOf(task.taskId)).toHaveLength(1);
+      expect(await exposuresOf(task.taskId)).toEqual([]);
+    });
+
+    it("bez zapisanej ekspozycji rozwiązanie nie wychodzi, a poprawka czeka dalej", async () => {
+      const { activeServices, task } = await afterFirstError();
+      await pool.query(`create function learning_app.reject_solution_exposure() returns trigger language plpgsql as $$ begin raise exception 'injected exposure failure'; end $$`);
+      await pool.query("create trigger reject_solution_exposure before insert on learning_app.event_exposures for each row execute function learning_app.reject_solution_exposure()");
+      const input = { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "text" as const, text: "740 m" };
+      try {
+        await expect(submitAttempt(activeServices, input)).rejects.toThrow();
+        expect(await assessmentOf(task.taskId)).toHaveLength(1);
+        expect((await pool.query("select state from learning_app.session_tasks where id=$1", [task.taskId])).rows[0]!.state).toBe("issued");
+      } finally {
+        await pool.query("drop trigger reject_solution_exposure on learning_app.event_exposures");
+        await pool.query("drop function learning_app.reject_solution_exposure()");
+      }
+      expect(await submitAttempt(activeServices, input)).toMatchObject({ taskState: "answered", feedback: { correctText: "750 m" } });
+    });
+  });
+
   it("suppresses calculation feedback until the mock-test summary and renders the actual question", async () => {
     const { activeServices, child, deckId } = await calculationWorld(false);
     // Close the training session before starting a separate mock test.
@@ -291,6 +389,9 @@ describe("calculation grading on PostgreSQL", () => {
     expect(task?.exerciseType).toBe("lesson_calculation");
     const result = await submitAttempt(activeServices, { taskId: task!.taskId, clientAttemptId: randomUUID(), modality: "text", text: "749" });
     expect(result.feedback).toBeNull();
+    // W kartkówce nie ma poprawki: jedna odpowiedź kończy zadanie.
+    expect(result.taskState).toBe("answered");
+    await expect(submitAttempt(activeServices, { taskId: task!.taskId, clientAttemptId: randomUUID(), modality: "text", text: "750" })).rejects.toMatchObject({ code: "conflict" });
     expect((await pool.query("select * from learning_app.learning_events where task_id=$1 and kind='feedback_issued'", [task!.taskId])).rows).toEqual([]);
     await endSession(activeServices, session.sessionId);
     const summary = await readLessonMockTestSummary(activeServices, session.sessionId);

@@ -207,7 +207,7 @@ export function LearnScreen({
   if (screen.pendingChoiceId) {
     outcomes = new Map([...outcomes, [screen.pendingChoiceId, "pending" as const]]);
   }
-  // Wysłany tekst odpowiedzi otwartej: poprawka czeka, aż dziecko go zmieni.
+  // Wysłany tekst: poprawka czeka, aż dziecko go zmieni.
   const submittedTextRef = useRef<{ taskId: string; text: string } | null>(null);
   const handlers: ExerciseHandlers = {
     onInteraction: () => controller.recordInteraction(),
@@ -216,7 +216,7 @@ export function LearnScreen({
     onPlayExample: () => void controller.playExampleAudio(),
     onAnswerChoice: (optionId) => void controller.answerChoice(optionId),
     onSubmitText: (text, inputMethod) => {
-      if (task?.prompt.kind === "lesson_open_answer") submittedTextRef.current = { taskId: task.taskId, text };
+      if (task) submittedTextRef.current = { taskId: task.taskId, text };
       void controller.answerText(text, inputMethod);
     },
     onAnswerSequence: (itemIds) => void controller.answerSequence(itemIds),
@@ -301,7 +301,9 @@ export function LearnScreen({
   // The tone of the result actually shown drives every reward, so a burst or
   // a streak never contradicts the dock (e.g. pronunciation to practise).
   const shownTone: FeedbackDockTone | null = !hasFeedback || feedback === null ? null
-    : speechFeedback ? speechDockTone : answerDockTone(feedback.dto);
+    : speechFeedback ? speechDockTone
+      // Rozwiązanie na życzenie („Pokaż odpowiedź”, „Nie pamiętam”) to nie pomyłka: bez czerwieni i krzyżyka.
+      : feedback.modality === "dont_remember" ? "neutral" : answerDockTone(feedback.dto);
   // Choice tiles burst on their own; written and spoken answers burst from the dock.
   const celebrateInDock = feedback !== null && shownTone !== null && feedback.chosenOptionId === undefined
     && resultOutcome(shownTone, feedback.modality) === "correct";
@@ -322,10 +324,10 @@ export function LearnScreen({
   }, kidStreakLength);
   const progress = progressRef.current;
 
-  // Jedna poprawka odpowiedzi otwartej: podpowiedź zostaje przy zadaniu także po
+  // Jedna poprawka odpowiedzi otwartej albo rachunku: podpowiedź zostaje przy zadaniu także po
   // zniknięciu panelu wyniku, bo do niej dziecko poprawia swój tekst.
   const correction = hasFeedback && feedback !== null && feedback.retry && feedback.dto?.kind === "lesson_hint"
-    && task?.prompt.kind === "lesson_open_answer";
+    && (task?.prompt.kind === "lesson_open_answer" || task?.prompt.kind === "lesson_calculation");
   const correctionRef = useRef<{ taskId: string; hint: string; answer: string } | null>(null);
   if (correction && feedback.dto?.hintPl !== undefined) {
     const submitted = submittedTextRef.current;
@@ -356,7 +358,7 @@ export function LearnScreen({
     ) : (
       <ExerciseFeedbackDock
         compact={task?.prompt.kind === "picture_listening" || task?.prompt.kind === "picture_recognition"}
-        tone={answerDockTone(feedback.dto)}
+        tone={shownTone ?? "neutral"}
         celebrate={celebrateInDock}
         guidance={guidanceButton}
         sentenceAudio={sentenceAudio}
@@ -365,7 +367,7 @@ export function LearnScreen({
           onNext={() => void controller.continueLearning()} />}
         secondary={(correction || lessonFeedbackView(feedback.dto)?.technical === true) && feedback.retry ? (
           <AnswerFeedbackSecondaryActions dto={feedback.dto} retry={feedback.retry} correction={correction} busy={busy}
-            onNext={() => void controller.continueLearning()} onSkip={() => void controller.skip()} />
+            onNext={() => void controller.continueLearning()} onSkip={() => void (correction ? controller.notRemember() : controller.skip())} />
         ) : undefined}
       >
         <AnswerFeedbackContent dto={feedback.dto} busy={busy} />
@@ -396,9 +398,9 @@ export function LearnScreen({
             <p>{messages.kid.processingSlow}</p>
             <ActionButton fullWidth={false} size="sm" type="button" data-testid="kid-slow-next" onClick={() => void controller.skip()}>{messages.kid.feedbackNext}</ActionButton>
           </div>
-        ) : screen.processing && (
+        ) : (screen.processing || screen.checkingAnswer) && (
           <p className="kid-notice" data-testid="kid-processing">
-            {task?.prompt.kind === "lesson_open_answer" || task?.prompt.kind === "lesson_shorten" ? messages.kid.processingAnswer : messages.kid.processing}
+            {screen.checkingAnswer || task?.prompt.kind === "lesson_open_answer" || task?.prompt.kind === "lesson_shorten" ? messages.kid.processingAnswer : messages.kid.processing}
           </p>
         )}
         {busy && screen.awaiting === "next" && <p className="kid-notice" data-testid="kid-loading-next">{messages.kid.loading}</p>}

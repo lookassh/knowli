@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { TaskDto } from "@learning/contracts";
+import type { AttemptDto, TaskDto } from "@learning/contracts";
 import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
 import { expectFrameFillsViewport } from "./helpers/kid-frame";
 
@@ -16,7 +16,34 @@ const sessionId = "10000000-0000-4000-8000-000000000503";
 const taskId = "10000000-0000-4000-8000-000000000505";
 const LONG_PROMPT = "Na mapie w skali 1:25 000 odcinek między szkołą a rzeką ma 12,5 cm. Oblicz odległość w terenie w m.";
 
-function calculationFixture(): KidUiFixture {
+const VIEWPORTS = [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }];
+const HINT = "Pomnóż odległość na mapie przez mianownik skali i przelicz jednostkę.";
+
+const attempt = (n: number, overrides: Partial<AttemptDto>): AttemptDto => ({
+  attemptId: `10000000-0000-4000-8000-00000000051${n}`, taskId, state: "completed", modality: "text", feedback: { kind: "great" }, taskState: "answered",
+  stepId: `s${n}`, receivedAt: "2026-10-28T10:00:01.000Z", completedAt: "2026-10-28T10:00:01.000Z", ...overrides,
+});
+const firstError = attempt(1, { taskState: "issued", feedback: { kind: "lesson_hint", hintPl: HINT } });
+
+/** Element osiągalny w całości, bez wyjścia poza ekran; pola i przyciski ≥48 px, główna akcja ≥54 px. */
+async function expectReachable(page: Page, viewport: { width: number; height: number }, testIds: readonly string[]): Promise<void> {
+  for (const testId of testIds) {
+    const element = page.getByTestId(testId);
+    await element.scrollIntoViewIfNeeded();
+    const bounds = (await element.boundingBox())!;
+    const label = `${testId} at ${viewport.width}x${viewport.height}`;
+    expect(bounds.x, label).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width, label).toBeLessThanOrEqual(viewport.width + 1);
+    expect(bounds.y, label).toBeGreaterThanOrEqual(-1);
+    expect(bounds.y + bounds.height, label).toBeLessThanOrEqual(viewport.height + 1);
+    if (!TEXT_ONLY.has(testId)) expect(bounds.height, label).toBeGreaterThanOrEqual(PRIMARY.has(testId) ? 54 : 48);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+}
+const TEXT_ONLY = new Set(["kid-lesson-source", "kid-correction-hint", "kid-lesson-feedback-hint", "kid-lesson-correct", "kid-feedback-correct-answer"]);
+const PRIMARY = new Set(["kid-lesson-check", "kid-next"]);
+
+function calculationFixture(attempts: AttemptDto[] = []): KidUiFixture {
   const task: TaskDto = {
     taskId, sessionId, ordinal: 0, exerciseType: "lesson_calculation", direction: null, state: "issued", remainingAssessed: 1,
     prompt: { kind: "lesson_calculation", instructionPl: "Oblicz i wpisz wynik z jednostką.", prompt: LONG_PROMPT },
@@ -28,12 +55,12 @@ function calculationFixture(): KidUiFixture {
     session: { mode: "training", sessionId, childId, deckId, deckVersionId: "10000000-0000-4000-8000-000000000504",
       policyId: "lesson-default", microphoneEnabled: false, state: "active", taskBudget: 1, tasksIssued: 1,
       assessedTasksIssued: 1, startedAt: "2026-10-28T10:00:00.000Z", resumed: false },
-    tasks: [task],
+    tasks: [task], attempts,
   };
 }
 
-async function openCalculation(page: Page): Promise<void> {
-  await installKidUiFixture(page, calculationFixture());
+async function openCalculation(page: Page, attempts: AttemptDto[] = []): Promise<void> {
+  await installKidUiFixture(page, calculationFixture(attempts));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByTestId("kid-profile").click();
@@ -48,7 +75,7 @@ test("calculation keeps the Polish prompt, result field and actions inside the f
   await expect(page.getByTestId("kid-lesson-input")).toHaveAttribute("type", "text");
   await expect(page.getByTestId("kid-lesson-listen")).toHaveCount(0);
 
-  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
+  for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await expectFrameFillsViewport(page, viewport);
     const frame = (await page.getByTestId("kid-session-frame").boundingBox())!;
@@ -56,18 +83,7 @@ test("calculation keeps the Polish prompt, result field and actions inside the f
     expect(material.x, `material left at ${viewport.width}x${viewport.height}`).toBeGreaterThanOrEqual(frame.x - 1);
     expect(material.x + material.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
 
-    for (const testId of ["kid-lesson-source", "kid-lesson-input", "kid-lesson-check", "kid-not-remember"]) {
-      const element = page.getByTestId(testId);
-      await element.scrollIntoViewIfNeeded();
-      const bounds = (await element.boundingBox())!;
-      const label = `${testId} at ${viewport.width}x${viewport.height}`;
-      expect(bounds.x, label).toBeGreaterThanOrEqual(0);
-      expect(bounds.x + bounds.width, label).toBeLessThanOrEqual(viewport.width + 1);
-      expect(bounds.y, label).toBeGreaterThanOrEqual(-1);
-      expect(bounds.y + bounds.height, label).toBeLessThanOrEqual(viewport.height + 1);
-      if (testId !== "kid-lesson-source") expect(bounds.height, label).toBeGreaterThanOrEqual(48);
-      if (testId === "kid-lesson-check") expect(bounds.height, label).toBeGreaterThanOrEqual(54);
-    }
+    await expectReachable(page, viewport, ["kid-lesson-source", "kid-lesson-input", "kid-lesson-check", "kid-not-remember"]);
 
     // Polecenie nie jest przycięte: cały tekst mieści się w swoim elemencie.
     expect(await page.getByTestId("kid-lesson-source").evaluate((element) =>
@@ -86,4 +102,105 @@ test("calculation input accepts Polish decimals and units verbatim and enables t
   await input.fill("3,125 km");
   await expect(input).toHaveValue("3,125 km");
   await expect(page.getByTestId("kid-lesson-check")).toBeEnabled();
+});
+
+test("a wrong result waits for one correction next to the method hint and never shows the solution early", async ({ page }, testInfo) => {
+  await openCalculation(page, [firstError, attempt(2, {})]);
+  await page.getByTestId("kid-lesson-input").fill("312,5 m");
+  await page.getByTestId("kid-lesson-check").click();
+  await expect(page.getByTestId("kid-lesson-feedback-hint")).toHaveText(HINT);
+  await expect(page.getByTestId("kid-next")).toHaveText("Popraw odpowiedź");
+  await expect(page.getByTestId("kid-technical-next")).toHaveText("Pokaż odpowiedź");
+  await expect(page.getByTestId("kid-lesson-correct")).toHaveCount(0);
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await expectReachable(page, viewport, ["kid-lesson-feedback-hint", "kid-next", "kid-technical-next"]);
+    await page.screenshot({ path: testInfo.outputPath(`calculation-first-error-${viewport.width}x${viewport.height}.png`) });
+  }
+
+  // Podwójne dotknięcie „Popraw odpowiedź” nie trafia w przyciski, które stanęły w tym miejscu.
+  const box = (await page.getByTestId("kid-next").boundingBox())!;
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue("312,5 m");
+  await expect(page.getByTestId("kid-correction-hint")).toHaveText(HINT);
+  await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
+  await expect(page.getByTestId("kid-not-remember")).toHaveText("Pokaż odpowiedź");
+  await page.getByTestId("kid-lesson-input").fill("3125 m");
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await expectReachable(page, viewport, ["kid-correction-hint", "kid-lesson-input", "kid-lesson-check", "kid-not-remember"]);
+    await page.screenshot({ path: testInfo.outputPath(`calculation-correcting-${viewport.width}x${viewport.height}.png`) });
+  }
+  await page.getByTestId("kid-lesson-check").click();
+  await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
+  await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await page.screenshot({ path: testInfo.outputPath(`calculation-corrected-${viewport.width}x${viewport.height}.png`) });
+  }
+});
+
+for (const from of ["result", "correcting"] as const) {
+  test(`„Pokaż odpowiedź” (${from}) shows the solution calmly, in one step`, async ({ page }, testInfo) => {
+    await openCalculation(page, [firstError, attempt(3, { modality: "dont_remember", feedback: { kind: "incorrect", correctText: "3125 m" } })]);
+    const sent: { modality: string }[] = [];
+    page.on("request", (request) => { if (/\/attempts$/.test(new URL(request.url()).pathname) && request.method() === "POST") sent.push(request.postDataJSON()); });
+    await page.getByTestId("kid-lesson-input").fill("312,5 m");
+    await page.getByTestId("kid-lesson-check").click();
+    if (from === "correcting") await page.getByTestId("kid-next").click();
+    await page.getByTestId(from === "correcting" ? "kid-not-remember" : "kid-technical-next").click();
+    await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText("3125 m");
+    await expect(page.getByTestId("kid-feedback-dock")).toHaveAttribute("data-tone", "neutral");
+    await expect(page.getByTestId("kid-reveal")).toHaveCount(0);
+    await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
+    await expect(page.getByTestId("kid-technical-next")).toHaveCount(0);
+    expect(sent.map((body) => body.modality)).toEqual(["text", "dont_remember"]);
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await expectReachable(page, viewport, ["kid-feedback-correct-answer", "kid-next"]);
+      await page.screenshot({ path: testInfo.outputPath(`calculation-shown-${viewport.width}x${viewport.height}.png`) });
+    }
+  });
+}
+
+test("a typed answer says it is being checked after half a second, without moving the task", async ({ page }) => {
+  await openCalculation(page, [attempt(4, {})]);
+  let respond!: () => void;
+  const gate = new Promise<void>((resolve) => { respond = resolve; });
+  await page.route(/\/attempts$/, async (route) => { await gate; await route.fallback(); });
+  await page.getByTestId("kid-lesson-input").fill("3125 m");
+  const rects = () => Promise.all(["kid-lesson-source", "kid-lesson-input", "kid-lesson-check"].map((testId) => page.getByTestId(testId).boundingBox()));
+  const before = await rects();
+  await page.getByTestId("kid-lesson-check").click();
+  await expect(page.getByTestId("kid-processing")).toHaveText("Sprawdzam odpowiedź…");
+  expect(await rects()).toEqual(before);
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    // Oba prostokąty z jednego odczytu: zaraz po zmianie okna układ jeszcze się przelicza.
+    const overflow = await page.getByTestId("kid-processing").evaluate((notice) => {
+      const [inner, outer] = [notice, notice.closest("[data-testid='kid-session-status']")!].map((element) => element.getBoundingClientRect());
+      return Math.max(outer!.top - inner!.top, inner!.bottom - outer!.bottom);
+    });
+    expect(overflow, `${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(1);
+  }
+  respond();
+  await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
+  await expect(page.getByTestId("kid-processing")).toHaveCount(0);
+});
+
+test("a second wrong result ends the task with the method and the solution", async ({ page }, testInfo) => {
+  await openCalculation(page, [firstError, attempt(5, { feedback: { kind: "lesson_hint", hintPl: HINT, correctText: "3125 m" } })]);
+  await page.getByTestId("kid-lesson-input").fill("312,5 m");
+  await page.getByTestId("kid-lesson-check").click();
+  await page.getByTestId("kid-next").click();
+  await page.getByTestId("kid-lesson-input").fill("31,25 m");
+  await page.getByTestId("kid-lesson-check").click();
+  await expect(page.getByTestId("kid-lesson-correct")).toContainText("3125 m");
+  await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
+  await expect(page.getByTestId("kid-technical-next")).toHaveCount(0);
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await expectReachable(page, viewport, ["kid-lesson-feedback-hint", "kid-lesson-correct", "kid-next"]);
+    await page.screenshot({ path: testInfo.outputPath(`calculation-closed-${viewport.width}x${viewport.height}.png`) });
+  }
 });

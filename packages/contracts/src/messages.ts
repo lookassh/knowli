@@ -781,6 +781,8 @@ export const messages = {
     lessonAlmostTitle: "Prawie!",
     lessonHintTitle: "Mała wskazówka",
     lessonCorrectAction: "Popraw odpowiedź",
+    /** Zamiast poprawki: rozwiązanie od razu, bez drugiej liczonej oceny. */
+    lessonShowAnswer: "Pokaż odpowiedź",
     lessonYourAnswer: "Twoja odpowiedź",
     lessonCorrectAnswer: "Poprawnie",
     // Układanie klocków (lesson_order): dostępność i zdanie.

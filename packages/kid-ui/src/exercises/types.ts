@@ -69,7 +69,7 @@ export interface ExerciseProps {
   dock?: ReactNode;
   /** Pokazany feedback jest techniczny („Nie udało się ocenić”): ponowienie nie czyści szkicu odpowiedzi. */
   keepDraftOnRetry?: boolean;
-  /** Jedna poprawka odpowiedzi otwartej: podpowiedź z oceny i oceniony tekst. */
+  /** Jedna poprawka odpowiedzi otwartej albo rachunku: podpowiedź z oceny i oceniony tekst. */
   correction?: { hint: string; answer: string } | null;
   handlers: ExerciseHandlers;
 }

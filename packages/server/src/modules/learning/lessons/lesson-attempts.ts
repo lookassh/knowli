@@ -654,8 +654,8 @@ function schoolVerdictFromCacheRow(row: LessonVerdictRow, key: LessonTaskAnswerK
  * precyzja wyłącznie do `details` oceny (raport rodzica) — nigdy do oceny.
  * Feedback (wym. 5.7): correct → great; partial/incorrect → lesson_hint
  * z szablonów (co było dobre → jeden brak → zachęta) BEZ odpowiedzi wzorcowej
- * i bez ekspozycji — nic nie jest ujawniane; ujawnienie następuje dopiero
- * w istniejącym cyklu wsparcia. Segmenty zaznaczają wyłącznie fragmenty
+ * i bez ekspozycji — rozwiązanie dokłada dopiero `withClosingSolution`, gdy zadanie
+ * się kończy. Segmenty zaznaczają wyłącznie fragmenty
  * własnej odpowiedzi dziecka. Komentarz modelu (`note`) nie wchodzi do Kid DTO.
  */
 function resultFromSchoolVerdict(
@@ -766,7 +766,7 @@ export type LessonTaskStateAfterAttempt = "issued" | "answered" | "skipped";
  * odpowiedź (poprawna albo błędna) kończy zadanie (`answered`); `skip` →
  * `skipped`; brak oceny (`unevaluated`) zostawia `issued` (retry / „Pomiń”),
  * poza wynikiem „bez ćwiczonej formy”, który zamyka zadanie (etap 3 #360).
- * Wyjątek w `taskStateAfterAttempt`: jedna poprawka odpowiedzi otwartej szkoły.
+ * Wyjątek w `taskStateAfterAttempt`: jedna poprawka odpowiedzi otwartej szkoły i rachunku.
  * W KARTKÓWCE jedna odpowiedź na slot jest zawsze terminalna: `skip` → `skipped`,
  * każda inna (w tym `unevaluated` bez kary) → `answered` (nigdy retry).
  */
@@ -778,9 +778,9 @@ function nextLessonTaskState(modality: LessonModality, grade: ObjectiveGrade, mo
 }
 
 /**
- * Stan zadania po próbie: niepełna lub błędna odpowiedź otwarta szkoły zostawia
- * zadanie `issued` na jedną poprawkę. Rezygnacja z poprawki („Dalej”) zamyka
- * zadanie jako odpowiedziane — pierwsza ocena zostaje.
+ * Stan zadania po próbie: niepełna lub błędna odpowiedź otwarta szkoły i błędny
+ * rachunek zostawiają zadanie `issued` na jedną poprawkę. „Pokaż odpowiedź”
+ * (`dont_remember`) i pominięcie zamykają je jako odpowiedziane — pierwsza ocena zostaje.
  */
 async function taskStateAfterAttempt(
   tx: Tx,
@@ -1104,6 +1104,21 @@ export function repairedLessonFeedback(feedback: FeedbackDto | null): FeedbackDt
 }
 
 /**
+ * Zadanie skończone błędem pokazuje rozwiązanie: podpowiedź bez `correctText` dostaje
+ * je tutaj, więc `discloseLessonFeedback` zapisze ekspozycję przed odpowiedzią HTTP.
+ * Poza „Skróć odpowiedź” — tam dziecko porównuje dwie własne wersje.
+ */
+export function withClosingSolution(
+  feedback: FeedbackDto | null,
+  key: LessonTaskAnswerKey,
+  outcome: ObjectiveGrade["outcome"],
+  taskEnds: boolean,
+): FeedbackDto | null {
+  if (!taskEnds || outcome !== "incorrect" || key.revisionOf || feedback?.kind !== "lesson_hint" || feedback.correctText !== undefined) return feedback;
+  return { ...feedback, correctText: correctTextFor(key) };
+}
+
+/**
  * Reguła wyjaśnienia ćwiczenia w feedbacku (spec 2026-11-01 §4.2–4.3). Czysta.
  * (1) Wyjaśnienie z klucza zadania trafia do `hintPl`, gdy: feedback istnieje
  * (nie kartkówka, nie „Pomiń”), wynik oceny to `incorrect`, rodzaj to `incorrect`
@@ -1166,7 +1181,7 @@ async function discloseLessonFeedback(
 ): Promise<string> {
   const key = keyOf(task);
   // not_assessed niczego nie ujawnia; podpowiedź bez correctText (szkoła:
-  // partial/incorrect, błędny rachunek) pokazuje tylko szablon metody i fragmenty
+  // partial/incorrect, błędny rachunek przed poprawką) pokazuje tylko szablon metody i fragmenty
   // własnej odpowiedzi dziecka — też bez ujawnienia. W pozostałych pokazujemy
   // rozwiązanie własnego zadania (target_key celu) oraz, przy minor_typo, wariant correctText.
   const exposures = revealsAnswer(feedback) ? [key.targetKey] : [];
@@ -1258,7 +1273,7 @@ async function finalizeLessonAttempt(
     ? await offerShortenFollowUp(tx, services, { task, session, itemId, attemptId, childAnswer: valid.text, result, now: receivedAt, spoken: spokenText(start) })
     : null;
   // Nagranie zdania doklejone PRZED zapisem — ponowny odczyt zwraca ten sam identyfikator.
-  const visibleFeedback = mockTest || valid.modality === "skip" ? null : shortenOffer ?? result.feedback;
+  const visibleFeedback = mockTest || valid.modality === "skip" ? null : shortenOffer ?? withClosingSolution(result.feedback, key, result.grade.outcome, taskState !== "issued");
   // Wyjaśnienie ćwiczenia (spec 2026-11-01 §4.2) przed nagraniem zdania i przed zapisem.
   const explained = withExerciseExplanation(visibleFeedback, key, result.grade.outcome, taskState !== "issued");
   const feedback = withFeedbackSentenceAudio(explained, key, taskState);
@@ -1769,7 +1784,7 @@ async function finalizeGradedAttempt(
     ? await offerShortenFollowUp(tx, services, { task, session: freshSession, itemId, attemptId, childAnswer: args.childAnswer, result, now: receivedAt, spoken: spokenText(start) })
     : null;
   // Nagranie zdania doklejone przed zapisem (jak wyżej).
-  const visibleFeedback = mockTest ? null : shortenOffer ?? result.feedback;
+  const visibleFeedback = mockTest ? null : shortenOffer ?? withClosingSolution(result.feedback, key, result.grade.outcome, taskState !== "issued");
   const explained = withExerciseExplanation(visibleFeedback, key, result.grade.outcome, taskState !== "issued");
   const feedback = withFeedbackSentenceAudio(explained, key, taskState);
   const completed = await tx

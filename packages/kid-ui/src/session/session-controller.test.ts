@@ -4128,6 +4128,54 @@ describe("LearningSessionController — dyktowanie odpowiedzi lekcji (Etap 3 szk
     }
   });
 
+  it("„Pokaż odpowiedź” przy poprawce pokazuje rozwiązanie od razu, bez karty podpowiedzi, także po utracie sieci", async () => {
+    const hint = attemptDto({ taskId: "dict-1", taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } });
+    const shown = attemptDto({ taskId: "dict-1", modality: "dont_remember", taskState: "answered", feedback: { kind: "incorrect", correctText: "Linia na mapie." } });
+    for (const from of ["result", "editing"] as const) {
+      const harness = await dictationHarness([]);
+      harness.state.attempts = [hint, shown];
+      await harness.controller.answerText("Poziomica.");
+      if (from === "editing") await harness.controller.continueLearning();
+      harness.state.networkDown = true;
+      await harness.controller.notRemember();
+      expect(harness.controller.getScreen(), from).toMatchObject({ offline: true });
+      harness.state.networkDown = false;
+      await harness.controller.retry();
+      expect(harness.state.disclosures, from).toEqual([]);
+      const sent = harness.answers as { modality: string; clientAttemptId: string }[];
+      expect(sent.map((answer) => answer.modality), from).toEqual(["text", "dont_remember", "dont_remember"]);
+      expect(sent[2]!.clientAttemptId, from).toBe(sent[1]!.clientAttemptId);
+      expect(harness.controller.getScreen(), from).toMatchObject({
+        reveal: null, busy: false, offline: false, feedback: { retry: false, modality: "dont_remember", dto: { kind: "incorrect", correctText: "Linia na mapie." } },
+      });
+    }
+  });
+
+  it("odpowiedź pisemna: „Sprawdzam odpowiedź” dopiero po pół sekundy; nie przy wyborze ani „Pokaż odpowiedź”", async () => {
+    vi.useFakeTimers();
+    try {
+      const checking = (harness: { controller: LearningSessionController }) => (harness.controller.getScreen() as LearningScreen).checkingAnswer === true;
+      for (const [kind, expected] of [["text", true], ["choice", false], ["dont_remember", false]] as const) {
+        const harness = await dictationHarness([]);
+        let answer!: (attempt: AttemptDto) => void;
+        vi.spyOn(harness.api, "submitAnswer").mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+        const sending = kind === "text" ? harness.controller.answerText("Poziomica.") : kind === "choice" ? harness.controller.answerChoice("o1") : harness.controller.confirmReveal();
+        await vi.advanceTimersByTimeAsync(499);
+        expect(checking(harness), kind).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(checking(harness), kind).toBe(expected);
+        answer(attemptDto({ taskId: "dict-1", taskState: "answered", feedback: { kind: "great" } }));
+        await sending;
+        expect(checking(harness), kind).toBe(false);
+        // szybki wynik nie zostawia zegara, który odezwałby się pod wynikiem
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(checking(harness), kind).toBe(false);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("przerwanie w fazie startu mikrofonu jest ciche, a brak sieci w fazie kończenia zostawia komunikat i odrzuca nagranie", async () => {
     vi.useFakeTimers();
     try {

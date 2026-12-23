@@ -25,8 +25,8 @@ import { unissuedPlanSlots } from "./lesson-story-tasks";
  * Trener precyzji — zadanie następcze „Skróć swoją odpowiedź” (design 6.3).
  * Technicznie to odpowiedź otwarta na tę samą rewizję ćwiczenia, z promptem
  * `lesson_shorten` i kluczem oryginału; poza planem i budżetem sesji.
- * Tu też decyzja, czy odpowiedź zostaje na jedną poprawkę (`offersCorrection`) —
- * w tym samym zadaniu, bez następczego.
+ * Tu też decyzja, czy odpowiedź otwarta albo rachunek zostaje na jedną poprawkę
+ * (`offersCorrection`) — w tym samym zadaniu, bez następczego.
  */
 
 /** Powiązanie poprawki z oryginałem — w prywatnym kluczu zadania następczego. */
@@ -143,13 +143,19 @@ function spareGraderCalls(services: Services, session: SessionRow, counts: { pla
   return services.grader.maxCallsPerSession - lessonSessionContextOf(session).graderCalls - reservedForPlan;
 }
 
-/** Czy ta oceniona odpowiedź otwarta szkoły zostawia zadanie na jedną poprawkę (`shouldOfferCorrection`). */
+/**
+ * Czy ta oceniona odpowiedź zostawia zadanie na jedną poprawkę: błędny rachunek
+ * zawsze (ocenia go kod), odpowiedź otwarta szkoły wg `shouldOfferCorrection`.
+ */
 export async function offersCorrection(
   tx: Tx,
   services: Services,
   args: { task: TaskRow; session: SessionRow; alreadyScored: boolean; details: Record<string, unknown> },
 ): Promise<boolean> {
   const { task, session } = args;
+  if (task.exerciseType === "lesson_calculation") {
+    return session.mode === "training" && !args.alreadyScored && !isFollowUpTask(task) && args.details.verdict === "closed_incorrect";
+  }
   if (task.exerciseType !== "lesson_open_answer" || !(task.answerKey as { schoolCriteria?: unknown } | null)?.schoolCriteria) return false;
   return shouldOfferCorrection({
     trainingSession: session.mode === "training",

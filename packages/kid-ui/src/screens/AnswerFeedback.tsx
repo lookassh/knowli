@@ -15,9 +15,9 @@ export interface AnswerFeedbackProps {
   retry: boolean;
   busy: boolean;
   onNext: () => void;
-  /** Odpowiedź otwarta z jedną poprawką: „Popraw odpowiedź” i „Dalej” bez poprawiania. */
+  /** Odpowiedź otwarta albo rachunek z jedną poprawką: „Popraw odpowiedź” i „Pokaż odpowiedź”. */
   correction?: boolean;
-  /** Neutralne przejście przy komunikacie technicznym lekcji (`not_assessed`) i przy poprawce. */
+  /** Neutralne przejście przy komunikacie technicznym lekcji (`not_assessed`); przy poprawce pokazuje rozwiązanie. */
   onSkip?: () => void;
 }
 
@@ -184,8 +184,8 @@ export function AnswerFeedbackSecondaryActions({ dto, retry, correction = false,
   if ((lesson?.technical !== true && !correction) || !retry || onSkip === undefined) return null;
   return (
     <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" className="kid-flow-secondary" data-testid="kid-technical-next" disabled={busy} onClick={onSkip}>
-      <KidIcon name="arrow-right" />
-      {messages.kid.feedbackNext}
+      {!correction && <KidIcon name="arrow-right" />}
+      {correction ? messages.kid.lessonShowAnswer : messages.kid.feedbackNext}
     </ActionButton>
   );
 }
