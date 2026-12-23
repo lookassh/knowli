@@ -242,6 +242,12 @@ describe("lesson exercise views", () => {
     expect(screen.getByTestId("kid-lesson-notice-word").className).not.toMatch(/correct|wrong/);
   });
 
+  it("polecenie dotknięcia słowa stoi na ekranie raz", () => {
+    renderKid(<LessonNoticeView {...makeExerciseProps(task({ kind: "lesson_notice", instructionPl: "Dotknij słowa z końcówką -s.", segments: [[{ id: id(3), text: "plays" }]] }))} />);
+    expect(screen.getAllByText(/Dotknij/)).toHaveLength(1);
+    expect(screen.getByTestId("kid-instruction").textContent).toBe("Dotknij słowa z końcówką -s.");
+  });
+
   it("notice word marks a server outcome with an icon, never a text glyph", () => {
     const outcomes = new Map<string, "correct" | "wrong">([[id(3), "correct"], [id(4), "wrong"]]);
     const props = makeExerciseProps(

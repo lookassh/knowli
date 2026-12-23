@@ -179,7 +179,7 @@ test("open answer: heard text lands in the field, can be corrected and is sent a
 
   await dictate(page);
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
-  await expect(page.getByTestId("kid-record-status")).toHaveText("Sprawdź, czy dobrze cię usłyszałem. Możesz poprawić.");
+  await expect(page.getByTestId("kid-record-status")).toHaveText("Sprawdź, czy wszystko się zgadza. Możesz poprawić.");
   expect(calls).toHaveLength(1);
   expect(calls[0]!.path).toBe(`/api/v1/kid/tasks/${openTaskId}/dictation`);
   expect(calls[0]!.contentType).toContain("multipart/form-data");
@@ -330,10 +330,10 @@ test("open answer: failed dictations leave the field untouched and point to typi
   await open(page, fixture([openTask]), [{ status: "uncertain" }, { status: "no_speech" }]);
   await page.getByTestId("kid-lesson-input").fill("Moja odpowiedź");
   await dictate(page);
-  await expect(page.getByTestId("kid-record-status")).toHaveText("Nie usłyszałem wyraźnie. Powiedz jeszcze raz.");
+  await expect(page.getByTestId("kid-record-status")).toHaveText("Nie słychać wyraźnie. Powiedz jeszcze raz.");
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue("Moja odpowiedź");
   await dictate(page);
-  await expect(page.getByTestId("kid-record-status")).toHaveText("Nie usłyszałem wyraźnie. Powiedz jeszcze raz. Napisz odpowiedź w polu.");
+  await expect(page.getByTestId("kid-record-status")).toHaveText("Nie słychać wyraźnie. Powiedz jeszcze raz. Napisz odpowiedź w polu.");
   await expect(page.getByTestId("kid-lesson-input")).toBeFocused();
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue("Moja odpowiedź");
 });

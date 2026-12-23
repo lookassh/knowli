@@ -17,7 +17,7 @@ const taskId = "10000000-0000-4000-8000-000000000505";
 const LONG_PROMPT = "Na mapie w skali 1:25 000 odcinek między szkołą a rzeką ma 12,5 cm. Oblicz odległość w terenie w m.";
 
 const VIEWPORTS = [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }];
-const HINT = "Pomnóż odległość na mapie przez mianownik skali i przelicz jednostkę.";
+const HINT = "Pomnóż odległość na mapie przez drugą liczbę skali. Potem zamień jednostkę.";
 
 const attempt = (n: number, overrides: Partial<AttemptDto>): AttemptDto => ({
   attemptId: `10000000-0000-4000-8000-00000000051${n}`, taskId, state: "completed", modality: "text", feedback: { kind: "great" }, taskState: "answered",

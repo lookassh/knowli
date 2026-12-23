@@ -70,6 +70,6 @@ function clean(text: string | undefined): string | undefined {
 }
 
 /** Kropka po fragmencie bez znaku końca zdania, żeby lektor zrobił pauzę. */
-function withStop(text: string): string {
+export function withStop(text: string): string {
   return /[.!?:…]$/.test(text) ? text : `${text}.`;
 }

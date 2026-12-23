@@ -64,7 +64,7 @@ test("round audio button under the picture stays tonal", async ({ page }, testIn
   await page.goto("/");
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").first().click();
-  const play = page.locator(".kid-listen");
+  const play = page.getByTestId("kid-material").locator(".kid-listen");
   await expect(play).toBeVisible();
   await expect(play).toHaveAttribute("data-variant", "tonal");
   const [tonal, onTonal] = await Promise.all([

@@ -23,11 +23,7 @@ export interface SpeechFeedbackCardProps {
   onNext: () => void;
 }
 
-const fragmentDescriptions = {
-  good: messages.kid.feedbackFragmentGood,
-  almost: messages.kid.feedbackFragmentPractice,
-  unknown: messages.kid.feedbackFragmentUnknown,
-} as const;
+const fragmentDescriptions = messages.kid.feedbackFragment;
 
 /** Nie-modalna karta wyniku mowy, osadzona bezpośrednio pod bieżącym zadaniem. */
 export function SpeechFeedbackReferenceAction(props: SpeechFeedbackCardProps): ReactElement | null {
@@ -99,7 +95,7 @@ export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?
                     <li key={verdict} className={`kid-speech-feedback__legend--${verdict}`}>
                       {/* Próbka w stylu fragmentu słowa: klucz koloru zostaje także w panelu w tonie wyniku. */}
                       <span className={`kid-fragment kid-fragment--${verdict} kid-speech-feedback__legend-sample`} aria-hidden="true">abc</span>
-                      {fragmentDescriptions[verdict]}
+                      {`${messages.kid.feedbackFragmentLook[verdict]} — ${fragmentDescriptions[verdict]}`}
                     </li>
                   ))}
               </ul>

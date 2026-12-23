@@ -1,4 +1,3 @@
-import { messages } from "@learning/contracts";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { KidIcon } from "../../components/KidIcon";
 import { WordChoiceButton } from "../../components/WordChoiceButton";
@@ -49,7 +48,6 @@ export function LessonNoticeView({ task, busy, optionOutcomes, dock, handlers }:
           ))}
         </div>
       )}
-      secondaryActions={<p className="kid-hint">{messages.kid.lessonNoticeInstruction}</p>}
       dock={dock}
     />
   );

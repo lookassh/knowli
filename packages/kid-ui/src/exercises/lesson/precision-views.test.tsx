@@ -16,7 +16,7 @@ function task(prompt: TaskPrompt, exerciseType: TaskDto["exerciseType"]): TaskDt
 
 const keywordsPrompt: TaskPrompt = {
   kind: "lesson_keywords",
-  instructionPl: "Wybierz 2–3 najważniejsze pojęcia do tej odpowiedzi.",
+  instructionPl: "Wybierz 2–3 najważniejsze słowa do odpowiedzi.",
   prompt: "Na czym polega fotosynteza?",
   options: [
     { id: id(11), text: "światło" },
@@ -48,9 +48,9 @@ describe("lesson_keywords — wybór pojęć kluczowych", () => {
     renderKid(<ExerciseView {...makeExerciseProps(task(keywordsPrompt, "lesson_keywords"))} />);
     expect(screen.getByTestId("kid-lesson-keywords")).toBeTruthy();
     expect(screen.getByTestId("kid-lesson-source").textContent).toBe("Na czym polega fotosynteza?");
-    expect(screen.getByTestId("kid-instruction").textContent).toContain("Wybierz 2–3 najważniejsze pojęcia");
+    expect(screen.getByTestId("kid-instruction").textContent).toContain("Wybierz 2–3 najważniejsze słowa");
     expect(screen.getByTestId("kid-lesson-keywords-count").textContent).toBe("Wybrane: 0 z 3");
-    expect(screen.getByTestId("kid-lesson-keywords-options").getAttribute("aria-label")).toBe("Pojęcia do wyboru");
+    expect(screen.getByTestId("kid-lesson-keywords-options").getAttribute("aria-label")).toBe("Słowa do wyboru");
   });
 
   it("toggles tiles without answering and keeps the check disabled below minSelected", () => {

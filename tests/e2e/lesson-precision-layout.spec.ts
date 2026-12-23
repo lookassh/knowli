@@ -47,7 +47,7 @@ const keywordsTask: TaskDto = {
   ...base(keywordsTaskId, "lesson_keywords"),
   prompt: {
     kind: "lesson_keywords",
-    instructionPl: "Wybierz 2–3 najważniejsze pojęcia do tej odpowiedzi.",
+    instructionPl: "Wybierz 2–3 najważniejsze słowa do odpowiedzi.",
     prompt: QUESTION,
     options: [
       { id: option(1), text: "światło słoneczne" },
@@ -142,7 +142,7 @@ async function expectNotClipped(page: Page, testId: string): Promise<void> {
 
 test("keywords: question, counter, six concept tiles and the check action fit every form factor", async ({ page }, testInfo) => {
   await open(page, fixture([keywordsTask]), "kid-lesson-keywords");
-  await expect(page.getByTestId("kid-instruction")).toContainText("Wybierz 2–3 najważniejsze pojęcia");
+  await expect(page.getByTestId("kid-instruction")).toContainText("Wybierz 2–3 najważniejsze słowa");
   await expect(page.getByTestId("kid-lesson-source")).toHaveText(QUESTION);
   await expect(page.getByTestId("kid-option")).toHaveCount(6);
   // Dwa wybory przed pomiarem: stan zaznaczenia (znacznik ✓) też musi się zmieścić.

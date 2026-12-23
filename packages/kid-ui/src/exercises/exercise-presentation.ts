@@ -23,7 +23,7 @@ export function getExercisePresentation(task: TaskDto): ExercisePresentation {
     case "reading":
       return { instruction: messages.kid.instructionReading, icon: "book" };
     case "reverse_recognition":
-      return { instruction: messages.kid.instructionReverseRecognition, icon: "ear" };
+      return { instruction: messages.kid.instructionReverseRecognition, icon: "book" };
     case "recall":
       return { instruction: messages.kid.instructionRecall, icon: "book" };
     case "spelling":
@@ -47,7 +47,6 @@ export function getExercisePresentation(task: TaskDto): ExercisePresentation {
     case "lesson_story_question":
       return { instruction: task.prompt.question, icon: "book" };
     case "lesson_notice":
-      return { instruction: task.prompt.instructionPl, icon: "ear" };
     case "lesson_choice":
       return { instruction: task.prompt.instructionPl, icon: "book" };
     case "lesson_listen_choice":

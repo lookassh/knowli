@@ -25,11 +25,20 @@ describe("messages.lessons.generationErrors", () => {
 
 describe("messages.kid", () => {
   // Profil dziecka nie ma płci: 2. osoba czasu przeszłego/trybu przypuszczającego („Ćwiczyłeś”, „zrobiłabyś”)
-  // zakłada formę męską albo żeńską. 1. osoba systemu („Usłyszałem”) to świadoma persona — nie łapiemy jej.
+  // zakłada formę męską albo żeńską.
   it("nie zwraca się do dziecka formą zależną od płci", () => {
     const gendered = /\p{L}(?:łeś|łaś|łbyś|łabyś)(?!\p{L})/iu;
     const texts = (value: unknown): string[] =>
       typeof value === "string" ? [value] : Object.values(value as object).flatMap(texts);
     expect(texts(messages.kid).filter((text) => gendered.test(text))).toEqual([]);
+  });
+
+  // Aplikacja też nie ma płci. Jawna lista form, nie reguła językowa: nową dopisz, gdy się pojawi.
+  it("nie mówi o aplikacji w rodzaju męskim", () => {
+    const forms = ["usłyszałem", "sprawdziłem", "zrozumiałem", "rozpoznałem", "zapisałem", "nagrałem", "włączyłem", "znalazłem", "pewien"];
+    const texts = (value: unknown): string[] =>
+      typeof value === "string" ? [value] : Object.values(value as object).flatMap(texts);
+    const spoken = [...texts(messages.kid), ...texts(messages.uiAudio)];
+    expect(spoken.filter((text) => forms.some((form) => text.toLowerCase().includes(form)))).toEqual([]);
   });
 });

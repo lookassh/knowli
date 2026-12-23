@@ -115,7 +115,7 @@ const cloze = task({ kind: "lesson_cloze", instructionPl: "Uzupełnij tekst.", s
 const clozeAttempt = attempt({ kind: "incorrect", correctText: "Pająk ma osiem nóg, a owad ma ich sześć. Pająk tka sieć." }, "assignment",
   result([[180, false, 192], [181, false, 190], [182, true, 191]]));
 
-const keywords = task({ kind: "lesson_keywords", instructionPl: "Wybierz 2–3 najważniejsze pojęcia.", prompt: "Czym pająk różni się od owada?", options: items(100, "osiem nóg", "sześć nóg", "ogród", "czułki", "kolor"), minSelected: 2, maxSelected: 3 }, "lesson_keywords");
+const keywords = task({ kind: "lesson_keywords", instructionPl: "Wybierz 2–3 najważniejsze słowa do odpowiedzi.", prompt: "Czym pająk różni się od owada?", options: items(100, "osiem nóg", "sześć nóg", "ogród", "czułki", "kolor"), minSelected: 2, maxSelected: 3 }, "lesson_keywords");
 const keywordsAttempt = attempt({ kind: "incorrect", correctText: "osiem nóg, czułki" }, "selection", result([[100, true], [102, false], [103, true]]));
 
 const solutionRows = (page: Page) => page.getByTestId("kid-solution-row");
@@ -405,7 +405,7 @@ const calculation = task({ kind: "lesson_calculation", instructionPl: "Oblicz i 
 for (const { name, shown, feedback, answer, solution } of [
   { name: "a spelling mistake", shown: recall, feedback: spelling, answer: "rabit", solution: "kid-spelling-expected" },
   { name: "a calculation", shown: calculation, answer: "312 m", solution: "kid-lesson-feedback-hint",
-    feedback: { kind: "lesson_hint", hintPl: "Pomnóż odległość na mapie przez mianownik skali i przelicz jednostkę.", correctText: "3125 m" } as FeedbackDto },
+    feedback: { kind: "lesson_hint", hintPl: "Pomnóż odległość na mapie przez drugą liczbę skali. Potem zamień jednostkę.", correctText: "3125 m" } as FeedbackDto },
   { name: "a long answer", shown: openAnswer, answer: "Pająk ma więcej nóg.", solution: "kid-lesson-correct",
     feedback: { kind: "lesson_hint", hintPl: "Porównaj swoją odpowiedź z poprawną.", correctText: LONG } as FeedbackDto },
 ]) {
@@ -430,7 +430,10 @@ test("the pronunciation legend is whole and its samples stay in one line", async
   await expectDockSettled(page);
   const card = (await page.getByTestId("kid-speech-feedback").boundingBox())!;
   const legend = page.getByRole("list", { name: "Legenda wymowy" });
-  await expect(legend.getByRole("listitem")).toHaveCount(3);
+  // Nazwy mówią to, co widać na próbce (sprawdzone niżej), także komuś, kto nie rozróżnia kolorów.
+  await expect(legend.getByRole("listitem")).toHaveText(["abczielone — brzmi dobrze", "abcpodkreślone — poćwicz", "abcbez koloru — nie wiadomo"]);
+  await expect(page.locator("#kid-speech-feedback-title")).toHaveText("Słychać: rabbit");
+  await expect(page.getByTestId("kid-reference-text").locator("span").nth(1)).toHaveAttribute("aria-label", "bb: poćwicz");
   const box = (await legend.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(card.y + card.height + 1);
   expect(await page.locator(".kid-speech-feedback__body").evaluate((body) => body.scrollHeight - body.clientHeight), "nothing is left under the card edge").toBeLessThanOrEqual(1);
@@ -445,6 +448,21 @@ test("the pronunciation legend is whole and its samples stay in one line", async
   expect(await look("good")).toEqual({ filled: true, underlined: false, bold: true });
   expect(await look("almost")).toMatchObject({ underlined: true, bold: false });
   expect(await look("unknown")).toEqual({ filled: false, underlined: false, bold: false });
+});
+
+test("on the narrowest phone the pronunciation card cuts no text and its reference button stays whole", async ({ page }) => {
+  const speech = task({ kind: "speech", text: "rabbit", audioAssetId: u(900), imageAssetId: null, visualType: "none" }, "speech", "source_to_target");
+  await open(page, { width: 320, height: 640 }, speech, [attempt({ kind: "almost", heardText: "rabbit", correctText: "rabbit", referenceAudioAvailable: true,
+    fragments: [{ text: "ra", verdict: "good" }, { text: "bb", verdict: "almost" }, { text: "it", verdict: "unknown" }],
+    speech: { recognition: "matched", pronunciation: "practice", referenceText: "rabbit" } }, "audio", { taskState: "issued" })], { microphone: true });
+  await expectDockSettled(page);
+  const button = page.getByRole("button", { name: "Posłuchaj, jak to brzmi" });
+  await expect(button).toBeInViewport({ ratio: 1 });
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  for (const part of [button, ...await page.getByRole("list", { name: "Legenda wymowy" }).getByRole("listitem").all()]) {
+    expect(await part.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test("in landscape the pronunciation card shows its title and the word whole", async ({ page }) => {
