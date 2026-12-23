@@ -174,7 +174,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 
 /** Odpowiedź pisemna lekcji bez wyniku: w treningu milczy sama wysyłka, w kartkówce serwer potwierdził ją (202) i dalej ocenia. */
 async function openStuckAnswer(page: Page, mode: "training" | "mock_test", viewport: { width: number; height: number }) {
-  // W kartkówce pytanie jest drugie z kolei: pasek statusu niesie wtedy także „Zapisano odpowiedź”.
+  // W kartkówce pytanie jest drugie z kolei: poprzednia odpowiedź zostawia „Zapisano odpowiedź”.
   const savedTaskId = "10000000-0000-4000-8000-000000000022";
   const fixture = lessonAudioFixture({ childId, deckId, sessionId, deckVersionId: deckId }, [
     ...(mode === "mock_test" ? [{ ...taskFor("recall"), taskId: savedTaskId }] : []), {
@@ -244,6 +244,26 @@ for (const mode of ["training", "mock_test"] as const) {
       expect(posted).toEqual(["text", "skip"]);
     });
   }
+}
+
+// 320 px: trzy komunikaty obok siebie łamały się na wąskie wieże i wchodziły na „Jeszcze 4 i koniec!”.
+for (const width of [320, 390]) {
+  test(`mock test status stays in its own row while an answer is checked (${width} px)`, async ({ page }, testInfo) => {
+    await openStuckAnswer(page, "mock_test", { width, height: 640 });
+    await page.screenshot({ path: testInfo.outputPath("status.png") });
+    const pill = (await page.getByTestId("kid-remaining").boundingBox())!;
+    const status = (await page.getByTestId("kid-session-status").boundingBox())!;
+    const notices = page.getByTestId("kid-session-status").locator(":scope > .kid-notice");
+    expect(await notices.count()).toBeGreaterThan(1);
+    for (const notice of await notices.all()) {
+      const box = (await notice.boundingBox())!;
+      expect(box.y, "notice runs into the remaining count").toBeGreaterThanOrEqual(pill.y + pill.height);
+      expect(box.y).toBeGreaterThanOrEqual(status.y - 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(status.y + status.height + 1);
+    }
+    // Trwa sprawdzanie tej odpowiedzi, więc potwierdzenie poprzedniej już nic nie mówi.
+    await expect(page.getByText("Zapisano odpowiedź")).toHaveCount(0);
+  });
 }
 
 test("on a poor network the next step says it is loading and the session can still be ended", async ({ page }, testInfo) => {

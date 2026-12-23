@@ -1446,11 +1446,6 @@
   margin-bottom: -20px;
 }
 
-.kid-session-status[data-mode="training"] > .kid-notice {
-  padding-block: 4px;
-  line-height: 1.4;
-}
-
 .kid-session-status[data-mode="training"] > .kid-notice:not(:has(> button)) {
   flex: none;
   max-height: 100%;
@@ -1461,13 +1456,30 @@
   width: 100%;
   box-sizing: border-box;
   margin: 0;
-  padding: 6px 10px;
+  /* W kartkówce dwa wiersze tekstu mieszczą się w wysokości paska. */
+  padding: 4px 10px;
+  line-height: 1.4;
   font-size: var(--kid-type-label-sm-size);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
+}
+
+/* Dwa komunikaty kartkówki obok siebie: dłuższa informacja dostaje więcej miejsca, więc oba mają po dwa wiersze także przy 320 px. */
+.kid-session-status[data-mode="mock_test"] {
+  column-gap: 6px;
+}
+
+.kid-session-status[data-mode="mock_test"] > p.kid-notice {
+  width: auto;
+  padding-inline: 6px;
+  flex: 2 1 0;
+}
+
+.kid-session-status[data-mode="mock_test"] > p.kid-notice:first-child {
+  flex-grow: 3;
 }
 
 .kid-session-status > .kid-notice > p {
@@ -1513,11 +1525,6 @@
   flex-wrap: wrap;
   align-items: flex-start;
   align-content: flex-start;
-}
-
-.kid-learning[data-slow-result="true"] .kid-session-status > .kid-notice {
-  padding-block: 4px;
-  line-height: 1.4;
 }
 
 .kid-session-status > .kid-slow-result {

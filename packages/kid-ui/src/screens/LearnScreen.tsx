@@ -413,7 +413,8 @@ export function LearnScreen({
       </header>
       <div className="kid-session-status" data-testid="kid-session-status" data-mode={screen.session.mode} role="status" aria-live="polite">
         {screen.session.mode === "mock_test" && <p className="kid-notice">{messages.kid.mockTestInfo}</p>}
-        {screen.answerSaved && !screen.slowResult && <p className="kid-notice">{messages.kid.answerSaved}</p>}
+        {/* Tylko gdy nic się nie dzieje: trzy komunikaty obok siebie nie mieszczą się w wierszu, a potwierdzenie dotyczy poprzedniej odpowiedzi. */}
+        {screen.answerSaved && !busy && <p className="kid-notice">{messages.kid.answerSaved}</p>}
         {screen.slowResult && !offline ? (
           <div className="kid-notice kid-slow-result" data-testid="kid-slow-result">
             <p>{messages.kid.processingSlow}</p>
