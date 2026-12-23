@@ -143,8 +143,8 @@ export function SpeechFeedbackActions(props: SpeechFeedbackCardProps): ReactElem
       disabled={props.busy}
       onClick={props.onNext}
     >
-      <KidIcon name="arrow-right" />
       {messages.kid.feedbackNext}
+      <KidIcon name="arrow-right" />
     </ActionButton>
   );
 }
@@ -155,8 +155,8 @@ export function SpeechFeedbackSecondaryActions(props: SpeechFeedbackCardProps): 
   if (!props.retry || !technical) return null;
   return (
     <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" className="kid-flow-secondary" data-testid="kid-technical-next" disabled={props.busy} onClick={props.onSkip}>
-      <KidIcon name="arrow-right" />
       {messages.kid.feedbackNext}
+      <KidIcon name="arrow-right" />
     </ActionButton>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { messages, type MockTestSummaryDto, type SessionActivityResultDto, type SessionDto } from "@learning/contracts";
 import { ActionButton } from "../components/ActionButton";
+import { KidIcon } from "../components/KidIcon";
 import { ScoreStars } from "../components/ScoreStars";
 import { Chip } from "../components/Chip";
 import { ListenButton } from "../components/ListenButton";
@@ -42,7 +43,7 @@ export function MockTestReadyScreen({ session, onStart, onCancel }: { session: S
 /** Wyjścia obok „Poćwicz ten zestaw”; zmiana profilu jest najsłabsza i tylko przy wielu profilach. */
 export function MockTestExits({ onChooseDeck, onSwitchProfile }: { onChooseDeck: () => void; onSwitchProfile?: () => void }) {
   return <>
-    <ActionButton priority="secondary" fullWidth={false} className="kid-flow-secondary" data-testid="kid-mock-choose-deck" onClick={onChooseDeck}>{messages.kid.chooseDeck}</ActionButton>
+    <ActionButton priority="secondary" fullWidth={false} className="kid-flow-secondary" data-testid="kid-mock-choose-deck" onClick={onChooseDeck}><KidIcon name="book" />{messages.kid.chooseDeck}</ActionButton>
     {onSwitchProfile && <ActionButton variant="text" fullWidth={false} data-testid="kid-switch-profile" onClick={onSwitchProfile}>{messages.kid.switchProfile}</ActionButton>}
   </>;
 }

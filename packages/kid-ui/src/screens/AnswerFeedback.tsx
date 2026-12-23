@@ -233,8 +233,9 @@ export function AnswerFeedbackActions({ dto, retry, correction = false, busy, on
       disabled={busy}
       onClick={onNext}
     >
-      <KidIcon name={retry ? "retry" : "arrow-right"} />
+      {retry && <KidIcon name="retry" />}
       {correction ? messages.kid.lessonCorrectAction : retry ? messages.kid.feedbackRetry : messages.kid.feedbackNext}
+      {!retry && <KidIcon name="arrow-right" />}
     </ActionButton>
   );
 }
@@ -244,8 +245,8 @@ export function AnswerFeedbackSecondaryActions({ dto, retry, correction = false,
   if ((lesson?.technical !== true && !correction) || !retry || onSkip === undefined) return null;
   return (
     <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" className="kid-flow-secondary" data-testid="kid-technical-next" disabled={busy} onClick={onSkip}>
-      {!correction && <KidIcon name="arrow-right" />}
       {correction ? messages.kid.lessonShowAnswer : messages.kid.feedbackNext}
+      {!correction && <KidIcon name="arrow-right" />}
     </ActionButton>
   );
 }

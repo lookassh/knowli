@@ -46,6 +46,7 @@ function RevealActions({ onConfirm, busy }: { onConfirm: () => void; busy: boole
       disabled={busy}
       onClick={onConfirm}
     >
+      <KidIcon name="check" />
       {messages.kid.understand}
     </ActionButton>
   );
@@ -418,7 +419,7 @@ export function LearnScreen({
         {screen.slowResult && !offline ? (
           <div className="kid-notice kid-slow-result" data-testid="kid-slow-result">
             <p>{messages.kid.processingSlow}</p>
-            <ActionButton fullWidth={false} size="sm" type="button" data-testid="kid-slow-next" onClick={() => void controller.skip()}>{messages.kid.feedbackNext}{!canRead && <KidIcon name="arrow-right" />}</ActionButton>
+            <ActionButton fullWidth={false} size="sm" type="button" data-testid="kid-slow-next" onClick={() => void controller.skip()}>{messages.kid.feedbackNext}<KidIcon name="arrow-right" /></ActionButton>
           </div>
         ) : (screen.processing || screen.checkingAnswer) && (
           <p className="kid-notice" data-testid="kid-processing">

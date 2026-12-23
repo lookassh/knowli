@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { messages } from "@learning/contracts";
 import { ActionButton } from "../../components/ActionButton";
+import { KidIcon } from "../../components/KidIcon";
 import { useFeedbackCooldown } from "../../screens/useFeedbackCooldown";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { ExerciseGuidanceProvider, useExerciseGuidance } from "../exercise-guidance";
@@ -49,6 +50,7 @@ export function LessonStoryView({ task, busy, dock, handlers }: ExerciseProps) {
           onClick={handlers.onComplete}
         >
           {messages.kid.lessonNext}
+          <KidIcon name="arrow-right" />
         </ActionButton>
       )}
     />

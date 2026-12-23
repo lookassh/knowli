@@ -115,7 +115,6 @@ export function SummaryScreen({
       </KidScreen.Content>
       <KidScreen.Actions className="kid-actions kid-sticky-actions" secondary={profiles.length > 1 && (
         <ActionButton priority="secondary" className="kid-summary-secondary" data-testid="kid-switch-profile" onClick={onSwitchProfile}>
-          <KidIcon name="arrow-right" />
           {messages.kid.switchProfile}
         </ActionButton>
       )}>

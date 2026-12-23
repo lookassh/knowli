@@ -236,6 +236,7 @@ for (const mode of ["training", "mock_test"] as const) {
         expect(noticeBox.y, "notice covers the mock test info").toBeGreaterThanOrEqual(info.y + info.height - 1);
       }
       const next = page.getByTestId("kid-slow-next");
+      await expect(next.locator("svg")).toHaveAttribute("data-icon", "arrow-right");
       const nextBox = (await next.boundingBox())!;
       expect(Math.min(nextBox.width, nextBox.height)).toBeGreaterThanOrEqual(48);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

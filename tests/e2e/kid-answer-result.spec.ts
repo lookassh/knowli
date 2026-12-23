@@ -378,6 +378,8 @@ test("a revealed word keeps its own title and size", async ({ page }) => {
   await open(page, PHONE, recall, [], { reveal: "rabbit" });
   await page.getByTestId("kid-not-remember").click();
   await expect(page.getByTestId("kid-reveal")).toContainText("To słowo to:");
+  // Jak „Rozumiem” przy nowym słowie.
+  await expect(page.getByTestId("kid-next").locator("svg")).toHaveAttribute("data-icon", "check");
   await expect(page.getByTestId("kid-reveal-question")).toHaveCount(0);
 });
 
