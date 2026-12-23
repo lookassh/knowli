@@ -372,7 +372,7 @@ test("awaria pliku dźwiękowego pokazuje ponowienie i wymaga potwierdzenia zako
   await page.getByTestId("kid-deck").first().click();
   await expect(page.getByTestId("kid-task-audio-error")).toContainText("Nagranie jest chwilowo niedostępne");
   await expect(page.getByTestId("kid-task-audio-error")).toContainText("Spróbuj ponownie lub zakończ naukę.");
-  await expect(page.getByTestId("kid-task-audio-retry")).toBeVisible();
+  await expect(page.getByTestId("kid-task-audio-retry")).toHaveText("Posłuchaj jeszcze raz");
   const requestsBeforeRetry = badAudioRequests;
   await page.getByTestId("kid-task-audio-end").click();
   await expect(page.getByTestId("kid-end-confirm")).toBeVisible();

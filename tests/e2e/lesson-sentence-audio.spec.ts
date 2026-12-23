@@ -298,6 +298,8 @@ test("an explanation without a recording shows the text without a listen button"
   const dock = page.getByTestId("kid-feedback-dock");
   await expect(dock.getByTestId("kid-explanation-text")).toHaveText(EXPLANATION);
   await expect(dock.getByTestId("kid-explanation-audio")).toHaveCount(0);
+  // Bez przycisku z lewej tekst stoi na środku, jak rozwiązanie nad nim.
+  await expect(dock.getByTestId("kid-explanation-text")).toHaveCSS("text-align", "center");
   await expect(dock.getByRole("button", { name: "Posłuchaj wyjaśnienia" })).toHaveCount(0);
   // Bez żadnego nagrania komunikat zostaje głośnikiem.
   await expect(dock.getByTestId("kid-guidance-play")).toHaveAttribute("data-guidance-icon", "speaker");

@@ -352,7 +352,7 @@ describe("profile and deck screens", () => {
   it("shows the test date as a warm chip and the real stars on a recommended card", () => {
     renderKid(<DeckScreen decks={[deck(10, { recommended: true, testDate: "2026-11-02", independentlyRecalledCount: 4 })]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
     const card = screen.getByTestId("kid-deck-card");
-    expect(card.querySelector('[data-tone="warm"]')?.textContent).toContain("Sprawdzian: 2 lis");
+    expect(card.querySelector('[data-tone="warm"]')?.textContent).toContain("Sprawdzian: 2\u00a0lis");
     expect(screen.getByTestId("kid-deck-stars").textContent).toBe("★★★☆☆☆");
     expect(screen.getByRole("button", { name: /Ucz się/ }).getAttribute("data-testid")).toBe("kid-deck");
   });

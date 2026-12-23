@@ -60,7 +60,7 @@ function DeckStars({ deck }: { deck: KidDeckDto }) {
 function DeckTestDate({ deck }: { deck: KidDeckDto }) {
   const date = formatDeckTestDate(deck.testDate, new Date().getFullYear());
   return date === null ? null : (
-    <Chip tone="warm" icon="calendar" className="kid-deck-test-date" data-testid="kid-deck-test-date">{`${messages.kid.testDateLabel}: ${date}`}</Chip>
+    <Chip tone="warm" icon="calendar" className="kid-deck-test-date" data-testid="kid-deck-test-date">{`${messages.kid.testDateLabel}: ${date.replaceAll(" ", "\u00a0")}`}</Chip>
   );
 }
 
