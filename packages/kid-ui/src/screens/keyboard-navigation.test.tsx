@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import type { TaskDto, KidDeckDto, SessionDto, FeedbackDto, MockTestSummaryDto, LessonMockTestSummaryDto, SessionSummaryDto } from "@learning/contracts";
+import type { TaskDto, KidDeckDto, SessionDto, FeedbackDto } from "@learning/contracts";
 import type { ExerciseProps } from "../exercises/types";
 import { WrittenView } from "../exercises/WrittenView";
 import { LetterCompletionView } from "../exercises/LetterCompletionView";
@@ -17,9 +17,7 @@ import { LessonCardView } from "../exercises/lesson/LessonCardView";
 import { AnswerFeedbackActions, AnswerFeedbackContent } from "./AnswerFeedback";
 import { SpeechFeedbackActions, SpeechFeedbackContent } from "./SpeechFeedbackCard";
 import { DeckCard, DeckScreen } from "./DeckScreen";
-import { MockTestReadyScreen, MockTestSummaryScreen } from "./MockTestSummaryScreen";
-import { LessonMockTestSummaryScreen } from "./LessonMockTestSummaryScreen";
-import { SummaryScreen } from "./SummaryScreen";
+import { MockTestReadyScreen } from "./MockTestSummaryScreen";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
 import { shouldIgnoreKeyboardShortcut, useChoiceKeyboard } from "../exercises/useChoiceKeyboard";
 
@@ -900,83 +898,6 @@ describe("Keyboard Navigation & Focus Management", () => {
 
       const { createdElements } = renderWithHooks(() =>
         MockTestReadyScreen({ session, onStart: vi.fn(), onCancel: vi.fn() })
-      );
-
-      expect(createdElements[0].focus).toHaveBeenCalledWith({ preventScroll: true });
-    });
-
-    it("MockTestSummaryScreen sets initial focus on 'Ćwicz dalej' button", () => {
-      const summary = {
-        sessionId: "sess-mock-1",
-        deckId: "deck-1",
-        state: "completed",
-        complete: true,
-        taskBudget: 5,
-        answeredCount: 5,
-        solutions: [],
-      } as unknown as MockTestSummaryDto;
-
-      const { createdElements } = renderWithHooks(() =>
-        MockTestSummaryScreen({
-          summary,
-          activity: null,
-          detailsLoading: false,
-          detailsError: false,
-          onRetryDetails: vi.fn(),
-          onPlay: vi.fn(),
-          onPractice: vi.fn(),
-          onSwitchProfile: vi.fn(),
-        })
-      );
-
-      expect(createdElements[0].focus).toHaveBeenCalledWith({ preventScroll: true });
-    });
-
-    it("LessonMockTestSummaryScreen sets initial focus on practice button", () => {
-      const summary = {
-        sessionId: "sess-lesson-mock-1",
-        deckId: "deck-1",
-        state: "completed",
-        complete: true,
-        taskBudget: 5,
-        answeredCount: 5,
-        solutions: [],
-      } as unknown as LessonMockTestSummaryDto;
-
-      const { createdElements } = renderWithHooks(() =>
-        LessonMockTestSummaryScreen({
-          summary,
-          activity: null,
-          detailsLoading: false,
-          detailsError: false,
-          onRetryDetails: vi.fn(),
-          onPractice: vi.fn(),
-          onSwitchProfile: vi.fn(),
-        })
-      );
-
-      expect(createdElements[0].focus).toHaveBeenCalledWith({ preventScroll: true });
-    });
-
-    it("SummaryScreen sets initial focus on 'Ucz się dalej' button", () => {
-      const summary = {
-        sessionId: "sess-sum-1",
-        state: "completed",
-        tasksIssued: 5,
-        assessedTasksIssued: 5,
-        endedAt: "2026-10-19T10:00:00Z",
-        independentSuccesses: { recall: 2, spelling: 1 },
-        practiceItems: [],
-        reward: { creditedSeconds: 300, pointsEarned: 5 },
-      } as unknown as SessionSummaryDto;
-
-      const { createdElements } = renderWithHooks(() =>
-        SummaryScreen({
-          summary,
-          profiles: [],
-          onAgain: vi.fn(),
-          onSwitchProfile: vi.fn(),
-        })
       );
 
       expect(createdElements[0].focus).toHaveBeenCalledWith({ preventScroll: true });

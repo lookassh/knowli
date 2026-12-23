@@ -110,12 +110,12 @@ for (const viewport of VIEWPORTS) {
     await reviewSection.scrollIntoViewIfNeeded();
     await expect(reviewSection).toBeInViewport();
 
-    // Akcja dodatkowa (zmiana profilu) z celem ≥48 px.
-    const profiles = page.getByRole("button", { name: "Kto się dziś uczy?" });
-    await profiles.scrollIntoViewIfNeeded();
-    const secondary = (await profiles.boundingBox())!;
-    expect(secondary.height, `profiles height at ${label}`).toBeGreaterThanOrEqual(48);
-    expect(secondary.width, `profiles width at ${label}`).toBeGreaterThanOrEqual(48);
+    // Akcja dodatkowa (lista zestawów) z celem ≥48 px.
+    const decks = page.getByRole("button", { name: "Wybierz zestaw" });
+    await decks.scrollIntoViewIfNeeded();
+    const secondary = (await decks.boundingBox())!;
+    expect(secondary.height, `decks height at ${label}`).toBeGreaterThanOrEqual(48);
+    expect(secondary.width, `decks width at ${label}`).toBeGreaterThanOrEqual(48);
 
     // Główna akcja osiągalna (scroll) i duża.
     const practice = page.getByTestId("kid-lesson-mock-practice");

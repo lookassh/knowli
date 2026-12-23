@@ -148,8 +148,8 @@ export interface LearningScreen {
 
 export type KidScreen =
   | { kind: "mockTestReady"; session: SessionDto }
-  | { kind: "mockTestSummary"; childId: string; summary: MockTestSummaryDto; detailsLoading?: boolean; detailsError?: boolean }
-  | { kind: "lessonMockTestSummary"; childId: string; summary: LessonMockTestSummaryDto; detailsLoading?: boolean; detailsError?: boolean }
+  | { kind: "mockTestSummary"; childId: string; summary: MockTestSummaryDto; timedOut?: boolean; detailsLoading?: boolean; detailsError?: boolean }
+  | { kind: "lessonMockTestSummary"; childId: string; summary: LessonMockTestSummaryDto; timedOut?: boolean; detailsLoading?: boolean; detailsError?: boolean }
   | { kind: "sessionConflict"; active: KidDeckDto; childId: string }
   | { kind: "loading" }
   /** `offline`: brak sieci poza zadaniem; `retry()` (przycisk albo powrót sieci) powtarza nieudany krok. */
@@ -164,7 +164,11 @@ export type KidScreen =
       micDenied: boolean;
     }
   | LearningScreen
-  | { kind: "summary"; childId: string; profiles: KidProfileDto[]; summary: SessionSummaryDto };
+  /** `finished`: dziecko doszło do ostatniego zadania; ręczny, wcześniejszy i nieznany koniec to `false`. */
+  | { kind: "summary"; childId: string; profiles: KidProfileDto[]; summary: SessionSummaryDto; finished: boolean };
+
+/** Czym skończyła się sesja: domkniętym zadaniem, zadaniem bez odpowiedzi (zamknięta gdzie indziej) czy przyciskiem „Koniec”. */
+type SessionEnd = "task_done" | "task_open" | "manual";
 
 export interface LearningSessionDeps {
   api: KidApi;
@@ -288,6 +292,8 @@ export class LearningSessionController {
   readonly #initialChildId: string | undefined;
   readonly #activityDrafts: SessionActivityDraftStore;
   readonly #activityClock: ActivityClock;
+  /** Termin twardego limitu kartkówki na zegarze klienta; null = sesja bez limitu albo starszy serwer. */
+  #deadlineMs: number | null = null;
 
   #screen: KidScreen = { kind: "loading" };
   #listeners = new Set<() => void>();
@@ -787,6 +793,11 @@ export class LearningSessionController {
   }
 
   async selectProfile(childId: string): Promise<void> {
+    await this.#showDecks(childId);
+    await this.#resumeMockFromDecks();
+  }
+
+  async #showDecks(childId: string): Promise<void> {
     this.#epoch += 1;
     const epoch = this.#epoch;
     this.#teardownRecording();
@@ -795,7 +806,6 @@ export class LearningSessionController {
     this.#emit();
     await this.#openDeckScreen(childId);
     await this.#deliverPendingActivity(childId, epoch);
-    await this.#resumeMockFromDecks();
   }
 
   /** Redelivers an exact final report left by a closed tab; no new evaluation is made. */
@@ -906,11 +916,14 @@ export class LearningSessionController {
     await this.startLearning(deckId, "mock_test");
   }
 
+  /** Bez wznawiania kartkówki: z ekranu błędu wracałoby się w ten sam błąd. */
   async backToDecks(): Promise<void> {
+    if (this.#childId !== null) return this.#showDecks(this.#childId);
     this.#epoch += 1;
     this.#teardownRecording(); this.#stopPlayback();
-    if (this.#childId !== null) await this.#openDeckScreen(this.#childId);
-    else await this.start();
+    this.#screen = { kind: "loading" };
+    this.#emit();
+    await this.start();
   }
 
   async startLearning(deckId: string, mode: "training" | "mock_test" = "training"): Promise<void> {
@@ -940,10 +953,13 @@ export class LearningSessionController {
     this.#emit();
     // nowa sesja nie dziedziczy wyboru z poprzedniej (np. przerwanego awarią)
     this.#pendingChoice = null;
+    const requestedAtMs = this.#activityClock.now();
     try {
       const session = await this.#api.startSession({ childId, deckId, microphoneEnabled: mode === "mock_test" ? false : microphone, mode, supportsPictureVocabulary: true, supportsPictureRecognition: true });
       if (epoch !== this.#epoch) return;
       this.#beginActivityMeasurement(session.sessionId);
+      // Od wysłania żądania, żeby termin klienta nie wypadał później niż termin serwera.
+      this.#deadlineMs = session.timeRemainingSeconds === undefined ? null : requestedAtMs + session.timeRemainingSeconds * 1000;
       if (session.mode === "mock_test" && (!session.resumed || session.tasksIssued === 0)) {
         this.#screen = { kind: "mockTestReady", session }; this.#emit(); return;
       }
@@ -1027,16 +1043,41 @@ export class LearningSessionController {
   async closeConflictingSession(): Promise<void> {
     if (this.#screen.kind !== "sessionConflict") return;
     const { childId, active } = this.#screen;
-    await this.#api.endSession(active.activeSession!.sessionId);
-    await this.#openDeckScreen(childId);
+    const { sessionId } = active.activeSession!;
+    this.#beginActivityMeasurement(sessionId);
+    if (await this.#endWithReport(this.#epoch, sessionId, childId)) await this.#showDecks(childId);
   }
 
+  /** Koniec zaczętej sesji z listy zestawów: ten sam raport i podsumowanie co po ✕ w trakcie nauki. */
   async endActiveSession(deckId: string): Promise<void> {
     if (this.#screen.kind !== "deck") return;
-    const deck = this.#screen.decks.find((item) => item.deckId === deckId);
-    if (!deck?.resumeOnly || !deck.activeSession) return;
-    await this.#api.endSession(deck.activeSession.sessionId);
-    await this.#openDeckScreen(this.#screen.childId);
+    const deckScreen = this.#screen;
+    const { childId } = deckScreen;
+    const active = deckScreen.decks.find((item) => item.deckId === deckId)?.activeSession;
+    if (!active) return;
+    const epoch = ++this.#epoch;
+    this.#stopPlayback();
+    this.#screen = { kind: "loading" };
+    this.#emit();
+    this.#beginActivityMeasurement(active.sessionId);
+    try {
+      const summary = await this.#endWithReport(epoch, active.sessionId, childId);
+      if (summary === null) return;
+      if (active.mode !== "training") {
+        await this.#openDeckScreen(childId);
+        return;
+      }
+      this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary, finished: false };
+      this.#emit();
+      void this.refreshProfiles();
+    } catch (error) {
+      if (epoch !== this.#epoch) return;
+      this.#showInitError(error, () => {
+        this.#screen = deckScreen;
+        return this.endActiveSession(deckId);
+      });
+      this.#emit();
+    }
   }
 
   /**
@@ -1073,17 +1114,24 @@ export class LearningSessionController {
     }
   }
 
-  async #loadNext(epoch: number, sessionId: string): Promise<void> {
+  /** Limit czasu kartkówki minął: odrzucenie (409) znaczy teraz sesję zamkniętą po czasie, więc prowadzi do omówienia. */
+  #timeIsUp(): boolean {
+    return this.#deadlineMs !== null && this.#activityClock.now() >= this.#deadlineMs;
+  }
+
+  async #loadNext(epoch: number, sessionId: string, end: SessionEnd = "task_done"): Promise<void> {
     const generation = ++this.#loadGeneration;
-    this.#setResume(() => this.#loadNext(epoch, sessionId));
+    this.#setResume(() => this.#loadNext(epoch, sessionId, end));
     try {
       const prefetched = await this.#takePrefetchedTask(epoch, sessionId);
       const task = prefetched.hit ? prefetched.task : await this.#api.nextTask(sessionId);
       if (epoch !== this.#epoch || generation !== this.#loadGeneration || this.#screen.kind !== "learning") return;
       if (task === null) {
-        await this.#finishSession(epoch);
+        await this.#finishSession(epoch, end);
         return;
       }
+      // Ponowienie dotyczy odtąd zadania, na które dziecko jeszcze nie odpowiedziało.
+      this.#setResume(() => this.#loadNext(epoch, sessionId, "task_open"));
       // odsłuch poprzedniego zadania nie przenosi się do następnego
       this.#stopPlayback();
       // nowo wyświetlone zadanie dopuszcza auto-start; stan auto-próby
@@ -1154,10 +1202,11 @@ export class LearningSessionController {
     }
   }
 
-  async #finishSession(epoch: number): Promise<void> {
-    if (this.#screen.kind !== "learning") return;
-    const { sessionId, childId, mode } = this.#screen.session;
-    this.#setResume(() => this.#finishSession(epoch));
+  /**
+   * Kończy sesję na serwerze razem z raportem aktywności z tego urządzenia
+   * i zapamiętuje jego wynik. `null`: dziecko jest już na innym ekranie.
+   */
+  async #endWithReport(epoch: number, sessionId: string, childId: string): Promise<SessionSummaryDto | null> {
     // Zamrożenie raportu PRZED zakończeniem, dokładnie raz na sesję: retry
     // transportowe ponawia żądanie z tym SAMYM obiektem (identyczny fingerprint),
     // więc serwer zwraca zapisany wynik zamiast konfliktu (macierz „Retry transportu").
@@ -1175,23 +1224,40 @@ export class LearningSessionController {
       }
     }
     const report = this.#frozenActivityReport ?? undefined;
+    const summary = await this.#api.endSession(sessionId, report).catch((error: unknown) => {
+      // Sesję zakończyło już inne urządzenie z własnym raportem: bez raportu serwer oddaje zapisany wynik.
+      if (report === undefined || !(error instanceof KidApiError) || error.code !== "conflict") throw error;
+      return this.#api.endSession(sessionId);
+    });
+    if (epoch !== this.#epoch) return null;
+    this.#lastActivityResult = summary.activity ?? null;
+    this.#lastActivitySessionId = sessionId;
+    this.#lastActivityChildId = childId;
+    // Po zaakceptowaniu raportu nie zachowujemy już payloadu aktywności.
+    // Pending zawiera tylko identyfikator sesji i właściciela wyniku.
+    if (report !== undefined && summary.activity?.status === "already_started") {
+      this.#rememberPendingActivityResult(sessionId, childId);
+    } else if (report !== undefined) {
+      this.#activityDrafts.remove(sessionId);
+    }
+    return summary;
+  }
+
+  async #finishSession(epoch: number, end: SessionEnd): Promise<void> {
+    if (this.#screen.kind !== "learning") return;
+    const { sessionId, childId, mode } = this.#screen.session;
+    const lastTask = this.#screen.task;
+    const timedOut = end !== "manual" && this.#timeIsUp();
+    this.#setResume(() => this.#finishSession(epoch, end));
     try {
-      const summary = await this.#api.endSession(sessionId, report);
-      if (epoch !== this.#epoch) return;
-      this.#lastActivityResult = summary.activity ?? null;
-      this.#lastActivitySessionId = sessionId;
-      this.#lastActivityChildId = childId;
-      // Po zaakceptowaniu raportu nie zachowujemy już payloadu aktywności.
-      // Pending zawiera tylko identyfikator sesji i właściciela wyniku.
-      if (report !== undefined && summary.activity?.status === "already_started") {
-        this.#rememberPendingActivityResult(sessionId, childId);
-      } else if (report !== undefined) {
-        this.#activityDrafts.remove(sessionId);
-      }
+      const summary = await this.#endWithReport(epoch, sessionId, childId);
+      if (summary === null || this.#screen.kind !== "learning") return;
       if (mode !== "mock_test") {
         this.#teardownRecording();
         this.#stopPlayback();
-        this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary };
+        const finished = end === "task_done" && summary.state === "completed" &&
+          lastTask !== null && (lastTask.remainingScreens ?? lastTask.remainingAssessed) <= 1;
+        this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary, finished };
         this.#emit();
         void this.refreshProfiles();
         return;
@@ -1204,7 +1270,7 @@ export class LearningSessionController {
           sessionId, deckId: this.#screen.session.deckId, state: summary.state, complete: summary.state === "completed",
           taskBudget: this.#screen.session.taskBudget, answeredCount: summary.assessedTasksIssued, solutions: [],
         };
-        this.#screen = { kind: "lessonMockTestSummary", childId, summary: pendingSummary, detailsLoading: true, detailsError: false };
+        this.#screen = { kind: "lessonMockTestSummary", childId, summary: pendingSummary, timedOut, detailsLoading: true, detailsError: false };
         this.#emit();
         void this.retryMockTestSummaryDetails();
         return;
@@ -1215,7 +1281,7 @@ export class LearningSessionController {
         sessionId, deckId: this.#screen.session.deckId, state: summary.state, complete: summary.state === "completed",
         taskBudget: this.#screen.session.taskBudget, answeredCount: summary.assessedTasksIssued, solutions: [],
       };
-      this.#screen = { kind: "mockTestSummary", childId, summary: pendingSummary, detailsLoading: true, detailsError: false };
+      this.#screen = { kind: "mockTestSummary", childId, summary: pendingSummary, timedOut, detailsLoading: true, detailsError: false };
       this.#emit();
       void this.retryMockTestSummaryDetails();
     } catch (error) {
@@ -1277,7 +1343,7 @@ export class LearningSessionController {
     this.#teardownRecording();
     this.#stopPlayback();
     this.#setLearning({ busy: true, transitioning: true, processing: false, awaiting: null });
-    await this.#finishSession(this.#epoch);
+    await this.#finishSession(this.#epoch, "manual");
   }
 
   /**
@@ -1457,6 +1523,7 @@ export class LearningSessionController {
         return;
       }
       if (screen.session.mode === "mock_test" && error instanceof KidApiError && error.code === "conflict") {
+        if (this.#timeIsUp()) { await this.#loadNext(epoch, screen.session.sessionId); return; }
         this.#setResume(() => this.#loadNext(epoch, screen.session.sessionId));
       }
       this.#handleFailure(error);
@@ -1780,6 +1847,7 @@ export class LearningSessionController {
         const current = this.#learning();
         if (playbackGeneration === this.#playbackGeneration && epoch === this.#epoch && current?.session.sessionId === screen.session.sessionId && current.task?.taskId === task.taskId) {
           const resumeIsNextTask = screen.session.mode === "mock_test" && error instanceof KidApiError && error.code === "conflict";
+          if (resumeIsNextTask && this.#timeIsUp()) { await this.#loadNext(epoch, screen.session.sessionId); return; }
           this.#setResume(
             resumeIsNextTask ? () => this.#loadNext(epoch, screen.session.sessionId) : () => this.playTaskAudio(),
             !resumeIsNextTask,
@@ -2497,7 +2565,7 @@ export class LearningSessionController {
     // Zapis skończonej wypowiedzi jest w drodze: odświeżenie skasowałoby jego fazę i komunikat.
     if (screen.recordingPhase === "stopping") return;
     this.#setLearning({ busy: true });
-    await this.#loadNext(this.#epoch, screen.session.sessionId);
+    await this.#loadNext(this.#epoch, screen.session.sessionId, "task_open");
   }
 
   markOffline(): void {
@@ -2544,13 +2612,12 @@ export class LearningSessionController {
     await this.refreshStep();
   }
 
+  /** „Poćwicz ten zestaw” po kartkówce: od razu trening tego samego zestawu. */
   async learnAgain(): Promise<void> {
-    if ((this.#screen.kind !== "summary" && this.#screen.kind !== "mockTestSummary" && this.#screen.kind !== "lessonMockTestSummary") || this.#childId === null) return;
-    const deckId = this.#screen.kind === "mockTestSummary" ? this.#screen.summary.deckId
-      : this.#screen.kind === "lessonMockTestSummary" ? this.#screen.summary.deckId
-      : null;
+    if ((this.#screen.kind !== "mockTestSummary" && this.#screen.kind !== "lessonMockTestSummary") || this.#childId === null) return;
+    const { deckId } = this.#screen.summary;
     await this.selectProfile(this.#childId);
-    if (deckId) await this.startLearning(deckId);
+    await this.startLearning(deckId);
   }
 
   async switchProfile(): Promise<void> {
@@ -2560,6 +2627,10 @@ export class LearningSessionController {
     this.#screen = { kind: "profile", profiles: this.#profiles };
     this.#emit();
     await this.refreshProfiles();
+  }
+
+  hasManyProfiles(): boolean {
+    return this.#profiles.length > 1;
   }
 
   /** Refresh reward balances and parent-managed profile settings without discarding a usable screen. */

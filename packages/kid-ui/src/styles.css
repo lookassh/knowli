@@ -769,11 +769,24 @@
   max-width: 100%;
 }
 
-.kid-deck-card__actions {
+.kid-deck-tappable {
+  cursor: pointer;
+}
+
+.kid-deck-actions {
   display: flex;
   flex-direction: column;
   width: 100%;
-  gap: 8px;
+}
+
+/* Pas 8 px wokół słabszej akcji nie zaczyna nauki (`startOnTap`); dolny leży na dopełnieniu karty. */
+.kid-deck-secondary {
+  align-self: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-bottom: -8px;
+  padding: 8px;
+  cursor: default;
 }
 
 .kid-deck-rows {
@@ -806,15 +819,6 @@
 
 .kid-deck-row .kid-deck-stars {
   font-size: var(--kid-type-body-size);
-}
-
-.kid-deck-row__start {
-  --action-fg: var(--md-sys-color-primary);
-}
-
-.kid-deck-row .kid-deck-row__start .kid-icon {
-  width: 24px;
-  height: 24px;
 }
 
 .kid-visually-hidden {
@@ -1919,6 +1923,8 @@
 .kid-screen--mock-ready h1,
 .kid-screen--mock-summary h1 {
   margin: 0;
+  /* Fokus programowy tylko dla czytnika: nagłówek nie jest kontrolką. */
+  outline: none;
   font-family: var(--kid-font-display);
   font-weight: var(--kid-type-nav-title-weight);
 }
@@ -1927,10 +1933,31 @@
   align-self: center;
 }
 
+.kid-summary-lead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.kid-summary-practiced {
+  margin: 0;
+  text-align: center;
+  font-size: var(--kid-type-title-md-size);
+  font-weight: var(--kid-type-title-weight);
+}
+
+/* Zawijanie zamiast siatki: trzeci kafelek na telefonie zajmuje cały wiersz. */
 .kid-summary-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+}
+
+.kid-summary-stats > .kid-stat {
+  flex: 1 1 140px;
+  /* Liczby w jednej linii także wtedy, gdy etykieta sąsiada się zawija (kolumna jest odwrócona). */
+  justify-content: flex-end;
 }
 
 .kid-stat {
@@ -1985,8 +2012,16 @@
 
 .kid-summary-practice h2 {
   margin: 0;
-  padding: 14px 16px 8px;
+  padding: 14px 12px 4px;
   font-family: var(--kid-font-display);
+  text-align: start;
+}
+
+.kid-ui .kid-summary-practice > .kid-hint {
+  margin: 0;
+  padding: 0 12px 12px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--kid-type-body-sm-size);
   text-align: start;
 }
 
@@ -2009,10 +2044,11 @@
   flex-direction: column;
   gap: 10px;
   width: 100%;
+  margin-top: 8px;
   align-items: center;
 }
 
-.kid-actions button {
+.kid-actions > div {
   width: 100%;
   max-width: 320px;
 }
@@ -2021,6 +2057,94 @@
   border: 1px solid var(--md-sys-color-outline);
   color: var(--kid-text);
   background: var(--kid-surface);
+}
+
+/* Akcje podsumowań zostają na dole ekranu, gdy lista się przewija; pod krótkim podsumowaniem
+   stoją tuż pod treścią. Pasek sięga krawędzi okna przez padding KidScreen (stąd ujemny margines). */
+.kid-ui .kid-sticky-actions {
+  --actions-edge: max(16px, env(safe-area-inset-bottom));
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin-bottom: calc(-1 * var(--actions-edge));
+  padding-bottom: var(--actions-edge);
+  background: var(--kid-bg);
+}
+
+/* Wygaszenie mieści się w odstępie nad akcjami, więc na końcu listy nie zasłania ostatniego wiersza. */
+.kid-ui .kid-sticky-actions::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 12px;
+  background: linear-gradient(to top, var(--kid-bg), transparent);
+  pointer-events: none;
+}
+
+.kid-ui .kid-sticky-actions > :empty {
+  display: none;
+}
+
+/* Fokus i czytnik zatrzymują wiersz nad paskiem. Margines treści, nie `scroll-padding` dokumentu:
+   tamten przewijałby stronę także przy fokusie przycisków samego paska i nie zna skali KidPage. */
+.kid-screen:has(> .kid-sticky-actions) [data-testid="kid-content"] :is(h2, li, button) {
+  scroll-margin-block: 8px 10rem;
+}
+
+@media (max-height: 700px) {
+  .kid-ui .kid-sticky-actions {
+    --actions-edge: max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Telefon poziomo: akcje w jednym wierszu, żeby zostawić miejsce treści. */
+@media (max-height: 479px) and (min-width: 560px) {
+  .kid-ui .kid-sticky-actions {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .kid-ui .kid-sticky-actions > * {
+    flex: 0 1 auto;
+  }
+
+  .kid-ui .kid-sticky-actions > [data-testid="kid-primary-slot"] {
+    flex: 1 1 0;
+    max-width: 320px;
+  }
+
+  .kid-ui .kid-actions.kid-sticky-actions > * {
+    flex: 1 1 0;
+  }
+}
+
+@media (max-height: 479px) {
+  /* „Posłuchaj” obok nagłówka, nie nad nim: wynik mieści się nad akcjami. */
+  .kid-screen--summary > [data-kid-header="band"] {
+    display: grid;
+    align-items: center;
+  }
+
+  .kid-screen--summary .kid-top-bar,
+  .kid-screen--summary .kid-top-bar + * {
+    grid-area: 1 / 1;
+  }
+
+  .kid-screen--summary .kid-top-bar {
+    z-index: 1;
+    width: auto;
+    justify-self: end;
+  }
+}
+
+/* Okno niskie i wąskie (duże powiększenie): wiersz się nie mieści, a przyklejony stos zasłoniłby treść. */
+@media (max-height: 479px) and (max-width: 559px) {
+  .kid-ui .kid-sticky-actions {
+    position: static;
+  }
 }
 
 /* Podsumowanie kartkówki: pas z wynikiem, rozwiązania jako RowList. Wiersz ma
@@ -2120,12 +2244,6 @@
 }
 
 /* Odznaki statusu: wypełnienie rolą statusu, tekst w kolorze „on” tej roli. */
-.kid-ui .kid-mock-row .kid-mock-status__icon {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-
 .kid-ui .kid-mock-row .kid-mock-status--correct,
 .kid-ui .kid-mock-row .kid-mock-badge--correct {
   background: var(--kid-color-success);
@@ -2351,6 +2469,22 @@
   color: var(--kid-accent);
 }
 
+/* Niski ekran ściska odstępy KidScreen do 4 px; główny przycisk nie może kleić się do treści nad nim. */
+@media (max-height: 700px) {
+  .kid-mock-actions {
+    margin-top: 8px;
+  }
+}
+
+/* Telefon w poziomie: liczba zadań w jednym wierszu, żeby „Wróć” było całe bez przewijania. */
+@media (max-height: 479px) {
+  .kid-ui .kid-mock-budget {
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px 16px;
+  }
+}
+
 .kid-mock-info,
 .kid-conflict-info {
   margin: 0;
@@ -2360,6 +2494,7 @@
   background: var(--kid-surface);
   text-align: center;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 /* Konflikt sesji: scena nad komunikatem. */
@@ -3496,7 +3631,8 @@
   --action-border: var(--md-sys-color-primary);
 }
 
-/* A freshly shown pane ignores taps for a moment (`motion/useTapGuard.ts`): only its controls, so it still scrolls. */
-[data-tap-guard] :is(button, a, input, textarea, select, summary) {
+/* A freshly shown pane ignores taps for a moment (`motion/useTapGuard.ts`): only its controls, so it still scrolls.
+   A deck card is one of them: the tap its button ignores would land on the card and start learning. */
+[data-tap-guard] :is(button, a, input, textarea, select, summary, .kid-deck-tappable) {
   pointer-events: none;
 }

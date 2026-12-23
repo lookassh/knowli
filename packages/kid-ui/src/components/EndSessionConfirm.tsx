@@ -20,26 +20,28 @@ export interface EndSessionConfirmProps {
   busy: boolean;
   onContinue: () => void;
   onEnd: () => void;
+  /** Escape i dotknięcie tła; domyślnie `onContinue`. Na liście zestawów tylko zamykają pytanie. */
+  onDismiss?: () => void;
 }
 
 /**
  * Modalny dolny panel potwierdzenia ✕ „Koniec”. Domyślny fokus i główna akcja
- * to „Ćwiczę dalej”; Escape i dotknięcie tła działają tak samo. Fokus zostaje
+ * to „Ćwiczę dalej”; Escape i dotknięcie tła działają tak samo, chyba że jest `onDismiss`. Fokus zostaje
  * w panelu, a skróty klawiszowe ćwiczenia pod spodem nie dostają klawiszy.
  */
 export function EndSessionConfirm(props: EndSessionConfirmProps): ReactElement {
   return <AnimatePresence>{props.open && <EndSessionSheet key="end-confirm" {...props} />}</AnimatePresence>;
 }
 
-function EndSessionSheet({ mockTest, busy, onContinue, onEnd }: EndSessionConfirmProps): ReactElement {
+function EndSessionSheet({ mockTest, busy, onContinue, onEnd, onDismiss = onContinue }: EndSessionConfirmProps): ReactElement {
   const titleId = useId();
   const bodyId = useId();
   const sheetRef = useRef<HTMLElement>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
   const isPresent = useIsPresent();
   const guarded = useTapGuard("");
-  const continueAction = useRef(onContinue);
-  continueAction.current = onContinue;
+  const dismissAction = useRef(onDismiss);
+  dismissAction.current = onDismiss;
 
   useEffect(() => {
     continueRef.current?.focus({ preventScroll: true });
@@ -53,7 +55,7 @@ function EndSessionSheet({ mockTest, busy, onContinue, onEnd }: EndSessionConfir
       event.stopPropagation();
       if (event.key === "Escape") {
         event.preventDefault();
-        continueAction.current();
+        dismissAction.current();
         return;
       }
       if (event.key !== "Tab") return;
@@ -85,7 +87,7 @@ function EndSessionSheet({ mockTest, busy, onContinue, onEnd }: EndSessionConfir
       data-tap-guard={guarded || undefined}
       onClick={(event) => {
         // The scrim keeps catching taps while guarded, so none of them reaches the header under the modal.
-        if (!guarded && event.target === event.currentTarget) onContinue();
+        if (!guarded && event.target === event.currentTarget) onDismiss();
       }}
     >
       <m.section

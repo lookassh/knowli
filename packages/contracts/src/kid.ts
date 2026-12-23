@@ -490,6 +490,8 @@ export const SessionDtoSchema = z.object({
   tasksIssued: z.number().int().nonnegative(),
   assessedTasksIssued: z.number().int().nonnegative(),
   startedAt: InstantSchema,
+  /** Ile zostało do twardego limitu czasu w chwili odpowiedzi; brak = sesja bez twardego limitu albo starszy serwer. */
+  timeRemainingSeconds: z.number().int().nonnegative().optional(),
   /** True, gdy zwrócono istniejącą aktywną sesję zamiast tworzyć nową. */
   resumed: z.boolean(),
 });
@@ -570,6 +572,15 @@ export const SessionSummaryResultsSchema = z.object({
     target: z.string().min(1),
     skills: z.array(z.enum(["recall", "spelling"])).min(1),
   })),
+  /**
+   * Różne słowa ćwiczone w sesji (wszystkie umiejętności) i te rozpoznane za
+   * pierwszym razem, bez pomocy. Fakt o sesji, nie dowód opanowania. Brak pola:
+   * nic nie ćwiczono, lekcja, kartkówka albo podsumowanie sprzed 2026-12-23.
+   */
+  recognition: z.object({
+    practicedWords: z.number().int().positive(),
+    firstTryWords: z.number().int().nonnegative(),
+  }).optional(),
 });
 export type SessionSummaryResults = z.infer<typeof SessionSummaryResultsSchema>;
 
@@ -650,7 +661,7 @@ export const KidDeckDtoSchema = z.object({
   /**
    * Czy harmonogram ma teraz dla dziecka zaplanowaną pracę w tym zestawie
    * (należne sprawdzenia/powtórki albo nowy materiał)? Podstawa sekcji
-   * „Rekomendowane”; ćwiczyć można każdy zestaw w dowolnym momencie.
+   * „Polecane”; ćwiczyć można każdy zestaw w dowolnym momencie.
    */
   recommended: z.boolean(),
 });

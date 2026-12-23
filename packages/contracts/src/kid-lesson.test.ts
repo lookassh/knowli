@@ -270,6 +270,13 @@ describe("SessionSummaryDto lesson objectives variant", () => {
     expect(SessionSummaryDtoSchema.safeParse(base).success).toBe(true);
     expect(SessionSummaryDtoSchema.parse(base).objectives).toBeUndefined();
   });
+  it("keeps the recognition counts, and an older client that does not know them still accepts the summary", () => {
+    const withRecognition = { ...base, recognition: { practicedWords: 6, firstTryWords: 4 } };
+    expect(SessionSummaryDtoSchema.parse(withRecognition).recognition).toEqual({ practicedWords: 6, firstTryWords: 4 });
+    expect(SessionSummaryDtoSchema.parse(base).recognition).toBeUndefined();
+    const olderClient = SessionSummaryDtoSchema.omit({ recognition: true });
+    expect(olderClient.parse(withRecognition)).toEqual(base);
+  });
   it("accepts a lesson summary with objectives (no percentages, no technical status)", () => {
     const parsed = SessionSummaryDtoSchema.safeParse({
       ...base,

@@ -1,4 +1,4 @@
-import { expect as baseExpect, test } from "@playwright/test";
+import { expect as baseExpect, test, type Locator, type Page } from "@playwright/test";
 import { makeDeck, openDeckScreen, sessionId } from "./helpers/kid-fixtures";
 import { expectBandSpansRoot, expectInsideRoot, measure, resizeAndSettle } from "./helpers/kid-layout";
 
@@ -122,7 +122,7 @@ test("deck cards and rows fit portrait, landscape, tablet and desktop", async ({
   const longTitle = `Słownictwo ${"bardzo-długa-nazwa-".repeat(4)}`;
   const decks = [
     makeDeck(0, { recommended: true, title: "Dni tygodnia i pory roku" }),
-    makeDeck(2, { recommended: false, title: longTitle, resumeOnly: true, activeSession: { sessionId, mode: "training" } }),
+    makeDeck(2, { recommended: false, title: longTitle, activeSession: { sessionId, mode: "training" } }),
     makeDeck(1, { recommended: false }),
     makeDeck(3, { recommended: false, testDate: null, mockTestAvailable: false }),
     makeDeck(5, { recommended: false, title: longTitle }),
@@ -168,8 +168,10 @@ test("deck cards and rows fit portrait, landscape, tablet and desktop", async ({
         expect(button.height, `card ${index} ${button.testId} height: ${name}`).toBeGreaterThanOrEqual(48);
         expect(button.width, `card ${index} ${button.testId} width: ${name}`).toBeGreaterThanOrEqual(48);
         expect(button.right, `card ${index} ${button.testId} right: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
-        if (index < 2 && button.testId !== "kid-mock-start" && button.testId !== "kid-end-active-session") {
-          expect(button.height, `recommended ${index} main action height: ${name}`).toBeGreaterThanOrEqual(54);
+        if (button.testId !== "kid-mock-start" && button.testId !== "kid-end-active-session") {
+          expect(button.height, `card ${index} main action height: ${name}`).toBeGreaterThanOrEqual(54);
+          const weaker = card.buttons.find((other) => other !== button);
+          if (weaker) expect(button.height, `card ${index} main action is the bigger one: ${name}`).toBeGreaterThan(weaker.height);
         }
       }
     }
@@ -191,39 +193,108 @@ test("deck cards and rows fit portrait, landscape, tablet and desktop", async ({
   }
 });
 
-test("a deck with an active session is the first card with a prominent resume action when nothing is recommended", async ({ page }, testInfo) => {
-  // Kształt z serwera: wznawiany zestaw nie jest rekomendowany (reporting/kid.ts).
-  const resumeDeck = makeDeck(1, { recommended: false, resumeOnly: true, mockTestAvailable: false, activeSession: { sessionId, mode: "training" } });
-  const decks = [makeDeck(0, { recommended: false }), resumeDeck, makeDeck(2, { recommended: false })];
-  await openDeckScreen(page, decks);
+test("a started deck is the first card, resumes and asks before ending, also for a reader", async ({ page }) => {
+  // Kształt z serwera: zaczęty zestaw nie jest rekomendowany, a czytający nie ma `resumeOnly` (reporting/kid.ts).
+  const startedDeck = makeDeck(1, { recommended: false, activeSession: { sessionId, mode: "training" } });
+  await openDeckScreen(page, [makeDeck(0, { recommended: true }), startedDeck, makeDeck(2, { recommended: false })]);
 
   const cards = page.getByTestId("kid-deck-card");
   await expect(cards).toHaveCount(3);
-  await expect(cards.first()).toHaveAttribute("data-deck-id", resumeDeck.deckId);
-  await expect(page.getByTestId("kid-section-recommended")).toBeVisible();
-  const resume = cards.first().getByTestId("kid-resume-session");
+  const first = cards.first();
+  await expect(first).toHaveAttribute("data-deck-id", startedDeck.deckId);
+  await expect(first.getByRole("heading", { name: "Zaczęte" })).toBeVisible();
+  await expect(first.getByTestId("kid-mock-start")).toHaveCount(0);
+  const resume = first.getByRole("button", { name: "Wznów naukę" });
+  const end = first.getByRole("button", { name: "Zakończ naukę" });
   await expect(resume).toBeFocused();
-  await expect(resume).toContainText("Wznów naukę");
-  await expect(resume).toHaveAttribute("data-variant", "filled");
-  await expect(cards.first().getByTestId("kid-end-active-session")).toHaveAttribute("data-variant", "tonal");
   await expect(cards.nth(1).getByTestId("kid-resume-session")).toHaveCount(0);
 
-  for (const viewport of [{ width: 360, height: 800 }, { width: 844, height: 390 }]) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1024, height: 768 }]) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
     const resumeBox = (await resume.boundingBox())!;
-    const endBox = (await cards.first().getByTestId("kid-end-active-session").boundingBox())!;
-    expect(resumeBox.height, `resume main action height: ${name}`).toBeGreaterThanOrEqual(54);
-    expect(resumeBox.height, `resume is taller than end session: ${name}`).toBeGreaterThan(endBox.height);
-    expect(resumeBox.x + resumeBox.width, `resume inside viewport: ${name}`).toBeLessThanOrEqual(viewport.width);
+    const endBox = (await end.boundingBox())!;
+    expect(resumeBox.height, `resume height: ${name}`).toBeGreaterThanOrEqual(54);
+    expect(endBox.height, `end height: ${name}`).toBeGreaterThanOrEqual(48);
+    expect(resumeBox.height, `resume is taller than end: ${name}`).toBeGreaterThan(endBox.height);
+    expect(endBox.y - (resumeBox.y + resumeBox.height), `end keeps its distance: ${name}`).toBeGreaterThanOrEqual(8);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no horizontal overflow: ${name}`).toBe(true);
-    const firstTop = (await cards.first().boundingBox())!.y;
-    expect(firstTop, `resume card is first: ${name}`).toBeLessThan((await cards.nth(1).boundingBox())!.y);
-    if (viewport.width === 360) {
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await expect.poll(() => page.evaluate(() => [...document.querySelectorAll("li:has([data-testid='kid-deck-card'])")].every((item) => getComputedStyle(item).opacity === "1"))).toBe(true);
-      await page.screenshot({ path: testInfo.outputPath(`decks-resume-${name}.png`) });
+    await end.click();
+    const sheet = page.getByTestId("kid-end-confirm");
+    await expect(sheet).toBeInViewport({ ratio: 1 });
+    for (const action of ["kid-end-continue", "kid-end-confirm-end"]) {
+      await expect(page.getByTestId(action), `${action}: ${name}`).toBeInViewport({ ratio: 1 });
+      expect((await page.getByTestId(action).boundingBox())!.height, `${action} height: ${name}`).toBeGreaterThanOrEqual(48);
     }
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(end).toBeFocused();
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+
+  const resumed = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/v1/kid/sessions" && request.method() === "POST");
+  await end.click();
+  await page.getByTestId("kid-end-continue").click();
+  expect((await resumed).postDataJSON()).toMatchObject({ deckId: startedDeck.deckId, mode: "training" });
+});
+
+test.describe("touch", () => {
+  test.use({ hasTouch: true });
+
+  /** Decks sent to POST /sessions; the request fails, so the screen after it does not matter. */
+  async function countStarts(page: Page): Promise<string[]> {
+    const starts: string[] = [];
+    await page.route("**/api/v1/kid/sessions", async (route) => {
+      starts.push((route.request().postDataJSON() as { deckId: string; mode: string }).deckId);
+      await route.abort();
+    });
+    return starts;
+  }
+  const centre = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    for (const [kind, recommended] of [["card", true], ["row", false]] as const) {
+      test(`the whole ${kind} starts learning, but not the space around the mock test (${viewport.width}x${viewport.height})`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        const deck = makeDeck(1, { recommended });
+        await openDeckScreen(page, [deck]);
+        const starts = await countStarts(page);
+        const mock = page.getByTestId("kid-mock-start");
+        await mock.scrollIntoViewIfNeeded();
+        const box = (await mock.boundingBox())!;
+        const [x, y] = await centre(mock);
+        for (const point of [[box.x - 7, y], [box.x + box.width + 7, y], [x, box.y - 7], [x, box.y + box.height + 7]] as const) {
+          // A mouse click lands exactly there; Chrome moves a finger's near miss onto the button itself.
+          await page.mouse.click(...point);
+        }
+        await page.waitForTimeout(200);
+        expect(starts, "nothing starts 7 px off the mock test button").toEqual([]);
+        await expect(page.getByTestId("kid-deck-screen")).toBeVisible();
+
+        await page.touchscreen.tap(...await centre(page.getByTestId("kid-deck-title")));
+        await expect.poll(() => starts).toEqual([deck.deckId]);
+      });
+    }
+
+    test(`scrolling the list with a finger on the decks starts nothing (${viewport.width}x${viewport.height})`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await openDeckScreen(page, Array.from({ length: 8 }, (_, index) => makeDeck(index)));
+      const starts = await countStarts(page);
+      const client = await page.context().newCDPSession(page);
+      const [x, y] = await centre(page.getByTestId("kid-deck-title").first());
+      const finger = (type: "touchStart" | "touchMove" | "touchEnd", dy: number) =>
+        client.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: y - dy }] });
+      await finger("touchStart", 0);
+      for (let dy = 20; dy <= 160; dy += 20) await finger("touchMove", dy);
+      await finger("touchEnd", 160);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+      await page.waitForTimeout(200);
+      expect(starts).toEqual([]);
+      await expect(page.getByTestId("kid-deck-screen")).toBeVisible();
+    });
   }
 });
 

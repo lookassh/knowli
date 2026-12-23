@@ -1,6 +1,6 @@
 import { expect as baseExpect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import type { KidDeckDto, KidProfileDto, MockTestSummaryDto, SessionDto, SessionSummaryDto, TaskDto } from "@learning/contracts";
+import type { KidDeckDto, KidProfileDto, LessonMockTestSummaryDto, MockTestSummaryDto, SessionDto, SessionSummaryDto, TaskDto } from "@learning/contracts";
 import { ownColorContrast } from "./helpers/contrast";
 import { installKidUiFixture } from "./helpers/kid-ui-fixture";
 import { expectBandSpansRoot, expectInsideRoot, measure, resizeAndSettle, type Viewport } from "./helpers/kid-layout";
@@ -11,6 +11,7 @@ test.setTimeout(15_000);
 const childId = "10000000-0000-4000-8000-000000000001";
 const otherChildId = "10000000-0000-4000-8000-000000000011";
 const deckId = "10000000-0000-4000-8000-000000000002";
+const otherDeckId = "10000000-0000-4000-8000-000000000012";
 const sessionId = "10000000-0000-4000-8000-000000000003";
 const taskId = "10000000-0000-4000-8000-000000000004";
 const assetId = "10000000-0000-4000-8000-000000000006";
@@ -52,14 +53,17 @@ async function setup(page: Parameters<typeof installKidUiFixture>[0], options: {
   tasks?: (TaskDto | null)[];
   summary?: SessionSummaryDto;
   mockSummary?: MockTestSummaryDto;
+  lessonMockSummary?: LessonMockTestSummaryDto;
 }) {
   await installKidUiFixture(page, {
     profiles: options.profiles ?? [profile()],
     decks: options.decks ?? [deck()],
     session: options.session ?? session(),
     tasks: options.tasks ?? [],
-    summary: options.summary ?? summary(),
+    // Jak serwer: /end i szczegóły kartkówki mówią o tym samym stanie.
+    summary: options.summary ?? { ...summary(), state: options.mockSummary?.state ?? options.lessonMockSummary?.state ?? "completed" },
     mockSummary: options.mockSummary,
+    lessonMockSummary: options.lessonMockSummary,
   });
   await page.goto("/");
 }
@@ -82,11 +86,11 @@ async function screenshotAt360(page: Page, path: string) {
   await page.screenshot({ path });
 }
 
-/** Deck with an active session; the first POST /sessions answers 409, so "Ucz się" lands on the conflict screen. */
-async function openSessionConflict(page: Page) {
+/** One deck is started; the first POST /sessions answers 409, so "Ucz się" on the other deck lands on the conflict screen. */
+async function openSessionConflict(page: Page, { title = "Dni tygodnia", mode = "training" }: { title?: string; mode?: "training" | "mock_test" } = {}) {
   await setup(page, {
-    decks: [deck({ activeSession: { sessionId, mode: "training" } })],
-    session: session("training", { tasksIssued: 1, assessedTasksIssued: 1, resumed: true }),
+    decks: [deck({ title, activeSession: { sessionId, mode: "training" } }), deck({ deckId: otherDeckId, title: "Pory roku" })],
+    session: session(mode, { tasksIssued: 1, assessedTasksIssued: 1, resumed: true }),
     tasks: [recallTask()],
   });
   let conflictSent = false;
@@ -99,7 +103,11 @@ async function openSessionConflict(page: Page) {
     await route.fallback();
   });
   await page.getByTestId("kid-profile").click();
-  await page.getByRole("button", { name: "Ucz się" }).click();
+  if (mode === "mock_test") {
+    // A mock test started on another device after this list was read: the list itself would resume it at once.
+    await page.route("**/api/v1/kid/decks?*", (route) => route.fulfill({ json: [deck({ title, activeSession: { sessionId, mode } }), deck({ deckId: otherDeckId, title: "Pory roku" })] }));
+  }
+  await page.getByRole("button", { name: "Ucz się: Pory roku" }).click();
 }
 
 async function expectThemeToken(page: Page, locator: Locator, token: "surface" | "accent" | "good-bg" = "surface") {
@@ -152,7 +160,7 @@ test("mock-test ready screen styles start and cancel as clear actions", async ({
   const info = page.getByTestId("kid-mock-info");
   await expect(info).toContainText("Odpowiedzi omówimy na końcu.");
   await expectThemeToken(page, info);
-  const cancel = page.getByRole("button", { name: "Koniec" });
+  const cancel = page.getByRole("button", { name: "Wróć" });
   // Regresja kaskady: reset przycisku nie może kasować lokalnych
   // stylów przycisku drugorzędnego (ramka, wypełnienie, tło).
   const cancelStyle = await cancel.evaluate((element) => {
@@ -170,13 +178,24 @@ test("session conflict resumes the already active task", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await openSessionConflict(page);
   const conflictInfo = page.getByTestId("kid-conflict-info");
-  await expect(conflictInfo).toContainText("Masz rozpoczętą sesję. Wróć do niej lub zakończ ją przed nową.");
+  await expect(conflictInfo).toHaveText("Masz zaczęty zestaw: Dni tygodnia. Twoje odpowiedzi są już zapisane.");
   await expectThemeToken(page, conflictInfo);
-  const resume = page.getByRole("button", { name: "Wróć do sesji" });
+  const resume = page.getByRole("button", { name: "Wróć do niego" });
   await expectThemeToken(page, resume, "accent");
   await resume.click();
   await expect(page.getByTestId("kid-input")).toBeVisible();
   await expect(page.getByTestId("kid-source")).toHaveText("kot");
+});
+
+test("ending the conflicting session returns to the deck list", async ({ page }) => {
+  await openSessionConflict(page, { mode: "mock_test" });
+  await expect(page.getByTestId("kid-conflict-info")).toHaveText("Masz zaczęty zestaw: Dni tygodnia. Niezrobione zadania zostaną niesprawdzone.");
+  await page.route("**/api/v1/kid/decks?*", (route) => route.fulfill({ json: [deck(), deck({ deckId: otherDeckId, title: "Pory roku" })] }));
+  const ended = page.waitForRequest((request) => request.url().endsWith(`/sessions/${sessionId}/end`));
+  await page.getByRole("button", { name: "Zakończ go i wybierz inny" }).click();
+  await ended;
+  await expect(page.getByTestId("kid-deck-card")).toHaveCount(2);
+  await expect(page.getByTestId("kid-resume-session")).toHaveCount(0);
 });
 
 test("mock-test ready screen screenshot at 360x800", async ({ page }, testInfo) => {
@@ -204,11 +223,11 @@ test("long session summary remains readable and its actions stay reachable", asy
   await expect(page.getByTestId("kid-summary-practice").getByRole("listitem")).toHaveCount(20);
   await expect(page.getByTestId("kid-summary-practice").getByText("word-20")).toBeVisible();
   await page.getByTestId("kid-switch-profile").scrollIntoViewIfNeeded();
-  await expect(page.getByTestId("kid-again")).toBeVisible();
+  await expect(page.getByTestId("kid-choose-deck")).toBeVisible();
   await expect(page.getByTestId("kid-switch-profile")).toBeVisible();
   await expectThemeToken(page, page.getByTestId("kid-summary-practice"));
   await expect(page.locator("[data-kid-header='band']")).toHaveCount(1);
-  const again = await page.getByTestId("kid-again").boundingBox();
+  const again = await page.getByTestId("kid-choose-deck").boundingBox();
   expect(again?.height ?? 0).toBeGreaterThanOrEqual(54);
 });
 
@@ -216,12 +235,15 @@ test("session summary tiles, band and actions fit portrait, landscape, tablet an
   const richSummary: SessionSummaryDto = {
     ...summary(3),
     independentSuccesses: { recall: 3, spelling: 2 },
+    recognition: { practicedWords: 7, firstTryWords: 5 },
     activity: { status: "evaluated", pointsAwarded: 4, approvedSeconds: 245, errorCode: null },
   };
   await setup(page, { profiles: [profile(), profile(otherChildId, "Maja")], tasks: [null], summary: richSummary });
   await page.getByTestId("kid-profile").first().click();
   await page.getByTestId("kid-deck").click();
   await expect(page.getByTestId("kid-summary")).toBeVisible();
+  await expect(page.getByTestId("kid-summary-practiced")).toHaveText("Ćwiczone słowa: 7");
+  await expect(page.getByTestId("kid-summary-first-try").locator(".kid-stat__value")).toHaveText("5");
   await expect(page.getByTestId("kid-summary-recall").locator(".kid-stat__value")).toHaveText("3");
   await expect(page.getByTestId("kid-summary-spelling").locator(".kid-stat__value")).toHaveText("2");
   await expect(page.getByRole("list", { name: "Jeszcze poćwiczymy" }).getByRole("listitem")).toHaveCount(3);
@@ -232,28 +254,39 @@ test("session summary tiles, band and actions fit portrait, landscape, tablet an
       root: "[data-kid-screen]",
       band: "[data-kid-header='band']",
       reward: "[data-testid='kid-summary-reward']",
-      again: "[data-testid='kid-again']",
+      again: "[data-testid='kid-choose-deck']",
       switchProfile: "[data-testid='kid-switch-profile']",
     });
     const tiles = await page.locator(".kid-stat").evaluateAll((elements) => elements.map((tile) => {
       const { left, top, right, bottom, width, height } = tile.getBoundingClientRect();
       const label = tile.querySelector(".kid-stat__label")!;
-      return { left, top, right, bottom, width, height, overflowX: tile.scrollWidth > tile.clientWidth + 1, labelClipped: label.scrollWidth > label.clientWidth + 1 };
+      const valueTop = tile.querySelector(".kid-stat__value")!.getBoundingClientRect().top;
+      return { valueTop, left, top, right, bottom, width, height, overflowX: tile.scrollWidth > tile.clientWidth + 1, labelClipped: label.scrollWidth > label.clientWidth + 1 };
     }));
     expect(layout.scrollWidth, `horizontal overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     expectBandSpansRoot(layout, name);
-    expect(tiles, `tiles: ${name}`).toHaveLength(2);
+    expect(tiles, `tiles: ${name}`).toHaveLength(3);
+    for (const tile of tiles.slice(1)) {
+      const neighbour = tiles.find((other) => other !== tile && Math.abs(other.top - tile.top) < 1);
+      if (neighbour) expect(tile.valueTop, `numbers in one line: ${name}`).toBeCloseTo(neighbour.valueTop, 0);
+    }
     for (const [index, tile] of tiles.entries()) {
       expectInsideRoot(tile, layout.root, `tile ${index}: ${name}`);
       expect(tile.overflowX, `tile ${index} content overflow: ${name}`).toBe(false);
       expect(tile.labelClipped, `tile ${index} label clipped: ${name}`).toBe(false);
     }
+    const starts = await page.getByTestId("kid-summary-practice").evaluate((card) => ["h2", "p", "li strong"].map((selector) => {
+      const range = document.createRange();
+      range.selectNodeContents(card.querySelector(selector)!);
+      return Math.round(range.getBoundingClientRect().left);
+    }));
+    expect(new Set(starts).size, `heading, note and words start on one line: ${name} (${starts.join()})`).toBe(1);
     expect(layout.reward.right, `reward in viewport: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.again.height, `again height: ${name}`).toBeGreaterThanOrEqual(54);
     expect(layout.switchProfile.height, `switch height: ${name}`).toBeGreaterThanOrEqual(48);
     expect(layout.again.right, `again in viewport: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
-    await page.getByTestId("kid-again").scrollIntoViewIfNeeded();
-    await expect(page.getByTestId("kid-again"), `again reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
+    await page.getByTestId("kid-choose-deck").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("kid-choose-deck"), `again reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
     await page.getByTestId("kid-switch-profile").scrollIntoViewIfNeeded();
     await expect(page.getByTestId("kid-switch-profile"), `switch reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
     if (viewport.width === 360) {
@@ -290,10 +323,11 @@ test("mock-test summary retains word outcomes and reachable follow-up actions", 
   await expect(page.getByTestId("kid-mock-summary")).toBeVisible();
   await expect(page.getByTestId("kid-mock-practice")).toHaveClass(/kid-action/);
   await expect(page.getByTestId("kid-mock-solution")).toHaveClass(/kid-mock-row/);
-  await expect(page.getByTestId("kid-mock-score")).toContainText("1/1");
+  await expect(page.getByTestId("kid-mock-score")).toContainText("Dobrze: 1 z 1 słowa");
   await expect(page.getByTestId("kid-mock-solution")).toHaveAttribute("data-status", "correct");
   await expect(page.getByTestId("kid-mock-practice")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Kto się dziś uczy?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Wybierz zestaw" })).toBeVisible();
+  await expect(page.getByTestId("kid-switch-profile")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Posłuchaj" }).locator("svg")).toBeVisible();
   await expectThemeToken(page, page.getByTestId("kid-mock-score"), "good-bg");
   await expectThemeToken(page, page.getByTestId("kid-mock-solution"), "good-bg");
@@ -367,8 +401,8 @@ test("mock-test summary rows, band and actions fit portrait, landscape, tablet a
     expect(layout.practice.right, `practice in viewport: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     await page.getByTestId("kid-mock-practice").scrollIntoViewIfNeeded();
     await expect(page.getByTestId("kid-mock-practice"), `practice reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
-    await page.getByRole("button", { name: "Kto się dziś uczy?" }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("button", { name: "Kto się dziś uczy?" }), `switch reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
+    await page.getByRole("button", { name: "Wybierz zestaw" }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("button", { name: "Wybierz zestaw" }), `decks reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
     if (viewport.width === 360) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await expect.poll(() => page.evaluate(() => [...document.querySelectorAll(".kid-mock-score__stars span")].every((star) => getComputedStyle(star).opacity === "1"))).toBe(true);
@@ -408,27 +442,258 @@ test("mock-test ready and session conflict screens fit narrow and landscape view
   }
 });
 
-test("session conflict keeps scene, message and both actions inside narrow and landscape viewports", async ({ page }) => {
-  await openSessionConflict(page);
-  await expect(page.getByTestId("kid-conflict-info")).toBeVisible();
-  await expect(page.locator("svg.kid-conflict-scene")).toBeVisible();
-  const resume = page.getByRole("button", { name: "Wróć do sesji" });
-  for (const viewport of NARROW_VIEWPORTS) {
+for (const title of ["Dni tygodnia", `Słownictwo ${"bardzo-długa-nazwa-".repeat(4)}`]) {
+  test(`session conflict keeps scene, message and both actions apart and inside the viewport (${title.length} characters)`, async ({ page }) => {
+    await openSessionConflict(page, { title });
+    await expect(page.getByTestId("kid-conflict-info")).toContainText(title);
+    await expect(page.locator("svg.kid-conflict-scene")).toBeVisible();
+    const resume = page.getByRole("button", { name: "Wróć do niego" });
+    const close = page.getByRole("button", { name: "Zakończ go i wybierz inny" });
+    for (const viewport of [...NARROW_VIEWPORTS, { width: 390, height: 844 }, { width: 1024, height: 768 }]) {
+      const name = `${viewport.width}x${viewport.height}`;
+      await resizeAndSettle(page, viewport);
+      const layout = await measure(page, {
+        root: "[data-kid-screen]",
+        scene: ".kid-conflict-scene",
+        info: "[data-testid='kid-conflict-info']",
+        resume: "[data-testid='kid-conflict-resume']",
+        close: "[data-testid='kid-conflict-close']",
+      });
+      expect(layout.scrollWidth, `conflict overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+      expectInsideRoot(layout.scene, layout.root, `conflict scene: ${name}`);
+      expectInsideRoot(layout.info, layout.root, `conflict info: ${name}`);
+      expect(layout.resume.top - layout.info.bottom, `air above the main action: ${name}`).toBeGreaterThanOrEqual(8);
+      expect(layout.close.top - layout.resume.bottom, `actions apart: ${name}`).toBeGreaterThanOrEqual(8);
+      expect(layout.resume.height, `conflict resume height: ${name}`).toBeGreaterThanOrEqual(54);
+      expect(layout.close.height, `conflict close height: ${name}`).toBeGreaterThanOrEqual(48);
+      for (const action of [resume, close]) {
+        await action.scrollIntoViewIfNeeded();
+        await expect(action, `conflict action reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+  });
+}
+
+const EXIT_VIEWPORTS: Viewport[] = [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 640 }];
+
+test("a session ended early says goodbye calmly and its main action opens the deck list", async ({ page }) => {
+  await setup(page, { profiles: [profile(), profile(otherChildId, "Maja")], tasks: [{ ...recallTask(), remainingAssessed: 6 }] });
+  await page.getByTestId("kid-profile").first().click();
+  await page.getByTestId("kid-deck").click();
+  await page.getByTestId("kid-end").click();
+  await page.getByTestId("kid-end-confirm").getByRole("button", { name: "Zakończ" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Na dziś koniec" })).toBeFocused();
+  await expect(page.getByTestId("kid-summary-neutral")).toHaveText("Do następnego razu!");
+  await expect(page.getByTestId("kid-celebration")).toHaveCount(0);
+  const choose = page.getByRole("button", { name: "Wybierz zestaw" });
+  for (const viewport of EXIT_VIEWPORTS) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
-    const layout = await measure(page, {
-      root: "[data-kid-screen]",
-      scene: ".kid-conflict-scene",
-      info: "[data-testid='kid-conflict-info']",
-    });
-    expect(layout.scrollWidth, `conflict overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
-    expectInsideRoot(layout.scene, layout.root, `conflict scene: ${name}`);
-    expectInsideRoot(layout.info, layout.root, `conflict info: ${name}`);
-    expect((await resume.boundingBox())?.height ?? 0, `conflict resume height: ${name}`).toBeGreaterThanOrEqual(54);
-    await resume.scrollIntoViewIfNeeded();
-    await expect(resume, `conflict resume reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
-    await page.getByRole("button", { name: "Zakończ rozpoczętą sesję" }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("button", { name: "Zakończ rozpoczętą sesję" }), `conflict close reachable: ${name}`).toBeInViewport({ ratio: 0.98 });
-    await page.evaluate(() => window.scrollTo(0, 0));
+    const layout = await measure(page, { root: "[data-kid-screen]", band: "[data-kid-header='band']", hint: "[data-testid='kid-summary-neutral']",
+      choose: "[data-testid='kid-choose-deck']", switchProfile: "[data-testid='kid-switch-profile']" });
+    expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+    expect(layout.hint.top, `hint under the band: ${name}`).toBeGreaterThanOrEqual(layout.band.bottom - 1);
+    expect(layout.choose.top, `main action under the hint: ${name}`).toBeGreaterThanOrEqual(layout.hint.bottom);
+    expect(layout.choose.height, `main action height: ${name}`).toBeGreaterThanOrEqual(54);
+    expect(layout.choose.width, `main action is a wide target: ${name}`).toBeGreaterThanOrEqual(viewport.height < 480 ? 240 : 280);
+    expect(layout.choose.width, `the main action is not the narrower one: ${name}`).toBeGreaterThanOrEqual(layout.switchProfile.width - 1);
+    expect(layout.choose.top - layout.hint.bottom, `the goodbye is not glued to the action: ${name}`).toBeGreaterThanOrEqual(12);
+    if (viewport.height < 480) expect(layout.switchProfile.left, `actions side by side: ${name}`).toBeGreaterThanOrEqual(layout.choose.right);
+    else expect(layout.switchProfile.top, `actions apart: ${name}`).toBeGreaterThanOrEqual(layout.choose.bottom);
+    expect(layout.switchProfile.height, `secondary height: ${name}`).toBeGreaterThanOrEqual(48);
+    expect(layout.switchProfile.bottom, `everything without scrolling: ${name}`).toBeLessThanOrEqual(viewport.height);
   }
+  await choose.click();
+  await expect(page.getByTestId("kid-deck-card")).toBeVisible();
+});
+
+test("a session ended early with results shows them and the main action without scrolling", async ({ page }) => {
+  await setup(page, {
+    tasks: [{ ...recallTask(), remainingAssessed: 6 }],
+    summary: { ...summary(), recognition: { practicedWords: 2, firstTryWords: 1 },
+      activity: { status: "evaluated", pointsAwarded: 3, approvedSeconds: 185, errorCode: null } },
+  });
+  await page.getByTestId("kid-profile").first().click();
+  await page.getByTestId("kid-deck").click();
+  await page.getByTestId("kid-end").click();
+  await page.getByTestId("kid-end-confirm").getByRole("button", { name: "Zakończ" }).click();
+  await expect(page.getByTestId("kid-summary-first-try")).toContainText("1 słowo");
+  for (const viewport of EXIT_VIEWPORTS) {
+    const name = `${viewport.width}x${viewport.height}`;
+    await resizeAndSettle(page, viewport);
+    const layout = await measure(page, { root: "[data-kid-screen]", hint: "[data-testid='kid-summary-neutral']", practiced: "[data-testid='kid-summary-practiced']",
+      reward: "[data-testid='kid-summary-reward']", tile: "[data-testid='kid-summary-first-try']", choose: "[data-testid='kid-choose-deck']" });
+    expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+    expectInsideRoot(layout.practiced, layout.root, `practised words: ${name}`);
+    expect(layout.hint.top, `the result comes before the goodbye: ${name}`).toBeGreaterThanOrEqual(layout.practiced.bottom);
+    expect(layout.reward.top, `points under both texts: ${name}`).toBeGreaterThanOrEqual(layout.hint.bottom);
+    expect(layout.tile.top, `tile under the points: ${name}`).toBeGreaterThanOrEqual(layout.reward.bottom);
+    expect(layout.choose.height, `main action height: ${name}`).toBeGreaterThanOrEqual(54);
+    expect(layout.choose.bottom, `main action without scrolling: ${name}`).toBeLessThanOrEqual(viewport.height);
+    expect(layout.choose.top - layout.tile.bottom, `the action covers no result and stays right under it: ${name}`).toBeGreaterThanOrEqual(8);
+    expect(layout.choose.top - layout.tile.bottom, `the action covers no result and stays right under it: ${name}`).toBeLessThanOrEqual(24);
+  }
+});
+
+const LONG = 12;
+const LONG_SUMMARIES = [
+  { kind: "training", action: "kid-choose-deck", exits: [] as string[], rows: "[data-testid='kid-summary-practice'] li",
+    options: { summary: { ...summary(LONG), recognition: { practicedWords: 14, firstTryWords: 2 } } } },
+  { kind: "word mock test", action: "kid-mock-practice", exits: ["kid-mock-choose-deck"], rows: "[data-testid='kid-mock-solution']",
+    options: { mockSummary: { sessionId, deckId, state: "completed", complete: true, taskBudget: LONG, answeredCount: LONG,
+      solutions: Array.from({ length: LONG }, (_, index) => ({ taskId: mockTaskId(index), source: `słowo ${index + 1}`, target: `word-${index + 1}`,
+        audioAssetId: assetId, results: [{ skill: "recall", outcome: index % 2 ? "correct" : "incorrect" }] })) } satisfies MockTestSummaryDto } },
+  { kind: "lesson mock test", action: "kid-lesson-mock-practice", exits: ["kid-mock-choose-deck"], rows: "[data-testid='kid-lesson-mock-solution']",
+    options: { lessonMockSummary: { sessionId, deckId, state: "completed", complete: true, taskBudget: LONG, answeredCount: LONG,
+      solutions: Array.from({ length: LONG }, (_, index) => ({ taskId: mockTaskId(index), objectiveId: "o", titlePl: "Present Simple", exerciseType: "lesson_choice",
+        prompt: `He ___ football (${index + 1}).`, childAnswer: "play", correctAnswer: "plays", outcome: index % 2 ? "correct" : "incorrect" })) } satisfies LessonMockTestSummaryDto } },
+];
+
+for (const { kind, action, exits, rows, options } of LONG_SUMMARIES) for (const many of [false, true]) {
+  test(`${kind}: the actions stay in reach of a long list and cover nothing at its end, ${many ? "many profiles" : "one profile"}`, async ({ page }) => {
+    const mock = kind !== "training";
+    await setup(page, { ...options, profiles: many ? [profile(), profile(otherChildId, "Maja")] : [profile()], tasks: [null],
+      decks: [deck({ mockTestAvailable: mock, ...(kind === "lesson mock test" ? { kind: "lesson", subjectTitle: "Angielski" } : {}) })], session: session(mock ? "mock_test" : "training") });
+    await page.getByTestId("kid-profile").first().click();
+    await page.getByTestId(mock ? "kid-mock-start" : "kid-deck").click();
+    if (mock) await page.getByTestId("kid-mock-confirm").click();
+    await expect(page.locator(rows)).toHaveCount(LONG);
+    const buttons = [action, ...exits, ...(many ? ["kid-switch-profile"] : [])];
+    /** Buttons that are whole on screen and on top at their middle, their tops, and the lowest edge of the last row. */
+    const look = () => page.evaluate(({ ids, selector }) => {
+      const boxes = ids.map((id) => {
+        const element = document.querySelector(`[data-testid='${id}']`)!;
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        return { top, whole: top >= 0 && bottom <= innerHeight && element.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)) };
+      });
+      const last = [...document.querySelectorAll(selector)].at(-1)!.getBoundingClientRect();
+      return { hidden: ids.filter((_, index) => !boxes[index]!.whole), tops: boxes.map((box) => Math.round(box.top)), lastRow: last.bottom,
+        scrollable: document.documentElement.scrollHeight - innerHeight };
+    }, { ids: buttons, selector: rows });
+    for (const viewport of EXIT_VIEWPORTS) {
+      const name = `${viewport.width}x${viewport.height}`;
+      await resizeAndSettle(page, viewport);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const rest = await look();
+      expect(rest.scrollable, `the list is longer than the screen: ${name}`).toBeGreaterThan(200);
+      expect(rest.hidden, `actions whole at rest: ${name}`).toEqual([]);
+      if (viewport.height < 480) expect(Math.min(...rest.tops), `one row of actions: ${name}`).toBeGreaterThan(viewport.height - 80);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const end = await look();
+      expect(end.hidden, `actions whole at the end: ${name}`).toEqual([]);
+      expect(Math.min(...end.tops) - end.lastRow, `last row clear of the actions: ${name}`).toBeGreaterThanOrEqual(12);
+      if (kind !== "word mock test") continue;
+      // Keyboard: „Posłuchaj” of every row lands above the actions, also when tabbing back up from them.
+      for (const key of ["Shift+Tab", "Tab"]) {
+        await page.getByTestId(key === "Tab" ? "kid-mock-summary" : action).locator(key === "Tab" ? "h1" : "xpath=.").focus();
+        for (let step = 0; step < LONG; step += 1) {
+          await page.keyboard.press(key);
+          const focus = await page.evaluate((id) => {
+            const { top, bottom } = document.activeElement!.getBoundingClientRect();
+            return { audio: document.activeElement!.matches(".kid-mock-row__audio"), top, gap: document.querySelector(`[data-testid='${id}']`)!.getBoundingClientRect().top - bottom };
+          }, action);
+          expect(focus.audio, `step ${step} of ${key} is a listen button: ${name}`).toBe(true);
+          expect(focus.top, `step ${step} of ${key} on screen: ${name}`).toBeGreaterThanOrEqual(0);
+          expect(focus.gap, `step ${step} of ${key} above the actions: ${name}`).toBeGreaterThanOrEqual(8);
+        }
+      }
+    }
+    // Low and narrow (a zoomed-in window): no room for a row, so the stack follows the list instead of covering it.
+    await resizeAndSettle(page, { width: 480, height: 320 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect((await look()).hidden, "no actions over the content: 480x320").toEqual(buttons);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect((await look()).hidden, "actions whole at the end: 480x320").toEqual([]);
+    const main = (await page.getByTestId(action).boundingBox())!;
+    expect(Math.abs(main.x + main.width / 2 - 240), "main action centred: 480x320").toBeLessThanOrEqual(1);
+  });
+}
+
+test("mock-test exits fit side by side, with another profile as the weakest one", async ({ page }) => {
+  const mockSummary: MockTestSummaryDto = { sessionId, deckId, state: "ended", complete: false, taskBudget: 1, answeredCount: 0,
+    solutions: [{ taskId, source: "kot", target: "cat", audioAssetId: null, results: [{ skill: "recall", outcome: "not_tested" }] }] };
+  await setup(page, { profiles: [profile(), profile(otherChildId, "Maja")], decks: [deck({ mockTestAvailable: true })],
+    session: session("mock_test", { timeRemainingSeconds: 600 }), tasks: [recallTask()], mockSummary });
+  await page.getByTestId("kid-profile").first().click();
+  await page.getByTestId("kid-mock-start").click();
+  await expect(page.getByTestId("kid-mock-info")).toHaveText("Masz na to około 10 minut. Odpowiedzi omówimy na końcu.");
+  await page.getByTestId("kid-mock-confirm").click();
+  await page.getByTestId("kid-end").click();
+  await page.getByTestId("kid-end-confirm").getByRole("button", { name: "Zakończ" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Kartkówka przerwana" })).toBeFocused();
+  await expect(page.getByText("Reszta zadań jest niesprawdzona.", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("kid-mock-score")).toContainText("Dobrze: 0 z 1 słowa");
+  await expect(page.locator(".kid-mock-score__stars")).toHaveCount(0);
+  for (const viewport of EXIT_VIEWPORTS) {
+    const name = `${viewport.width}x${viewport.height}`;
+    await resizeAndSettle(page, viewport);
+    const inRow = viewport.height < 480;
+    // The gap under the list is seen at the end of the scroll; before it the list goes on under the actions.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const layout = await measure(page, { root: "[data-kid-screen]", list: ".kid-mock-list", practice: "[data-testid='kid-mock-practice']",
+      decks: "[data-testid='kid-mock-choose-deck']", switchProfile: "[data-testid='kid-switch-profile']" });
+    expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+    expect(layout.practice.height, `practice height: ${name}`).toBeGreaterThanOrEqual(54);
+    expect(layout.practice.top - layout.list.bottom, `practice is not glued to the answers: ${name}`).toBeGreaterThan(11);
+    for (const [key, exit] of Object.entries({ decks: layout.decks, switchProfile: layout.switchProfile })) {
+      expectInsideRoot(exit, layout.root, `${key}: ${name}`);
+      if (inRow) expect(exit.left, `${key} beside practice: ${name}`).toBeGreaterThanOrEqual(layout.practice.right);
+      else expect(exit.top, `${key} under practice: ${name}`).toBeGreaterThanOrEqual(layout.practice.bottom);
+      expect(exit.height, `${key} height: ${name}`).toBeGreaterThanOrEqual(48);
+    }
+    const exitsCentre = (layout.decks.left + layout.switchProfile.right) / 2;
+    if (!inRow) expect(Math.abs(exitsCentre - (layout.practice.left + layout.practice.right) / 2), `exits centred under practice: ${name}`).toBeLessThanOrEqual(1);
+    expect(layout.switchProfile.left, `exits apart: ${name}`).toBeGreaterThanOrEqual(layout.decks.right);
+    // Each label stays on one line.
+    for (const testId of ["kid-mock-choose-deck", "kid-switch-profile"]) {
+      expect(await page.getByTestId(testId).evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      }), `${testId} on one line: ${name}`).toBe(1);
+    }
+  }
+  await page.getByTestId("kid-mock-choose-deck").click();
+  await expect(page.getByTestId("kid-deck-card")).toBeVisible();
+});
+
+test("mock-test start fits whole, with its way back, and the button keeps its distance", async ({ page }) => {
+  await setup(page, { decks: [deck({ mockTestAvailable: true })], session: session("mock_test", { timeRemainingSeconds: 600 }), tasks: [recallTask()] });
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-mock-start").click();
+  await expect(page.getByTestId("kid-mock-info")).toBeVisible();
+  const back = page.getByRole("button", { name: "Wróć" });
+  for (const viewport of EXIT_VIEWPORTS) {
+    const name = `${viewport.width}x${viewport.height}`;
+    await resizeAndSettle(page, viewport);
+    const layout = await measure(page, { root: "[data-kid-screen]", band: "[data-kid-header='band']", budget: "[data-testid='kid-mock-budget']",
+      info: "[data-testid='kid-mock-info']", confirm: "[data-testid='kid-mock-confirm']" });
+    const backBox = (await back.boundingBox())!;
+    expectBandSpansRoot(layout, name);
+    expect(layout.budget.top, `budget under the band: ${name}`).toBeGreaterThanOrEqual(layout.band.bottom - 1);
+    expect(layout.info.top, `info under the budget: ${name}`).toBeGreaterThanOrEqual(layout.budget.bottom);
+    expect(layout.confirm.top - layout.info.bottom, `start is not glued to the info: ${name}`).toBeGreaterThanOrEqual(12);
+    expect(layout.confirm.height, `start height: ${name}`).toBeGreaterThanOrEqual(54);
+    expect(backBox.y, `back under start: ${name}`).toBeGreaterThanOrEqual(layout.confirm.bottom);
+    expect(backBox.height, `back height: ${name}`).toBeGreaterThanOrEqual(48);
+    expect(backBox.y + backBox.height, `back whole without scrolling: ${name}`).toBeLessThanOrEqual(viewport.height);
+  }
+});
+
+test("an answer sent after the mock test ran out of time leads to the review, not to an error", async ({ page }) => {
+  await page.clock.install();
+  const mockSummary: MockTestSummaryDto = { sessionId, deckId, state: "ended", complete: false, taskBudget: 1, answeredCount: 0,
+    solutions: [{ taskId, source: "kot", target: "cat", audioAssetId: null, results: [{ skill: "recall", outcome: "not_tested" }] }] };
+  await setup(page, { decks: [deck({ mockTestAvailable: true })], session: session("mock_test", { timeRemainingSeconds: 600 }), tasks: [recallTask()], mockSummary });
+  await page.route("**/api/v1/kid/tasks/*/attempts", (route) =>
+    route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "conflict", retryable: false }) }));
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-mock-start").click();
+  await page.getByTestId("kid-mock-confirm").click();
+  await page.getByTestId("kid-input").fill("cat");
+  await page.clock.fastForward(601_000);
+  await page.getByTestId("kid-submit").click();
+  await expect(page.getByText("Czas się skończył. Wcześniejsze odpowiedzi są zapisane.")).toBeVisible();
+  await expect(page.getByTestId("kid-error")).toHaveCount(0);
 });

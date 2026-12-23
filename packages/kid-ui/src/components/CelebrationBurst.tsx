@@ -58,7 +58,7 @@ export function BurstParticles({ size = "lg", transient = false, testId = "kid-c
   );
 }
 
-/** One-shot burst around the summary title when a session had tasks. */
+/** One-shot burst around its children, only when `active`. */
 export function CelebrationBurst({ active, size = "lg", children }: { active: boolean; size?: KidBurstSize; children: ReactNode }): ReactElement {
   return (
     <span className={classes.wrap}>

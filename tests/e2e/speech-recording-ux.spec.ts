@@ -513,8 +513,8 @@ test("tryb toggle z profilu rodzica działa po odświeżeniu i nie pokazuje prze
   await expect(page.getByText("Wolisz nacisnąć raz? Zmień tryb")).toHaveCount(0);
 
   await page.reload();
-  await expect(page.getByTestId("kid-deck")).toBeVisible();
-  await page.getByTestId("kid-deck").filter({ hasText: `Dni dla ${name}` }).click();
+  await expect(page.getByTestId("kid-resume-session")).toBeVisible();
+  await page.getByTestId("kid-resume-session").filter({ hasText: `Dni dla ${name}` }).click();
   await expect(page.getByTestId("kid-record")).toBeVisible();
   await expect(page.getByTestId("kid-record-mode")).toHaveCount(0);
   const button = page.getByTestId("kid-record");

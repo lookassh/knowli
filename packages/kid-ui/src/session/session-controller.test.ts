@@ -255,6 +255,8 @@ interface ApiState {
   /** Zamrożone raporty aktywności dostarczone przy końcu sesji. */
   endReports: import("@learning/contracts").SessionActivityReport[];
   endSessionError?: unknown;
+  /** Stan z /end; serwer zamyka przerwaną kartkówkę jako `ended`. Domyślnie `completed`. */
+  endState?: SessionSummaryDto["state"];
   endActivityResult?: import("@learning/contracts").SessionActivityResultDto;
   activityResults: Array<import("@learning/contracts").SessionActivityResultDto | Error>;
   activityResultCalls: string[];
@@ -344,7 +346,7 @@ function makeApi(state: ApiState): KidApi {
       if (state.endSessionError !== undefined) throw state.endSessionError;
       state.endedSessions.push(sessionId);
       if (activityReport !== undefined) state.endReports.push(activityReport);
-      return { sessionId, state: "completed", tasksIssued: 3, assessedTasksIssued: 2, endedAt: "2026-10-07T16:05:00.000Z",
+      return { sessionId, state: state.endState ?? "completed", tasksIssued: 3, assessedTasksIssued: 2, endedAt: "2026-10-07T16:05:00.000Z",
         independentSuccesses: { recall: 0, spelling: 0 }, practiceItems: [],
         ...(state.endActivityResult === undefined ? {} : { activity: state.endActivityResult }) };
     },
@@ -954,6 +956,210 @@ describe("LearningSessionController", () => {
     await controller.startMockTest(DECK.deckId); await controller.beginMockTest(); await controller.notRemember();
     expect(controller.getScreen()).toMatchObject({ kind: "learning", task: { taskId: "mock-2" }, reveal: null });
   });
+  describe("„Wybierz zestaw” z podsumowania", () => {
+    async function atSummary() {
+      const state = baseState();
+      const harness = await startAtTask(state, taskDto("t1", { kind: "recall", prompt: "czwartek" }));
+      await harness.controller.endNow();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary" });
+      return { ...harness, state };
+    }
+
+    it("od razu pokazuje wczytywanie, zanim przyjdzie lista", async () => {
+      const { controller } = await atSummary();
+      const opening = controller.backToDecks();
+      expect(controller.getScreen()).toEqual({ kind: "loading" });
+      await opening;
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId });
+      controller.teardown();
+    });
+
+    it("z ekranu błędu prowadzi do listy, zamiast znów wznawiać kartkówkę, której serwer nie otwiera", async () => {
+      const state = baseState();
+      state.decks = [{ ...DECK, activeSession: { sessionId: "88888888-8888-4888-8888-888888888888", mode: "mock_test" } }];
+      const { controller, api } = makeHarness(state);
+      const startSession = vi.spyOn(api, "startSession").mockRejectedValue(new KidApiError("internal", true));
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      expect(controller.getScreen()).toMatchObject({ kind: "initError", offline: false });
+      expect(startSession).toHaveBeenCalledTimes(1);
+      const opening = controller.backToDecks();
+      expect(controller.getScreen()).toEqual({ kind: "loading" });
+      await opening;
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId });
+      expect(startSession).toHaveBeenCalledTimes(1);
+      controller.teardown();
+    });
+
+    it("dostarcza zaległy raport aktywności", async () => {
+      const state = baseState();
+      const drafts = createMemoryActivityDraftStore();
+      const { controller } = makeHarness(state, { activityDrafts: drafts });
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      const sessionId = "88888888-8888-4888-8888-888888888888";
+      const finalPayload = { version: 1 as const, elapsedMs: 1, activeMs: 0, compacted: false, tasks: [] };
+      drafts.save({ sessionId, childId: PROFILE_A.childId, savedAtMs: Date.now(), state: {
+        version: 1, startedAtMs: 0, lastActivityAtMs: 0, lastEventAtMs: 0, activeStartMs: null, openPlayback: null,
+        pendingPause: null, currentTaskId: null, compacted: false, incomplete: undefined, tasks: [],
+      }, finalPayload });
+      await controller.backToDecks();
+      expect(state.endedSessions).toEqual([sessionId]);
+      expect(state.endReports).toEqual([finalPayload]);
+      expect(drafts.load(sessionId)).toBeNull();
+      controller.teardown();
+    });
+
+    it("nieudana lista daje wyjście: ponowienie bez sieci i powrót po błędzie serwera", async () => {
+      const { controller, state } = await atSummary();
+      state.listDecksError = new TypeError("fetch failed");
+      await controller.backToDecks();
+      expect(controller.getScreen()).toMatchObject({ kind: "initError", offline: true });
+      state.listDecksError = new KidApiError("internal", true);
+      await controller.retry();
+      expect(controller.getScreen()).toMatchObject({ kind: "initError", offline: false });
+      state.listDecksError = undefined;
+      await controller.backToDecks();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId });
+      controller.teardown();
+    });
+  });
+
+  describe("koniec sesji: ukończona czy przerwana", () => {
+    const recallTask = (remaining: number, remainingScreens?: number): TaskDto =>
+      ({ ...taskDto("t1", { kind: "recall", prompt: "czwartek" }, remaining), ...(remainingScreens === undefined ? {} : { remainingScreens }) });
+
+    it.each([
+      { name: "ostatnie zadanie", task: recallTask(1), finished: true },
+      { name: "ostatni ekran planu, choć budżet liczy więcej", task: recallTask(5, 1), finished: true },
+      { name: "ostatnie oceniane, ale są jeszcze ekrany", task: recallTask(1, 3), finished: false },
+      { name: "limit czasu przed końcem", task: recallTask(6), finished: false },
+    ])("$name → finished=$finished", async ({ task, finished }) => {
+      const harness = await startAtTask(baseState(), task);
+      await harness.controller.answerText("Thursday");
+      await harness.controller.continueLearning();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished });
+    });
+
+    it("ręczny koniec na ostatnim zadaniu nie jest ukończeniem, także po ponowieniu /end", async () => {
+      const state = baseState();
+      const harness = await startAtTask(state, recallTask(1));
+      state.endSessionError = new TypeError("fetch failed");
+      await harness.controller.endNow();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "learning", offline: true });
+      state.endSessionError = undefined;
+      await harness.controller.retry();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+    });
+
+    it("sesja zamknięta gdzie indziej, zanim dziecko zrobiło ostatnie zadanie, nie jest ukończeniem", async () => {
+      const harness = await startAtTask(baseState(), recallTask(1));
+      await harness.controller.refreshStep();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+    });
+
+    it("ponowienie po utracie sieci na zadaniu bez odpowiedzi nie jest ukończeniem", async () => {
+      const harness = await startAtTask(baseState(), recallTask(1));
+      harness.controller.markOffline();
+      await harness.controller.retry();
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+    });
+
+    it("koniec od razu po starcie (np. po przeładowaniu) i sesja wygasła są nieznane → bez świętowania", async () => {
+      const state = baseState();
+      state.tasks = [];
+      const harness = makeHarness(state);
+      await harness.controller.start(); await harness.controller.selectProfile(PROFILE_A.childId);
+      await harness.controller.startLearning(DECK.deckId);
+      expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+
+      const expired = await startAtTask(baseState(), recallTask(1));
+      const end = expired.api.endSession.bind(expired.api);
+      vi.spyOn(expired.api, "endSession").mockImplementation(async (id, report) => ({ ...(await end(id, report)), state: "ended" }));
+      await expired.controller.answerText("Thursday");
+      await expired.controller.continueLearning();
+      expect(expired.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+    });
+  });
+
+  describe.each([{ label: "słówek", deck: DECK, kind: "mockTestSummary" }, { label: "lekcji", deck: LESSON_DECK, kind: "lessonMockTestSummary" }])("czas kartkówki $label", ({ deck, kind }) => {
+    async function startMock(timeRemainingSeconds?: number, tasks = [taskDto("mock-1", { kind: "recall", prompt: "poniedziałek" })]) {
+      const state = baseState();
+      state.decks = [DECK, LESSON_DECK];
+      state.tasks = [...tasks];
+      if (tasks.length === 0) state.mockSummaryGate = state.lessonMockSummaryGate = new Promise<void>(() => undefined);
+      state.startSessionResponse = { mode: "mock_test", ...(timeRemainingSeconds === undefined ? {} : { timeRemainingSeconds }) };
+      const clock = { ms: 1_000_000, now() { return this.ms; } };
+      const harness = makeHarness(state, { activityClock: clock });
+      await harness.controller.start(); await harness.controller.selectProfile(PROFILE_A.childId);
+      await harness.controller.startMockTest(deck.deckId); await harness.controller.beginMockTest();
+      const errors: unknown[] = [];
+      harness.controller.subscribe(() => {
+        const screen = harness.controller.getScreen();
+        if (screen.kind === "learning" && (screen.error || screen.offline)) errors.push(screen.error);
+      });
+      return { ...harness, clock, errors };
+    }
+
+    it("odpowiedź w drodze, gdy sesję zamknięto po czasie (409), prowadzi prosto do omówienia, bez ekranu błędu", async () => {
+      const { controller, state, clock, errors } = await startMock(600);
+      clock.ms += 600_500;
+      state.submitError = new KidApiError("conflict", false);
+      await controller.answerText("Monday");
+      expect(controller.getScreen()).toMatchObject({ kind, timedOut: true });
+      expect(errors).toEqual([]);
+    });
+
+    it("odsłuch, gdy sesję zamknięto po czasie (409), też prowadzi prosto do omówienia", async () => {
+      const { controller, state, clock, errors } = await startMock(600);
+      state.tasks = [taskDto("mock-2", { kind: "listening", options: [], audioAssetId: "audio-1" })];
+      state.attempts = [attemptDto({ taskId: "mock-1", feedback: null, taskState: "answered" })];
+      await controller.answerText("Monday");
+      clock.ms += 600_500;
+      state.disclosureError = new KidApiError("conflict", false);
+      await controller.playTaskAudio();
+      expect(controller.getScreen()).toMatchObject({ kind, timedOut: true });
+      expect(errors).toEqual([]);
+    });
+
+    it("serwer kończy po czasie zamiast następnego zadania", async () => {
+      const { controller, state, clock } = await startMock(600);
+      clock.ms += 610_000;
+      state.attempts = [attemptDto({ taskId: "mock-1", feedback: null, taskState: "answered" })];
+      await controller.answerText("Monday");
+      expect(controller.getScreen()).toMatchObject({ kind, timedOut: true });
+    });
+
+    it.each([
+      { name: "przerwana ręcznie", endState: "ended" as const, resumed: false, complete: false },
+      { name: "ukończona, choć po wznowieniu nie ma już zadania", endState: "completed" as const, resumed: true, complete: true },
+    ])("pierwsza klatka omówienia, przed szczegółami: $name", async ({ endState, resumed, complete }) => {
+      const { controller, state } = await startMock(600, resumed ? [] : undefined);
+      if (!resumed) {
+        state.endState = endState;
+        state.mockSummaryGate = state.lessonMockSummaryGate = new Promise<void>(() => undefined);
+        await controller.endNow();
+      }
+      expect(controller.getScreen()).toMatchObject({ kind, detailsLoading: true, summary: { state: endState, complete } });
+      controller.teardown();
+    });
+
+    it("ręczne przerwanie, koniec przed czasem i starszy serwer nie mówią o czasie", async () => {
+      const manual = await startMock(600);
+      manual.clock.ms += 610_000;
+      await manual.controller.endNow();
+      expect(manual.controller.getScreen()).toMatchObject({ kind, timedOut: false });
+
+      for (const remaining of [600, undefined]) {
+        const other = await startMock(remaining);
+        other.clock.ms += remaining === undefined ? 610_000 : 60_000;
+        other.state.attempts = [attemptDto({ taskId: "mock-1", feedback: null, taskState: "answered" })];
+        await other.controller.answerText("Monday");
+        expect(other.controller.getScreen()).toMatchObject({ kind, timedOut: false });
+      }
+    });
+  });
+
   it("conflicting answer from another browser refreshes the task instead of resending stale knowledge", async () => {
     const state = baseState(); state.tasks = [taskDto("mock-1", { kind: "recall", prompt: "poniedziałek" }), taskDto("mock-2", { kind: "recall", prompt: "wtorek" })];
     const { controller } = makeHarness(state); await controller.start(); await controller.selectProfile(PROFILE_A.childId);
@@ -1105,8 +1311,8 @@ describe("LearningSessionController", () => {
     await controller.startMockTest(deck.deckId); await controller.beginMockTest();
 
     const ending = controller.endNow();
-    await Promise.resolve(); await Promise.resolve();
-    expect(controller.getScreen().kind).toBe(screen);
+    // Szczegóły czekają na bramkę, więc ekran, który się pojawi, to ten sprzed ich odczytu.
+    await vi.waitFor(() => expect(controller.getScreen()).toMatchObject({ kind: screen, detailsLoading: true }));
     expect(controller.getActivityResult()).toMatchObject({ status: "already_started" });
 
     release();
@@ -1512,7 +1718,7 @@ describe("LearningSessionController", () => {
     // kolejna sesja startuje bez mikrofonu
     await harness.controller.endNow();
     state.tasks = [recall];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     await harness.controller.startLearning(DECK.deckId);
     expect(state.startedSessions.at(-1)).toMatchObject({ microphoneEnabled: false });
     screen = harness.controller.getScreen();
@@ -1536,7 +1742,7 @@ describe("LearningSessionController", () => {
     await expect.poll(() => state.disabledSessions).toEqual(["55555555-5555-5555-5555-555555555555"]);
     await harness.controller.endNow();
     state.tasks = [newVoiceTask];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     await harness.controller.setMicrophone(true);
     await harness.controller.startLearning(DECK.deckId);
     harness.media.prepareMicrophone = async () => undefined;
@@ -1573,7 +1779,7 @@ describe("LearningSessionController", () => {
     await expect.poll(() => state.disabledSessions).toEqual(["55555555-5555-5555-5555-555555555555"]);
     await harness.controller.endNow();
     state.tasks = [newVoiceTask];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     await harness.controller.setMicrophone(true);
     await harness.controller.startLearning(DECK.deckId);
     await harness.controller.prepareMicrophone();
@@ -1610,7 +1816,7 @@ describe("LearningSessionController", () => {
     await harness.controller.answerText("Thursday");
     await harness.controller.endNow();
     state.tasks = [recall];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     harness.controller.setMicrophone(true);
     await harness.controller.startLearning(DECK.deckId);
     expect(state.startedSessions.at(-1)).toMatchObject({ microphoneEnabled: true });
@@ -1630,7 +1836,7 @@ describe("LearningSessionController", () => {
     await harness.controller.answerText("Thursday");
     await harness.controller.endNow();
     state.tasks = [recall];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     let screen = harness.controller.getScreen();
     expect(screen).toMatchObject({ kind: "deck", microphone: false, micDenied: true });
 
@@ -1726,7 +1932,7 @@ describe("LearningSessionController", () => {
     await harness.controller.answerText("Thursday");
     await harness.controller.endNow();
 
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     await harness.controller.setMicrophone(false);
     expect(harness.storage.read(MIC_DENIED_KEY)).toBe("1");
     expect(harness.controller.getScreen()).toMatchObject({
@@ -1833,6 +2039,128 @@ describe("LearningSessionController", () => {
     expect(state.endReports[0]).toEqual(exactPayload);
     expect(drafts.load("55555555-5555-5555-5555-555555555555")).toBeNull();
     restored.controller.teardown();
+  });
+
+  describe("kończenie zaczętej sesji poza ekranem nauki", () => {
+    const SESSION = "55555555-5555-5555-5555-555555555555";
+    const OTHER_DECK = { ...DECK, deckId: "44444444-4444-4444-8444-444444444444", title: "Pory roku" };
+    const started = (mode: "training" | "mock_test" | "daily_round" = "training"): KidDeckDto => ({ ...DECK, resumeOnly: false, activeSession: { sessionId: SESSION, mode } });
+    /** Karta zamknięta w trakcie nauki: na urządzeniu zostaje kopia robocza pomiaru, na serwerze aktywna sesja. */
+    async function interrupted(state: ApiState) {
+      const drafts = createMemoryActivityDraftStore();
+      const first = await startAtTask(state, taskDto("left", { kind: "recall", prompt: "czwartek" }), { activityDrafts: drafts });
+      await first.controller.answerText("Thursday");
+      first.controller.teardown();
+      expect(drafts.load(SESSION)).not.toBeNull();
+      state.decks = [started(), OTHER_DECK];
+      const harness = makeHarness(state, { activityDrafts: drafts });
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      return { ...harness, drafts };
+    }
+
+    it("z listy oddaje raport aktywności i pokazuje podsumowanie z punktami, jak ✕", async () => {
+      const state = baseState();
+      const { controller, drafts } = await interrupted(state);
+      state.endActivityResult = { status: "evaluated", pointsAwarded: 3, errorCode: null };
+      const ending = controller.endActiveSession(DECK.deckId);
+      expect(controller.getScreen()).toEqual({ kind: "loading" });
+      await ending;
+      expect(state.endedSessions).toEqual([SESSION]);
+      expect(state.endReports).toHaveLength(1);
+      expect(state.endReports[0]!.tasks[0]!.submittedAttempts).toHaveLength(1);
+      expect(drafts.load(SESSION)).toBeNull();
+      expect(controller.getScreen()).toMatchObject({ kind: "summary", childId: PROFILE_A.childId, finished: false,
+        summary: { sessionId: SESSION, activity: { pointsAwarded: 3 } } });
+      expect(controller.getActivityResult()).toMatchObject({ pointsAwarded: 3 });
+      controller.teardown();
+    });
+
+    it("bez pomiaru na tym urządzeniu kończy bez raportu", async () => {
+      const state = baseState();
+      state.decks = [started()];
+      const { controller } = makeHarness(state);
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      await controller.endActiveSession(DECK.deckId);
+      expect(state.endedSessions).toEqual([SESSION]);
+      expect(state.endReports).toEqual([]);
+      expect(controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+      controller.teardown();
+    });
+
+    it("bez sieci mówi o tym i ponawia ten sam koniec z tym samym raportem", async () => {
+      const state = baseState();
+      const { controller, api } = await interrupted(state);
+      const end = vi.spyOn(api, "endSession");
+      state.endSessionError = new TypeError("fetch failed");
+      await controller.endActiveSession(DECK.deckId);
+      expect(controller.getScreen()).toMatchObject({ kind: "initError", offline: true });
+      state.endSessionError = undefined;
+      await controller.retry();
+      expect(controller.getScreen()).toMatchObject({ kind: "summary" });
+      expect(end).toHaveBeenCalledTimes(2);
+      expect(end.mock.calls[1]).toEqual(end.mock.calls[0]);
+      controller.teardown();
+    });
+
+    it("sesja zakończona już na innym urządzeniu pokazuje jej zapisane podsumowanie, nie błąd", async () => {
+      const state = baseState();
+      const { controller, api, drafts } = await interrupted(state);
+      // Serwer ma już raport z tamtego urządzenia i odrzuca inny; bez raportu oddaje zapisany wynik.
+      const stored = await api.endSession(SESSION);
+      vi.spyOn(api, "endSession").mockImplementation(async (_id, report) => {
+        if (report !== undefined) throw new KidApiError("conflict", false);
+        return { ...stored, activity: { status: "evaluated", pointsAwarded: 5, errorCode: null } };
+      });
+      await controller.endActiveSession(DECK.deckId);
+      expect(controller.getScreen()).toMatchObject({ kind: "summary", summary: { activity: { pointsAwarded: 5 } } });
+      expect(drafts.load(SESSION)).toBeNull();
+      controller.teardown();
+    });
+
+    it.each(["mock_test", "daily_round"] as const)("%s z listy nieczytającego wraca na listę, jak dotąd", async (mode) => {
+      const state = baseState();
+      state.decks = [{ ...started(mode), resumeOnly: true }];
+      const { controller, api } = makeHarness(state);
+      vi.spyOn(api, "startSession").mockRejectedValue(new KidApiError("internal", true));
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      await controller.backToDecks();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck" });
+      const ending = controller.endActiveSession(DECK.deckId);
+      state.decks = [DECK];
+      await ending;
+      expect(state.endedSessions).toEqual([SESSION]);
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", decks: [DECK] });
+      controller.teardown();
+    });
+
+    it("z ekranu konfliktu oddaje raport i wraca na listę bez zaczętego zestawu", async () => {
+      const state = baseState();
+      const { controller, api, drafts } = await interrupted(state);
+      vi.spyOn(api, "startSession").mockRejectedValueOnce(new KidApiError("conflict", false));
+      await controller.startLearning(OTHER_DECK.deckId);
+      expect(controller.getScreen()).toMatchObject({ kind: "sessionConflict", active: { title: DECK.title } });
+      const closing = controller.closeConflictingSession();
+      state.decks = [DECK, OTHER_DECK];
+      await closing;
+      expect(state.endReports).toHaveLength(1);
+      expect(drafts.load(SESSION)).toBeNull();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", childId: PROFILE_A.childId, decks: [DECK, OTHER_DECK] });
+      controller.teardown();
+    });
+
+    it("nieudany koniec z ekranu konfliktu zostawia dziecko na nim z komunikatem", async () => {
+      const state = baseState();
+      const { controller, api } = await interrupted(state);
+      vi.spyOn(api, "startSession").mockRejectedValueOnce(new KidApiError("conflict", false));
+      await controller.startLearning(OTHER_DECK.deckId);
+      state.endSessionError = new TypeError("fetch failed");
+      await expect(controller.closeConflictingSession()).rejects.toThrow("fetch failed");
+      expect(controller.getScreen()).toMatchObject({ kind: "sessionConflict" });
+      controller.teardown();
+    });
   });
 
   it("odświeża deck po odzyskaniu ACK, zanim wznowi kartkówkę z pierwszego snapshotu", async () => {
@@ -2585,7 +2913,7 @@ describe("LearningSessionController", () => {
     // bez dziedziczenia chosenOptionId (pasek wyboru nie zjada heardText)
     state.tasks = [taskDto("t2", { kind: "recall", prompt: "czwartek" })];
     state.attempts = [attemptDto({ modality: "audio", feedback: { kind: "not_assessed" }, taskState: "issued" })];
-    await harness.controller.learnAgain();
+    await harness.controller.backToDecks();
     await harness.controller.startLearning(DECK.deckId);
     await harness.controller.prepareMicrophone();
     vi.useFakeTimers();
