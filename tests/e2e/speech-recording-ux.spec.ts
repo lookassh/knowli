@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { createDatabase } from "@learning/server";
 import { readTestRunConfig } from "../test-run-config";
+import { installFakeMicrophone } from "./helpers/fake-microphone";
 import { installKidUiFixture, playSilentRecordings } from "./helpers/kid-ui-fixture";
 import { pictureVocabularyFixture } from "./helpers/picture-fixtures";
 import { E2E_SETUP_TOKEN } from "./helpers/parent-session";
@@ -268,7 +269,7 @@ async function driveToAutoSpeechTask(page: Page, deckTitle: string): Promise<str
   throw new Error(`Nie napotkano zadania mowy (picture_speech/speech) w budżecie kroków sesji; served=${JSON.stringify(served)}`);
 }
 
-/** Ustawia poziom sztucznego mikrofonu (skala rms×4 z browser.ts). */
+/** Ustawia poziom sztucznego mikrofonu (rms). */
 async function setMicLevel(page: Page, level: number): Promise<void> {
   await page.evaluate((value) => {
     (window as unknown as { __kidMicLevel?: number }).__kidMicLevel = value;
@@ -337,91 +338,9 @@ async function createLearningTask(page: Page, name: string, recordingMode: "hold
   await expect(page.getByTestId("kid-input")).toBeVisible();
 }
 
-async function installFakeMicrophone(page: Page, deny = false): Promise<void> {
-  await page.addInitScript((shouldDeny) => {
-    // WR-02: sterowalny stan uprawnienia mikrofonu (Permissions API) —
-    // domyślnie "granted", żeby auto-próba działała bez promptu; test ustawia
-    // window.__kidMicPermission przed wejściem w zadanie mowy
-    Object.defineProperty(navigator, "permissions", {
-      configurable: true,
-      value: {
-        query: async () => ({
-          state: ((window as unknown as { __kidMicPermission?: string }).__kidMicPermission ?? "granted"),
-        }),
-      },
-    });
-    (window as unknown as { __microphoneTrackStops?: number }).__microphoneTrackStops = 0;
-    const track = {
-      kind: "audio",
-      stop: () => {
-        const state = window as unknown as { __microphoneTrackStops?: number };
-        state.__microphoneTrackStops = (state.__microphoneTrackStops ?? 0) + 1;
-      },
-      addEventListener: () => undefined,
-    };
-    const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
-    Object.defineProperty(navigator, "mediaDevices", {
-      configurable: true,
-      value: { getUserMedia: async () => {
-        if (shouldDeny) throw new DOMException("Permission denied", "NotAllowedError");
-        return stream;
-      } },
-    });
-    class FakeMediaRecorder {
-      static isTypeSupported(type: string): boolean { return type.includes("webm"); }
-      state = "inactive";
-      ondataavailable: ((event: { data: Blob }) => void) | null = null;
-      onstop: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      start(): void { this.state = "recording"; }
-      stop(): void {
-        this.state = "inactive";
-        const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67, 0x8c, 0x15, 0x49, 0xa9, 0x66, 0x87, 0x44, 0x89, 0x84, 0x44, 0x7a, 0x00, 0x00]);
-        queueMicrotask(() => {
-          this.ondataavailable?.({ data: new Blob([webm]) });
-          this.onstop?.();
-        });
-      }
-    }
-    (window as unknown as { MediaRecorder: typeof FakeMediaRecorder }).MediaRecorder = FakeMediaRecorder;
-    const decodedBuffer = (length: number, sampleRate: number) => ({
-      duration: length / sampleRate, length, sampleRate, numberOfChannels: 1,
-      getChannelData: () => new Float32Array(length),
-    });
-    class FakeAudioContext {
-      // PR #109 r2: auto-próba akceptuje wyłącznie stan "running" — fake mikrofonu
-      // jest zawsze gotowy do nasłuchu (brak polityki autoplay w teście)
-      readonly state = "running";
-      async decodeAudioData(): Promise<AudioBuffer> { return decodedBuffer(96_000, 48_000) as unknown as AudioBuffer; }
-      // sterowalny analyser: poziom mikrofonu (skala rms×4 z browser.ts)
-      // kontroluje test przez window.__kidMicLevel — domyślnie cisza
-      createMediaStreamSource() { return { connect: () => undefined }; }
-      createAnalyser() {
-        return {
-          fftSize: 256,
-          getFloatTimeDomainData: (samples: Float32Array) => {
-            const level = (window as unknown as { __kidMicLevel?: number }).__kidMicLevel ?? 0;
-            samples.fill(level / 4);
-          },
-          disconnect: () => undefined,
-        };
-      }
-      async close(): Promise<void> {}
-    }
-    class FakeOfflineAudioContext {
-      readonly destination = {};
-      constructor(readonly channels: number, readonly length: number, readonly sampleRate: number) {}
-      createBufferSource() { return { buffer: null as AudioBuffer | null, connect: () => undefined, start: () => undefined }; }
-      async startRendering(): Promise<AudioBuffer> { return decodedBuffer(this.length, this.sampleRate) as unknown as AudioBuffer; }
-    }
-    Object.defineProperty(window, "AudioContext", { configurable: true, value: FakeAudioContext });
-    Object.defineProperty(window, "OfflineAudioContext", { configurable: true, value: FakeOfflineAudioContext });
-  }, deny);
-}
-
 test("hold gesture handles keyboard, capture loss and release outside the button", async ({ page }) => {
   test.slow();
-  await installFakeMicrophone(page);
+  await installFakeMicrophone(page, { level: 0 });
   await createLearningTask(page, `Gest ${randomUUID().slice(0, 6)}`);
   const button = page.getByTestId("kid-record");
   await expect(button).toHaveText(/Włącz mikrofon/);
@@ -507,7 +426,7 @@ test("hold gesture handles keyboard, capture loss and release outside the button
 });
 
 test("tryb toggle z profilu rodzica działa po odświeżeniu i nie pokazuje przełącznika dziecku", async ({ page }) => {
-  await installFakeMicrophone(page);
+  await installFakeMicrophone(page, { level: 0 });
   const name = `Toggle ${randomUUID().slice(0, 6)}`;
   await createLearningTask(page, name, "toggle");
   await expect(page.getByTestId("kid-record-mode")).toHaveCount(0);
@@ -530,7 +449,7 @@ test("tryb toggle z profilu rodzica działa po odświeżeniu i nie pokazuje prze
 
 test("automat na zadaniu mowy sam nagrywa i sam kończy po wypowiedzi z ciszą", async ({ page }) => {
   test.slow();
-  await installFakeMicrophone(page);
+  await installFakeMicrophone(page, { level: 0 });
   const name = `Auto ${randomUUID().slice(0, 6)}`;
   await openPictureSpeechSession(page, name);
   const taskId = await driveToAutoSpeechTask(page, `Obrazki dla ${name}`);
@@ -545,7 +464,7 @@ test("automat na zadaniu mowy sam nagrywa i sam kończy po wypowiedzi z ciszą",
   // wolniejszą realną kadencję próbkowania w headless). Domknięcie potwierdzamy
   // kartą wyniku i dokładnie jedną próbą w bazie — przejściowa faza idle trwa
   // krócej niż interwał pollowania atrybutu.
-  await setMicLevel(page, 0.2);
+  await setMicLevel(page, 0.05);
   await page.waitForTimeout(2_000);
   await setMicLevel(page, 0);
 
@@ -562,7 +481,7 @@ test("automat na zadaniu mowy sam nagrywa i sam kończy po wypowiedzi z ciszą",
 
 test("cisza bez wykrytej mowy anuluje automatyczne nagrywanie bez próby", async ({ page }) => {
   test.slow();
-  await installFakeMicrophone(page);
+  await installFakeMicrophone(page, { level: 0 });
   const name = `Cisza ${randomUUID().slice(0, 6)}`;
   await openPictureSpeechSession(page, name);
   const taskId = await driveToAutoSpeechTask(page, `Obrazki dla ${name}`);
@@ -582,7 +501,7 @@ test("cisza bez wykrytej mowy anuluje automatyczne nagrywanie bez próby", async
 
 for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "Enter", "listen", "guidance", "skip"] as const) {
   test(`automatyczne nagranie reaguje na pierwszy ${action}`, async ({ page }) => {
-    await installFakeMicrophone(page);
+    await installFakeMicrophone(page, { level: 0 });
     const fixture = pictureVocabularyFixture();
     const source = fixture.tasks[0];
     if (!source || source.prompt.kind !== "picture_exposure") throw new Error("picture exposure fixture missing");
@@ -610,7 +529,7 @@ for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "
     await expect(button).toHaveAttribute("data-phase", "recording");
     // Wysłanie audio wymaga wykrytej mowy oraz minimum 300 ms nagrania.
     if (action === "click" || action === "hold-touch") {
-      await page.evaluate(() => { (window as unknown as { __kidMicLevel: number }).__kidMicLevel = 0.2; });
+      await page.evaluate(() => { (window as unknown as { __kidMicLevel: number }).__kidMicLevel = 0.05; });
     }
     await page.waitForTimeout(400);
     if (action === "click" || action === "hold-touch") {
@@ -645,7 +564,7 @@ for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "
 }
 
 test("bez nadanego uprawnienia mikrofonu automat nie startuje — dopiero świadomy przycisk (WR-02)", async ({ page }) => {
-  await installFakeMicrophone(page);
+  await installFakeMicrophone(page, { level: 0, permission: "prompt" });
   // fixture obrazkowy: pierwsze zadanie sesji to od razu picture_speech, więc
   // brak wcześniejszego użycia mikrofonu — auto-próba musi zapytać o uprawnienie
   const fixture = pictureVocabularyFixture();
@@ -661,10 +580,6 @@ test("bez nadanego uprawnienia mikrofonu automat nie startuje — dopiero świad
   }, null];
   await installKidUiFixture(page, fixture);
   await page.goto("/");
-  // świeża przeglądarka: zgoda na mikrofon jeszcze nie została nadana
-  await page.evaluate(() => {
-    (window as unknown as { __kidMicPermission?: string }).__kidMicPermission = "prompt";
-  });
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").first().click();
   await expect(page.getByTestId("kid-exercise")).toHaveAttribute("data-prompt-kind", "picture_speech");
@@ -687,7 +602,7 @@ test("bez nadanego uprawnienia mikrofonu automat nie startuje — dopiero świad
 });
 
 test("microphone denial is available on request and leaves the written learning path available", async ({ page }) => {
-  await installFakeMicrophone(page, true);
+  await installFakeMicrophone(page, { level: 0, deny: true });
   await createLearningTask(page, `Bez mikrofonu ${randomUUID().slice(0, 6)}`);
   await page.getByTestId("kid-record").click();
   const microphoneStatus = page.getByTestId("kid-microphone-status");

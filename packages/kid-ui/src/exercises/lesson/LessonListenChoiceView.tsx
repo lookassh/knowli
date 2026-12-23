@@ -3,6 +3,7 @@ import { messages, splitLessonGap } from "@learning/contracts";
 import { ActionButton } from "../../components/ActionButton";
 import { AnswerGrid } from "../../components/AnswerGrid";
 import { ExerciseFrame } from "../ExerciseFrame";
+import { ListenStatus } from "../listen-stimulus";
 import type { ExerciseProps } from "../types";
 import { useChoiceKeyboard } from "../useChoiceKeyboard";
 
@@ -70,12 +71,8 @@ export function LessonListenChoiceView({ task, busy, optionOutcomes, dock, feedb
             optionLang={task.prompt.contentLocale}
             onChoose={handlers.onAnswerChoice}
           />
-          {/* Status zawsze zamontowany (żywy region istnieje przed treścią), pusty poza blokadą. Stoi pod
-              opcjami: pojawienie się tekstu nie przesuwa zdania ani opcji, a pusty nie zabiera wysokości,
-              więc dok wyniku nie zabiera ramie odstępu od góry. */}
-          <p className="kid-hint kid-listen-status" role="status" data-testid="kid-listen-status">
-            {state === "blocked" ? messages.kid.listenStimulusBlocked : ""}
-          </p>
+          {/* Pod opcjami: pojawienie się tekstu nie przesuwa zdania ani opcji. */}
+          <ListenStatus listenStimulus={listenStimulus} />
         </>
       )}
       dock={dock}

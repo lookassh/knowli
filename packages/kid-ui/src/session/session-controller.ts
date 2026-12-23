@@ -2065,18 +2065,13 @@ export class LearningSessionController {
       }
     }
     if (!assetId) return;
-    if (task.prompt.kind !== "picture_recall" && (screen.session.mode === "mock_test" || AUDIO_DISCLOSURE_EXERCISES.has(task.exerciseType))) {
+    if (task.prompt.kind !== "picture_recall" && AUDIO_DISCLOSURE_EXERCISES.has(task.exerciseType)) {
       try {
         await this.#api.authorizeDisclosure(task.taskId, "audio");
       } catch (error) {
         const current = this.#learning();
         if (playbackGeneration === this.#playbackGeneration && epoch === this.#epoch && current?.session.sessionId === screen.session.sessionId && current.task?.taskId === task.taskId) {
-          const resumeIsNextTask = screen.session.mode === "mock_test" && error instanceof KidApiError && error.code === "conflict";
-          if (resumeIsNextTask && this.#timeIsUp()) { await this.#loadNext(epoch, screen.session.sessionId); return; }
-          this.#setResume(
-            resumeIsNextTask ? () => this.#loadNext(epoch, screen.session.sessionId) : () => this.playTaskAudio(),
-            !resumeIsNextTask,
-          );
+          this.#setResume(() => this.playTaskAudio(), true);
           this.#handleFailure(error);
         }
         return;

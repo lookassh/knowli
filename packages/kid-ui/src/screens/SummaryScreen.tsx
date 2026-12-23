@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { messages, type KidProfileDto, type SessionSummaryDto } from "@learning/contracts";
-import { format } from "../format";
+import { format, pluralForm } from "../format";
 import { KidIcon } from "../components/KidIcon";
 import { ActionButton } from "../components/ActionButton";
 import { CelebrationBurst } from "../components/CelebrationBurst";
@@ -37,11 +37,7 @@ export function SummaryScreen({
   const firstTry = summary.recognition?.firstTryWords ?? 0;
   const hasStats = firstTry > 0 || recall > 0 || spelling > 0;
   const neutral = !finished || !hasStats;
-  const wordUnit = (n: number) => {
-    const plural = new Intl.PluralRules("pl-PL").select(n);
-    return format(plural === "one" ? messages.kid.summaryWordOne
-      : plural === "few" ? messages.kid.summaryWordFew : messages.kid.summaryWordMany, { n: "" }).trim();
-  };
+  const wordUnit = (n: number) => format(pluralForm(n, [messages.kid.summaryWordOne, messages.kid.summaryWordFew, messages.kid.summaryWordMany]), { n: "" }).trim();
   const stat = (testId: string, label: string, n: number, order: number) => (
     <m.div className="kid-stat" data-testid={testId} initial={kidEntranceInitial} animate={kidEntranceAnimate} transition={{ ...kidSpringGentle, delay: kidStaggerDelay(order) }}>
       {/* Etykieta jest pierwsza w DOM (czytnik: „Etykieta: 3 słowa”); kolejność wizualną odwraca column-reverse. */}

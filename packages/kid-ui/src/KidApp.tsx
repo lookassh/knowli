@@ -223,16 +223,17 @@ function KidAppContent({
           </ScreenTransition>
         </KidPage>
       );
-    case "deck":
+    case "deck": {
+      const profile = screen.profiles.find(({ childId }) => childId === screen.childId);
       return (
         <KidPage mode="flow">
           {/* The started session can change in place (return to the page, microphone switch): another card slides under the finger. */}
           <ScreenTransition screenId={screen.kind} guardKey={screen.decks.map((deck) => deck.activeSession?.sessionId ?? "").join()}>
             <DeckScreen
               decks={screen.decks}
-              childName={screen.profiles.find((profile) => profile.childId === screen.childId)?.displayName ?? ""}
-              avatarKey={screen.profiles.find((profile) => profile.childId === screen.childId)?.avatarKey}
-              todayActivitySeconds={screen.profiles.find((profile) => profile.childId === screen.childId)?.todayActivitySeconds}
+              childName={profile?.displayName ?? ""}
+              avatarKey={profile?.avatarKey}
+              todayActivitySeconds={profile?.todayActivitySeconds}
               mediaUrl={(assetId) => controller.mediaUrl(assetId)}
               microphone={screen.microphone}
               micDenied={screen.micDenied}
@@ -244,12 +245,13 @@ function KidAppContent({
               headerActions={actions}
               onGuidance={(key: UiAudioAnyKey) => controller.playGuidance(key)}
               hasGuidance={(key) => controller.hasGuidance(key)}
-              {...(screen.profiles.find((profile) => profile.childId === screen.childId)?.canRead === false && controller.hasGuidance("end_question")
+              {...(profile?.canRead === false && controller.hasGuidance("end_question")
                 ? { endVoice: { onPlay: () => controller.speakEndQuestion(), onStop: () => controller.stopGuidance() } } : {})}
             />
           </ScreenTransition>
         </KidPage>
       );
+    }
     case "learning":
       return <KidPage mode="session"><LearnScreen screen={screen} controller={controller} /></KidPage>;
     case "mockTestReady":

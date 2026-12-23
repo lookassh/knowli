@@ -19,7 +19,7 @@ export function ScreenTransition({ screenId, still = false, guardKey, children }
 }): ReactElement {
   return (
     <AnimatePresence mode="wait">
-      <PresencePane key={screenId} testId="kid-screen-transition" from={still ? kidScreenEnter : kidScreenInitial} to={kidScreenEnter} away={kidScreenExitTarget} enter={kidScreenTransition} exit={kidScreenExit} {...(guardKey === undefined ? {} : { guardKey })}>
+      <PresencePane key={screenId} testId="kid-screen-transition" from={still ? kidScreenEnter : kidScreenInitial} to={kidScreenEnter} away={kidScreenExitTarget} enter={kidScreenTransition} exit={kidScreenExit} guardKey={guardKey}>
         {children}
       </PresencePane>
     </AnimatePresence>

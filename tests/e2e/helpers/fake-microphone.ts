@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
 
 /**
- * Deterministyczny mikrofon (jak w speech-recording-ux): zgoda nadana, strumień
+ * Deterministyczny mikrofon (wspólny dla speech-recording-ux i speców Kid UI): zgoda nadana, strumień
  * liczy zatrzymane ścieżki, MediaRecorder oddaje krótki WebM, a Web Audio
  * dekoduje go do 2 s ciszy — bez zależności od urządzenia hosta CI.
  * `permission: "prompt"` wyłącza auto-próbę mowy, `deny` odrzuca prośbę o zgodę,
- * a `hold` wstrzymuje ją do `releaseMicrophone`; `level` to głośność (0 = cisza).
+ * a `hold` wstrzymuje ją do `releaseMicrophone`; `level` to głośność (0 = cisza),
+ * którą test zmienia w trakcie przez `window.__kidMicLevel`. WebM niesie czas trwania: serwer odrzuca nagranie bez niego.
  */
 export async function installFakeMicrophone(page: Page, options: { permission?: "granted" | "prompt"; deny?: boolean; hold?: boolean; level?: number } = {}): Promise<void> {
   await page.addInitScript(({ permission = "granted", deny = false, hold = false, level = 0.05 }) => {
@@ -34,7 +35,7 @@ export async function installFakeMicrophone(page: Page, options: { permission?: 
       start(): void { this.state = "recording"; }
       stop(): void {
         this.state = "inactive";
-        const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67]);
+        const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67, 0x8c, 0x15, 0x49, 0xa9, 0x66, 0x87, 0x44, 0x89, 0x84, 0x44, 0x7a, 0x00, 0x00]);
         queueMicrotask(() => {
           this.ondataavailable?.({ data: new Blob([webm]) });
           this.onstop?.();
@@ -49,7 +50,7 @@ export async function installFakeMicrophone(page: Page, options: { permission?: 
       readonly state = "running";
       async decodeAudioData(): Promise<AudioBuffer> { return decoded(96_000, 48_000) as unknown as AudioBuffer; }
       createMediaStreamSource() { return { connect: () => undefined }; }
-      createAnalyser() { return { fftSize: 256, getFloatTimeDomainData: (samples: Float32Array) => samples.fill(level), disconnect: () => undefined }; }
+      createAnalyser() { return { fftSize: 256, getFloatTimeDomainData: (samples: Float32Array) => samples.fill((window as unknown as { __kidMicLevel?: number }).__kidMicLevel ?? level), disconnect: () => undefined }; }
       async close(): Promise<void> {}
     }
     class FakeOfflineAudioContext {

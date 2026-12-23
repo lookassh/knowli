@@ -25,7 +25,7 @@ export function TaskTransition({ taskId, guardKey, onPaneMount, children }: {
         enter={kidTaskTransition}
         exit={kidTaskExit}
         fill
-        {...(guardKey === undefined ? {} : { guardKey })}
+        guardKey={guardKey}
         onMount={() => onPaneMount?.(taskId)}
       >
         {children}

@@ -9,7 +9,7 @@ import { EndSessionConfirm } from "../components/EndSessionConfirm";
 import { RowList, RowListItem } from "../components/RowList";
 import { EmptyScene } from "../illustrations/EmptyScene";
 import { ProfileAvatar } from "../illustrations/ProfileAvatar";
-import { format } from "../format";
+import { format, pluralForm } from "../format";
 import { KidScreen } from "../layout/KidScreen";
 import { formatDeckTestDate, groupDecks, isStartedDeck } from "./deck-presentation";
 import { MASTERY_STAR_MAX, starsForFraction } from "./stars";
@@ -20,15 +20,7 @@ import { m } from "motion/react";
 import { kidCoverHoverScale, kidEntranceAnimate, kidEntranceInitial, kidSpringGentle, kidStaggerDelay } from "../motion/kid-motion";
 
 function wordCount(count: number): string {
-  const lastTwoDigits = count % 100;
-  const lastDigit = count % 10;
-  const noun =
-    count === 1
-      ? messages.kid.wordSingular
-      : lastDigit >= 2 && lastDigit <= 4 && (lastTwoDigits < 12 || lastTwoDigits > 14)
-        ? messages.kid.wordFew
-        : messages.kid.wordMany;
-  return `${count} ${noun}`;
+  return `${count} ${pluralForm(count, [messages.kid.wordSingular, messages.kid.wordFew, messages.kid.wordMany])}`;
 }
 
 /** Opis zestawu pod tytułem: liczba słów albo przedmiot lekcji. */
@@ -113,7 +105,6 @@ export function DeckScreen({
   const resolveMediaUrl = mediaUrl ?? ((id: string) => `/api/v1/media/${id}`);
   const firstButtonRef = useAutoFocus<HTMLButtonElement>(true);
   const minutesToday = Math.floor((todayActivitySeconds ?? 0) / 60);
-  const minutesPlural = new Intl.PluralRules("pl-PL").select(minutesToday);
   const cardSections = [
     { kind: "started", title: messages.kid.startedTitle, decks: groups.started },
     { kind: "recommended", title: messages.kid.recommendedTitle, decks: groups.recommended },
@@ -142,8 +133,7 @@ export function DeckScreen({
       <KidScreen.Header variant="band">
         <header className="kid-top-bar">
           {minutesToday > 0 && <Chip icon="calendar" className="kid-daily-activity" data-testid="kid-daily-activity">
-            {format(minutesPlural === "one" ? messages.kid.kidDailyActivityOne
-              : minutesPlural === "few" ? messages.kid.kidDailyActivityFew : messages.kid.kidDailyActivityMany, { n: minutesToday })}
+            {format(pluralForm(minutesToday, [messages.kid.kidDailyActivityOne, messages.kid.kidDailyActivityFew, messages.kid.kidDailyActivityMany]), { n: minutesToday })}
           </Chip>}
           <div className="kid-deck-screen__header-actions">
             {headerActions}
