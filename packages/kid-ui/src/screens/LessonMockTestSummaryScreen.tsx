@@ -1,15 +1,13 @@
+import { useState } from "react";
 import { messages, type LessonMockTestSummaryDto, type SessionActivityResultDto } from "@learning/contracts";
-import { SessionActivityResultView } from "./SessionActivityResultView";
 import { ActionButton } from "../components/ActionButton";
-import { ScoreStars } from "../components/ScoreStars";
 import { RowList, RowListItem } from "../components/RowList";
 import { KidScreen } from "../layout/KidScreen";
 import { format } from "../format";
-import { MockTestExits } from "./MockTestSummaryScreen";
+import { MockTestDetailsState, MockTestExits, MockTestHeader } from "./MockTestSummaryScreen";
 import { MockTestStatusChip, MockTestStatusTile } from "./MockTestStatusChip";
 import { computeLessonMockScore, lessonMockOutcomeStatus } from "./lesson-mock-score";
-import { mockTestScoreTone, unfinishedScoreText } from "./mock-test-score";
-import { useAutoFocus } from "./useAutoFocus";
+import { messageForError } from "../session/session-controller";
 
 /**
  * Omówienie próbnej kartkówki lekcji dla dziecka po zamknięciu (requirements
@@ -30,25 +28,14 @@ export function LessonMockTestSummaryScreen({ summary, timedOut = false, activit
   onChooseDeck: () => Promise<void>;
   onSwitchProfile?: () => Promise<void>;
 }) {
-  const titleRef = useAutoFocus<HTMLHeadingElement>(true);
-
-  const score = computeLessonMockScore(summary.solutions);
-  const tone = summary.complete ? mockTestScoreTone(score) : "low";
-  const run = (promise: Promise<void>) => { void promise.catch(() => undefined); };
+  const [error, setError] = useState<string | null>(null);
+  const run = (promise: Promise<void>) => { setError(null); void promise.catch((failure: unknown) => setError(messageForError(failure))); };
   return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-lesson-mock-summary">
-    <KidScreen.Header variant="band" className="kid-mock-band">
-      <h1 ref={titleRef} tabIndex={-1}>{summary.complete || timedOut ? messages.kid.mockTestFinished : messages.kid.mockTestInterrupted}</h1>
-      {!summary.complete && <p className="kid-mock-band__note">{timedOut ? messages.kid.mockTestTimedOut : messages.kid.mockTestPartial}</p>}
-      <SessionActivityResultView activity={activity} />
-      {score.total > 0 && <div className="kid-mock-score" data-testid="kid-lesson-mock-score" data-tone={tone}>
-        <p className="kid-mock-score__value">{!summary.complete ? unfinishedScoreText(summary.solutions.map(({ outcome }) => lessonMockOutcomeStatus(outcome)), summary.taskBudget) : format(score.total === 1 ? messages.kid.mockTestScoreQuestionOne : messages.kid.mockTestScoreQuestionMany, { correct: score.correct, total: score.total })}</p>
-        {summary.complete && score.stars > 0 && <ScoreStars stars={score.stars} label={format(messages.kid.mockTestStarsLabel, { n: score.stars })} />}
-      </div>}
-    </KidScreen.Header>
+    <MockTestHeader testId="kid-lesson-mock-score" summary={summary} timedOut={timedOut} activity={activity} score={computeLessonMockScore(summary.solutions)}
+      statuses={summary.solutions.map(({ outcome }) => lessonMockOutcomeStatus(outcome))} finishedText={{ one: messages.kid.mockTestScoreQuestionOne, many: messages.kid.mockTestScoreQuestionMany }} />
     <KidScreen.Content>
       <h2 id="kid-lesson-mock-solutions-title">{messages.kid.mockTestReview}</h2>
-      {detailsLoading && <p role="status" data-testid="kid-lesson-mock-details-loading">{messages.kid.loading}</p>}
-      {detailsError && <div role="alert" className="kid-details-error" data-testid="kid-lesson-mock-details-error"><p>{messages.kid.mockTestDetailsError}</p><ActionButton priority="secondary" size="sm" fullWidth={false} style={{ minHeight: 48 }} onClick={() => run(onRetryDetails())}>{messages.kid.offlineRetry}</ActionButton></div>}
+      <MockTestDetailsState testId="kid-lesson-mock-details" loading={detailsLoading} error={detailsError} onRetry={() => run(onRetryDetails())} />
       <RowList aria-labelledby="kid-lesson-mock-solutions-title" className="kid-mock-list">{summary.solutions.map(solution => {
         const status = lessonMockOutcomeStatus(solution.outcome);
         return <RowListItem
@@ -75,6 +62,7 @@ export function LessonMockTestSummaryScreen({ summary, timedOut = false, activit
         <h2 id="kid-lesson-mock-review-title">{messages.kid.mockTestReviewObjectives}</h2>
         <ul className="kid-mock-review__list">{summary.reviewObjectives.map((objective) => <li key={objective.objectiveId}>{objective.titlePl}</li>)}</ul>
       </section>}
+      {error !== null && <p role="alert" className="kid-alert">{error}</p>}
     </KidScreen.Content>
     <KidScreen.Actions className="kid-mock-actions kid-sticky-actions" secondary={<MockTestExits onChooseDeck={() => run(onChooseDeck())} onSwitchProfile={onSwitchProfile && (() => run(onSwitchProfile()))} />}>
       <ActionButton data-testid="kid-lesson-mock-practice" onClick={() => run(onPractice())}>{messages.kid.mockTestPractice}</ActionButton>

@@ -56,7 +56,7 @@ export function describeSpeechFeedback(
     let pronunciationMessage: string | undefined;
     switch (speech.pronunciation) {
       case "practice": pronunciationMessage = messages.kid.feedbackPronunciationPractice; break;
-      case "unreliable": pronunciationMessage = messages.kid.feedbackPronunciationUnreliable; break;
+      case "unreliable":
       case "unavailable": pronunciationMessage = messages.kid.feedbackPronunciationUnavailable; break;
       case "not_configured":
       case "not_applicable": pronunciationMessage = messages.kid.feedbackPronunciationNotConfigured; break;

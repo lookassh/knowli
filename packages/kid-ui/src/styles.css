@@ -1047,13 +1047,14 @@
 }
 
 /* A phone on its side: side by side and smaller, so the main action fits without scrolling. */
-.kid-page[data-viewport-very-short="true"] .kid-picture-listen {
+.kid-page[data-viewport-very-short="true"] :is(.kid-picture-listen, [data-prompt-kind="picture_exposure"] .kid-exposure-content) {
   flex-direction: row;
 }
 
-.kid-page[data-viewport-very-short="true"] .kid-picture-listen > :first-child {
-  width: calc(24 * var(--kid-svh));
-  height: calc(24 * var(--kid-svh));
+.kid-page[data-viewport-very-short="true"] :is(.kid-picture-listen, [data-prompt-kind="picture_exposure"] .kid-exposure-content) > :first-child {
+  flex: none;
+  width: calc(20 * var(--kid-svh));
+  height: calc(20 * var(--kid-svh));
 }
 
 .kid-options {
@@ -1679,7 +1680,7 @@
 }
 
 /* Rozwiązanie zadania lekcji bywa całym zdaniem albo akapitem: wielkość tekstu, nie słówka. */
-.kid-ui .kid-reveal .kid-word[lang] {
+.kid-ui .kid-reveal[data-lesson] .kid-word {
   font-size: var(--kid-type-title-lg-size);
   line-height: 1.35;
 }

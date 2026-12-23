@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { messages, type TaskDto, type TaskPrompt } from "@learning/contracts";
 import { advanceSessionProgress, initialSessionProgress, progressAttempt } from "../components/session-progress-state";
-import { frameGuidance, paneMountEffect, questionAudioPresentation, streakAttemptFor } from "./learn-screen-state";
+import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, streakAttemptFor } from "./learn-screen-state";
 
 const id = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const options = [{ id: id(10), text: "Sam" }, { id: id(11), text: "Mama" }, { id: id(12), text: "Nikt" }];
@@ -31,6 +31,18 @@ function shownCorrect(state: typeof initialSessionProgress, shown: TaskDto, atte
 }
 
 describe("learn screen state", () => {
+  it("an answer waits offline only until its result is known", () => {
+    const sent = { waitingFor: "answer" as const, feedbackShown: false, revealShown: false, drafted: false };
+    expect(answerWaits(sent)).toBe(true);
+    // Wynik zdążył przyjść, zanim wróciła sieć.
+    expect(answerWaits({ ...sent, feedbackShown: true })).toBe(false);
+    const drafted = { ...sent, waitingFor: null, drafted: true };
+    expect(answerWaits(drafted)).toBe(true);
+    expect(answerWaits({ ...drafted, drafted: false })).toBe(false);
+    expect(answerWaits({ ...drafted, waitingFor: "step" })).toBe(false);
+    expect(answerWaits({ ...drafted, revealShown: true })).toBe(false);
+  });
+
   it("story question attempts do not change the streak or milestone", () => {
     let state = initialSessionProgress;
     state = shownCorrect(state, choice(2), "a1");

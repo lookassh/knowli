@@ -24,7 +24,7 @@ const summary: ComponentProps<typeof MockTestSummaryScreen>["summary"] = {
   ],
 };
 
-type Outcome = "correct" | "incorrect" | "unassessed";
+type Outcome = "correct" | "incorrect" | "skipped" | "unassessed";
 
 describe("mock test screens", () => {
   it("shows the API task budget and starts or cancels through existing callbacks", () => {
@@ -120,6 +120,20 @@ describe("mock test screens", () => {
         expect(document.querySelector(".kid-mock-score__stars")).toBeNull();
         view.unmount();
       }
+    });
+
+    it("calls a task without an answer unchecked, like the score, and skipped only when the child skipped it", () => {
+      renderKid(render(["correct", "unassessed", "skipped"], { taskBudget: 4, complete: false }));
+      expect([...document.querySelectorAll(".kid-mock-status")].map((chip) => chip.textContent)).toEqual(["Poprawnie", "Niesprawdzone", "Pominięte"]);
+    });
+
+    it("shows a failed action and clears the message on the next try", async () => {
+      const onChooseDeck = vi.fn<() => Promise<void>>().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined);
+      renderKid(render(outcomes(1, 2), { onChooseDeck }));
+      fireEvent.click(screen.getByRole("button", { name: "Wybierz zestaw" }));
+      expect((await screen.findByRole("alert")).className).toContain("kid-alert");
+      fireEvent.click(screen.getByRole("button", { name: "Wybierz zestaw" }));
+      expect(screen.queryByRole("alert")).toBeNull();
     });
 
     it("says why it is incomplete: time or the child's own decision", () => {
@@ -219,7 +233,7 @@ describe("mock test screens", () => {
     expect(alert.getAttribute("style")).toBeNull();
   });
 
-  it.each([["training", "Twoje odpowiedzi są już zapisane."], ["mock_test", "Jeśli ją zakończysz, reszta zadań będzie niesprawdzona."]] as const)(
+  it.each([["training", "Twoje odpowiedzi są już zapisane."], ["mock_test", "Jeśli go zakończysz, reszta zadań będzie niesprawdzona."]] as const)(
     "says which deck is started and what ending it does (%s), below the illustration", (mode, consequence) => {
       renderKid(<SessionConflictScreen title="Dni tygodnia" mockTest={mode === "mock_test"} onResume={vi.fn(async () => {})} onClose={vi.fn(async () => {})} onBack={vi.fn(async () => {})} />);
       const info = screen.getByTestId("kid-conflict-info");

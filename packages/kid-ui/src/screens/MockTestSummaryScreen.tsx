@@ -9,9 +9,9 @@ import { RowList, RowListItem } from "../components/RowList";
 import { EmptyScene } from "../illustrations/EmptyScene";
 import { KidScreen } from "../layout/KidScreen";
 import { SessionActivityResultView } from "./SessionActivityResultView";
-import { format } from "../format";
+import { format, pluralForm } from "../format";
 import { MockTestStatusChip, MockTestStatusTile } from "./MockTestStatusChip";
-import { computeMockTestScore, mockTestResultBadgeClass, mockTestResultBadgeLabel, mockTestScoreTone, mockTestSolutionDetail, mockTestWordStatus, unfinishedScoreText } from "./mock-test-score";
+import { computeMockTestScore, mockTestResultBadgeClass, mockTestResultBadgeLabel, mockTestScoreTone, mockTestSolutionDetail, mockTestWordStatus, unfinishedScoreText, type MockTestScore, type MockTestWordStatus } from "./mock-test-score";
 import { useAutoFocus } from "./useAutoFocus";
 import { useSystemBack } from "../system-back";
 import { messageForError } from "../session/session-controller";
@@ -27,9 +27,7 @@ export function MockTestReadyScreen({ session, onStart, onCancel }: { session: S
   useSystemBack(leaving ? "hold" : cancel);
   const startRef = useAutoFocus<HTMLButtonElement>(true);
   // Liczba zadań jako duża cyfra w kafelku; podpis nad nią i odmieniona jednostka pod nią.
-  const taskPlural = new Intl.PluralRules("pl-PL").select(session.taskBudget);
-  const taskUnit = taskPlural === "one" ? messages.kid.mockTestTaskOne
-    : taskPlural === "few" ? messages.kid.mockTestTaskFew : messages.kid.mockTestTaskMany;
+  const taskUnit = pluralForm(session.taskBudget, [messages.kid.mockTestTaskOne, messages.kid.mockTestTaskFew, messages.kid.mockTestTaskMany]);
   const minutes = session.timeRemainingSeconds ? Math.max(1, Math.round(session.timeRemainingSeconds / 60)) : null;
 
   return <KidScreen className="kid-screen kid-screen--mock-ready">
@@ -57,29 +55,42 @@ export function MockTestExits({ onChooseDeck, onSwitchProfile }: { onChooseDeck:
   </>;
 }
 
+/** Tytuł, powód przerwania i wynik słowami; gwiazdki tylko po całej kartkówce. */
+export function MockTestHeader({ testId, summary, timedOut, activity, score, statuses, finishedText }: {
+  testId: string; summary: { complete: boolean; taskBudget: number }; timedOut: boolean; activity: SessionActivityResultDto | null;
+  score: MockTestScore; statuses: readonly MockTestWordStatus[]; finishedText: { one: string; many: string };
+}) {
+  const titleRef = useAutoFocus<HTMLHeadingElement>(true);
+  return <KidScreen.Header variant="band" className="kid-mock-band">
+    <h1 ref={titleRef} tabIndex={-1}>{summary.complete || timedOut ? messages.kid.mockTestFinished : messages.kid.mockTestInterrupted}</h1>
+    {!summary.complete && <p className="kid-mock-band__note">{timedOut ? messages.kid.mockTestTimedOut : messages.kid.mockTestPartial}</p>}
+    <SessionActivityResultView activity={activity} />
+    {score.total > 0 && <div className="kid-mock-score" data-testid={testId} data-tone={summary.complete ? mockTestScoreTone(score) : "low"}>
+      <p className="kid-mock-score__value">{!summary.complete ? unfinishedScoreText(statuses, summary.taskBudget) : format(score.total === 1 ? finishedText.one : finishedText.many, { correct: score.correct, total: score.total })}</p>
+      {summary.complete && score.stars > 0 && <ScoreStars stars={score.stars} label={format(messages.kid.mockTestStarsLabel, { n: score.stars })} />}
+    </div>}
+  </KidScreen.Header>;
+}
+
+/** Wczytywanie szczegółów omówienia i ponowienie po błędzie. */
+export function MockTestDetailsState({ testId, loading, error, onRetry }: { testId: string; loading: boolean; error: boolean; onRetry: () => void }) {
+  return <>
+    {loading && <p role="status" data-testid={`${testId}-loading`}>{messages.kid.loading}</p>}
+    {error && <div role="alert" className="kid-details-error" data-testid={`${testId}-error`}><p>{messages.kid.mockTestDetailsError}</p><ActionButton priority="secondary" size="sm" fullWidth={false} style={{ minHeight: 48 }} onClick={onRetry}>{messages.kid.offlineRetry}</ActionButton></div>}
+  </>;
+}
+
 export function MockTestSummaryScreen({ summary, timedOut = false, activity, detailsLoading, detailsError, onRetryDetails, onPlay, onPractice, onChooseDeck, onSwitchProfile }: {
   summary: MockTestSummaryDto; timedOut?: boolean; activity: SessionActivityResultDto | null; detailsLoading: boolean; detailsError: boolean; onRetryDetails: () => Promise<void>; onPlay: (taskId: string) => Promise<void>; onPractice: () => Promise<void>; onChooseDeck: () => Promise<void>; onSwitchProfile?: () => Promise<void>;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const titleRef = useAutoFocus<HTMLHeadingElement>(true);
-
   const run = (promise: Promise<void>) => { setError(null); void promise.catch((failure: unknown) => setError(messageForError(failure))); };
-  const score = computeMockTestScore(summary.solutions);
-  const tone = summary.complete ? mockTestScoreTone(score) : "low";
   return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-mock-summary">
-    <KidScreen.Header variant="band" className="kid-mock-band">
-      <h1 ref={titleRef} tabIndex={-1}>{summary.complete || timedOut ? messages.kid.mockTestFinished : messages.kid.mockTestInterrupted}</h1>
-      {!summary.complete && <p className="kid-mock-band__note">{timedOut ? messages.kid.mockTestTimedOut : messages.kid.mockTestPartial}</p>}
-      <SessionActivityResultView activity={activity} />
-      {score.total > 0 && <div className="kid-mock-score" data-testid="kid-mock-score" data-tone={tone}>
-        <p className="kid-mock-score__value">{!summary.complete ? unfinishedScoreText(summary.solutions.map(({ results }) => mockTestWordStatus(results)), summary.taskBudget) : format(score.total === 1 ? messages.kid.mockTestScoreWordOne : messages.kid.mockTestScoreWordMany, { correct: score.correct, total: score.total })}</p>
-        {summary.complete && score.stars > 0 && <ScoreStars stars={score.stars} label={format(messages.kid.mockTestStarsLabel, { n: score.stars })} />}
-      </div>}
-    </KidScreen.Header>
+    <MockTestHeader testId="kid-mock-score" summary={summary} timedOut={timedOut} activity={activity} score={computeMockTestScore(summary.solutions)}
+      statuses={summary.solutions.map(({ results }) => mockTestWordStatus(results))} finishedText={{ one: messages.kid.mockTestScoreWordOne, many: messages.kid.mockTestScoreWordMany }} />
     <KidScreen.Content>
       <h2 id="kid-mock-review-title">{messages.kid.mockTestReview}</h2>
-      {detailsLoading && <p role="status" data-testid="kid-mock-details-loading">{messages.kid.loading}</p>}
-      {detailsError && <div role="alert" className="kid-details-error" data-testid="kid-mock-details-error"><p>{messages.kid.mockTestDetailsError}</p><ActionButton priority="secondary" size="sm" fullWidth={false} style={{ minHeight: 48 }} onClick={() => run(onRetryDetails())}>{messages.kid.offlineRetry}</ActionButton></div>}
+      <MockTestDetailsState testId="kid-mock-details" loading={detailsLoading} error={detailsError} onRetry={() => run(onRetryDetails())} />
       <RowList aria-labelledby="kid-mock-review-title" className="kid-mock-list">{summary.solutions.map(solution => {
         const status = mockTestWordStatus(solution.results);
         const detail = mockTestSolutionDetail(solution.results);

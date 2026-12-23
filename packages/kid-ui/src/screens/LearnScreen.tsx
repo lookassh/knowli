@@ -21,7 +21,7 @@ import { describeSpeechFeedback } from "./speech-feedback-view";
 import { feedbackGuidanceKey, taskGuidanceKey } from "../session/guidance-keys";
 import { isLessonTask, questionAudioOf, type FeedbackRecording, type LearningSessionController, type LearningScreen as LearningScreenState, type SentenceRate } from "../session/session-controller";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
-import { frameGuidance, paneMountEffect, questionAudioPresentation, streakAttemptFor } from "./learn-screen-state";
+import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, streakAttemptFor } from "./learn-screen-state";
 import { SessionProgress } from "../components/SessionProgress";
 import { advanceSessionProgress, initialSessionProgress, progressAttempt, progressDone, resultOutcome } from "../components/session-progress-state";
 import { kidStreakLength } from "../motion/kid-motion";
@@ -248,8 +248,6 @@ export function LearnScreen({
   // Wraca do zadania dopiero, gdy pola są aktywne (`busy`); nie zabiera go
   // przyciskowi panelu wyniku ani otwartemu pytaniu o koniec.
   const interrupted = offline || screen.error !== null;
-  const answerWaits = screen.waitingFor === "answer"
-    || (screen.waitingFor !== "step" && feedback === null && screen.reveal === null && draftRef.current.filled === true);
   const taskRef = useRef<HTMLDivElement>(null);
   const focusLostRef = useRef(false);
   // Wychodzący panel wyniku jest `inert`: przeglądarka zabierze mu fokus dopiero przy następnej klatce.
@@ -455,7 +453,7 @@ export function LearnScreen({
 
       {offline ? (
         <section className="kid-card kid-offline" data-testid="kid-offline">
-          <p role="alert">{screen.timedOut ? messages.kid.requestTimedOut : messages.kid.offlineMessage}{answerWaits && <>{" "}<span>{messages.kid.offlineAnswerWaits}</span></>}</p>
+          <p role="alert">{screen.timedOut ? messages.kid.requestTimedOut : messages.kid.offlineMessage}{answerWaits({ waitingFor: screen.waitingFor ?? null, feedbackShown: feedback !== null, revealShown: screen.reveal !== null, drafted: draftRef.current.filled === true }) && <>{" "}<span>{messages.kid.offlineAnswerWaits}</span></>}</p>
           <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
             <KidIcon name="retry" />
             {messages.kid.offlineRetry}
@@ -479,7 +477,7 @@ export function LearnScreen({
               <ExerciseFrame task={task} content={(
                 <>
                 {revealQuestion !== null && <p className="kid-lesson-source" data-testid="kid-reveal-question" lang={revealQuestion.lang}>{revealQuestion.text}</p>}
-                <section className="kid-card kid-reveal" data-testid="kid-reveal">
+                <section className="kid-card kid-reveal" data-lesson={isLessonTask(task) || undefined} data-testid="kid-reveal">
                   <p>{isLessonTask(task) ? messages.kid.lessonRevealTitle : messages.kid.revealTitle}</p>
                   {screen.reveal.visual && <MeaningVisualView visual={screen.reveal.visual} mediaUrl={(assetId) => controller.mediaUrl(assetId)} />}
                   <p className="kid-word" lang={solutionLocale(task.prompt)}>{screen.reveal.target}</p>

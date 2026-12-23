@@ -44,6 +44,13 @@ export function paneMountEffect(task: Pick<TaskDto, "taskId" | "prompt"> | null,
   }
 }
 
+/** Odpowiedź czeka na sieć: wysłana bez znanego jeszcze wyniku albo wpisana i niewysłana. */
+export function answerWaits({ waitingFor, feedbackShown, revealShown, drafted }: {
+  waitingFor: "answer" | "step" | null; feedbackShown: boolean; revealShown: boolean; drafted: boolean;
+}): boolean {
+  return !feedbackShown && (waitingFor === "answer" || (waitingFor === null && !revealShown && drafted));
+}
+
 export interface QuestionAudioPresentation {
   label: string;
   errorText: string;

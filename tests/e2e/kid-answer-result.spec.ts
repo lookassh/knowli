@@ -446,6 +446,13 @@ test("a revealed word keeps its own title and size", async ({ page }) => {
   // Jak „Rozumiem” przy nowym słowie.
   await expect(page.getByTestId("kid-next").locator("svg")).toHaveAttribute("data-icon", "check");
   await expect(page.getByTestId("kid-reveal-question")).toHaveCount(0);
+  // Słówko jest duże, a rozwiązanie zadania lekcji ma wielkość tekstu.
+  const size = () => page.locator(".kid-reveal .kid-word").evaluate((word) => Number.parseFloat(getComputedStyle(word).fontSize));
+  expect(await size()).toBeGreaterThanOrEqual(28);
+  await open(page, PHONE, openAnswer, [], { reveal: "Pająk ma osiem nóg, a owad sześć." });
+  await page.getByTestId("kid-not-remember").click();
+  await expect(page.getByTestId("kid-reveal")).toContainText("Pająk ma osiem nóg");
+  expect(await size()).toBeLessThan(28);
 });
 
 test("on a small phone the correct result of a closed calculation is visible without scrolling, before the hint", async ({ page }) => {

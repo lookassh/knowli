@@ -45,6 +45,7 @@ const keywords = task(926, {
   kind: "lesson_keywords", instructionPl: "Wybierz pojęcia.", prompt: "Czym pająk różni się od owada?", options: items(985, "osiem nóg", "ogród", "czułki", "kolor"), minSelected: 2, maxSelected: 3,
 }, "lesson_keywords");
 const pictureRecall = task(924, { kind: "picture_recall", visual: { kind: "number", count: 4 } }, "recall");
+const pictureExposure = task(927, { kind: "picture_exposure", visual: { kind: "image", imageAssetId: id(995) }, audioAssetId: id(996) }, "exposure");
 const STATEMENT = "My brother play football with his friends in the park every day.";
 const errorFix = task(915, { kind: "lesson_error_fix", instructionPl: "Popraw błąd w zdaniu.", statement: STATEMENT }, "lesson_error_fix");
 const transform = task(916, { kind: "lesson_transform", instructionPl: "Zamień zdanie na przeczenie.", statement: "My brother plays football with his friends every day." }, "lesson_transform");
@@ -249,6 +250,23 @@ test("naming a picture stands in the same place with and without the microphone"
   await nextFrames(spoken);
   expect(Math.abs(await top(spoken) - await top(page))).toBeLessThanOrEqual(1);
 });
+
+for (const failed of [false, true]) {
+  test(`a new word on a phone on its side: „Rozumiem” is in view${failed ? " also after a failed recording" : ""}`, async ({ page }) => {
+    await open(page, { width: 844, height: 390 }, [pictureExposure]);
+    if (failed) {
+      await page.route("**/api/v1/media/**", (route) => route.fulfill({ status: 500, body: "" }));
+      await page.getByTestId("kid-play").click();
+    }
+    await expect(page.getByTestId("kid-task-audio-error")).toHaveCount(failed ? 1 : 0);
+    await nextFrames(page);
+    await expect(page.getByTestId("kid-done")).toBeInViewport({ ratio: 1 });
+    const [picture, listen] = [(await page.getByTestId("kid-illustration").boundingBox())!, (await page.getByTestId("kid-play").boundingBox())!];
+    expect(picture.x + picture.width).toBeLessThanOrEqual(listen.x);
+    expect(picture.height).toBeGreaterThanOrEqual(64);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+}
 
 for (const { name, shown, text } of [
   { name: "error fix", shown: errorFix, text: STATEMENT.replace("play", "plays") },

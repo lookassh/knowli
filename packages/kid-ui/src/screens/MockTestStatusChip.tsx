@@ -16,7 +16,7 @@ export function MockTestStatusChip({ status, skipped = false, "data-testid": tes
 }): ReactElement {
   const label = status === "correct" ? messages.kid.mockTestStatusCorrect
     : status === "incorrect" ? messages.kid.mockTestStatusIncorrect
-      : skipped ? messages.kid.mockTestSkipped : messages.kid.mockTestNotTested;
+      : skipped ? messages.kid.mockTestSkipped : messages.kid.mockTestStatusUnchecked;
   return (
     <Chip className={`kid-mock-status kid-mock-status--${status}`} data-testid={testId}>
       {label}

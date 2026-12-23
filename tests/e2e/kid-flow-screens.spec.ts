@@ -189,7 +189,7 @@ test("session conflict resumes the already active task", async ({ page }) => {
 
 test("ending the conflicting session returns to the deck list", async ({ page }) => {
   await openSessionConflict(page, { mode: "mock_test" });
-  await expect(page.getByTestId("kid-conflict-info")).toHaveText("Masz zaczęty zestaw: Dni tygodnia. Jeśli ją zakończysz, reszta zadań będzie niesprawdzona.");
+  await expect(page.getByTestId("kid-conflict-info")).toHaveText("Masz zaczęty zestaw: Dni tygodnia. Jeśli go zakończysz, reszta zadań będzie niesprawdzona.");
   await page.route("**/api/v1/kid/decks?*", (route) => route.fulfill({ json: [deck(), deck({ deckId: otherDeckId, title: "Pory roku" })] }));
   const ended = page.waitForRequest((request) => request.url().endsWith(`/sessions/${sessionId}/end`));
   await page.getByRole("button", { name: "Zakończ go i wybierz inny" }).click();
@@ -355,7 +355,7 @@ test("mock-test summary rows, band and actions fit portrait, landscape, tablet a
   await expect(page.getByTestId("kid-mock-summary")).toBeVisible();
   await expect(page.getByTestId("kid-mock-solution")).toHaveCount(5);
   // Status rozpoznawalny bez koloru: ikona w kafelku i odznaka z tekstem w każdym wierszu.
-  await expect(page.locator("[data-testid='kid-mock-status']")).toHaveText(["Poprawnie", "Do poprawy", "Do poprawy", "Pominięte", "Nie sprawdzono"]);
+  await expect(page.locator("[data-testid='kid-mock-status']")).toHaveText(["Poprawnie", "Do poprawy", "Do poprawy", "Pominięte", "Niesprawdzone"]);
   await expect(page.locator("[data-testid='kid-mock-solution'] .kid-mock-row__icon svg")).toHaveCount(5);
   for (const viewport of SCREEN_VIEWPORTS) {
     const name = `${viewport.width}x${viewport.height}`;
