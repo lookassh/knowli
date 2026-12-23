@@ -286,6 +286,8 @@ describe("calculation grading on PostgreSQL", () => {
       submitAttempt(active, { taskId, clientAttemptId, modality: "text", text });
     const exposuresOf = async (taskId: string) => (await pool.query(`select x.target_key from learning_app.event_exposures x
       join learning_app.learning_events e on e.id = x.event_id where e.task_id = $1 and e.kind = 'feedback_issued' and e.sealed`, [taskId])).rows;
+    const feedbackEventsOf = async (taskId: string) => (await pool.query(`select count(*)::int as n from learning_app.learning_events
+      where task_id = $1 and kind = 'feedback_issued' and sealed`, [taskId])).rows[0]!.n;
     const knowledgeOf = async (childId: string) => (await progressOf(childId)).map(({ updated_at: _updatedAt, ...row }) => row);
     const rowsInOrder = async (taskId: string) => (await pool.query(`select a.outcome, a.independent, a.reason, a.details from learning_app.assessments a
       join learning_app.attempts t on t.id = a.attempt_id where t.task_id = $1 order by t.attempt_number`, [taskId])).rows;
@@ -351,6 +353,33 @@ describe("calculation grading on PostgreSQL", () => {
       const { activeServices, task } = await afterFirstError();
       expect(await send(activeServices, task.taskId, "nie wiem jak")).toMatchObject({ taskState: "issued", feedback: { kind: "not_assessed" } });
       expect(await send(activeServices, task.taskId, "750 m")).toMatchObject({ taskState: "answered", feedback: { kind: "great" } });
+    });
+
+    it("po wznowieniu zadanie w trakcie poprawki wraca z podpowiedzią i tekstem dziecka, bez rozwiązania", async () => {
+      const { activeServices, task, first, child, deckId } = await afterFirstError();
+      expect(await startSession(activeServices, { childId: child.id, deckId, microphoneEnabled: false })).toMatchObject({ sessionId: task.sessionId, resumed: true });
+      const resumed = await nextTask(activeServices, task.sessionId);
+      expect(resumed).toEqual({ ...task, correction: { hintPl: first.feedback!.hintPl, answer: "749 m", text: "749 m" } });
+      expect(JSON.stringify(resumed)).not.toContain("750");
+      // ponowne wydanie podpowiedzi ma swój zapis, bez ekspozycji rozwiązania
+      expect(await feedbackEventsOf(task.taskId)).toBe(2);
+      expect(await exposuresOf(task.taskId)).toEqual([]);
+
+      // Wersja, której nie udało się ocenić, wraca do pola; „Sprawdź” dalej porównuje z ocenioną.
+      await send(activeServices, task.taskId, "nie wiem jak");
+      expect((await nextTask(activeServices, task.sessionId))!.correction).toEqual({ hintPl: first.feedback!.hintPl, answer: "749 m", text: "nie wiem jak" });
+
+      // Wznowienie nie daje drugiej poprawki.
+      expect(await send(activeServices, task.taskId, "740 m")).toMatchObject({ taskState: "answered", feedback: { correctText: "750 m" } });
+      expect((await nextTask(activeServices, task.sessionId))?.correction).toBeUndefined();
+      expect((await rowsInOrder(task.taskId)).map((row) => row.outcome)).toEqual(["incorrect", "unassessed", "incorrect"]);
+    });
+
+    it("zadanie bez ocenionej odpowiedzi wraca bez poprawki", async () => {
+      const { activeServices, task } = await calculationWorld();
+      await send(activeServices, task.taskId, "nie wiem jak");
+      expect(await nextTask(activeServices, task.sessionId)).toEqual(task);
+      expect(await feedbackEventsOf(task.taskId)).toBe(1);
     });
 
     it("koniec sesji przed poprawką zostawia jedną ocenę", async () => {

@@ -308,6 +308,29 @@ test("open answer: a correction that could not be assessed still offers the solu
   await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText(EDITED);
 });
 
+test("open answer: after a reload the correction is back with its hint and the child's text", async ({ page }, testInfo) => {
+  const hint = "Dobra część odpowiedzi już jest. Dodaj brakującą część.";
+  const resumed: TaskDto = { ...openTask, correction: { hintPl: hint, answer: HEARD, text: HEARD } };
+  const failed: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000737", openTaskId), taskState: "issued", feedback: { kind: "not_assessed" } };
+  const shown: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000738", openTaskId), modality: "dont_remember", feedback: { kind: "incorrect", correctText: EDITED } };
+  await open(page, fixture([resumed], [failed, shown]), []);
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
+  await expect(page.getByTestId("kid-correction-hint")).toHaveText(hint);
+  await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
+  await expect(page.getByTestId("kid-not-remember")).toHaveText("Pokaż odpowiedź");
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await expectReachable(page, viewport, [{ testId: "kid-correction-hint" }, ...FIELD_TARGETS, { testId: "kid-not-remember", minHeight: 48 }]);
+    await page.screenshot({ path: testInfo.outputPath(`correction-resumed-${viewport.width}x${viewport.height}.png`) });
+  }
+  await page.getByTestId("kid-lesson-input").fill(ORIGINAL);
+  await page.getByTestId("kid-lesson-check").click();
+  // Błąd jest już policzony: nieoceniona poprawka nie zamyka zadania bez rozwiązania.
+  await expect(page.getByTestId("kid-technical-next")).toHaveText("Pokaż odpowiedź");
+  await page.getByTestId("kid-technical-next").click();
+  await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText(EDITED);
+});
+
 test("open answer: a corrected dictation survives a lost connection and is still sent as speech", async ({ page }) => {
   const calls = await open(page, fixture([openTask, openTask], [attempt("10000000-0000-4000-8000-000000000729", openTaskId)]), [{ status: "heard", text: HEARD }]);
   await dictate(page);

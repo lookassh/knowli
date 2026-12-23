@@ -513,6 +513,16 @@ export const TaskDtoSchema = z.object({
   // Sesja kończy się historyjką — baner „Jeszcze N i historyjka!”.
   closingStory: z.literal(true).optional(),
   pendingAttemptId: UuidSchema.optional(),
+  /**
+   * Zadanie wznowione w trakcie jedynej poprawki: pokazana już podpowiedź i własny tekst dziecka.
+   * `answer` to oceniona odpowiedź, `text` ostatnia wysłana (inna, gdy poprawki nie udało się ocenić).
+   */
+  correction: z.object({
+    hintPl: z.string().min(1),
+    answer: z.string().max(MAX_TEXT_ATTEMPT_LENGTH),
+    text: z.string().max(MAX_TEXT_ATTEMPT_LENGTH),
+    inputMethod: z.literal("speech").optional(),
+  }).optional(),
 });
 export type TaskDto = z.infer<typeof TaskDtoSchema>;
 

@@ -367,8 +367,10 @@ describe("jedna poprawka odpowiedzi otwartej (integracja)", () => {
     const before = await lessonObjectiveProgress(services, deckId, child.id);
     expect(before[0]!.school!.knowledge).toMatchObject({ partial: 1 });
 
-    // wznowienie pokazuje to samo zadanie, nie nowe
-    expect((await nextTask(services, openTask.sessionId))!.taskId).toBe(openTask.taskId);
+    // wznowienie pokazuje to samo zadanie z podpowiedzią i tekstem dziecka, nie nowe i bez rozwiązania
+    const resumed = (await nextTask(services, openTask.sessionId))!;
+    expect(resumed).toEqual({ ...openTask, correction: { hintPl: first.feedback!.hintPl, answer: partialAnswer, text: partialAnswer } });
+    expect(await feedbackExposures(openTask.taskId)).toBe(0);
     const second = await answer(services, openTask.taskId, fullAnswer);
     expect(second).toMatchObject({ taskState: "answered", feedback: { kind: "great" } });
     await expect(answer(services, openTask.taskId, fullAnswer)).rejects.toMatchObject({ code: "conflict" });

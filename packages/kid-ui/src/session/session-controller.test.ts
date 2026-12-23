@@ -4944,6 +4944,15 @@ describe("LearningSessionController — dyktowanie odpowiedzi lekcji (Etap 3 szk
     }
   });
 
+  it("zadanie wznowione w trakcie poprawki: „Pokaż odpowiedź” od razu pokazuje rozwiązanie", async () => {
+    const harness = await dictationHarness([], { ...openAnswer(), correction: { hintPl: "Dodaj brakującą część.", answer: "Poziomica.", text: "Poziomica." } });
+    harness.state.attempts = [attemptDto({ taskId: "dict-1", modality: "dont_remember", taskState: "answered", feedback: { kind: "incorrect", correctText: "Linia na mapie." } })];
+    await harness.controller.notRemember();
+    expect(harness.state.disclosures).toEqual([]);
+    expect(harness.answers).toEqual([expect.objectContaining({ modality: "dont_remember" })]);
+    expect(harness.controller.getScreen()).toMatchObject({ reveal: null, feedback: { dto: { correctText: "Linia na mapie." } } });
+  });
+
   it("„Pokaż odpowiedź” przy poprawce pokazuje rozwiązanie od razu, bez karty podpowiedzi, także po utracie sieci", async () => {
     const hint = attemptDto({ taskId: "dict-1", taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } });
     const shown = attemptDto({ taskId: "dict-1", modality: "dont_remember", taskState: "answered", feedback: { kind: "incorrect", correctText: "Linia na mapie." } });

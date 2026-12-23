@@ -16,14 +16,16 @@ interface DictatedText {
  * wyczyszczone; czy tekst poprawiono, rozstrzyga serwer. Po dwóch nieudanych
  * dyktowaniach z rzędu fokus wraca do pola — pisanie jest zawsze dostępne.
  * Numer wyniku i sposób wprowadzenia należą do szkicu, więc po utracie sieci
- * to samo dyktowanie nie zastępuje poprawionego tekstu.
+ * to samo dyktowanie nie zastępuje poprawionego tekstu. Zadanie wznowione
+ * w trakcie poprawki zaczyna od tekstu z serwera (`resumed`).
  */
 export function useDictationField(
   dictation: ExerciseProps["dictation"],
   initialText: string,
   focusField: () => void,
+  resumed?: { text?: string; inputMethod?: "speech" | undefined } | null,
 ): { text: string; inputMethod: DictatedText["inputMethod"]; changeText: (text: string) => void; reset: () => void } {
-  const [draft, setDraft] = useAnswerDraft<DictatedText>({ text: initialText, inputMethod: "keyboard", dictationSeq: null },
+  const [draft, setDraft] = useAnswerDraft<DictatedText>({ text: resumed?.text ?? initialText, inputMethod: resumed?.inputMethod ?? "keyboard", dictationSeq: null },
     ({ text }) => text.trim() !== "" && text !== initialText);
 
   useEffect(() => {

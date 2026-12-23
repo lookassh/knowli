@@ -81,6 +81,7 @@ import {
   closeLessonMockTest,
   isLessonMockPlan,
 } from "./lessons/lesson-mock-tests";
+import { discloseOpenCorrection } from "./lessons/lesson-attempts";
 import { issueNextVocabularyPlanTask, skipsPlanSlot } from "./vocabulary-plan-tasks";
 import { issueVocabularyTask, type VocabularyTaskSnapshot } from "./vocabulary-task-issuance";
 
@@ -1108,7 +1109,8 @@ export async function nextTask(services: Services, sessionId: string): Promise<T
         // Ponowny odczyt nie rzuca na zepsutym planie: liczniki historyjki wtedy bez zmian.
         let plan: LessonTrainingSessionPlanSnapshot | null = null;
         try { plan = readLessonTrainingSessionPlan(session.trainingPlan); } catch { plan = null; }
-        return withStoryCounters(issuedTaskDto(session, issuedTask, assessedBefore, audioAllowed), plan);
+        const correction = await discloseOpenCorrection(tx, issuedTask.id, now);
+        return { ...withStoryCounters(issuedTaskDto(session, issuedTask, assessedBefore, audioAllowed), plan), ...(correction ? { correction } : {}) };
       }
       const activity = await sessionActivityAndCounts(tx, id, session.startedAt, NON_ASSESSED_LESSON_TASK_TYPES);
       if (now.getTime() - activity.lastActivity.getTime() > RESUME_WINDOW_MS) {

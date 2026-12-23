@@ -1347,6 +1347,7 @@ export class LearningSessionController {
       this.#resetAutoCapture();
       this.#autoCaptureTaskId = null;
       this.#abandonedTaskId = null;
+      if (task.correction) this.#correctableTaskId = task.taskId;
       // Powrót z tła albo sieci wczytuje to samo zadanie: wynik dyktowania, także nieudanego, ma dotrwać do dziecka.
       const sameTask = this.#screen.task?.taskId === task.taskId;
       const keptNotice = sameTask && this.#dictationLimitMs(this.#screen) !== null
