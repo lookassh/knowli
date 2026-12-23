@@ -35,6 +35,9 @@ import { useTaskFocus } from "./useTaskFocus";
 /** Brak podświetleń poza feedbackem próby wyboru. */
 const EMPTY_OUTCOMES: ReadonlyMap<string, OptionOutcome> = new Map();
 
+/** Powiększony tekst w niskim oknie: strona bywa przewinięta do pola, więc komunikat z „Dalej” pojawiłby się nad ekranem. */
+const showWhole = (notice: HTMLElement | null) => notice?.scrollIntoView?.({ block: "nearest" });
+
 function RevealActions({ onConfirm, busy }: { onConfirm: () => void; busy: boolean }) {
   const { buttonRef, onKeyDown } = useFeedbackCooldown<HTMLButtonElement>(onConfirm, [], true);
   return (
@@ -402,7 +405,7 @@ export function LearnScreen({
         {/* Tylko gdy nic się nie dzieje: trzy komunikaty obok siebie nie mieszczą się w wierszu, a potwierdzenie dotyczy poprzedniej odpowiedzi. */}
         {screen.answerSaved && !busy && <p className="kid-notice">{messages.kid.answerSaved}</p>}
         {screen.slowResult && !offline ? (
-          <div className="kid-notice kid-slow-result" data-testid="kid-slow-result">
+          <div ref={showWhole} className="kid-notice kid-slow-result" data-testid="kid-slow-result">
             <p>{messages.kid.processingSlow}</p>
             <ActionButton fullWidth={false} size="sm" type="button" data-testid="kid-slow-next" onClick={() => void controller.skip()}>{messages.kid.feedbackNext}<KidIcon name="arrow-right" /></ActionButton>
           </div>

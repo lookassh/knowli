@@ -173,7 +173,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 }
 
 /** Odpowiedź pisemna lekcji bez wyniku: w treningu milczy sama wysyłka, w kartkówce serwer potwierdził ją (202) i dalej ocenia. */
-async function openStuckAnswer(page: Page, mode: "training" | "mock_test", viewport: { width: number; height: number }) {
+async function openStuckAnswer(page: Page, mode: "training" | "mock_test", viewport: { width: number; height: number }, rootFontSize?: string) {
   // W kartkówce pytanie jest drugie z kolei: poprzednia odpowiedź zostawia „Zapisano odpowiedź”.
   const savedTaskId = "10000000-0000-4000-8000-000000000022";
   const fixture = lessonAudioFixture({ childId, deckId, sessionId, deckVersionId: deckId }, [
@@ -199,6 +199,7 @@ async function openStuckAnswer(page: Page, mode: "training" | "mock_test", viewp
     if (mode === "mock_test") return route.fulfill({ status: 202, json: processing });
   });
   await page.goto("/");
+  if (rootFontSize) await page.addStyleTag({ content: `html { font-size: ${rootFontSize}; }` });
   await page.getByTestId("kid-profile").click();
   if (mode === "mock_test") {
     await page.getByTestId("kid-mock-start").click();
@@ -243,6 +244,37 @@ for (const mode of ["training", "mock_test"] as const) {
       await next.click();
       await expect(page.locator("main.kid-learning")).toHaveAttribute("data-task-id", nextTaskId);
       expect(posted).toEqual(["text", "skip"]);
+    });
+  }
+}
+
+// Powiększony tekst: dłuższy komunikat odsuwa pytanie, zamiast je zakrywać, a „Dalej” jest od razu w oknie.
+for (const mode of ["training", "mock_test"] as const) for (const rootFontSize of ["150%", "200%"]) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }, { width: 844, height: 390 }]) {
+    test(`a slow check with enlarged text covers nothing and „Dalej” is in view (${mode}, ${rootFontSize}, ${viewport.width}x${viewport.height})`, async ({ page }, testInfo) => {
+      await openStuckAnswer(page, mode, viewport, rootFontSize);
+      await page.clock.fastForward(12_000);
+      const [notice, next] = [page.getByTestId("kid-slow-result"), page.getByTestId("kid-slow-next")];
+      await expect(notice).toBeVisible();
+      await nextFrames(page);
+      await page.screenshot({ path: testInfo.outputPath("slow.png") });
+      // 0.99: przewinięcie strony zaokrągla się do piksela.
+      await expect(notice).toBeInViewport({ ratio: 0.99 });
+      await expect(next).toBeInViewport({ ratio: 0.99 });
+      const box = async (testId: string) => (await page.getByTestId(testId).boundingBox())!;
+      const [noticeBox, nextBox, material] = [await box("kid-slow-result"), await box("kid-slow-next"), await box("kid-material")];
+      expect(noticeBox.y + noticeBox.height, "notice covers the question").toBeLessThanOrEqual(material.y + 1);
+      // Najciaśniej (kartkówka, 320x640, 200%) zostaje jeden wiersz pytania, które się przewija.
+      expect(material.height, "the question can still be read").toBeGreaterThanOrEqual(36);
+      expect(nextBox.y, "button inside the notice").toBeGreaterThanOrEqual(noticeBox.y);
+      expect(nextBox.y + nextBox.height, "button inside the notice").toBeLessThanOrEqual(noticeBox.y + noticeBox.height);
+      if (mode === "mock_test") {
+        const info = (await page.getByText("Odpowiedzi omówimy na końcu.").boundingBox())!;
+        expect(noticeBox.y, "notice covers the mock test info").toBeGreaterThanOrEqual(info.y + info.height - 1);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await next.click();
+      await expect(page.locator("main.kid-learning")).toHaveAttribute("data-task-id", nextTaskId);
     });
   }
 }

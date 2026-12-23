@@ -12,7 +12,13 @@ Przeniesione z `AGENTS.md` (2026-11-09) bez zmian treści; reguły skrócone są
 
 - Głos prowadzi tylko dziecko z `canRead: false`: polecenie, wzorzec, wynik i pytanie o koniec grają z kontrolera sesji (`presentTask`, `#speakResult`, `speakEndQuestion`), nie z widoków; zasady są w `docs/architecture.md`, akapit „Prowadzenie głosem”. Klucz nagrania dla nowego zadania lub wyniku dopisz w `session/guidance-keys.ts`, wspólnym dla głosu i przycisku „?”. Nowy dźwięk uruchamiaj przez te same ścieżki kontrolera: pilnują, żeby nic nie grało przy ukrytej stronie, pod pytaniem o koniec ani w trakcie nagrywania. Karty braku sieci pilnują tylko `presentTask` i wynik; nowy dźwięk poza nimi musi sprawdzić ją sam.
 
-- Na telefonie (`<600` px) treść zadania stoi pod poleceniem, nie na środku wolnego miejsca: kafelki nie uciekają wtedy spod palca, gdy układ rośnie. Listę typów trzyma jedna reguła `.materialContent` w `ExerciseFrame.module.css`; nowy typ dopisz tam i do testu „the content stands under the instruction” w `tests/e2e/kid-exercise-mechanics.spec.ts`. Na środku zostają karty (nowe słowo, karta lekcji, historyjka) i mówienie.
+- Treść zadania stoi pod poleceniem na każdej szerokości, nie na środku wolnego miejsca: kafelki nie uciekają wtedy spod palca, gdy układ rośnie. Listę typów trzyma jedna reguła `.materialContent` w `ExerciseFrame.module.css`; nowy typ dopisz tam i do testu „the content stands under the instruction” w `tests/e2e/kid-exercise-mechanics.spec.ts`. Na środku zostają karty (nowe słowo, karta lekcji, historyjka) i mówienie.
+
+- W mówieniu odsłuch stoi przy słowie (`.kid-picture-listen`), z mikrofonem i bez, a stopka z mikrofonem jest pusta. Obrazek ustępuje nagrywaniu: `--picture-rest` w `styles.css` to wysokość całej reszty ekranu, więc po zmianie odstępów w tych widokach zmierz ją od nowa (test „the speaker stands by the word and the recording area stays whole”). `SpeechRecordButton` zostaje bezpośrednim dzieckiem treści, bo tylko tak panel wyniku nie przewija ekranu.
+
+- Komunikat o nieudanej akcji z przyklejonych przycisków podawaj przez `notice` w `KidScreen.Actions`: stoi nad przyciskami, więc widać go także przy długiej liście.
+
+- Powiększony tekst (`html` 150–200%) sprawdzaj przy zmianie komunikatów i podsumowań: komunikat o długim sprawdzaniu przy zwykłym tekście zajmuje miejsce ukrytego polecenia, a przy powiększonym zwija je i odsuwa pytanie, zamiast je zakrywać (`--slow-instruction`).
 
 - ✓/✕ na elementach odpowiedzi (`OutcomeMark`, `outcomeClass`, `outcomeLabel`) i rozwiązanie w wierszach (`screens/lesson-solution.ts`) pochodzą z `AttemptDto.itemResults`, a przy wyborze z feedbacku (`optionOutcomes`). Klient niczego nie zgaduje: bez tych pól zostaje sam tekst rozwiązania. Znak stoi poza układem, więc wynik nie przesuwa odpowiedzi dziecka.
 

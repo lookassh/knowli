@@ -1,5 +1,6 @@
 import { expect as baseExpect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { messages } from "@learning/contracts";
 import type { KidDeckDto, KidProfileDto, LessonMockTestSummaryDto, MockTestSummaryDto, SessionDto, SessionSummaryDto, TaskDto } from "@learning/contracts";
 import { ownColorContrast } from "./helpers/contrast";
 import { installKidUiFixture } from "./helpers/kid-ui-fixture";
@@ -545,17 +546,17 @@ test("a session ended early with results shows them and the main action without 
 });
 
 const LONG = 12;
-const LONG_SUMMARIES = [
-  { kind: "training", action: "kid-choose-deck", exits: [] as string[], rows: "[data-testid='kid-summary-practice'] li",
+const LONG_SUMMARIES: { kind: string; action: string; exits: string[]; rows: string; options: { summary?: SessionSummaryDto; mockSummary?: MockTestSummaryDto; lessonMockSummary?: LessonMockTestSummaryDto } }[] = [
+  { kind: "training", action: "kid-choose-deck", exits: [], rows: "[data-testid='kid-summary-practice'] li",
     options: { summary: { ...summary(LONG), recognition: { practicedWords: 14, firstTryWords: 2 } } } },
   { kind: "word mock test", action: "kid-mock-practice", exits: ["kid-mock-choose-deck"], rows: "[data-testid='kid-mock-solution']",
     options: { mockSummary: { sessionId, deckId, state: "completed", complete: true, taskBudget: LONG, answeredCount: LONG,
       solutions: Array.from({ length: LONG }, (_, index) => ({ taskId: mockTaskId(index), source: `słowo ${index + 1}`, target: `word-${index + 1}`,
-        audioAssetId: assetId, results: [{ skill: "recall", outcome: index % 2 ? "correct" : "incorrect" }] })) } satisfies MockTestSummaryDto } },
+        audioAssetId: assetId, results: [{ skill: "recall", outcome: index % 2 ? "correct" : "incorrect" }] })) } } },
   { kind: "lesson mock test", action: "kid-lesson-mock-practice", exits: ["kid-mock-choose-deck"], rows: "[data-testid='kid-lesson-mock-solution']",
     options: { lessonMockSummary: { sessionId, deckId, state: "completed", complete: true, taskBudget: LONG, answeredCount: LONG,
       solutions: Array.from({ length: LONG }, (_, index) => ({ taskId: mockTaskId(index), objectiveId: "o", titlePl: "Present Simple", exerciseType: "lesson_choice",
-        prompt: `He ___ football (${index + 1}).`, childAnswer: "play", correctAnswer: "plays", outcome: index % 2 ? "correct" : "incorrect" })) } satisfies LessonMockTestSummaryDto } },
+        prompt: `He ___ football (${index + 1}).`, childAnswer: "play", correctAnswer: "plays", outcome: index % 2 ? "correct" : "incorrect" })) } } },
 ];
 
 for (const { kind, action, exits, rows, options } of LONG_SUMMARIES) for (const many of [false, true]) {
@@ -617,6 +618,74 @@ for (const { kind, action, exits, rows, options } of LONG_SUMMARIES) for (const 
     expect(Math.abs(main.x + main.width / 2 - 240), "main action centred: 480x320").toBeLessThanOrEqual(1);
   });
 }
+
+// Przerwana kartkówka ma najdłuższe napisy: „Niesprawdzone: 10.” w wyniku i „Tłumaczenie: Pominięte” w wierszu.
+for (const { kind, action, options } of LONG_SUMMARIES.slice(1)) for (const rootFontSize of ["150%", "200%"]) {
+  test(`${kind}: text enlarged to ${rootFontSize} fits the width and keeps every button whole`, async ({ page }, testInfo) => {
+    const ended = { state: "ended" as const, complete: false, answeredCount: 2 };
+    const word = options.mockSummary && { ...options.mockSummary, ...ended, solutions: options.mockSummary.solutions.map((solution, index) => ({ ...solution,
+      results: (["recall", "spelling"] as const).map((skill) => ({ skill, outcome: index === 0 ? "correct" as const : index === 1 ? "incorrect" as const : skill === "recall" ? "skipped" as const : "not_tested" as const })) })) };
+    const lesson = options.lessonMockSummary && { ...options.lessonMockSummary, ...ended, solutions: options.lessonMockSummary.solutions.map((solution, index) => ({ ...solution, outcome: index === 0 ? "correct" as const : index === 1 ? "incorrect" as const : "skipped" as const })) };
+    await setup(page, { ...(word ? { mockSummary: word } : { lessonMockSummary: lesson! }), profiles: [profile(), profile(otherChildId, "Maja")], tasks: [null],
+      decks: [deck({ mockTestAvailable: true, ...(lesson ? { kind: "lesson", subjectTitle: "Angielski" } : {}) })], session: session("mock_test") });
+    await page.addStyleTag({ content: `html { font-size: ${rootFontSize}; }` });
+    await page.getByTestId("kid-profile").first().click();
+    await page.getByTestId("kid-mock-start").click();
+    await page.getByTestId("kid-mock-confirm").click();
+    await expect(page.getByTestId(action)).toBeVisible();
+    for (const viewport of EXIT_VIEWPORTS) {
+      const name = `${viewport.width}x${viewport.height}`;
+      await resizeAndSettle(page, viewport);
+      await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+      const wide = await page.locator(".kid-screen").evaluate((screen) => {
+        const outside: string[] = [];
+        const texts = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+          const parent = texts.currentNode.parentElement!;
+          if (parent.closest(".kid-visually-hidden")) continue;
+          const range = document.createRange();
+          range.selectNodeContents(texts.currentNode);
+          const [text, box] = [range.getBoundingClientRect(), (parent.closest("button, li, .kid-mock-score") ?? screen).getBoundingClientRect()];
+          if (text.left < box.left - 1 || text.right > box.right + 1) outside.push(texts.currentNode.textContent!);
+        }
+        return { scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, outside };
+      });
+      expect(wide, name).toEqual({ scroll: 0, outside: [] });
+      for (const id of [action, "kid-mock-choose-deck", "kid-switch-profile"]) await expect(page.getByTestId(id), `${id}: ${name}`).toBeInViewport({ ratio: 0.99 });
+    }
+  });
+}
+
+test("a failed „Posłuchaj” in a long mock-test summary is told above the buttons, and the last row stays clear of them", async ({ page }) => {
+  const words = LONG_SUMMARIES[1]!;
+  await setup(page, { ...words.options, profiles: [profile(), profile(otherChildId, "Maja")], tasks: [null], decks: [deck({ mockTestAvailable: true })], session: session("mock_test") });
+  await page.getByTestId("kid-profile").first().click();
+  await page.getByTestId("kid-mock-start").click();
+  await page.getByTestId("kid-mock-confirm").click();
+  await expect(page.locator(words.rows)).toHaveCount(LONG);
+  await page.route("**/mock-test-summary", (route) => route.fulfill({ status: 500, json: { code: "internal", retryable: true } }));
+  for (const viewport of EXIT_VIEWPORTS) {
+    const name = `${viewport.width}x${viewport.height}`;
+    await resizeAndSettle(page, viewport);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator(".kid-mock-row__audio").nth(1).click();
+    const alert = page.locator(".kid-screen").getByRole("alert");
+    await expect(alert).toHaveText(messages.errors.internal);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const main = page.getByTestId("kid-mock-practice");
+    for (const element of [alert, main, page.getByTestId("kid-mock-choose-deck"), page.getByTestId("kid-switch-profile")]) await expect(element, name).toBeInViewport({ ratio: 1 });
+    const [message, button] = [(await alert.boundingBox())!, (await main.boundingBox())!];
+    expect(message.y + message.height, `message above the buttons: ${name}`).toBeLessThanOrEqual(button.y);
+    expect(button.height, `main action height: ${name}`).toBeGreaterThanOrEqual(54);
+    expect(await alert.evaluate((element) => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    }), `message on top: ${name}`).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const last = (await page.locator(words.rows).last().boundingBox())!;
+    expect((await alert.boundingBox())!.y - last.y - last.height, `last row clear of the message: ${name}`).toBeGreaterThanOrEqual(12);
+  }
+});
 
 test("mock-test exits fit side by side, with another profile as the weakest one", async ({ page }) => {
   const mockSummary: MockTestSummaryDto = { sessionId, deckId, state: "ended", complete: false, taskBudget: 1, answeredCount: 0,

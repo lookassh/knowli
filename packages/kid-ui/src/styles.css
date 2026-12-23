@@ -1552,8 +1552,14 @@
 
 /* Długie sprawdzanie: komunikat z „Dalej” nie mieści się w wierszu statusu, więc
    wystaje na miejsce polecenia nieaktywnego zadania, zamiast przesuwać ekran.
-   Informacja o kartkówce zostaje w wierszu nad nim. */
+   Informacja o kartkówce zostaje w wierszu nad nim. Dopiero powiększony tekst
+   (rem od 17px) zwija polecenie i odsuwa pytanie o to, co się nie mieści. */
+.kid-learning[data-slow-result="true"] {
+  --slow-instruction: max(0px, calc((17px - 1rem) * 1000));
+}
+
 .kid-learning[data-slow-result="true"] .kid-session-status {
+  height: auto;
   flex-wrap: wrap;
   align-items: flex-start;
   align-content: flex-start;
@@ -1562,17 +1568,23 @@
 .kid-session-status > .kid-slow-result {
   position: relative;
   z-index: 2;
-  flex-wrap: nowrap;
+  /* Miejsce polecenia (48px) i odstępy nad nim i pod nim (4px i 8px); po zwinięciu polecenia
+     same odstępy, w bardzo niskim oknie 4px i 4px. */
+  margin-bottom: calc(-8px - min(52px, var(--slow-instruction)));
   text-align: start;
 }
 
 /* Polecenie wystawałoby spod komunikatu ucięte w pół litery; jego miejsce zostaje. */
 .kid-learning[data-slow-result="true"] .kid-exercise-instruction {
+  min-height: min(48px, var(--slow-instruction));
+  max-height: var(--slow-instruction);
+  overflow: hidden;
   visibility: hidden;
 }
 
+/* 9rem: obok przycisku mieści się ten sam tekst co dotąd, a powiększony bierze cały wiersz nad nim. */
 .kid-session-status > .kid-slow-result > p {
-  flex: 1 1 auto;
+  flex: 1 1 9rem;
 }
 
 .kid-session-status > .kid-slow-result > button {
@@ -2221,6 +2233,8 @@
 
   .kid-ui .kid-sticky-actions > [data-testid="kid-primary-slot"] {
     flex: 1 1 0;
+    /* Powiększony tekst: wyjścia schodzą do drugiego wiersza, zamiast ścisnąć główny przycisk. */
+    min-width: 11rem;
     max-width: 320px;
   }
 
@@ -2364,10 +2378,6 @@
   color: var(--md-sys-color-on-error);
 }
 
-.kid-mock-badge {
-  white-space: nowrap;
-}
-
 .kid-ui .kid-mock-row .kid-mock-badge--correct,
 .kid-ui .kid-mock-row .kid-mock-badge--incorrect {
   font-weight: var(--kid-type-label-sm-weight);
@@ -2396,7 +2406,8 @@
 .kid-mock-score__value {
   text-wrap: balance;
   margin: 0;
-  font-size: var(--kid-type-headline-sm-size);
+  /* Powiększony tekst: „Niesprawdzone: 10.” ma się zmieścić w wierszu najwęższego telefonu. */
+  font-size: min(var(--kid-type-headline-sm-size), calc(10 * var(--kid-vw)));
   font-weight: var(--kid-type-headline-weight);
 }
 
