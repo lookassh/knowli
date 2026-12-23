@@ -84,6 +84,8 @@ export function LearnScreen({
   controller: LearningSessionController;
 }) {
   const { task, offline, busy } = screen;
+  // Sprawdzanie odpowiedzi nie zamyka dziecka na ekranie: „Koniec” działa wtedy mimo `busy`.
+  const endBlocked = busy && !screen.processing && !screen.slowResult;
   // Szkic odpowiedzi jednego zadania. Nowe zadanie dostaje nowy obiekt, więc
   // wychodzący panel poprzedniego nie zapisze do niego swojej odpowiedzi.
   const draftRef = useRef<AnswerDraftSlot>({ taskId: null });
@@ -371,9 +373,9 @@ export function LearnScreen({
     );
 
   return (
-    <main className="kid-screen kid-learning" data-task-id={task?.taskId ?? undefined} data-action-notice={actionNotice}>
+    <main className="kid-screen kid-learning" data-task-id={task?.taskId ?? undefined} data-action-notice={actionNotice} data-slow-result={screen.slowResult && !offline ? "true" : undefined}>
       <header className="kid-header">
-        <IconActionButton ref={endButtonRef} variant="text" data-testid="kid-end" aria-label={messages.kid.end} title={messages.kid.end} aria-haspopup="dialog" aria-expanded={endConfirmOpen} disabled={busy} onClick={openEndConfirm}>
+        <IconActionButton ref={endButtonRef} variant="text" data-testid="kid-end" aria-label={messages.kid.end} title={messages.kid.end} aria-haspopup="dialog" aria-expanded={endConfirmOpen} disabled={endBlocked} onClick={openEndConfirm}>
           <KidIcon name="close" />
         </IconActionButton>
         <SessionProgress remaining={remaining} total={progress.total} done={progressDone(progress.total, task?.remainingAssessed ?? null)} milestone={progress.milestone} closingStory={task?.closingStory === true} />
@@ -389,7 +391,12 @@ export function LearnScreen({
       <div className="kid-session-status" data-testid="kid-session-status" data-mode={screen.session.mode} role="status" aria-live="polite">
         {screen.session.mode === "mock_test" && <p className="kid-notice">{messages.kid.mockTestInfo}</p>}
         {screen.answerSaved && <p className="kid-notice">{messages.kid.answerSaved}</p>}
-        {screen.processing && (
+        {screen.slowResult && !offline ? (
+          <div className="kid-notice kid-slow-result" data-testid="kid-slow-result">
+            <p>{messages.kid.processingSlow}</p>
+            <ActionButton fullWidth={false} size="sm" type="button" data-testid="kid-slow-next" onClick={() => void controller.skip()}>{messages.kid.feedbackNext}</ActionButton>
+          </div>
+        ) : screen.processing && (
           <p className="kid-notice" data-testid="kid-processing">
             {task?.prompt.kind === "lesson_open_answer" || task?.prompt.kind === "lesson_shorten" ? messages.kid.processingAnswer : messages.kid.processing}
           </p>
@@ -476,7 +483,7 @@ export function LearnScreen({
       <EndSessionConfirm
         open={endConfirmOpen}
         mockTest={screen.session.mode === "mock_test"}
-        busy={busy}
+        busy={endBlocked}
         onContinue={closeEndConfirm}
         onEnd={confirmEnd}
       />

@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
-import { completedRecallFixture } from "./helpers/kid-fixtures";
+import { installFakeMicrophone } from "./helpers/fake-microphone";
+import { completedRecallFixture, recallFixture as sharedRecallFixture, taskFor } from "./helpers/kid-fixtures";
 import { boxes, expectRectsUnchanged, nextFrames } from "./helpers/kid-frame";
 import { lessonAudioFixture, listenChoiceTask, openLessonTask, stubListenAudio } from "./helpers/lesson-audio";
 
@@ -9,6 +10,7 @@ const deckId = "10000000-0000-4000-8000-000000000002";
 const sessionId = "10000000-0000-4000-8000-000000000003";
 const taskId = "10000000-0000-4000-8000-000000000004";
 const attemptId = "10000000-0000-4000-8000-000000000010";
+const nextTaskId = "10000000-0000-4000-8000-000000000020";
 const optionIds = ["10000000-0000-4000-8000-000000000007", "10000000-0000-4000-8000-000000000008", "10000000-0000-4000-8000-000000000009"];
 
 function recallFixture() {
@@ -89,6 +91,95 @@ test("processing status does not move task slots", async ({ page }) => {
     expect(Math.abs(during[key].height - before[key].height), `${key} changed height during processing`).toBeLessThanOrEqual(2);
   }
   await expect(page.getByTestId("kid-feedback")).toBeVisible();
+});
+
+/** Nagranie wysłane, a serwer milczy: ekran sprawdzania z zegarem w rękach testu. */
+async function openStuckRecording(page: Page, viewport: { width: number; height: number }, kind: "speech" | "picture_recall" = "speech") {
+  await page.setViewportSize(viewport);
+  await page.clock.install();
+  await installFakeMicrophone(page, { permission: "prompt" });
+  const fixture = sharedRecallFixture("toggle");
+  fixture.session.microphoneEnabled = true;
+  await installKidUiFixture(page, {
+    ...fixture,
+    tasks: [taskFor(kind), { ...taskFor("recall"), taskId: nextTaskId }],
+    summary: { sessionId: fixture.session.sessionId, state: "completed", tasksIssued: 1, assessedTasksIssued: 1,
+      endedAt: "2026-10-11T10:05:00.000Z", independentSuccesses: { recall: 0, spelling: 0 }, practiceItems: [] },
+  });
+  const posted: string[] = [];
+  let answerLate!: () => Promise<void>;
+  await page.route("**/tasks/*/attempts", async (route) => {
+    const skip = route.request().headers()["content-type"]?.includes("application/json") === true;
+    posted.push(skip ? "skip" : "audio");
+    const attempt = (extra: object) => ({ taskId: fixture.tasks[0]!.taskId, state: "completed", stepId: null,
+      receivedAt: "2026-10-11T10:00:00.000Z", completedAt: "2026-10-11T10:00:09.000Z", ...extra });
+    if (skip) return route.fulfill({ json: attempt({ attemptId: "10000000-0000-4000-8000-000000000021", modality: "skip", taskState: "skipped", feedback: { kind: "not_assessed" } }) });
+    answerLate = () => route.fulfill({ json: attempt({ attemptId, modality: "audio", taskState: "answered", feedback: { kind: "great" } }) });
+  });
+  await page.goto("/");
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-deck").click();
+  await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
+  const record = page.getByTestId("kid-record");
+  await record.click();
+  await expect(page.getByTestId("kid-record-status")).toHaveText("Mikrofon działa. Dotknij i powiedz.");
+  await record.click();
+  await expect(record).toHaveAttribute("data-phase", "recording");
+  await page.clock.fastForward(1_000);
+  await record.click();
+  await expect(page.getByTestId("kid-processing")).toHaveText("Sprawdzam nagranie…");
+  await expect.poll(() => posted).toEqual(["audio"]);
+  return { posted, answerLate: () => answerLate() };
+}
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1024, height: 768 }, { width: 320, height: 640 }]) {
+  test(`a slow check offers the next step without moving the task (${viewport.width}x${viewport.height})`, async ({ page }, testInfo) => {
+    const { posted, answerLate } = await openStuckRecording(page, viewport);
+    const slots = ["kid-session-status", "kid-exercise", "kid-instruction", "kid-material", "kid-record", "kid-end"]
+      .map((id) => `[data-testid='${id}']`).join(", ");
+    const before = await boxes(page, slots);
+    await page.screenshot({ path: testInfo.outputPath("checking.png") });
+    await expect(page.getByTestId("kid-slow-result")).toHaveCount(0);
+
+    await page.clock.fastForward(8_000);
+    const notice = page.getByTestId("kid-slow-result");
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    await expect(notice.locator("p")).toHaveText("To trwa dłużej niż zwykle. Możesz poczekać albo iść dalej.");
+    // Grzeczne ogłoszenie: komunikat stoi w stałym obszarze statusu i nie zabiera fokusu.
+    await expect(page.locator("[role=status][aria-live=polite]").getByTestId("kid-slow-result")).toHaveCount(1);
+    const next = page.getByTestId("kid-slow-next");
+    await expect(next).toHaveText("Dalej");
+    await expect(next).not.toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath("slow.png") });
+    expect(before).toHaveLength(6);
+    expectRectsUnchanged(before, await boxes(page, slots), "slow check");
+
+    const [box, noticeBox, end] = [(await next.boundingBox())!, (await notice.boundingBox())!, (await page.getByTestId("kid-end").boundingBox())!];
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
+    expect(noticeBox.y).toBeGreaterThanOrEqual(end.y + end.height - 1);
+    expect(noticeBox.x).toBeGreaterThanOrEqual(0);
+    expect(noticeBox.x + noticeBox.width).toBeLessThanOrEqual(viewport.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+    await next.click();
+    await expect(page.locator("main.kid-learning")).toHaveAttribute("data-task-id", nextTaskId);
+    expect(posted).toEqual(["audio", "skip"]);
+    await answerLate();
+    await expect(page.getByTestId("kid-input")).toBeEnabled();
+    await expect(page.getByTestId("kid-feedback")).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
+  });
+}
+
+test("the session can be ended while a recording is being checked", async ({ page }) => {
+  await openStuckRecording(page, { width: 390, height: 844 }, "picture_recall");
+  // Bez czekania: po 30 s wysyłka i tak pada, a karta braku sieci odblokowuje ✕.
+  await expect(page.getByTestId("kid-end")).toBeEnabled({ timeout: 1_500 });
+  await page.getByTestId("kid-end").click();
+  await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
+  await expect(page.getByTestId("kid-processing")).toBeVisible();
+  await page.getByTestId("kid-end-confirm-end").click({ timeout: 1_500 });
+  await expect(page.getByTestId("kid-summary")).toBeVisible();
 });
 
 test("typing preserves the exercise frame", async ({ page }) => {

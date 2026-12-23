@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@learning/contracts";
 import { createKidApiClient, KidApiError } from "../api/client";
 import type {
@@ -2858,6 +2858,222 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("długie sprawdzanie", () => {
+    const next = () => taskDto("next-task", { kind: "speech", text: "pear", visualType: "none", imageAssetId: null, audioAssetId: null });
+    const learning = (harness: Awaited<ReturnType<typeof startAtTask>>) => harness.controller.getScreen() as LearningScreen;
+
+    /** Nagranie wysłane przed chwilą; test decyduje, kiedy i czym odpowie serwer. */
+    async function sentRecording(state = baseState()) {
+      const task = speechTask();
+      const harness = await startAtTask(state, task);
+      state.tasks = [next()];
+      await harness.controller.prepareMicrophone();
+      await harness.controller.startRecording();
+      await vi.advanceTimersByTimeAsync(400);
+      let answer!: (attempt: AttemptDto) => void;
+      let fail!: (error: unknown) => void;
+      const submitSpeech = vi.spyOn(harness.api, "submitSpeech").mockImplementation(() => new Promise((resolve, reject) => { answer = resolve; fail = reject; }));
+      const stopping = harness.controller.stopRecording();
+      await vi.advanceTimersByTimeAsync(0);
+      return { harness, state, task, stopping, submitSpeech, answer: (attempt: AttemptDto) => answer(attempt), fail: (error: unknown) => fail(error) };
+    }
+    const heard = (taskId: string) => attemptDto({ taskId, modality: "audio", taskState: "answered", feedback: { kind: "great" } });
+
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("po 8 sekundach od wysłania nagrania, wliczając sam POST, można iść dalej", async () => {
+      const { harness, task, stopping, answer } = await sentRecording();
+      await vi.advanceTimersByTimeAsync(7_999);
+      expect(learning(harness)).toMatchObject({ processing: true });
+      expect(learning(harness).slowResult).not.toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(learning(harness)).toMatchObject({ processing: true, slowResult: true });
+
+      answer(heard(task.taskId));
+      await stopping;
+      expect(learning(harness)).toMatchObject({ processing: false, slowResult: false, feedback: { dto: { kind: "great" } } });
+    });
+
+    it("wynik przed upływem 8 sekund nie pokazuje komunikatu także później", async () => {
+      const { harness, task, stopping, answer } = await sentRecording();
+      await vi.advanceTimersByTimeAsync(5_000);
+      answer(heard(task.taskId));
+      await stopping;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(learning(harness).slowResult).not.toBe(true);
+    });
+
+    it("„Dalej” pomija zadanie od razu, a spóźniony wynik nie rusza następnego", async () => {
+      const { harness, state, task, stopping, answer } = await sentRecording();
+      await vi.advanceTimersByTimeAsync(8_000);
+      await harness.controller.skip();
+      expect(state.submissions).toMatchObject([{ taskId: task.taskId, modality: "skip" }]);
+      // Bez karty „pominięto”: dziecko już zdecydowało, że idzie dalej.
+      expect(learning(harness)).toMatchObject({ task: { taskId: "next-task" }, feedback: null, processing: false, slowResult: false, busy: false });
+
+      answer(heard(task.taskId));
+      await stopping;
+      expect(learning(harness)).toMatchObject({ task: { taskId: "next-task" }, feedback: null, busy: false });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(learning(harness).slowResult).not.toBe(true);
+    });
+
+    it.each(["wynik", "awaria sieci"] as const)("spóźnione: %s w trakcie zapisu pominięcia niczego nie pokazuje", async (late) => {
+      const { harness, task, stopping, answer, fail } = await sentRecording();
+      await vi.advanceTimersByTimeAsync(8_000);
+      let finishSkip!: (attempt: AttemptDto) => void;
+      vi.spyOn(harness.api, "submitAnswer").mockImplementation(() => new Promise((resolve) => { finishSkip = resolve; }));
+      const skipping = harness.controller.skip();
+      if (late === "wynik") answer(heard(task.taskId));
+      else fail(new TypeError("fetch failed"));
+      await stopping;
+      expect(learning(harness)).toMatchObject({ task: { taskId: task.taskId }, feedback: null, offline: false, error: null, busy: true });
+      finishSkip(attemptDto({ taskId: task.taskId, modality: "skip", taskState: "skipped", feedback: { kind: "not_assessed" } }));
+      await skipping;
+      expect(learning(harness)).toMatchObject({ task: { taskId: "next-task" }, feedback: null });
+    });
+
+    it("wynik zapisany tuż przed „Dalej” (409) prowadzi do następnego zadania, nie do błędu", async () => {
+      const { harness, state } = await sentRecording();
+      await vi.advanceTimersByTimeAsync(8_000);
+      state.submitError = new KidApiError("conflict", false);
+      await harness.controller.skip();
+      expect(learning(harness)).toMatchObject({ task: { taskId: "next-task" }, error: null, busy: false });
+    });
+
+    it("brak sieci przy „Dalej” ponawia to samo pominięcie", async () => {
+      const { harness, state, task } = await sentRecording();
+      await vi.advanceTimersByTimeAsync(8_000);
+      const submitAnswer = vi.spyOn(harness.api, "submitAnswer").mockRejectedValueOnce(new TypeError("fetch failed"));
+      await harness.controller.skip();
+      expect(learning(harness)).toMatchObject({ offline: true, processing: false });
+      await harness.controller.retry();
+      expect(submitAnswer).toHaveBeenCalledTimes(2);
+      expect(submitAnswer.mock.calls[1]![0]).toEqual(submitAnswer.mock.calls[0]![0]);
+      expect(state.submissions).toMatchObject([{ taskId: task.taskId, modality: "skip" }]);
+      expect(learning(harness)).toMatchObject({ task: { taskId: "next-task" }, offline: false });
+    });
+
+    it("ponowienie wysyłki liczy 8 sekund od nowa", async () => {
+      const { harness, stopping, submitSpeech, fail } = await sentRecording();
+      await vi.advanceTimersByTimeAsync(9_000);
+      fail(new TypeError("fetch failed"));
+      await stopping;
+      expect(learning(harness)).toMatchObject({ offline: true, slowResult: false });
+      void harness.controller.retry();
+      await vi.advanceTimersByTimeAsync(7_999);
+      expect(submitSpeech).toHaveBeenCalledTimes(2);
+      expect(learning(harness).slowResult).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(learning(harness)).toMatchObject({ slowResult: true, offline: false });
+    });
+
+    it("po odświeżeniu strony trwające sprawdzanie też pozwala iść dalej, a odpytywanie milknie", async () => {
+      const state = baseState();
+      const pending = { ...speechTask(), pendingAttemptId: "aaaaaaaa-0000-4000-8000-000000000001" };
+      const processing = attemptDto({ attemptId: pending.pendingAttemptId, taskId: pending.taskId, state: "processing", taskState: "issued", feedback: null });
+      state.tasks = [pending, next()];
+      const harness = makeHarness(state);
+      const readAttempt = vi.spyOn(harness.api, "readAttempt").mockResolvedValue(processing);
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      harness.controller.setMicrophone(true);
+      void harness.controller.startLearning(DECK.deckId);
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(learning(harness)).toMatchObject({ processing: true, slowResult: true });
+      await harness.controller.skip();
+      expect(learning(harness)).toMatchObject({ task: { taskId: "next-task" } });
+      const reads = readAttempt.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(readAttempt).toHaveBeenCalledTimes(reads);
+    });
+
+    it("odpowiedź pisemna oceniana ponad 8 sekund też pozwala iść dalej", async () => {
+      const state = baseState();
+      const task = taskDto("open", { kind: "lesson_open_answer", questionPl: "Dlaczego?" } as unknown as TaskDto["prompt"]);
+      const harness = await startAtTask(state, task);
+      state.tasks = [next()];
+      vi.spyOn(harness.api, "submitAnswer").mockImplementationOnce(() => new Promise(() => undefined));
+      void harness.controller.answerText("bo tak");
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(learning(harness)).toMatchObject({ slowResult: true });
+      await harness.controller.skip();
+      expect(learning(harness)).toMatchObject({ task: { taskId: "next-task" } });
+    });
+
+    it("„Koniec” działa w trakcie sprawdzania; spóźniony wynik nie zasłania podsumowania", async () => {
+      const { harness, state, task, stopping, answer } = await sentRecording();
+      let finishEnd!: () => void;
+      state.endSessionGate = new Promise((resolve) => { finishEnd = resolve; });
+      const ending = harness.controller.endNow();
+      answer(heard(task.taskId));
+      await stopping;
+      expect(learning(harness)).toMatchObject({ feedback: null, busy: true });
+      finishEnd();
+      await ending;
+      expect(state.endedSessions).toHaveLength(1);
+      expect(harness.controller.getScreen().kind).toBe("summary");
+    });
+
+    it("kartkówka: „Dalej” dopiero, gdy serwer potwierdził odpowiedź; 409 prowadzi do następnego zadania", async () => {
+      const state = baseState();
+      state.startSessionResponse = { mode: "mock_test" };
+      const task = taskDto("open", { kind: "lesson_open_answer", questionPl: "Dlaczego?" } as unknown as TaskDto["prompt"]);
+      const harness = await startAtTask(state, task);
+      await harness.controller.beginMockTest();
+      state.tasks = [next()];
+      const processing = attemptDto({ taskId: task.taskId, state: "processing", taskState: "issued", feedback: null });
+      let confirm!: (attempt: AttemptDto) => void;
+      vi.spyOn(harness.api, "submitAnswer")
+        .mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }))
+        .mockRejectedValueOnce(new KidApiError("conflict", false));
+      vi.spyOn(harness.api, "readAttempt").mockResolvedValue(processing);
+      void harness.controller.answerText("bo tak");
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(learning(harness).slowResult).not.toBe(true);
+      confirm(processing);
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(learning(harness).slowResult).toBe(true);
+      await harness.controller.skip();
+      expect(learning(harness)).toMatchObject({ task: { taskId: "next-task" }, error: null, busy: false });
+    });
+
+    it("to samo zadanie wydane ponownie po „Dalej” znowu przyjmuje odpowiedź", async () => {
+      const { harness, state, task } = await sentRecording();
+      await vi.advanceTimersByTimeAsync(8_000);
+      state.submitError = new KidApiError("conflict", false);
+      state.tasks = [task];
+      await harness.controller.skip();
+      state.submitError = undefined;
+      await harness.controller.answerText("apple");
+      expect(learning(harness)).toMatchObject({ busy: false, feedback: { dto: { kind: "great" } } });
+    });
+
+    it("„Koniec” działa też, gdy sieć zniknęła w trakcie sprawdzania", async () => {
+      const { harness, state } = await sentRecording();
+      harness.controller.markOffline();
+      await harness.controller.endNow();
+      expect(state.endedSessions).toHaveLength(1);
+      expect(harness.controller.getScreen().kind).toBe("summary");
+    });
+
+    it("wynik przy otwartym pytaniu o koniec nie zaczyna sam czytać zdania", async () => {
+      const state = baseState();
+      const task = taskDto("open", { kind: "lesson_open_answer", questionPl: "Dlaczego?" } as unknown as TaskDto["prompt"]);
+      const harness = await startAtTask(state, { ...task, exerciseType: "lesson_open_answer" });
+      let answer!: (attempt: AttemptDto) => void;
+      vi.spyOn(harness.api, "submitAnswer").mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+      const submitting = harness.controller.answerText("bo tak");
+      await vi.advanceTimersByTimeAsync(8_000);
+      harness.controller.holdForEndConfirm();
+      const played = harness.media.playUrls.length;
+      answer(attemptDto({ taskId: task.taskId, taskState: "answered", feedback: { kind: "great", correctAudioAssetId: "88888888-8888-4888-8888-888888888888" } }));
+      await submitting;
+      expect(harness.media.playUrls).toHaveLength(played);
+    });
   });
 
   it("spóźniona awaria wysyłki zastąpionej ponowieniem nie przerywa nowego nagrania", async () => {

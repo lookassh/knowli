@@ -680,6 +680,8 @@ export const messages = {
     processing: "Sprawdzam nagranie…",
     /** Odpowiedź otwarta lekcji (pisana albo podyktowana): oceniany jest tekst, nie nagranie. */
     processingAnswer: "Sprawdzam odpowiedź…",
+    /** Obok stoi „Dalej” (`feedbackNext`): pomija zadanie bez czekania na wynik. */
+    processingSlow: "To trwa dłużej niż zwykle. Możesz poczekać albo iść dalej.",
     revealTitle: "To słowo to:",
     // picture_recognition: aria głośniczka odsłuchu poprawnego słowa w feedbackzie.
     listenCorrectWord: "Posłuchaj poprawnego słowa",

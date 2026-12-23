@@ -1457,6 +1457,29 @@
   flex: 1 1 132px;
 }
 
+/* Długie sprawdzanie: komunikat z „Dalej” nie mieści się w wierszu statusu, więc
+   zajmuje też miejsce polecenia nieaktywnego zadania, zamiast przesuwać ekran. */
+.kid-session-status > .kid-slow-result {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  flex-wrap: nowrap;
+  text-align: start;
+}
+
+/* Polecenie wystawałoby spod komunikatu ucięte w pół litery; jego miejsce zostaje. */
+.kid-learning[data-slow-result="true"] .kid-exercise-instruction {
+  visibility: hidden;
+}
+
+.kid-session-status > .kid-slow-result > p {
+  flex: 1 1 auto;
+}
+
+.kid-session-status > .kid-slow-result > button {
+  flex: none;
+}
+
 .kid-microphone-status {
   position: relative;
   grid-column: 3;
