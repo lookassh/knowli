@@ -585,6 +585,7 @@ for (const recordingMode of ["hold", "toggle"] as const) {
   for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 640 }]) {
     test(`the record control looks like a button in every phase (${recordingMode}, ${viewport.width}x${viewport.height})`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
+      await page.clock.install();
       await openSpeech(page, recordingMode, { hold: true });
       const record = page.getByTestId("kid-record");
       const status = page.getByTestId("kid-record-status");
@@ -628,6 +629,8 @@ for (const recordingMode of ["hold", "toggle"] as const) {
       await expectButton("ready");
       const resting = await fill();
 
+      // Zegar stoi, więc nagranie trwa 0 ms i jest „za krótkie” niezależnie od tego, jak długo trwają pomiary i zrzut.
+      await page.clock.setFixedTime(Date.now());
       await press();
       await expect(record).toHaveAttribute("data-phase", "recording");
       await expect(record).toHaveText("Słucham — mów teraz");
