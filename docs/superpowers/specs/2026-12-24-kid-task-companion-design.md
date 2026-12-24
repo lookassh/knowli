@@ -45,7 +45,7 @@ Rozmiary są tokenami `--kid-task-*` w bloku `.kid-theme, .kid-ui`. Okno, które
 - Pytanie dłuższe niż 60 znaków nie rośnie ponad 28 px na tablecie i 24 px na telefonie. Nowe słowo na telefonie ma najwyżej 40 px. Liter w zadaniu z brakującymi literami nie powiększamy.
 - **Pisanie** ma własny zestaw, niezależny od wysokości okna, żeby klawiatura niczego nie zmieniała. Tablet (`(min-width:600px) and (min-height:480px), (min-width:960px)`): zwierzak 72, słowo 48, pole 28 px tekstu i 72 px wysokości. Telefon (szerokość 360–479 px): zwierzak 48, słowo 40, pole 26 px tekstu.
 - Duży monitor ma skalę okna (`--kid-zoom`) i nie dostaje więcej, niż mieści się w §3; dotychczasowe testy `kid-large-screen` pozostają bez zmian.
-- Komputer z myszą (szerokość ≥ 840 px, wysokość ≥ 701 px): zwierzak 56 px, a w oknie niższym niż 912 px 48 px, bo przy 1280×800 wynik przesuwał odpowiedzi o 7 px dalej niż przedtem; głośnik 48 px. Przy pisaniu 56 px także w niskim oknie (poza oknem niższym niż 480 px i węższym niż 960 px, gdzie zostaje 48). Przy 72 px kafelki z obrazkami na 3440×1440 malały poniżej 290 px, karta wyniku traciła zapas, a głośnik przy 1280×800 przesuwał się po wyniku.
+- Komputer z myszą (szerokość ≥ 600 px, wysokość ≥ 701 px): zwierzak 56 px, a w oknie niższym niż 912 px 48 px, bo przy 1280×800 wynik przesuwał odpowiedzi o 7 px dalej niż przedtem; głośnik 48 px. Przy pisaniu 56 px także w niskim oknie (poza oknem niższym niż 480 px i węższym niż 960 px, gdzie zostaje 48). Przy 72 px kafelki z obrazkami na 3440×1440 malały poniżej 290 px, karta wyniku traciła zapas, a głośnik przy 1280×800 przesuwał się po wyniku.
 
 Wartości są celem; pierwszeństwo mają gwarancje. Odstępstwo zapisuje raport i ta tabela.
 

@@ -72,8 +72,8 @@ test.describe("mouse", () => {
 
   // W pikselach CSS przed skalą okna (`--kid-zoom`).
   for (const [name, shown, sizes] of [
-    ["a choice", reading, { "1920x1080": 56, "1280x800": 48, "1366x650": 48 }],
-    ["writing", recall, { "1920x1080": 56, "1366x900": 56, "1366x650": 56, "1366x400": 56, "844x390": 48 }],
+    ["a choice", reading, { "1920x1080": 56, "1280x800": 48, "1366x650": 48, "700x600": 48, "700x800": 48 }],
+    ["writing", recall, { "1920x1080": 56, "1366x900": 56, "1366x650": 56, "1366x400": 56, "844x390": 48, "700x600": 56, "700x800": 56 }],
   ] as const) test(`the pet in a computer window: ${name}`, async ({ page }) => {
     await open(page, [shown]);
     for (const [size, side] of Object.entries(sizes)) {

@@ -264,7 +264,7 @@
 
 /* Monitor: skala okna (KidPage) już powiększa zwierzaka, a miejsce potrzebne jest kafelkom z obrazkami
    i karcie wyniku pod odpowiedzią, w oknie laptopa co do piksela. */
-@media (min-width: 840px) and (min-height: 701px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 600px) and (min-height: 701px) and (hover: hover) and (pointer: fine) {
   :root:has(.kid-ui),
   .kid-theme,
   .kid-ui {
@@ -273,7 +273,7 @@
   }
 }
 
-@media (min-width: 840px) and (min-height: 912px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 600px) and (min-height: 912px) and (hover: hover) and (pointer: fine) {
   :root:has(.kid-ui),
   .kid-theme,
   .kid-ui {
@@ -282,7 +282,7 @@
 }
 
 /* Pisanie myszą i klawiaturą fizyczną: ten sam rozmiar także w niskim oknie. */
-@media (min-width: 840px) and (min-height: 480px) and (hover: hover) and (pointer: fine), (min-width: 960px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 600px) and (min-height: 480px) and (hover: hover) and (pointer: fine), (min-width: 960px) and (hover: hover) and (pointer: fine) {
   .kid-exercise-frame[data-writing] {
     --kid-task-pet: 56px;
   }
