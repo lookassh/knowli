@@ -338,6 +338,7 @@
 }
 
 :global(.kid-ui) .option {
+  --option-room: calc(100cqi - 90px);
   width: 100%;
   min-width: 0;
   min-height: var(--kid-task-tile);
@@ -354,7 +355,7 @@
   font-family: var(--kid-font-display);
   font-weight: var(--kid-type-answer-weight);
   /* Większy tekst tylko wtedy, gdy najdłuższe słowo zostaje w jednym wierszu, a cała odpowiedź w `--kid-task-option-lines`. */
-  font-size: max(var(--option-base, var(--kid-type-title-md-size)), min(var(--kid-task-option), calc(var(--option-room, calc(100cqi - 90px)) / max(var(--kid-longest-word, 1) * 0.64, var(--kid-text-length, 1) * 0.55 / var(--kid-task-option-lines)))));
+  font-size: max(var(--option-base, var(--kid-type-title-md-size)), min(var(--kid-task-option), calc(var(--option-room) / max(var(--kid-longest-word, 1) * 0.64, var(--kid-text-length, 1) * 0.55 / var(--kid-task-option-lines)))));
   text-align: center;
   touch-action: manipulation;
   transition: background-color 150ms, border-color 150ms;
