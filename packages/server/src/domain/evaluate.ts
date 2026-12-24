@@ -1,4 +1,5 @@
 import { qualifyAttempt } from "./independence";
+import { missesCapital } from "./spelling-diff";
 import { normalizeTargetText } from "./target-key";
 import type {
   AnswerKey,
@@ -16,7 +17,7 @@ export type NonAnswerKind = "dont_remember" | "skip";
 
 /** Dopasowanie odpowiedzi pisemnej do klucza (bez LLM, A36). */
 export interface WrittenMatch {
-  /** Zgodność z wariantem co do znaku (po NFC i przycięciu brzegów). */
+  /** Zgodność z wariantem wraz z wymaganymi wielkimi literami (po NFC i przycięciu brzegów). */
   exact: boolean;
   /** Zgodność z wariantem ignorując wielkość liter. */
   ci: boolean;
@@ -30,7 +31,7 @@ export function matchWrittenAnswer(answer: string, key: AnswerKey): WrittenMatch
     [key.target, ...key.acceptedAnswers].find((candidate) => normalizeTargetText(candidate) === folded) ??
     null;
   return {
-    exact: matched !== null && matched.normalize("NFC").trim() === normalized,
+    exact: matched !== null && !missesCapital(normalized, matched.normalize("NFC").trim()),
     ci: matched !== null,
     matchedVariant: matched,
   };

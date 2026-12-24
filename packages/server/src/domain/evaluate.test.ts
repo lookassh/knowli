@@ -48,6 +48,22 @@ describe("evaluateWritten — pisownia i przypominanie z jednej odpowiedzi (SPEC
     });
   });
 
+  it.each(["Spring", "SPRING"])("nadmiarowa wielka litera („%s” dla „spring”) nie odbiera pełnej pisowni", (answer) => {
+    const grade = evaluateWritten(answer, key({ target: "spring" }), ctx());
+    expect(grade.skills.recall?.outcome).toBe("correct");
+    expect(grade.skills.spelling?.outcome).toBe("correct");
+    expect(grade.skills.spelling?.details?.spelling).toMatchObject({
+      capitalizationCorrect: true,
+      capitalizationOnlyDefect: false,
+    });
+  });
+
+  it("brak wymaganej wielkiej litery w środku frazy nadal jest błędem pisowni", () => {
+    const grade = evaluateWritten("On monday", key({ target: "on Monday" }), ctx());
+    expect(grade.skills.spelling?.outcome).toBe("incorrect");
+    expect(grade.skills.spelling?.details?.spelling?.capitalizationOnlyDefect).toBe(true);
+  });
+
   it("sukces niezależny po przerwie ≥ 12 godzin niesie flagę potwierdzenia", () => {
     const grade = evaluateWritten("Thursday", key(), ctx({ previousSessionContactAt: "2026-10-06T10:00:00.000Z" }));
     expect(grade.skills.recall?.confirmationEligible).toBe(true);

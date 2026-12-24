@@ -69,6 +69,10 @@ describe("compareSpelling — porównanie zapisu z zatwierdzonym wariantem (issu
     expect(result.capitalizationHint).toBe(true);
   });
 
+  it("nadmiarowa wielka litera przy literówce nie ustawia wskazówki o wielkiej literze", () => {
+    expect(compareSpelling("Sprng", key("spring"))!.capitalizationHint).toBe(false);
+  });
+
   it("próg: maksymalnie 2 operacje dla długich słów, 1 dla krótkich", () => {
     expect(compareSpelling("Wednsdya", key("Wednesday"))!.withinThreshold).toBe(true); // 2 przestawienia
     expect(compareSpelling("Wdnsdy", key("Wednesday"))!.withinThreshold).toBe(false); // 3 operacje
