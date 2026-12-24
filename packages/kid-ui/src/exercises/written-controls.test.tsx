@@ -89,7 +89,8 @@ it.each(Object.values(PROMPTS))("$kind: „Nie pamiętam” is a text button, �
   const forgot = screen.queryByTestId("kid-not-remember");
   expect(forgot !== null).toBe(FORGETTABLE.has(prompt.kind));
   if (forgot !== null) expect(forgot.getAttribute("data-variant")).toBe("text");
-  for (const testId of ["kid-skip", "kid-listen-skip"]) expect([undefined, "tonal"]).toContain(screen.queryByTestId(testId)?.dataset.variant);
+  // „Pomiń” słuchania sprawdza `lesson-views.test.tsx`: widać je dopiero bez nagrania.
+  expect(screen.queryByTestId("kid-skip")?.dataset.variant).toBe(prompt.kind === "lesson_shorten" ? "tonal" : undefined);
 });
 
 describe("written exercise controls", () => {

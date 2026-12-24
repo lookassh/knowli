@@ -52,7 +52,7 @@ export function PairLines({
   containerRef: RefObject<HTMLElement | null>;
   /** Zarejestrowany kafelek (stabilne refy widoku). */
   tileOf: (side: PairSide, id: string) => HTMLElement | null;
-  /** Wynik lewych kafelków; linia błędnej pary jest też przerywana, nie tylko czerwona. */
+  /** Wynik lewych kafelków; kropki mają wynik swojej linii, a błędna linia jest przerywana. */
   outcomes?: ReadonlyMap<string, OptionOutcome>;
 }): ReactElement {
   const reduceMotion = useReducedMotion();
@@ -120,10 +120,9 @@ export function PairLines({
     ...state.left.map((item) => ({ side: "left" as const, id: item.id })),
     ...state.right.map((item) => ({ side: "right" as const, id: item.id })),
   ];
-  const pairedIds = {
-    left: new Set(state.pairs.keys()),
-    right: new Set(state.pairs.values()),
-  };
+  const { selected } = state;
+  // Linia i kropki zaznaczonej pary są wyróżnione (spec §5.4): skrzyżowane linie długich opisów da się wtedy prześledzić.
+  const emphasised = (leftId: string, rightId: string) => selected !== null && selected.id === (selected.side === "left" ? leftId : rightId);
 
   return (
     <svg
@@ -133,10 +132,6 @@ export function PairLines({
       aria-hidden="true"
     >
       {[...state.pairs].map(([leftId, rightId]) => {
-        // Linia zaznaczonego kafelka w parze jest grubsza (spec §5.4): skrzyżowane linie
-        // długich opisów da się wtedy prześledzić.
-        const { selected } = state;
-        const emphasised = selected !== null && selected.id === (selected.side === "left" ? leftId : rightId);
         const outcome = outcomes?.get(leftId);
         return (
           <m.line
@@ -144,7 +139,7 @@ export function PairLines({
             data-testid="kid-lesson-match-line"
             data-left-id={leftId}
             data-right-id={rightId}
-            className={`kid-lesson-pair__line${emphasised ? " kid-lesson-pair__line--selected" : ""}${outcome ? ` kid-lesson-pair__line--${outcome}` : ""}`}
+            className={`kid-lesson-pair__line${emphasised(leftId, rightId) ? " kid-lesson-pair__line--selected" : ""}${outcome ? ` kid-lesson-pair__line--${outcome}` : ""}`}
             x1={0}
             y1={0}
             x2={0}
@@ -156,17 +151,17 @@ export function PairLines({
         );
       })}
       {dots.map(({ side, id }) => {
-        const selected = state.selected?.side === side && state.selected.id === id;
-        const paired = pairedIds[side].has(id);
-        const modifier = selected ? " kid-lesson-pair__dot--selected" : paired ? " kid-lesson-pair__dot--paired" : "";
+        const isSelected = selected?.side === side && selected.id === id;
+        const pair = [...state.pairs].find(([leftId, rightId]) => id === (side === "left" ? leftId : rightId));
+        const outcome = pair && outcomes?.get(pair[0]);
         return (
           <circle
             key={`${side}:${id}`}
             data-testid="kid-lesson-match-dot"
             data-side={side}
             data-item-id={id}
-            className={`kid-lesson-pair__dot${modifier}`}
-            r={selected ? DOT_RADIUS_SELECTED : DOT_RADIUS}
+            className={`kid-lesson-pair__dot${pair ? " kid-lesson-pair__dot--paired" : ""}${isSelected || (pair && emphasised(...pair)) ? " kid-lesson-pair__dot--selected" : ""}${outcome ? ` kid-lesson-pair__dot--${outcome}` : ""}`}
+            r={isSelected ? DOT_RADIUS_SELECTED : DOT_RADIUS}
             cx={0}
             cy={0}
           />

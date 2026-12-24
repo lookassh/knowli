@@ -43,9 +43,9 @@ export async function expectReadableOnDarkContainer(element: Locator): Promise<v
 
 /**
  * WCAG contrast as painted: translucent colors and the element's `opacity` are composited over the surfaces behind it.
- * `text` is the text against its own fill, `border` the edge against the surface around the control.
+ * `text` is the text against its own fill, `border` the edge against the surface around the control, `frame` the edge against its own fill.
  */
-export async function paintedContrast(element: Locator): Promise<{ text: number; border: number }> {
+export async function paintedContrast(element: Locator): Promise<{ text: number; border: number; frame: number }> {
   return element.evaluate((node) => {
     const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
     const over = (base: number[], color: string): number[] => {
@@ -73,6 +73,6 @@ export async function paintedContrast(element: Locator): Promise<{ text: number;
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
     const edge = style.borderTopStyle === "none" || Number.parseFloat(style.borderTopWidth) === 0 ? fill : over(fill, style.borderTopColor);
-    return { text: ratio(fade(over(fill, style.color)), fade(fill)), border: ratio(fade(edge), around) };
+    return { text: ratio(fade(over(fill, style.color)), fade(fill)), border: ratio(fade(edge), around), frame: ratio(fade(edge), fade(fill)) };
   });
 }

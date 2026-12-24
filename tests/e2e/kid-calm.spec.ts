@@ -101,14 +101,20 @@ const keywords = taskWith({ kind: "lesson_keywords", instructionPl: "Wybierz poj
 
 const answers = (page: Page) => page.locator("[data-testid='kid-option'], [data-testid='kid-lesson-notice-word']");
 
+/** Zatrzymuje wynik, aż test wywoła zwróconą funkcję. */
+async function holdAttempts(page: Page): Promise<() => void> {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/v1/kid/tasks/*/attempts", async (route) => { await held; await route.fallback(); });
+  return release;
+}
+
 /** Otwiera zadanie z wyborem; wynik czeka, aż test wywoła zwróconą funkcję, więc widać też stan „czeka na wynik”. */
 async function openChoice(page: Page, shown: TaskDto, feedback: FeedbackDto, viewport = { width: 390, height: 844 }): Promise<() => void> {
   await page.setViewportSize(viewport);
   await installKidUiFixture(page, { ...recallFixture(), tasks: [shown], attempts: [{ attemptId: uid(10), taskId: shown.taskId, state: "completed", modality: "choice",
     feedback, taskState: "issued", stepId: "s1", receivedAt: "2026-12-24T10:00:01.000Z", completedAt: "2026-12-24T10:00:02.000Z" }] });
-  let release = (): void => undefined;
-  const held = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/api/v1/kid/tasks/*/attempts", async (route) => { await held; await route.fallback(); });
+  const release = await holdAttempts(page);
   await page.goto("/");
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").click();
@@ -281,22 +287,25 @@ test("picture answers keep their full colour in every state", async ({ page }) =
   expect(await faintest(), "nothing fades").toBe(1);
 });
 
+const outline = (option: Locator) => option.evaluate((element) => {
+  const { outlineStyle, outlineWidth, outlineColor, outlineOffset } = getComputedStyle(element);
+  return { outlineStyle, outlineWidth, outlineColor, outlineOffset };
+});
+
+/** Obrys zaznaczenia przy wymuszonych kolorach systemu. */
+const highlight = (page: Page) => page.evaluate(() => {
+  const probe = document.body.appendChild(document.createElement("span"));
+  probe.style.color = "Highlight";
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return { outlineStyle: "solid", outlineWidth: "2px", outlineColor: color, outlineOffset: "0px" };
+});
+
 test("without borders the answers stay visible in forced colours", async ({ page }) => {
-  const system = (name: string) => page.evaluate((color) => {
-    const probe = document.body.appendChild(document.createElement("span"));
-    probe.style.color = color;
-    const { color: computed } = getComputedStyle(probe);
-    probe.remove();
-    return computed;
-  }, name);
-  const outline = (option: Locator) => option.evaluate((element) => {
-    const { outlineStyle, outlineWidth, outlineColor, outlineOffset } = getComputedStyle(element);
-    return { outlineStyle, outlineWidth, outlineColor, outlineOffset };
-  });
   for (const shown of [reading, notice]) {
     await openChoice(page, shown, { kind: "great" });
     await page.emulateMedia({ forcedColors: "active" });
-    const highlighted = { outlineStyle: "solid", outlineWidth: "2px", outlineColor: await system("Highlight"), outlineOffset: "0px" };
+    const highlighted = await highlight(page);
     const { edge, fill, frame } = await look(answers(page).first());
     expect(frame).toBeGreaterThanOrEqual(1);
     expect(edge, "a visible edge").not.toBe(fill);
@@ -310,7 +319,7 @@ test("without borders the answers stay visible in forced colours", async ({ page
   await openChoice(page, keywords, { kind: "great" });
   await answers(page).first().click();
   await expect(answers(page).first()).toHaveAttribute("data-selected", "true");
-  expect(await outline(answers(page).first()), "chosen").toMatchObject({ outlineStyle: "solid", outlineWidth: "2px", outlineColor: await system("Highlight") });
+  expect(await outline(answers(page).first()), "chosen").toEqual(await highlight(page));
 });
 
 const PHONE = { width: 390, height: 844 };
@@ -498,4 +507,247 @@ test("a new word has no card and an error keeps its red edge", async ({ page }) 
   await page.getByTestId("kid-done").click();
   await expect(page.getByTestId("kid-error")).toBeVisible();
   expect(await look(page.getByTestId("kid-error"))).toMatchObject({ fill: await role(page, "error-container"), edge: await role(page, "error"), text: await role(page, "on-error-container"), frame: 2 });
+});
+
+const items = (from: number, ...texts: string[]) => texts.map((text, index) => ({ id: uid(from + index), text }));
+const pairs = taskWith({ kind: "lesson_match", instructionPl: "Połącz w pary.", left: items(200, "I", "She", "They"), right: items(210, "am happy", "play tennis", "are friends", "watches TV"), contentLocale: "en-GB" }, "lesson_match");
+const groups = taskWith({ kind: "lesson_group", instructionPl: "Pogrupuj zwierzęta.", groups: items(220, "owady", "pajęczaki"), items: items(230, "mucha", "krzyżak", "kleszcz", "skorpion"), contentLocale: "pl-PL" }, "lesson_group");
+const gaps = taskWith({ kind: "lesson_cloze", instructionPl: "Uzupełnij tekst.", segments: [{ text: "Pająk ma " }, { gapId: uid(240) }, { text: " nóg i tka " }, { gapId: uid(241) }, { text: "." }], words: items(250, "osiem", "nić", "sieć"), contentLocale: "pl-PL" }, "lesson_cloze");
+const sentence = taskWith({ kind: "lesson_order", instructionPl: "Ułóż zdanie.", items: items(260, "football", "He", "plays", "every day"), contentLocale: "en-GB" }, "lesson_order");
+
+const block = (page: Page, name: string) => page.getByTestId(`kid-lesson-${name}`);
+/** Wyglądy bloków lekcji z sekcji 2 `visual-rules.md`. */
+async function blockStates(page: Page) {
+  const resting = { fill: await role(page, "surface-container-high"), edge: CLEAR, text: await role(page, "on-surface") };
+  const placed = { fill: await role(page, "secondary-container"), edge: CLEAR, text: await role(page, "on-secondary-container") };
+  const selected = { edge: await role(page, "primary"), frame: 2 };
+  return { resting, placed, selected: { ...resting, ...selected }, placedSelected: { ...placed, ...selected },
+    correct: { ...placed, edge: await kidTokenColor(page, "--kid-color-success"), frame: 2 }, wrong: { ...resting, edge: await role(page, "outline"), frame: 2 } };
+}
+type BlockStates = Awaited<ReturnType<typeof blockStates>>;
+
+/** Prostokąty bloków względem zadania: przewinięcie po wyniku ich nie zmienia. */
+async function blockBoxes(page: Page): Promise<number[][]> {
+  await waitForSettledPicture(page);
+  await nextFrames(page);
+  return page.locator(".kid-lesson-match-view, .kid-lesson-group, .kid-lesson-cloze, .kid-lesson-order").first().evaluate((root) => {
+    const from = root.getBoundingClientRect();
+    return [...root.querySelectorAll(".kid-lesson-block")].map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return [x - from.x, y - from.y, width, height];
+    });
+  });
+}
+function expectSameBoxes(now: number[][], before: number[][], what: string): void {
+  expect(now.length, what).toBe(before.length);
+  for (const [index, box] of now.entries()) {
+    for (const [side, value] of box.entries()) expect(Math.abs(value - before[index]![side]!), `${what}, block ${index}: was ${before[index]}, now ${box}`).toBeLessThanOrEqual(1);
+  }
+}
+
+/** Kolory wyniku użyte gdziekolwiek w zadaniu. */
+async function resultColours(page: Page): Promise<string[]> {
+  const colours = await Promise.all((["--kid-color-success", "--kid-color-success-container", "--md-sys-color-error", "--md-sys-color-error-container"] as const).map((token) => kidTokenColor(page, token)));
+  return page.getByTestId("kid-material").evaluate((root, tokens) => [...root.querySelectorAll("*")].flatMap((element) => {
+    const { color, backgroundColor, borderTopColor, borderBottomColor, boxShadow, outlineColor, fill, stroke } = getComputedStyle(element);
+    return [color, backgroundColor, borderTopColor, borderBottomColor, boxShadow, outlineColor, fill, stroke].filter((value) => tokens.some((token) => value.includes(token)));
+  }), colours);
+}
+
+/** Linie i kropki par: kolor, grubość i kreska linii oraz wypełnienie i obrys kropek w kolejności `lewe, prawe`. */
+const pairLines = (page: Page) => block(page, "match-line").evaluateAll((lines) => lines.map((line) => {
+  const { stroke, strokeWidth, strokeDasharray } = getComputedStyle(line);
+  return { stroke, width: strokeWidth, dashed: strokeDasharray !== "none" };
+}));
+const pairDots = (page: Page) => block(page, "match-dot").evaluateAll((dots) => dots.map((dot) => [getComputedStyle(dot).fill, getComputedStyle(dot).stroke]));
+
+/**
+ * `answer` układa odpowiedź i po drodze sprawdza wygląd przed wynikiem; w parach kończy z zaznaczoną parą.
+ * `marked` to bloki po wyniku: poprawne, błędne i te bez znaku.
+ */
+const BLOCK_TASKS: { name: string; shown: TaskDto; attempt: AttemptDto; answer: (page: Page, states: BlockStates) => Promise<void>;
+  marked: (page: Page) => Promise<{ correct: Locator[]; wrong: Locator[]; placed: Locator[] }> }[] = [
+  { name: "pairs", shown: pairs,
+    attempt: attemptWith({ kind: "incorrect", correctText: "I → am happy; She → watches TV; They → are friends" }, { modality: "assignment",
+      itemResults: [{ itemId: uid(200), correct: true, correctTargetId: uid(210) }, { itemId: uid(201), correct: false, correctTargetId: uid(213) }, { itemId: uid(202), correct: true, correctTargetId: uid(212) }] }),
+    answer: async (page, { resting, selected, placed, placedSelected }) => {
+      const [left, right] = [block(page, "match-left"), block(page, "match-right")];
+      const [primary, edge, surface] = [await role(page, "primary"), await role(page, "outline"), await role(page, "surface")];
+      const [free, joined, lit] = [[surface, edge], [edge, edge], [primary, primary]];
+      const quiet = { stroke: edge, width: "4px", dashed: false };
+      for (const tile of [...await left.all(), ...await right.all()]) expect(await look(tile)).toMatchObject(resting);
+      expect(await pairDots(page)).toEqual([free, free, free, free, free, free, free]);
+      await left.nth(0).click();
+      expect(await look(left.nth(0))).toMatchObject(selected);
+      expect(await pairDots(page), "a selected tile without a pair").toEqual([lit, free, free, free, free, free, free]);
+      await right.nth(0).click();
+      for (const tile of [left.nth(0), right.nth(0)]) expect(await look(tile)).toMatchObject(placed);
+      expect(await pairLines(page)).toEqual([quiet]);
+      expect(await pairDots(page)).toEqual([joined, free, free, joined, free, free, free]);
+      await left.nth(1).click();
+      await right.nth(1).click();
+      await left.nth(2).click();
+      await right.nth(2).click();
+      const before = await blockBoxes(page);
+      await left.nth(0).click();
+      expect(await look(left.nth(0))).toMatchObject(placedSelected);
+      expect(await look(right.nth(0)), "only the line points at the other tile").toMatchObject(placed);
+      expect((await outline(right.nth(0))).outlineStyle).toBe("none");
+      expect(await pairLines(page)).toEqual([{ stroke: primary, width: "6px", dashed: false }, quiet, quiet]);
+      expect(await pairDots(page), "a dot has the colour of its line").toEqual([lit, joined, joined, lit, joined, joined, free]);
+      expectSameBoxes(await blockBoxes(page), before, "selected");
+    },
+    marked: async (page) => ({ correct: [0, 2].flatMap((index) => [block(page, "match-left").nth(index), block(page, "match-right").nth(index)]), wrong: [block(page, "match-left").nth(1), block(page, "match-right").nth(1)], placed: [] }) },
+  { name: "groups", shown: groups,
+    attempt: attemptWith({ kind: "incorrect", correctText: "owady: mucha; pajęczaki: krzyżak, kleszcz, skorpion" }, { modality: "assignment",
+      itemResults: [{ itemId: uid(230), correct: true, correctTargetId: uid(220) }, { itemId: uid(231), correct: false, correctTargetId: uid(221) }, { itemId: uid(232), correct: true, correctTargetId: uid(221) }, { itemId: uid(233), correct: true, correctTargetId: uid(221) }] }),
+    answer: async (page, { resting, selected, placed }) => {
+      const [pool, members, target] = [block(page, "group-item"), block(page, "group-member"), block(page, "group-target").first()];
+      for (const item of await pool.all()) expect(await look(item)).toMatchObject(resting);
+      const before = await blockBoxes(page);
+      await pool.first().click();
+      expect(await look(pool.first())).toMatchObject(selected);
+      expect(await look(pool.nth(1))).toMatchObject(resting);
+      expectSameBoxes(await blockBoxes(page), before, "selected");
+      await target.click();
+      expect(await look(members.first())).toMatchObject(placed);
+      await pool.first().click();
+      await target.click();
+      await block(page, "group-target").nth(1).click();
+      await pool.first().click();
+      await pool.first().click();
+    },
+    marked: async (page) => ({ correct: [0, 2, 3].map((index) => block(page, "group-member").nth(index)), wrong: [block(page, "group-member").nth(1)], placed: [] }) },
+  { name: "gaps", shown: gaps,
+    attempt: attemptWith({ kind: "incorrect", correctText: "Pająk ma osiem nóg i tka sieć." }, { modality: "assignment",
+      itemResults: [{ itemId: uid(240), correct: true, correctTargetId: uid(250) }, { itemId: uid(241), correct: false, correctTargetId: uid(252) }] }),
+    answer: async (page, { resting, selected, placed }) => {
+      const [pool, gap] = [block(page, "cloze-option"), block(page, "cloze-gap")];
+      const [first, second] = [gap.nth(0), gap.nth(1)];
+      const empty = { borderBottomStyle: "dashed", borderBottomWidth: "2px", borderBottomColor: await role(page, "outline") };
+      const bottom = (element: Locator) => element.evaluate((node) => {
+        const { borderBottomStyle, borderBottomWidth, borderBottomColor } = getComputedStyle(node);
+        return { borderBottomStyle, borderBottomWidth, borderBottomColor };
+      });
+      for (const word of await pool.all()) expect(await look(word)).toMatchObject(resting);
+      // Pierwsza pusta luka jest od razu aktywna.
+      expect(await look(first)).toMatchObject(selected);
+      await expect(first.locator(".kid-lesson-cloze__gap-mark")).toHaveCSS("color", await role(page, "primary"));
+      expect(await look(second)).toMatchObject({ fill: resting.fill, edge: await role(page, "outline") });
+      expect(await bottom(second), "an empty gap keeps its dashes").toEqual(empty);
+      const before = await blockBoxes(page);
+      await second.click();
+      expect(await look(second)).toMatchObject(selected);
+      expect(await bottom(first)).toEqual(empty);
+      expectSameBoxes(await blockBoxes(page), before, "another gap selected");
+      await first.click();
+      await pool.filter({ hasText: "osiem" }).click();
+      expect(await look(first)).toMatchObject(placed);
+      // Dotknięta luka oddaje słowo i znowu jest pusta i aktywna.
+      await first.click();
+      expect(await look(first)).toMatchObject(selected);
+      await pool.filter({ hasText: "osiem" }).click();
+      await pool.filter({ hasText: "nić" }).click();
+    },
+    marked: async (page) => ({ correct: [block(page, "cloze-gap").nth(0)], wrong: [block(page, "cloze-gap").nth(1)], placed: [] }) },
+  { name: "order", shown: sentence,
+    attempt: attemptWith({ kind: "incorrect", correctText: "He plays football every day." }, { modality: "sequence" }),
+    answer: async (page, { resting, placed }) => {
+      for (const item of await block(page, "order-block").all()) expect(await look(item)).toMatchObject(resting);
+      for (const text of ["He", "football", "plays", "every day"]) await block(page, "order-block").filter({ hasText: text }).click();
+      for (const item of await block(page, "order-placed").all()) expect(await look(item)).toMatchObject(placed);
+    },
+    marked: async (page) => {
+      // Panel nazywa klocek do przestawienia; serwer nie ocenia tu elementów.
+      const moved = await page.getByTestId("kid-solution-fix").allTextContents();
+      expect(moved).toHaveLength(1);
+      const all = await block(page, "order-placed").all();
+      const texts = await block(page, "order-placed").allTextContents();
+      return { correct: [], wrong: all.filter((_, index) => moved.includes(texts[index]!)), placed: all.filter((_, index) => !moved.includes(texts[index]!)) };
+    } },
+];
+
+for (const { name, shown, attempt, answer, marked } of BLOCK_TASKS) {
+  for (const viewport of [PHONE, { width: 1180, height: 820 }]) {
+    test(`lesson blocks speak the same language: ${name}, ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      await openTask(page, viewport, { tasks: [shown], attempts: [attempt] });
+      const release = await holdAttempts(page);
+      const states = await blockStates(page);
+      await answer(page, states);
+      expect(await resultColours(page), "nothing looks like a result yet").toEqual([]);
+      const before = await blockBoxes(page);
+      await block(page, "check").click();
+      await expect(block(page, "check")).toBeDisabled();
+      expectSameBoxes(await blockBoxes(page), before, "checking");
+      expect(await resultColours(page), "nothing looks like a result while checking").toEqual([]);
+
+      release();
+      await expect(page.getByTestId("kid-feedback-dock")).toBeVisible();
+      expectSameBoxes(await blockBoxes(page), before, "result");
+      const { correct, wrong, placed } = await marked(page);
+      for (const item of correct) expect(await look(item)).toMatchObject(states.correct);
+      for (const item of wrong) expect(await look(item)).toMatchObject(states.wrong);
+      for (const item of placed) expect(await look(item)).toMatchObject(states.placed);
+      for (const item of [...correct, ...wrong]) {
+        const contrast = await paintedContrast(item);
+        expect(contrast.text).toBeGreaterThanOrEqual(4.5);
+        expect(contrast.frame, "the frame against the block").toBeGreaterThanOrEqual(3);
+      }
+      const looks = { "kid-item-correct": [await kidTokenColor(page, "--kid-color-success"), await kidTokenColor(page, "--kid-color-on-success")],
+        "kid-item-wrong": [await role(page, "surface-container-highest"), await role(page, "on-surface-variant")] };
+      const marks = (item: Locator | Page) => item.locator("[data-testid^='kid-item-']").evaluateAll((found) => found.map((mark) => [mark.getAttribute("data-testid"), getComputedStyle(mark).backgroundColor, getComputedStyle(mark).color]));
+      for (const [testId, marked] of [["kid-item-correct", correct], ["kid-item-wrong", wrong]] as const) {
+        for (const item of marked) {
+          // W parach znak stoi tylko przy lewym kafelku.
+          const bare = await item.getAttribute("data-testid") === "kid-lesson-match-right";
+          expect(await marks(item)).toEqual(bare ? [] : [[testId, ...looks[testId]]]);
+        }
+      }
+      for (const item of placed) expect(await marks(item)).toEqual([]);
+      if (shown === pairs) {
+        const [success, edge] = [await kidTokenColor(page, "--kid-color-success"), await role(page, "outline")];
+        expect(await pairLines(page)).toEqual([{ stroke: success, width: "4px", dashed: false }, { stroke: edge, width: "4px", dashed: true }, { stroke: success, width: "4px", dashed: false }]);
+        expect(await pairDots(page)).toEqual([...[success, edge, success, success, edge, success].map((colour) => [colour, colour]), [await role(page, "surface"), edge]]);
+      }
+    });
+  }
+
+  test(`lesson blocks without results stay as the child left them: ${name}`, async ({ page }) => {
+    // W kolejności rozwiązanie z innych słów nie wskazuje klocka do przestawienia.
+    const { itemResults: _omitted, ...older } = attempt;
+    await openTask(page, PHONE, { tasks: [shown], attempts: [shown === sentence ? { ...older, feedback: { kind: "incorrect", correctText: "Every day he likes to play." } } : older] });
+    const states = await blockStates(page);
+    await answer(page, states);
+    await block(page, "check").click();
+    await expect(page.getByTestId("kid-feedback-correct-answer")).toBeVisible();
+    await waitForSettledPicture(page);
+    await expect(page.locator("[data-testid^='kid-item-']")).toHaveCount(0);
+    expect(await resultColours(page)).toEqual([]);
+    const placed = page.locator(".kid-lesson-block:is(.kid-lesson-block--placed, .kid-lesson-cloze__gap--filled)");
+    expect(await placed.count()).toBeGreaterThan(0);
+    for (const item of await placed.all()) expect(await look(item)).toMatchObject(states.placed);
+  });
+}
+
+test("a chosen lesson block stays visible in forced colours", async ({ page }) => {
+  for (const { shown, chosen, other, tap } of [
+    { shown: pairs, chosen: "match-left", other: "match-right", tap: true },
+    { shown: groups, chosen: "group-item", other: "group-item", tap: true },
+    { shown: gaps, chosen: "cloze-gap", other: "cloze-option", tap: false },
+  ]) {
+    await openTask(page, PHONE, { tasks: [shown] });
+    await page.emulateMedia({ forcedColors: "active" });
+    const highlighted = await highlight(page);
+    if (tap) {
+      expect(await outline(block(page, chosen).first())).not.toEqual(highlighted);
+      await block(page, chosen).first().click();
+    }
+    expect(await outline(block(page, chosen).first()), chosen).toEqual(highlighted);
+    const resting = block(page, other).last();
+    expect(await outline(resting), other).not.toEqual(highlighted);
+    const { edge, fill, frame } = await look(resting);
+    expect(frame).toBeGreaterThanOrEqual(1);
+    expect([CLEAR, fill], "a visible edge").not.toContain(edge);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
 });

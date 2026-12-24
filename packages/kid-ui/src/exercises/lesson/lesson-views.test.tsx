@@ -377,31 +377,33 @@ describe("lesson exercise views", () => {
     expect(rightTile(0).classList.contains("kid-lesson-block--placed")).toBe(false);
   });
 
-  it("match: zaznaczony kafelek w parze wyróżnia swoją linię i odpowiednik (obie strony)", () => {
+  it("match: zaznaczony kafelek w parze wyróżnia swoją linię i obie jej kropki, a nie odpowiednik (obie strony)", () => {
     renderKid(<LessonMatchView {...makeExerciseProps(matchTask())} />);
-    const partners = () => [...document.querySelectorAll(".kid-lesson-pair__item--partner")];
+    const selectedTiles = () => [...document.querySelectorAll(".kid-lesson-pair__item--selected")];
+    const selectedDots = () => [...document.querySelectorAll(".kid-lesson-pair__dot--selected")].map((dot) => dot.getAttribute("data-item-id"));
     const selectedLines = () => [...document.querySelectorAll(".kid-lesson-pair__line--selected")]
       .map((line) => [line.getAttribute("data-left-id"), line.getAttribute("data-right-id")]);
     fireEvent.click(leftTile(0));
     fireEvent.click(rightTile(1));
     fireEvent.click(leftTile(1));
     fireEvent.click(rightTile(0));
-    expect(partners()).toHaveLength(0);
+    expect(selectedDots()).toEqual([]);
     expect(selectedLines()).toEqual([]);
-    // Zaznaczenie lewego kafelka w parze: obwódka na prawym odpowiedniku, grubsza linia.
+    // Zaznaczenie lewego kafelka w parze.
     fireEvent.click(leftTile(0));
-    expect(partners()).toEqual([rightTile(1)]);
+    expect(selectedTiles()).toEqual([leftTile(0)]);
+    expect(selectedDots()).toEqual([id(3), id(7)]);
     expect(selectedLines()).toEqual([[id(3), id(7)]]);
-    expect(leftTile(0).classList.contains("kid-lesson-pair__item--partner")).toBe(false);
     // Przeniesienie zaznaczenia na prawy kafelek drugiej pary (najpierw zdjęcie zaznaczenia).
     fireEvent.click(leftTile(0));
     fireEvent.click(rightTile(0));
-    expect(partners()).toEqual([leftTile(1)]);
+    expect(selectedTiles()).toEqual([rightTile(0)]);
+    expect(selectedDots()).toEqual([id(4), id(6)]);
     expect(selectedLines()).toEqual([[id(4), id(6)]]);
-    // Wolny kafelek nie ma odpowiednika.
+    // Wolny kafelek ma tylko własną kropkę.
     fireEvent.click(rightTile(0));
     fireEvent.click(rightTile(3));
-    expect(partners()).toHaveLength(0);
+    expect(selectedDots()).toEqual([rightTile(3).dataset.itemId]);
     expect(selectedLines()).toEqual([]);
   });
 
@@ -1102,6 +1104,7 @@ describe("listen-choice view (lesson_listen_choice)", () => {
     for (const option of screen.getAllByTestId("kid-option")) expect((option as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByTestId("kid-listen-skip"));
     expect(screen.getByTestId("kid-listen-skip").textContent).toBe("Pomiń");
+    expect(screen.getByTestId("kid-listen-skip").dataset.variant).toBe("tonal");
     expect(props.handlers.onSkip).toHaveBeenCalledOnce();
   });
 

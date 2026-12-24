@@ -2,6 +2,7 @@
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderKid } from "../../test/render-kid";
+import type { OptionOutcome } from "../option-outcome";
 import { PairLines } from "./PairLines";
 import { pairState, type PairSide, type PairState } from "./assignment-state";
 
@@ -21,7 +22,7 @@ function stateWith(pairs: Array<[string, string]>, selected: PairState["selected
 /** Kontenery dołączone do `document.body` przez `renderLines` — usuwane po każdym teście. */
 const attached: HTMLElement[] = [];
 
-function renderLines(state: PairState) {
+function renderLines(state: PairState, outcomes?: ReadonlyMap<string, OptionOutcome>) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   attached.push(container);
@@ -36,7 +37,7 @@ function renderLines(state: PairState) {
   const containerRef = createRef<HTMLElement>();
   (containerRef as { current: HTMLElement | null }).current = container;
   const tileOf = (side: PairSide, id: string) => tiles.get(`${side}:${id}`) ?? null;
-  return renderKid(<PairLines state={state} containerRef={containerRef} tileOf={tileOf} />);
+  return renderKid(<PairLines state={state} containerRef={containerRef} tileOf={tileOf} {...(outcomes && { outcomes })} />);
 }
 
 afterEach(() => {
@@ -77,6 +78,13 @@ describe("PairLines", () => {
       expect(dot(side, id).getAttribute("class")).toBe("kid-lesson-pair__dot");
       expect(dot(side, id).getAttribute("r")).toBe("6");
     }
+  });
+
+  it("obie kropki pary mają wynik swojej linii, a wolna kropka żadnego", () => {
+    const { container } = renderLines(stateWith([["l1", "r2"], ["l3", "r1"]]), new Map([["l1", "correct"], ["l3", "wrong"]]));
+    const withClass = (name: string) => [...container.querySelectorAll(`.${name}`)].map((dot) => dot.getAttribute("data-item-id"));
+    expect(withClass("kid-lesson-pair__dot--correct")).toEqual(["l1", "r2"]);
+    expect(withClass("kid-lesson-pair__dot--wrong")).toEqual(["l3", "r1"]);
   });
 
   it("linia zaznaczonego kafelka w parze jest wyróżniona — zaznaczenie po lewej i po prawej", () => {
