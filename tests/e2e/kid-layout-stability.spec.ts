@@ -258,10 +258,11 @@ for (const mode of ["training", "mock_test"] as const) for (const rootFontSize o
       const status = await page.evaluate(() => {
         const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
         const headerBottom = Math.max(...[...document.querySelectorAll(".kid-header, [data-testid='kid-remaining']")].map((element) => element.getBoundingClientRect().bottom));
-        const instruction = rect("[data-testid='kid-instruction-text']");
+        // Przy powiększonym tekście rama się przewija: liczy się widoczna część polecenia.
+        const instructionTop = Math.max(rect("[data-testid='kid-instruction-text']").top, rect("[data-testid='kid-exercise']").top);
         return [...document.querySelectorAll(".kid-session-status > .kid-notice")].map((notice) => {
           const { left, right, top, bottom } = notice.getBoundingClientRect();
-          return { text: notice.textContent, inWidth: left >= 0 && right <= innerWidth && notice.scrollWidth <= notice.clientWidth, belowHeader: top >= headerBottom - 1, aboveInstruction: bottom <= instruction.top + 1 };
+          return { text: notice.textContent, inWidth: left >= 0 && right <= innerWidth && notice.scrollWidth <= notice.clientWidth, belowHeader: top >= headerBottom - 1, aboveInstruction: bottom <= instructionTop + 1 };
         });
       });
       expect(status).toEqual((mode === "mock_test" ? ["Odpowiedzi omówimy na końcu.", "Sprawdzam odpowiedź…"] : [])
@@ -275,10 +276,11 @@ for (const mode of ["training", "mock_test"] as const) for (const rootFontSize o
       await expect(notice).toBeInViewport({ ratio: 0.99 });
       await expect(next).toBeInViewport({ ratio: 0.99 });
       const box = async (testId: string) => (await page.getByTestId(testId).boundingBox())!;
-      const [noticeBox, nextBox, material] = [await box("kid-slow-result"), await box("kid-slow-next"), await box("kid-material")];
-      expect(noticeBox.y + noticeBox.height, "notice covers the question").toBeLessThanOrEqual(material.y + 1);
+      const [noticeBox, nextBox, material, frame] = [await box("kid-slow-result"), await box("kid-slow-next"), await box("kid-material"), await box("kid-exercise")];
+      const [questionTop, questionBottom] = [Math.max(material.y, frame.y), Math.min(material.y + material.height, frame.y + frame.height)];
+      expect(noticeBox.y + noticeBox.height, "notice covers the question").toBeLessThanOrEqual(questionTop + 1);
       // Najciaśniej (kartkówka, 320x640, 200%) zostaje jeden wiersz pytania, które się przewija.
-      expect(material.height, "the question can still be read").toBeGreaterThanOrEqual(36);
+      expect(questionBottom - questionTop, "the question can still be read").toBeGreaterThanOrEqual(36);
       expect(nextBox.y, "button inside the notice").toBeGreaterThanOrEqual(noticeBox.y);
       expect(nextBox.y + nextBox.height, "button inside the notice").toBeLessThanOrEqual(noticeBox.y + noticeBox.height);
       if (mode === "mock_test") {

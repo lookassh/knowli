@@ -1621,6 +1621,11 @@
   visibility: hidden;
 }
 
+/* Rama z powiększonym tekstem się przewija, więc zaczyna się pod komunikatem, a nie 4px wyżej. */
+.kid-learning[data-slow-result="true"] > .kid-task {
+  margin-top: max(0px, 4px - var(--slow-instruction));
+}
+
 /* 9rem: obok przycisku mieści się ten sam tekst co dotąd, a powiększony bierze cały wiersz nad nim. */
 .kid-session-status > .kid-slow-result > p {
   flex: 1 1 9rem;
