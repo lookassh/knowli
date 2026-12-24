@@ -31,7 +31,7 @@ Okna kontrolne: telefon 390×844, 360×800, 360×688, 320×568; telefon poziomo 
 | AC-31 | 2 | Kod `packages/kid-ui` po zmianie | `AnswerGrid` i panel wyniku nie używają `BurstParticles`. Nie ma `idleNudge`, serii ani ich tokenów. `CelebrationBurst`, `BurstParticles` i rozmiar `lg` zostają tylko dla ekranu końca, do historyjki 3. |
 | AC-32 | 2 | `lesson_notice`: trafione i nietrafione słowo | Słowa mają stany jak odpowiedzi tekstowe, bez czerwieni; przy trafieniu pulsuje tylko znak ✓ przy słowie. |
 | AC-33 | 2 | Karta wyniku wymowy | Dobre fragmenty są zielone, a fragmenty do ćwiczenia żółte, zgodnie z legendą. |
-| AC-43 | 3 | Odpowiedź w `picture_listening`, gdy przed nią widać „?” | Po pojawieniu się panelu kafelki nie zmieniają położenia ani rozmiaru o więcej niż 1 px (390×844, 360×800, 360×688, 1180×820). |
+| AC-43 | 3 | Odpowiedź w `picture_listening`, gdy przed nią widać „?” | Po pojawieniu się panelu kafelki nie zmieniają położenia ani rozmiaru o więcej niż 1 px (390×844, 360×800, 360×688, 1180×820). Wyjątek, jak dziś: po ostatniej pomyłce w `picture_listening` w 360×688 i 1180×820 panel jest wyższy od rezerwy i kafelki maleją o 8–11 px; większa rezerwa zmniejszałaby je już przed odpowiedzią. |
 | AC-44 | 3 | Opcje przed pierwszym udanym odsłuchem | Są nieaktywne jak dziś; po odsłuchu można odpowiadać. |
 | AC-45 | 3 | Nagranie gra; potem nagranie się nie udaje | Pierścień, komunikat, „Posłuchaj jeszcze raz” i „Dalej” działają jak dziś. |
 | AC-46 | 3 | Klawiatura i czytnik ekranu | Kolejność fokusu, nazwa „Posłuchaj” i skróty są jak dziś. |
