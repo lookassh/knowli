@@ -6862,6 +6862,153 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     expect(stopped.recorder.started).toBe(0);
   });
 
+  describe("głośnik i cisza przy automatycznym nagrywaniu", () => {
+    const phase = (harness: Awaited<ReturnType<typeof atTask>>) => harness.screen().recordingPhase;
+    /** Dziecko nieczytające dochodzi do nagrywania po poleceniu, czytające od razu. */
+    async function listeningForWord(reader = false) {
+      const harness = await atTask([speech("t1"), recognition("t2")], { mic: true, reader });
+      if (reader) await harness.controller.autoCaptureSpeech();
+      else {
+        void harness.controller.presentTask("t1");
+        await flush();
+        await harness.finish();
+      }
+      expect(phase(harness)).toBe("recording");
+      harness.plays.length = 0;
+      return harness;
+    }
+    /** Próbki ciszy co 100 ms, jak z mikrofonu. */
+    async function silence(harness: Awaited<ReturnType<typeof atTask>>, ms: number, level = 0) {
+      for (let passed = 0; passed < ms; passed += 100) {
+        await vi.advanceTimersByTimeAsync(100);
+        harness.recorder.pushLevel(level);
+      }
+      await flush();
+    }
+
+    it.each([["czyta", true], ["nie czyta", false]] as const)("słowo w trakcie nagrywania: automat wraca po nim raz (%s)", async (_name, reader) => {
+      const harness = await listeningForWord(reader);
+      void harness.controller.playTaskAudio();
+      await flush();
+      expect(harness.names()).toEqual(["model"]);
+      expect(harness.recorder.cancelled).toBe(1);
+      expect(phase(harness)).toBe("idle");
+      await harness.finish();
+      expect(phase(harness)).toBe("recording");
+      expect(harness.recorder.started).toBe(2);
+      void harness.controller.playTaskAudio();
+      await flush();
+      await harness.finish();
+      expect(phase(harness)).toBe("idle");
+      expect(harness.recorder.started).toBe(2);
+    });
+
+    it.each(["słowo", "polecenie"] as const)("%s w trakcie polecenia: automat rusza po nim, także po dwóch dotknięciach", async (speaker) => {
+      const harness = await atTask([speech("t1")], { mic: true });
+      void harness.controller.presentTask("t1");
+      await flush();
+      const tap = () => void (speaker === "słowo" ? harness.controller.playTaskAudio() : harness.controller.playGuidance("speech"));
+      tap();
+      await flush();
+      tap();
+      await flush();
+      expect(harness.recorder.started).toBe(0);
+      await harness.finish();
+      expect(phase(harness)).toBe("recording");
+      expect(harness.recorder.started).toBe(1);
+    });
+
+    it.each(["end", "background", "record"] as const)("%s po dotknięciu głośnika: automat już nie wraca", async (action) => {
+      const harness = await listeningForWord();
+      void harness.controller.playTaskAudio();
+      await flush();
+      if (action === "end") { harness.controller.holdForEndConfirm(); harness.controller.releaseEndConfirm(); }
+      if (action === "background") { harness.controller.pauseActivity("background"); harness.controller.resumeActivity(); }
+      if (action === "record") { await harness.controller.startRecording(); harness.controller.cancelRecording(); }
+      await flush();
+      const started = harness.recorder.started;
+      void harness.controller.playTaskAudio();
+      await flush();
+      await harness.finish();
+      expect(harness.recorder.started).toBe(started);
+      expect(phase(harness)).toBe("idle");
+    });
+
+    it("po 5 s ciszy polecenie gra raz przy zamkniętym mikrofonie, a na odpowiedź zostaje reszta limitu", async () => {
+      const harness = await listeningForWord();
+      expect(harness.media.lastRecorderOptions?.maxDurationMs).toBeUndefined();
+      await silence(harness, 4_900);
+      expect(harness.names()).toEqual([]);
+      await silence(harness, 200);
+      expect(harness.names()).toEqual(["voice:speech"]);
+      expect(harness.recorder.cancelled).toBe(1);
+      expect(harness.screen()).toMatchObject({ recordingPhase: "idle", recordingNotice: null });
+      await harness.finish();
+      expect(phase(harness)).toBe("recording");
+      expect(harness.media.lastRecorderOptions?.maxDurationMs).toBe(9_500);
+      await silence(harness, 9_000);
+      expect(harness.names()).toEqual(["voice:speech"]);
+      harness.recorder.hitLimit();
+      await flush();
+      expect(harness.names()).toEqual(["voice:speech", "voice:retry"]);
+      expect(harness.state.speechSubmissions).toHaveLength(0);
+    });
+
+    it("dziecko, które mówi albo zaczyna mówić, nie słyszy polecenia", async () => {
+      const spoken = await listeningForWord();
+      await silence(spoken, 1_000);
+      await silence(spoken, 300, 0.4);
+      await silence(spoken, 1_000);
+      await silence(spoken, 5_000, 0.06);
+      expect(spoken.names()).toEqual([]);
+      const starting = await listeningForWord();
+      await silence(starting, 4_900);
+      await silence(starting, 300, 0.4);
+      expect(starting.names()).toEqual([]);
+      expect(starting.recorder.cancelled).toBe(0);
+    });
+
+    it("po powtórzonym poleceniu słowo zapisuje się jak zwykle", async () => {
+      const harness = await listeningForWord();
+      await silence(harness, 5_000);
+      await harness.finish();
+      await silence(harness, 400, 0.4);
+      await silence(harness, 1_300);
+      expect(harness.state.speechSubmissions).toHaveLength(1);
+    });
+
+    it.each(["reader", "hands", "end", "missing"] as const)("cisza niczego nie powtarza albo nie wznawia: %s", async (reason) => {
+      if (reason === "reader") {
+        const harness = await listeningForWord(true);
+        await silence(harness, 8_000);
+        expect(harness.names()).toEqual([]);
+        expect(phase(harness)).toBe("recording");
+      } else if (reason === "hands") {
+        const harness = await atTask([recall("t1")], { mic: true });
+        await harness.controller.startRecording();
+        harness.controller.finishRecordingOnSilence();
+        harness.plays.length = 0;
+        await silence(harness, 8_000);
+        expect(harness.names()).toEqual([]);
+        expect(phase(harness)).toBe("recording");
+      } else if (reason === "end") {
+        const harness = await listeningForWord();
+        await silence(harness, 5_000);
+        harness.controller.holdForEndConfirm();
+        harness.controller.releaseEndConfirm();
+        await flush();
+        expect(harness.recorder.started).toBe(1);
+      } else {
+        const harness = await atTask([speech("t1")], { mic: true, missing: ["speech"] });
+        void harness.controller.presentTask("t1");
+        await flush();
+        await silence(harness, 8_000);
+        expect(harness.names()).toEqual([]);
+        expect(phase(harness)).toBe("recording");
+      }
+    });
+  });
+
   it.each(["answer", "guidance", "background", "leave", "end"] as const)("%s w trakcie polecenia ucisza głos i nic po nim nie gra", async (action) => {
     const harness = await atTask([recognition("t1")]);
     void harness.controller.presentTask("t1");

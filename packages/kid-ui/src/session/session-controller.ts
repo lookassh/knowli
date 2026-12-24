@@ -21,7 +21,7 @@ import { format } from "../format";
 import type { KidApi } from "../api/KidApi";
 import { isNetworkError, KidApiError, KidTimeoutError } from "../api/client";
 import { LevelMonitorUnavailableError, SLOW_PLAYBACK_RATE, type AudioPlaybackOptions, type MicrophonePermission, type PlatformMedia, type RecorderOptions, type SpeechRecorder } from "../media/platform";
-import { createSpeechVad, type SpeechVad } from "../media/vad";
+import { createSpeechVad, VAD_SILENCE_LEVEL_THRESHOLD, type SpeechVad } from "../media/vad";
 import { MIC_DENIED_KEY, type LocalPreferences } from "../storage";
 import { randomUUID } from "./uuid";
 import { createGuidanceAudio } from "./guidance-audio";
@@ -219,6 +219,10 @@ const CHOICE_NOTICE_MS = 2_000;
 /** Najdłuższe czekanie na coś, bez czego można ruszyć (zaległy raport, katalog instrukcji): dłuższe wyglądałoby dla dziecka jak awaria. */
 const DELIVERY_WAIT_MS = 5_000;
 const REMAINING_BANNER_FROM = 3;
+/** Automatyczne nagranie dziecka, które nie czyta: po tylu ms ciszy raz powtarzamy polecenie. */
+const SILENCE_PROMPT_MS = 5_000;
+/** Limit nagrania po powtórzonym poleceniu: razem z ciszą przed nim nie więcej niż 15 s. */
+const AFTER_SILENCE_PROMPT_MS = 9_500;
 /** „Posłuchaj i wybierz”: bez startu odtwarzania po tym czasie od żądania autoryzacji — „Pomiń”. */
 const LISTEN_NO_START_MS = 6_000;
 /** Zapas odblokowania opcji, gdy `ended` nie nadejdzie: długość nagrania + 1 s albo 8 s. */
@@ -352,6 +356,14 @@ export class LearningSessionController {
   #autoStartBeep: (() => Promise<void>) | null = null;
   /** Zadanie, na którym auto-start już padł — raz na wyświetlenie zadania (SPEC §16). */
   #autoCaptureTaskId: string | null = null;
+  /** Polecenie gra, a po nim automat sam zacznie nagrywać. */
+  #autoCapturePending = false;
+  /** Zadanie, na którym głośnik przerwał polecenie albo automat: po odsłuchu nagrywanie wraca samo. */
+  #autoCaptureOwedTaskId: string | null = null;
+  /** Zadanie, na którym automat już raz wrócił po głośniku. */
+  #autoCaptureReturnedTaskId: string | null = null;
+  /** Zadanie, na którym cisza już raz powtórzyła polecenie. */
+  #silencePromptedTaskId: string | null = null;
   /** Historyjka, której nagranie już raz próbowało zagrać samo (zatrzask na `taskId`). */
   #storyAutoPlayTaskId: string | null = null;
   /** Generacja odtwarzania, która ustawiła `storyAudioPlaying`; null = nic nie gra. */
@@ -699,10 +711,12 @@ export class LearningSessionController {
     this.#presentedLoad = this.#loadGeneration;
     const notice = this.#pendingNotice;
     this.#pendingNotice = null;
-    if (notice !== null && !await this.#speak(notice)) return;
     const instruction = taskGuidanceKey(task);
-    if (instruction !== null && !this.#instructed.has(instruction) &&
-        !await this.#speak(instruction, () => this.#instructed.add(instruction))) return;
+    this.#autoCapturePending = capture && this.#autoCaptureAllowed(screen);
+    const heard = (notice === null || await this.#speak(notice)) &&
+      (instruction === null || this.#instructed.has(instruction) || await this.#speak(instruction, () => this.#instructed.add(instruction)));
+    this.#autoCapturePending = false;
+    if (!heard) return;
     if (task.exerciseType === "exposure") await this.playTaskAudio({ auto: true });
     else if (isListenTask(task)) await this.playListenStimulus({ auto: true });
     else if (capture) await this.autoCaptureSpeech();
@@ -749,7 +763,7 @@ export class LearningSessionController {
 
   /** `true`: nagranie doszło do końca i nic go nie przerwało. */
   async #playGuidanceKey(key: UiAudioAnyKey): Promise<boolean> {
-    if (this.#autoCaptureActive) this.cancelRecording();
+    this.#yieldAutoCapture();
     const screen = this.#learning();
     if (screen && (screen.offline || screen.busy || screen.processing || screen.recordingPhase !== "idle")) return false;
     this.#stopPlayback();
@@ -764,6 +778,7 @@ export class LearningSessionController {
       await this.#guidance.play(key);
       if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch) return false;
       this.#setLearning({ guidanceError: false });
+      this.#returnToAutoCapture();
       return true;
     } catch (error) {
       if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch) return false;
@@ -1414,6 +1429,8 @@ export class LearningSessionController {
       // poprzedniej karty nie przetrwa przejścia (SPEC §16)
       this.#resetAutoCapture();
       this.#autoCaptureTaskId = null;
+      this.#autoCaptureOwedTaskId = null;
+      this.#autoCaptureReturnedTaskId = null;
       this.#abandonedTaskId = null;
       if (task.correction) this.#correctableTaskId = task.taskId;
       // Powrót z tła albo sieci wczytuje to samo zadanie: wynik dyktowania, także nieudanego, ma dotrwać do dziecka.
@@ -1660,6 +1677,7 @@ export class LearningSessionController {
     const screen = this.#learning();
     if (!screen) return;
     this.#endConfirmSessionId = screen.session.sessionId;
+    this.#autoCaptureOwedTaskId = null;
     this.#autoCaptureGeneration += 1;
     if (screen.recordingPhase === "preparing" || screen.recordingPhase === "starting" || screen.recordingPhase === "recording") {
       this.cancelRecording();
@@ -2120,7 +2138,7 @@ export class LearningSessionController {
    * gdy plik jest już w cache przeglądarki (arch §9.2).
    */
   async playTaskAudio({ auto = false }: { auto?: boolean } = {}): Promise<void> {
-    if (this.#autoCaptureActive) this.cancelRecording();
+    this.#yieldAutoCapture();
     const screen = this.#learning();
     if (!screen?.task || screen.offline || screen.recordingPhase !== "idle" || screen.processing) return;
     if (isListenTask(screen.task)) {
@@ -2167,6 +2185,7 @@ export class LearningSessionController {
       await this.#playCountedAudio(this.#api.mediaUrl(assetId), assetId);
       const current = this.#learning();
       if (playbackGeneration !== this.#playbackGeneration || epoch !== this.#epoch || !current || current.offline || current.recordingPhase !== "idle" || current.task?.taskId !== task.taskId) return;
+      this.#returnToAutoCapture();
     } catch (error) {
       // Rozróżniamy blokadę autoplay od uszkodzonego/niedostępnego pliku.
       const current = this.#learning();
@@ -2564,6 +2583,45 @@ export class LearningSessionController {
     }
   }
 
+  /** Głośnik przerywa polecenie albo automat i zapamiętuje, że nagrywanie ma po nim wrócić, raz na zadanie. */
+  #yieldAutoCapture(): void {
+    const taskId = this.#learning()?.task?.taskId ?? null;
+    if ((this.#autoCapturePending || this.#autoCaptureActive) && this.#autoCaptureReturnedTaskId !== taskId) this.#autoCaptureOwedTaskId = taskId;
+    if (this.#autoCaptureActive) this.cancelRecording();
+  }
+
+  #returnToAutoCapture(): void {
+    const taskId = this.#learning()?.task?.taskId;
+    if (taskId === undefined || this.#autoCaptureOwedTaskId !== taskId) return;
+    this.#autoCaptureOwedTaskId = null;
+    this.#autoCaptureReturnedTaskId = taskId;
+    this.#autoCaptureTaskId = null;
+    void this.autoCaptureSpeech();
+  }
+
+  /** Dziecko, które nie czyta, milczy w automatycznym nagraniu: polecenie, które raz mu powtórzymy, albo `null`. */
+  #silencePrompt(level: number): UiAudioAnyKey | null {
+    const screen = this.#learning();
+    if (!this.#autoCaptureActive || this.#vad?.speechDetected !== false || level >= VAD_SILENCE_LEVEL_THRESHOLD ||
+        screen?.recordingPhase !== "recording" || Date.now() - this.#recordingStartedAt < SILENCE_PROMPT_MS ||
+        this.#silencePromptedTaskId === screen.task?.taskId || !this.#voiceLed()) return null;
+    const key = taskGuidanceKey(screen.task);
+    return key !== null && this.hasGuidance(key) ? key : null;
+  }
+
+  /** Mikrofon jest zamknięty, dopóki gra polecenie, żeby nie nagrać głośnika. */
+  async #repeatInstruction(key: UiAudioAnyKey): Promise<void> {
+    const taskId = this.#learning()!.task!.taskId;
+    this.#silencePromptedTaskId = taskId;
+    this.cancelRecording();
+    this.#autoCapturePending = true;
+    const heard = await this.#speak(key);
+    this.#autoCapturePending = false;
+    if (!heard || this.#learning()?.task?.taskId !== taskId) return;
+    this.#autoCaptureTaskId = null;
+    await this.autoCaptureSpeech();
+  }
+
   #autoCaptureAllowed(screen: LearningScreen): boolean {
     if (screen.task?.prompt.kind !== "speech" && screen.task?.prompt.kind !== "picture_speech") return false;
     if (screen.session.mode === "mock_test" || !screen.session.microphoneEnabled || screen.micDenied) return false;
@@ -2592,6 +2650,7 @@ export class LearningSessionController {
     this.#stopPlayback();
     // Ślad po dotknięciu, którego start się nie udał, nie skraca nagrania trzymanego teraz przyciskiem.
     if (!this.#autoCaptureActive) this.#vad = null;
+    this.#autoCaptureOwedTaskId = null;
     const epoch = this.#epoch;
     const taskId = screen.task.taskId;
     const generation = ++this.#recordingGeneration;
@@ -2610,6 +2669,7 @@ export class LearningSessionController {
     const options: RecorderOptions = {
       // dyktowanie lekcji ma własny limit nagrania (speechInput.maxSeconds)
       ...(dictationLimitMs !== null ? { maxDurationMs: dictationLimitMs } : {}),
+      ...(this.#autoCaptureActive && this.#silencePromptedTaskId === taskId ? { maxDurationMs: AFTER_SILENCE_PROMPT_MS } : {}),
       // auto-próba: bip startu gra wewnątrz BrowserRecorder.start — PO udanym
       // getUserMedia i PRZED MediaRecorder.start; ścieżka ręczna (pole null)
       // nie przekazuje hooka i nie gra bipu (D-04). Auto wymaga też sprawnego
@@ -2625,6 +2685,8 @@ export class LearningSessionController {
         // generacji w stopRecording chroni przed podwójnym zatrzymaniem
         const action = this.#vad?.sample(level);
         if (action === "auto_stop") void this.stopRecording();
+        const prompt = this.#silencePrompt(level);
+        if (prompt !== null) void this.#repeatInstruction(prompt);
       },
       onLimitReached: () => {
         if (generation !== this.#recordingGeneration) return;
@@ -3122,6 +3184,7 @@ export class LearningSessionController {
    * raport idzie wyłącznie na koniec sesji (spec client-reward-time).
    */
   pauseActivity(reason: "background" | "blur" | "offline" = "background"): void {
+    this.#autoCaptureOwedTaskId = null;
     if (reason === "background") this.#hidden = true;
     // Karta braku sieci już mówi: zdarzenie `offline` po nieudanej wysyłce jej nie ucisza.
     if (reason !== "offline" || this.#learning()?.offline !== true) this.#stopPlayback();
