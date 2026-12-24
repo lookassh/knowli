@@ -7581,6 +7581,74 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     }
   });
 
+  it.each([["nie czyta", false], ["czyta", true]] as const)("„spróbuj jeszcze raz” czeka w pamięci, zanim zniknie sieć: jedno pobranie na uruchomienie (%s)", async (_name, reader) => {
+    const state = baseState();
+    state.profiles = [reader ? PROFILE_A : NON_READER, PROFILE_B];
+    state.decks = [PICTURE_DECK];
+    state.tasks = [recognition("t1")];
+    const harness = voiceHarness(state);
+    const preloadAudio = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
+    harness.media.preloadAudio = preloadAudio;
+    await harness.controller.start();
+    await flush();
+    expect(preloadAudio).not.toHaveBeenCalled();
+    await harness.controller.selectProfile(PROFILE_A.childId);
+    await harness.controller.switchProfile();
+    await harness.controller.selectProfile(PROFILE_A.childId);
+    await harness.controller.startLearning(DECK.deckId);
+    await flush();
+    expect(preloadAudio.mock.calls).toEqual(reader ? [] : [["https://media.test/voice:retry"]]);
+    expect(harness.screen()).toMatchObject({ kind: "learning", error: null, offline: false });
+  });
+
+  it("spóźniony katalog nagrań też pobiera „spróbuj jeszcze raz” zawczasu", async () => {
+    const state = baseState();
+    state.profiles = [NON_READER];
+    state.decks = [PICTURE_DECK];
+    const harness = voiceHarness(state);
+    const preloadAudio = vi.fn(async () => undefined);
+    harness.media.preloadAudio = preloadAudio;
+    const catalog = await harness.api.readUiAudio();
+    let release!: () => void;
+    vi.spyOn(harness.api, "readUiAudio").mockImplementation(() => new Promise((resolve) => { release = () => resolve(catalog); }));
+    const starting = harness.controller.start();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await starting;
+    await harness.controller.selectProfile(PROFILE_A.childId);
+    expect(preloadAudio).not.toHaveBeenCalled();
+    release();
+    await flush();
+    expect(preloadAudio).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["lista zestawów", "początek nauki"] as const)("brak sieci poza zadaniem (%s): głos tylko z pamięci, a sam powrót sieci go nie powtarza", async (step) => {
+    const state = baseState();
+    state.profiles = [NON_READER];
+    state.decks = [PICTURE_DECK];
+    const harness = voiceHarness(state);
+    await harness.controller.start();
+    if (step === "początek nauki") {
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      vi.spyOn(harness.api, "startSession").mockRejectedValue(new TypeError("Failed to fetch"));
+      await flush();
+      harness.plays.length = 0;
+      await harness.controller.startLearning(DECK.deckId);
+    }
+    vi.spyOn(harness.api, "listDecks").mockRejectedValue(new TypeError("Failed to fetch"));
+    if (step === "lista zestawów") await harness.controller.selectProfile(PROFILE_A.childId);
+    await flush();
+    expect(harness.controller.getScreen()).toMatchObject({ kind: "initError", offline: true });
+    expect(harness.names()).toEqual(["voice:retry"]);
+    expect(vi.mocked(harness.media.player.play).mock.calls.at(-1)![2]).toEqual({ cachedOnly: true });
+    await harness.controller.reconnect();
+    await flush();
+    expect(harness.controller.getScreen()).toMatchObject({ kind: "initError", offline: true });
+    expect(harness.names()).toEqual(["voice:retry"]);
+    await harness.controller.retry();
+    await flush();
+    expect(harness.names()).toEqual(["voice:retry", "voice:retry"]);
+  });
+
   it("błąd startu bez wczytanego katalogu głosu milczy", async () => {
     const state = baseState();
     state.profiles = [NON_READER];

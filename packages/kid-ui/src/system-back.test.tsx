@@ -210,6 +210,22 @@ describe("system Back in the child's app", () => {
     expect(app.back()).toBe("hold");
   });
 
+  it.each([
+    { name: "no network", error: new TypeError("Failed to fetch"), focused: "kid-retry" },
+    { name: "refused by the server", error: new KidApiError("conflict", false), focused: "kid-back-decks" },
+  ])("puts the focus on the way out of an error outside a task: $name", async ({ error, focused }) => {
+    await openDecks({ startSession: vi.fn().mockRejectedValue(error) });
+    await tap("kid-deck");
+    await screen.findByTestId("kid-init-error");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId(focused)));
+  });
+
+  it("keeps the focus on the retry button when the retry fails too", async () => {
+    renderApp({ listProfiles: async () => { throw new TypeError("Failed to fetch"); } });
+    await tap("kid-retry");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("kid-retry")));
+  });
+
   it("goes from a failed start to the deck list", async () => {
     const app = await openDecks({ startSession: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) });
     await tap("kid-deck");

@@ -12,6 +12,7 @@ import { ProfileScreen } from "./screens/ProfileScreen";
 import { SummaryScreen } from "./screens/SummaryScreen";
 import { MockTestReadyScreen, MockTestSummaryScreen, SessionConflictScreen } from "./screens/MockTestSummaryScreen";
 import { LessonMockTestSummaryScreen } from "./screens/LessonMockTestSummaryScreen";
+import { useAutoFocus } from "./screens/useAutoFocus";
 import { useLearningSession } from "./session/useLearningSession";
 import type { LocalPreferences } from "./storage";
 import { KidPage } from "./layout/KidPage";
@@ -99,6 +100,34 @@ function leaveInitError(exit: "decks" | "profiles", controller: LearningSessionC
   void (exit === "decks" ? controller.backToDecks() : controller.switchProfile());
 }
 
+function InitErrorScreen({ screen, controller, actions }: { screen: Extract<KidScreenState, { kind: "initError" }>; controller: LearningSessionController; actions?: ReactNode }) {
+  const mainRef = useAutoFocus();
+  const exit = controller.initErrorExit();
+  // Bez ponowienia zostaje tylko początek albo koniec sesji odrzucony przez serwer.
+  const canRetry = screen.offline || screen.retryAndExit || exit !== "decks";
+  const message = !canRetry && (screen.message === messages.errors.internal || screen.message === messages.errors.conflict) ? messages.kid.failedGoBack : screen.message;
+  const back = exit && (
+    <ActionButton type="button" {...(canRetry ? { variant: "outlined" as const } : { className: "kid-primary", ref: mainRef })} data-testid={exit === "decks" ? "kid-back-decks" : "kid-switch-profile"} onClick={() => leaveInitError(exit, controller)}>
+      <KidIcon name={exit === "decks" ? "chevron-left" : "arrow-right"} />
+      {exit === "decks" ? messages.kid.backToDecks : messages.kid.switchProfile}
+    </ActionButton>
+  );
+  return (
+    <KidScreen role="main" className="kid-screen kid-init-error-screen">
+      {actions && <KidScreen.Header><header className="kid-top-bar">{actions}</header></KidScreen.Header>}
+      <KidScreen.Content><p className="kid-hint" data-testid="kid-init-error" role="alert">{message}</p></KidScreen.Content>
+      <KidScreen.Actions secondary={canRetry ? back : undefined}>
+        {canRetry ? (
+          <ActionButton ref={mainRef} type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
+            <KidIcon name="retry" />
+            {messages.kid.offlineRetry}
+          </ActionButton>
+        ) : back}
+      </KidScreen.Actions>
+    </KidScreen>
+  );
+}
+
 /**
  * Ponowienie dla strony z serwera, której skrypty nie doszły albo się nie uruchomiły: nie ma wtedy
  * żadnego kodu, więc pokazuje je sam CSS po 15 s (`.kid-start-stalled`), a odnośnik do tego samego adresu wczytuje stronę od nowa (bez nowego wpisu w historii).
@@ -180,36 +209,14 @@ function KidAppContent({
           </ScreenTransition>
         </KidPage>
       );
-    case "initError": {
-      const exit = controller.initErrorExit();
-      // Bez ponowienia zostaje tylko początek albo koniec sesji odrzucony przez serwer.
-      const canRetry = screen.offline || screen.retryAndExit || exit !== "decks";
-      const message = !canRetry && (screen.message === messages.errors.internal || screen.message === messages.errors.conflict) ? messages.kid.failedGoBack : screen.message;
-      const back = exit && (
-        <ActionButton type="button" {...(canRetry ? { variant: "outlined" as const } : { className: "kid-primary" })} data-testid={exit === "decks" ? "kid-back-decks" : "kid-switch-profile"} onClick={() => leaveInitError(exit, controller)}>
-          <KidIcon name={exit === "decks" ? "chevron-left" : "arrow-right"} />
-          {exit === "decks" ? messages.kid.backToDecks : messages.kid.switchProfile}
-        </ActionButton>
-      );
+    case "initError":
       return (
         <KidPage mode="flow">
           <ScreenTransition screenId={screen.kind}>
-            <KidScreen role="main" className="kid-screen kid-init-error-screen">
-              {actions && <KidScreen.Header><header className="kid-top-bar">{actions}</header></KidScreen.Header>}
-              <KidScreen.Content><p className="kid-hint" data-testid="kid-init-error" role="alert">{message}</p></KidScreen.Content>
-              <KidScreen.Actions secondary={canRetry ? back : undefined}>
-                {canRetry ? (
-                  <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
-                    <KidIcon name="retry" />
-                    {messages.kid.offlineRetry}
-                  </ActionButton>
-                ) : back}
-              </KidScreen.Actions>
-            </KidScreen>
+            <InitErrorScreen screen={screen} controller={controller} actions={actions} />
           </ScreenTransition>
         </KidPage>
       );
-    }
     case "profile":
       return (
         <KidPage mode="flow">

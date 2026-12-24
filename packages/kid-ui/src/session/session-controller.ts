@@ -426,6 +426,8 @@ export class LearningSessionController {
   /** Karta w tle: głos nie odzywa się sam. */
   #hidden = false;
   /** Polecenia, które w tej sesji już zagrały same. */
+  /** Nagranie „spróbuj jeszcze raz” pobraliśmy już zawczasu (raz na uruchomienie aplikacji). */
+  #retryVoicePreloaded = false;
   readonly #instructed = new Set<UiAudioAnyKey>();
   /** Wczytanie zadania, które już się odezwało (StrictMode montuje panel dwa razy). */
   #presentedLoad: number | null = null;
@@ -627,9 +629,18 @@ export class LearningSessionController {
     try {
       const catalog = await this.#api.readUiAudio();
       this.#guidance = catalog.ready ? createGuidanceAudio(catalog, this.#media.player, (id) => this.#api.mediaUrl(id)) : null;
+      this.#preloadRetryVoice();
     } catch {
       // Zostaje poprzedni katalog: spóźniona porażka nie może skasować nowszego.
     }
+  }
+
+  /** Bez sieci nagrania nie ma skąd wziąć, więc dziecku, które nie czyta, pobieramy je zawczasu. */
+  #preloadRetryVoice(): void {
+    const url = this.#guidance?.url("retry") ?? null;
+    if (this.#retryVoicePreloaded || url === null || !this.#voiceLed()) return;
+    this.#retryVoicePreloaded = true;
+    void this.#media.preloadAudio?.(url).catch(() => undefined);
   }
 
   /** Czy jest nagranie komunikatu; bez niego ekran nie pokazuje głośnika. */
@@ -1033,7 +1044,7 @@ export class LearningSessionController {
     this.#screen = { kind: "initError", message, offline,
       ...(retryAndExit ? { retryAndExit } : {}) };
     // Bez katalogu cisza: jego brak mógł być częścią tej samej awarii.
-    if (retryAndExit && this.#guidance) void this.#speak("retry");
+    if (retryAndExit && this.#guidance && !this.#reconnecting) void this.#speak("retry", undefined, offline ? { cachedOnly: true } : undefined);
   }
 
   async selectProfile(childId: string): Promise<void> {
@@ -1115,6 +1126,7 @@ export class LearningSessionController {
     try {
       // Przed żądaniem: po nieudanej liście nic nie może wrócić do poprzedniego dziecka.
       this.#childId = childId;
+      this.#preloadRetryVoice();
       this.#micDenied = this.#storage.read(MIC_DENIED_KEY) === "1";
       const decks = await this.#listDecks(childId, { microphoneEnabled: false });
       if (epoch !== this.#epoch) return;
@@ -3010,10 +3022,11 @@ export class LearningSessionController {
    * Startu odrzuconego przez serwer sieć nie naprawi: jego komunikat zostaje.
    */
   async reconnect(): Promise<void> {
-    if (this.#screen.kind === "initError" && this.#initFailure?.step === "start") return this.#screen.offline ? this.backToDecks() : undefined;
+    const failedStart = this.#screen.kind === "initError" && this.#initFailure?.step === "start" ? this.#screen : null;
+    if (failedStart?.offline === false) return;
     this.#reconnecting = true;
     try {
-      await this.retry(false);
+      await (failedStart ? this.backToDecks() : this.retry(false));
     } finally {
       this.#reconnecting = false;
     }

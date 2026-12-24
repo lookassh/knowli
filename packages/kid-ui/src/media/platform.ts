@@ -134,4 +134,6 @@ export interface PlatformMedia {
    * pobierze się ponownie przy wyświetleniu zadania.
    */
   preloadImage?(url: string): Promise<void>;
+  /** Pobranie nagrania do pamięci przeglądarki, żeby `cachedOnly` miało co zagrać bez sieci; niczego nie odtwarza. */
+  preloadAudio?(url: string): Promise<void>;
 }

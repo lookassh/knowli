@@ -734,6 +734,7 @@ export function createBrowserMedia(deps: BrowserMediaDeps = {}): PlatformMedia {
     },
     createRecorder: (options) => new BrowserRecorder({ ...deps, getUserMedia }, options),
     preloadImage: (url) => preloadImage(url),
+    preloadAudio: async (url) => { await (await fetch(url)).blob(); },
     player: new BrowserAudioPlayer(),
     playBeep: (kind, signal) => playBeepViaWebAudio(AudioContextCtor, kind, signal),
     getMicrophonePermission: () => queryMicrophonePermission(permissions),
