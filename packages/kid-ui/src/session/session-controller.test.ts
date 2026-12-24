@@ -11,6 +11,7 @@ import type {
   PresentationCompletionDto,
   SessionDto,
   SessionSummaryDto,
+  MockTestSummaryDto,
   TaskDto,
 } from "@learning/contracts";
 import type { KidApi } from "../api/KidApi";
@@ -251,6 +252,7 @@ interface ApiState {
   mockSummaryGate?: Promise<void>;
   lessonMockSummaryGate?: Promise<void>;
   mockSummaryError?: unknown;
+  mockSolutions?: MockTestSummaryDto["solutions"];
   lessonMockSummaryError?: unknown;
   disclosureError?: unknown;
   feedbackAudioGate?: Promise<void>;
@@ -365,7 +367,7 @@ function makeApi(state: ApiState): KidApi {
       await state.mockSummaryGate;
       if (state.mockSummaryError !== undefined) throw state.mockSummaryError;
       if (state.networkDown) throw new TypeError("fetch failed");
-      return { sessionId, deckId: DECK.deckId, state: "completed", complete: true, taskBudget: 2, answeredCount: 2, solutions: [] };
+      return { sessionId, deckId: DECK.deckId, state: "completed", complete: true, taskBudget: 2, answeredCount: 2, solutions: state.mockSolutions ?? [] };
     },
     async readLessonMockTestSummary(sessionId) {
       await state.lessonMockSummaryGate;
@@ -1024,6 +1026,21 @@ describe("LearningSessionController", () => {
     state.networkDown = false; state.attempts = [attemptDto({ feedback: null, taskState: "answered" })];
     await controller.retry();
     expect(controller.getScreen()).toMatchObject({ kind: "mockTestSummary" });
+  });
+  it("odsłuch w omówieniu kartkówki zgłasza start nagrania, zanim się ono skończy", async () => {
+    const state = baseState(); state.tasks = [taskDto("mock-1", { kind: "recall", prompt: "poniedziałek" })];
+    state.mockSolutions = [{ taskId: "mock-1", source: "poniedziałek", target: "Monday", audioAssetId: "monday", results: [] }];
+    const { controller, media } = makeHarness(state);
+    await controller.start(); await controller.selectProfile(PROFILE_A.childId); await controller.startMockTest(DECK.deckId); await controller.beginMockTest();
+    await controller.endNow();
+    media.deferStart = true;
+    const onStarted = vi.fn();
+    const played = controller.playMockTestSolution("mock-1", onStarted);
+    await vi.waitFor(() => expect(media.pendingStarts).toHaveLength(1));
+    expect(onStarted).not.toHaveBeenCalled();
+    media.pendingStarts.shift()!(1_000);
+    expect(onStarted).toHaveBeenCalledOnce();
+    await played;
   });
   it("mock notRemember submits difficulty without opening a hint", async () => {
     const state = baseState(); state.tasks = [taskDto("mock-1", { kind: "recall", prompt: "poniedziałek" }), taskDto("mock-2", { kind: "recall", prompt: "wtorek" })];

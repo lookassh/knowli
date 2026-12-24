@@ -108,8 +108,8 @@ async function keyOf(taskId: string): Promise<{ assignments: { itemId: string; t
 }
 
 /** Grupy z tekstu „etykieta: a, b; …” — elementy idą w kolejności pokazanej dziecku, więc porównujemy zbiory. */
-function groupsOf(text: string): Record<string, string[]> {
-  return Object.fromEntries(text.split("; ").map((part) => {
+function groupsOf(text: string, separator = "; "): Record<string, string[]> {
+  return Object.fromEntries(text.split(separator).map((part) => {
     const [label, items] = part.split(": ");
     return [label!, items!.split(", ").sort()];
   }));
@@ -246,12 +246,12 @@ describe("pary i grupy: kartkówka", () => {
     const match = summary.solutions.find((solution) => solution.exerciseType === "lesson_match")!;
     expect(match).toMatchObject({ prompt: "Połącz pojęcie z opisem.", outcome: "correct" });
     expect(match.correctAnswer).toBe(match.childAnswer);
-    expect(match.correctAnswer.split("; ").sort()).toEqual([
+    expect(match.correctAnswer.split("\n").sort()).toEqual([
       "południk → łączy bieguny", "równik → dzieli Ziemię na półkule", "równoleżnik → biegnie równolegle do równika",
     ]);
     const group = summary.solutions.find((solution) => solution.exerciseType === "lesson_group")!;
-    expect(groupsOf(group.correctAnswer)).toEqual(EXPECTED_GROUPS);
-    expect(groupsOf(group.childAnswer)).toEqual(EXPECTED_GROUPS);
+    expect(groupsOf(group.correctAnswer, "\n")).toEqual(EXPECTED_GROUPS);
+    expect(groupsOf(group.childAnswer, "\n")).toEqual(EXPECTED_GROUPS);
     const report = await getLessonMockTestReport(active, session.sessionId);
     expect(report.objectives.find((row) => row.objectiveId === OBJECTIVE)!.correct).toBeGreaterThanOrEqual(2);
   });

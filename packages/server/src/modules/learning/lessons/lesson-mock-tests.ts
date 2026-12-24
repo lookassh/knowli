@@ -492,6 +492,8 @@ function correctAnswerText(key: { exerciseType?: string; answer?: string; correc
 function assignmentTextOptions(key: { exerciseType?: string; itemIds?: string[]; targetIds?: string[] }) {
   return {
     grouped: key.exerciseType === "lesson_group",
+    // Każda para i grupa w osobnym wierszu omówienia.
+    separator: "\n",
     ...(key.targetIds ? { targetOrder: key.targetIds } : {}),
     ...(key.itemIds ? { itemOrder: key.itemIds } : {}),
   };

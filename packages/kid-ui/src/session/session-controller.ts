@@ -3030,13 +3030,13 @@ export class LearningSessionController {
     this.#screen = { kind: "mockTestSummary", childId, summary }; this.#emit();
   }
 
-  async playMockTestSolution(taskId: string): Promise<void> {
+  async playMockTestSolution(taskId: string, onStarted?: () => void): Promise<void> {
     if (this.#screen.kind !== "mockTestSummary") return;
     const epoch = this.#epoch;
     const summary = await this.#api.readMockTestSummary(this.#screen.summary.sessionId);
     if (epoch !== this.#epoch) return;
     const solution = summary.solutions.find(s => s.taskId === taskId);
-    if (solution?.audioAssetId) await this.#media.player.play(this.#api.mediaUrl(solution.audioAssetId));
+    if (solution?.audioAssetId) await this.#media.player.play(this.#api.mediaUrl(solution.audioAssetId), onStarted);
   }
 
   /** URL niezmiennej treści medialnej (audio, ilustracja) przez klienta API. */

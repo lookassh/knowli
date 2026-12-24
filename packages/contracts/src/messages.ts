@@ -588,8 +588,8 @@ export const messages = {
     mockTestScoreUnfinishedWrong: "Dobrze: {correct}. Źle: {wrong}. Niesprawdzone: {unchecked}.",
     mockTestStarsLabel: "{n} z 6 gwiazdek",
     mockTestSkill: { recall: "Tłumaczenie", spelling: "Pisownia", listening: "Słuchanie" } as Record<TestGoal, string>,
-    mockTestObjectiveLabel: "Cel: {title}",
     mockTestYourAnswer: "Twoja odpowiedź",
+    mockTestDontRemember: "Wybrane: „Nie pamiętam”",
     mockTestCorrectAnswer: "Poprawna odpowiedź",
     mockTestNoAnswer: "Brak odpowiedzi",
     sessionConflict: "Masz zaczęty zestaw: {title}.",
@@ -907,6 +907,7 @@ export const messages = {
     dictationCountdown: "Zostało {seconds} s",
     // Podsumowanie lekcji (per cel), bez procentów.
     lessonSummaryTitle: "Dziś ćwiczyliśmy",
+    lessonSummaryCorrect: "Dobrze za pierwszym razem: {n}",
     // Lista zestawów: etykieta przedmiotu lekcji.
     lessonSubjectLabel: "Lekcja: {subject}",
     lessonCardInstruction: "Poznaj regułę",

@@ -81,10 +81,10 @@ export function MockTestDetailsState({ testId, loading, error, onRetry }: { test
 }
 
 export function MockTestSummaryScreen({ summary, timedOut = false, activity, detailsLoading, detailsError, onRetryDetails, onPlay, onPractice, onChooseDeck, onSwitchProfile }: {
-  summary: MockTestSummaryDto; timedOut?: boolean; activity: SessionActivityResultDto | null; detailsLoading: boolean; detailsError: boolean; onRetryDetails: () => Promise<void>; onPlay: (taskId: string) => Promise<void>; onPractice: () => Promise<void>; onChooseDeck: () => Promise<void>; onSwitchProfile?: () => Promise<void>;
+  summary: MockTestSummaryDto; timedOut?: boolean; activity: SessionActivityResultDto | null; detailsLoading: boolean; detailsError: boolean; onRetryDetails: () => Promise<void>; onPlay: (taskId: string, onStarted: () => void) => Promise<void>; onPractice: () => Promise<void>; onChooseDeck: () => Promise<void>; onSwitchProfile?: () => Promise<void>;
 }) {
   const [error, setError] = useState<string | null>(null);
-  // Stary komunikat znika dopiero po udanej akcji: wcześniej przesunąłby przyciski pod palcem.
+  // Stary komunikat znika dopiero po udanej akcji (odsłuch: gdy zacznie grać): wcześniej przesunąłby przyciski pod palcem.
   const run = (promise: Promise<void>) => void promise.then(() => setError(null), (failure: unknown) => setError(messageForError(failure)));
   return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-mock-summary">
     <MockTestHeader testId="kid-mock-score" summary={summary} timedOut={timedOut} activity={activity} score={computeMockTestScore(summary.solutions)}
@@ -103,11 +103,16 @@ export function MockTestSummaryScreen({ summary, timedOut = false, activity, det
           data-status={status}
           leading={<MockTestStatusTile status={status} />}
           title={<span className="kid-mock-row__words">{solution.source} → <strong lang="en-GB">{solution.target}</strong></span>}
-          below={<span className="kid-mock-row__badges">
-            <MockTestStatusChip status={status} skipped={skipped} data-testid="kid-mock-status" />
-            {detail.type === "perSkill" && solution.results.map(result => <Chip className={mockTestResultBadgeClass(result)} key={result.skill}>{mockTestResultBadgeLabel(result)}</Chip>)}
-          </span>}
-          trailing={solution.audioAssetId ? <ListenButton className="kid-mock-row__audio" aria-label={messages.kid.listen} onClick={() => run(onPlay(solution.taskId))} /> : undefined}
+          below={<>
+            {(solution.childAnswer !== undefined || solution.dontRemember) && <p className="kid-mock-row__detail kid-mock-row__detail--answers">
+              <span className="kid-mock-answer kid-mock-answer--child">{solution.dontRemember ? messages.kid.mockTestDontRemember : `${messages.kid.mockTestYourAnswer}: ${solution.childAnswer}`}</span>
+            </p>}
+            <span className="kid-mock-row__badges">
+              <MockTestStatusChip status={status} skipped={skipped} data-testid="kid-mock-status" />
+              {detail.type === "perSkill" && solution.results.map(result => <Chip className={mockTestResultBadgeClass(result)} key={result.skill}>{mockTestResultBadgeLabel(result)}</Chip>)}
+            </span>
+          </>}
+          trailing={solution.audioAssetId ? <ListenButton className="kid-mock-row__audio" aria-label={messages.kid.listen} onClick={() => run(onPlay(solution.taskId, () => setError(null)))} /> : undefined}
         />;
       })}</RowList>
     </KidScreen.Content>

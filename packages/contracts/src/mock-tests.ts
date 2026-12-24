@@ -49,6 +49,10 @@ export const MockTestSummaryDtoSchema = z.object({
   solutions: z.array(z.object({
     taskId: UuidSchema, source: z.string(), target: z.string(), audioAssetId: UuidSchema.nullable(),
     results: z.array(z.object({ skill: TestGoalSchema, outcome: MockTestOutcomeSchema })),
+    /** Tekst wpisany albo wybrany przez dziecko, tylko przy błędzie; nigdy transkrypcja mowy. */
+    childAnswer: z.string().min(1).optional(),
+    /** Dziecko wybrało „Nie pamiętam”: nie ma błędnej odpowiedzi do pokazania. */
+    dontRemember: z.literal(true).optional(),
   })),
 });
 export type MockTestSummaryDto = z.infer<typeof MockTestSummaryDtoSchema>;

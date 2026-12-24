@@ -617,7 +617,7 @@ export const SessionSummaryDtoSchema = SessionSummaryResultsSchema.extend({
   activity: SessionActivityResultDtoSchema.optional(),
   /**
    * Wariant lekcji (design „Kwalifikacja i projekcja celów”, req 7.7): podsumowanie
-   * per cel — ile ćwiczeń celu wykonano i ile poprawnie. BEZ procentów, bez statusów
+   * per cel — ile ćwiczeń celu wykonano i ile poprawnie za pierwszą ocenioną odpowiedzią. BEZ procentów, bez statusów
    * technicznych i bez kategorii błędów (prywatność: `.strict()` broni przed wyciekiem
    * takiego pola). Opcjonalne — podsumowanie słówek go nie niesie (zgodność wsteczna).
    */
