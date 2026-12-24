@@ -22,10 +22,10 @@ Okna kontrolne: telefon 390×844, 360×800, 360×688, 320×568; telefon poziomo 
 | AC-22 | 2 | Błędna odpowiedź bez wskazania poprawnej | Tylko wybrana ma ✕; pozostałe wyglądają jak dzisiejsze nieaktywne opcje i żadna nie jest wskazana jako poprawna. |
 | AC-23 | 2 | „Spróbuj jeszcze raz” | Wszystkie opcje wracają do stanu „do wyboru” i można wybrać każdą. |
 | AC-24 | 2 | Wynik w każdym tonie panelu | Tło panelu to `surface-container`; znak i tytuł mają kolory z tabeli; kontrast tekstu co najmniej 4,5. |
-| AC-25 | 2 | Przejście: do wyboru → czeka → wynik, okna 390×844, 360×688 i 1180×820 | Prostokąty opcji i obrazków zmieniają się najwyżej o 1 px. Tekst opcji może się zawęzić o miejsce na znak, jak dziś. |
+| AC-25 | 2 | Przejście: do wyboru → czeka → wynik, okna 390×844, 360×688 i 1180×820 | Prostokąty opcji i obrazków zmieniają się najwyżej o 1 px. Znak nie zasłania tekstu bardziej niż dziś, a tekst nie dostaje nowego wiersza. |
 | AC-26 | 2 | Dobra odpowiedź, ruch włączony | Pulsuje dokładnie jeden element, raz, i wraca do skali 1; nie pojawia się poziome przewijanie. |
 | AC-27 | 2 | Poprawna odpowiedź pisana, mówiona, układana albo wybór wielu | Pulsuje tylko znak w panelu. |
-| AC-28 | 2 | Błąd, „Prawie”, odpowiedź pokazana po „Nie pamiętam” | Nic nie pulsuje. |
+| AC-28 | 2 | Błąd, „Prawie”, odpowiedź pokazana po „Nie pamiętam”, trafienie po pokazanym rozwiązaniu | Nic nie pulsuje. |
 | AC-29 | 2 | Ograniczony ruch | Nie ma pulsu; tekst wyniku i znak są widoczne od razu. |
 | AC-30 | 2 | Wybór wielu odpowiedzi: jedna trafna, jedna błędna, jedna pominięta | Trafna ma ✓, błędna ✕, pominięta nie ma znaku i wygląda jak dzisiejsza opcja nieaktywna; stoi w tekście rozwiązania. |
 | AC-31 | 2 | Kod `packages/kid-ui` po zmianie | `AnswerGrid` i panel wyniku nie używają `BurstParticles`. Nie ma `idleNudge`, serii ani ich tokenów. `CelebrationBurst`, `BurstParticles` i rozmiar `lg` zostają tylko dla ekranu końca, do historyjki 3. |
@@ -37,11 +37,11 @@ Okna kontrolne: telefon 390×844, 360×800, 360×688, 320×568; telefon poziomo 
 | AC-46 | 3 | Klawiatura i czytnik ekranu | Kolejność fokusu, nazwa „Posłuchaj” i skróty są jak dziś. |
 | AC-47 | 3 | Zablokowane autoodtwarzanie | Głośnik z `data-attention` jest wypełniony `primary`, jak dziś, i jest jedynym takim elementem przed odpowiedzią. |
 | AC-50 | 4 | Pary, grupy, luki, kolejność przed sprawdzeniem | Zaznaczony blok ma ramkę `primary`, położony `secondary-container`; nic nie wygląda jak wynik. |
-| AC-51 | 4 | Pary, grupy i luki po sprawdzeniu z `itemResults` | Poprawne mają `success` i ✓, błędne neutralny ✕. Znaki nie przesuwają odpowiedzi. |
-| AC-52 | 4 | Kolejność zawsze, pary, grupy i luki bez `itemResults` | Nie ma żadnych znaków przy elementach; jest tekst rozwiązania. |
+| AC-51 | 4 | Pary, grupy i luki po sprawdzeniu z `itemResults`; kolejność z klockami do przestawienia | Poprawne mają `success` i ✓, błędne neutralny ✕; w kolejności tylko klocki do przestawienia mają ✕. Znaki nie przesuwają odpowiedzi. |
+| AC-52 | 4 | Pary, grupy i luki bez `itemResults`; kolejność, gdy `movedBlocks` nic nie wskazuje | Nie ma żadnych znaków przy elementach; jest tekst rozwiązania. |
 | AC-53 | 4 | Różnice pisowni | Kolory różnic są jak dziś, ale litery nie drgają ani nie wyskakują. |
-| AC-54 | 4 | „Nie pamiętam” | Jest przyciskiem tekstowym co najmniej 48 px w dzisiejszym miejscu i działa jak dziś. |
-| AC-55 | 4 | Karta nowego słowa, karta lekcji, historyjka | Nie mają ramki; treść, odsłuchy i „Rozumiem”/„Dalej” są jak dziś. Typowa karta mieści się bez przewijania tam, gdzie dziś. |
+| AC-54 | 4 | „Nie pamiętam” we wszystkich zadaniach i „Pokaż odpowiedź” także w panelu wyniku | Jest przyciskiem tekstowym co najmniej 48 px w dzisiejszym miejscu i działa jak dziś. |
+| AC-55 | 4 | Karta nowego słowa, karta lekcji, historyjka, odsłonięta odpowiedź, brak sieci | Nie mają ramki; treść, odsłuchy i „Rozumiem”/„Dalej” są jak dziś. Typowa karta mieści się bez przewijania tam, gdzie dziś. |
 | AC-56 | 4 | Brak sieci, błąd, pytanie o koniec, ładowanie | Treść, akcje i systemowe „Wstecz” działają jak dziś. |
 | AC-57 | 4 | Wszystkie rodzaje zadań z sekcji 5 `visual-rules.md` w oknach kontrolnych | Nie ma poziomego przewijania, cele mają co najmniej 48 px, główna akcja jest osiągalna. |
 
@@ -50,7 +50,7 @@ Okna kontrolne: telefon 390×844, 360×800, 360×688, 320×568; telefon poziomo 
 | ID | CAP | Sytuacja | Oczekiwane zachowanie |
 | --- | --- | --- | --- |
 | AC-60 | 5 | `speech` bez wizualizacji, słowo do 16 znaków, wysokość ≥ 681 | Jeden krąg 128–176 px na środku; wszystko mieści się bez przewijania. |
-| AC-61 | 5 | `picture_speech`, `picture_recall` i `speech` z ilustracją, 390×844, 360×800, 768×1024 i 1180×820 | Krąg 128 px, bez przewijania; obrazek w `speech` ma co najmniej 230 px, w pozostałych 260 px; w `speech` słowo 44 px, przy szerokości 360 ok. 40,7 px; „Nie pamiętam” widoczne w `picture_recall`. |
+| AC-61 | 5 | `picture_speech`, `picture_recall` i `speech` z ilustracją, 390×844, 360×800, 768×1024 i 1180×820 | Krąg 128 px, bez przewijania; obrazek w `speech` ma co najmniej 230 px, w pozostałych 260 px; w `speech` słowo jak dziś (`--kid-task-word`); „Nie pamiętam” widoczne w `picture_recall`. |
 | AC-62 | 5 | Zadania z AC-61 w oknach 360×688, 1366×768 i 844×390; `speech` w 844×390 i 320×568; `speech` z tekstem 17 znaków w 390×844 | Pastylka 64 px; obrazek i przewijanie jak dziś. |
 | AC-63 | 5 | Mikrofon obok pola tekstowego | Pastylka 64 px w dzisiejszym miejscu; pole i „Sprawdź” jak dziś. |
 | AC-64 | 5 | Fazy: brak zgody, włączanie, gotowy, nagrywanie, kończenie; tryb przytrzymania i dotknięcia | Napisy jak dziś; mieszczą się w przycisku, nie dotykają krawędzi i nie są ucięte. |

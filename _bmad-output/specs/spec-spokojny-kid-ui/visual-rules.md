@@ -33,7 +33,7 @@ Nazwy ról to tokeny `--md-sys-color-*`; `success`, `on-success`, `warm`, `on-wa
 | Krąg (mówienie, zestaw) i pastylka mówienia | bez wypełnienia, treść `on-surface`, krawędź `primary`: 5 px w kręgu, 2 px w pastylce |
 | Krąg i pastylka nieaktywne (przy włączaniu mikrofonu, kończeniu nagrania i sprawdzaniu) | bez wypełnienia, krawędź `outline`, treść `on-surface-variant` |
 | Krąg wyniku na końcu nauki | krawędź 5 px `outline-variant`, liczba `on-surface`; ma nie wyglądać jak przycisk |
-| Karty, panele, listy | samo wypełnienie `surface-container`, bez ramki; kreski między wierszami listy zostają. Ekran zadania zmienia historyjka 1; zestawy, profile, koniec nauki, kartkówkę i wspólną `RowList` — historyjka 3 |
+| Karty, panele, listy | samo wypełnienie `surface-container`, bez ramki; karta nowego słowa nie ma dziś ani tła, ani ramki i tak zostaje, a karta błędu zachowuje czerwoną ramkę; kreski między wierszami listy zostają. Ekran zadania zmienia historyjka 1; zestawy, profile, koniec nauki, kartkówkę i wspólną `RowList` — historyjka 3 |
 | „Pokaż odpowiedź” | jak „Nie pamiętam” |
 | Pozostałe przyciski poboczne z ramką | jak dziś |
 | Pole tekstowe i puste miejsce na odpowiedź | zachowuje ramkę `outline`, bo pokazuje, gdzie pisać lub położyć odpowiedź |
@@ -57,14 +57,14 @@ Dotyczy opcji `AnswerGrid`, także słów kluczowych, oraz słów do wskazania w
 
 - Znaki i stany pochodzą tylko z `outcomes` przekazanych do `AnswerGrid`. Klient niczego nie zgaduje.
 - Przy wymuszonych kolorach systemu opcja zaznaczona i czekająca oraz zaznaczony blok dostają obrys `Highlight`, bo cień i tło tam znikają.
-- Obrazek nigdy nie blaknie: bywa samym kolorem, którego dziecko się uczy.
+- Obrazek nigdy nie blaknie: bywa samym kolorem albo liczbą, której dziecko się uczy. Jego treść ma w każdym stanie `on-surface`.
 - Krycie 0,6 zastępuje dzisiejszy kolor nieaktywnego tekstu, nie nakłada się na niego. Kontrast wynosi wtedy 5,0.
 - Przy wyborze wielu pominięta dobra odpowiedź nie ma znaku i nie blaknie. Podaje ją tekst rozwiązania, jak dziś.
 - Nic nie znika i nie przesuwa się.
 
 ### Bloki lekcji
 
-Dotyczy łączenia w pary, grup, luk i kolejności. Znaki przy elementach mają pary, grupy i luki; kolejność ma tylko tekst rozwiązania, bo serwer nie podaje dla niej `itemResults`.
+Dotyczy łączenia w pary, grup, luk i kolejności. Źródło znaków się nie zmienia: pary, grupy i luki biorą je z `itemResults`, a w kolejności ✕ mają tylko klocki do przestawienia (`movedBlocks`); ✓ tam nie ma. W parach znak stoi przy lewym kafelku, a prawy wskazują ramka i linia, ciągła albo przerywana.
 
 | Stan | Wygląd |
 | --- | --- |
@@ -74,7 +74,7 @@ Dotyczy łączenia w pary, grup, luk i kolejności. Znaki przy elementach mają 
 | Poprawny | ramka i linia `success`, znak ✓ |
 | Błędny | ramka `outline`, linia `outline` przerywana, znak ✕ na `surface-container-highest` |
 
-Kafelek połączony z zaznaczonym nie ma ramki; wskazuje go grubsza linia, jak dziś. Kropki mają kolor linii. Pojemnik grupy, także aktywny, wygląda jak dziś.
+Kafelek połączony z zaznaczonym nie ma ramki; wskazuje go grubsza linia `primary`, jak dziś. Kropka ma kolor swojej linii, a kropka zaznaczonego kafelka bez pary `primary`. Pojemnik grupy, także aktywny, wygląda jak dziś.
 
 ### Panel wyniku
 
@@ -102,7 +102,7 @@ Teksty, ikony, kolejność treści, odsłuchy i akcje zostają. Fragmenty w karc
 | Nieudany odsłuch | dzisiejsze poruszenie ikoną zostaje, bo odpowiada na dotknięcie |
 | Okno pytania o koniec | jak dziś |
 
-- Puls dostaje jeden element: wybrana poprawna opcja albo, gdy dziecko nie wybierało opcji, znak w panelu wyniku. Opcja pokazana, a nie wybrana (`celebrate={false}`), nie pulsuje. Przy wyborze wielu poprawnych pulsuje znak w panelu. W `lesson_notice` pulsuje znak ✓ przy wskazanym słowie.
+- Puls dostaje jeden element: wybrana poprawna opcja albo, gdy dziecko nie wybierało opcji, znak w panelu wyniku. Opcja pokazana, a nie wybrana, i trafienie po pokazanym rozwiązaniu (`celebrate={false}`) nie pulsują. Przy wyborze wielu poprawnych pulsuje znak w panelu. W `lesson_notice` pulsuje znak ✓ przy wskazanym słowie.
 - Opcja tekstowa ma pełną szerokość, więc pulsuje jej znak ✓, nie cała opcja. Kafelek obrazka pulsuje w całości; 1.04 mieści się w odstępie 12 px.
 - Przy ograniczonym ruchu nie ma pulsu, a wynik jest widoczny od razu.
 - Czasy i skale to tokeny w `kid-motion.ts`; sprawdza je test jednostkowy.
@@ -163,6 +163,8 @@ Rodzaje kartkówki używają tych samych widoków. Karta wyniku wymowy, odsłoni
 | --- | --- | --- |
 | 1 | `docs/agents/kid-ui.md`: „Ramki dekoracyjne używają `outline-variant` (`--kid-line`), a granice kontrolek interaktywnych `outline`.” | Na ekranie zadania karty, opcje, bloki i przyciski nagłówka nie mają widocznej ramki w spoczynku; `outline` zostaje w polu tekstowym, pustym miejscu na odpowiedź, przyciskach pobocznych i przy błędnej odpowiedzi. |
 | 1 | `docs/architecture.md`, „Responsywny układ Kid UI”, akapit o `AnswerGrid` i `ExerciseInstruction` | Kolor wyniku mają opcje oraz znak i tytuł panelu, a tło panelu jest neutralne. |
+| 1 | `docs/agents/kid-ui.md`, akapit o ✓/✕: „panel jest bursztynowy z „Prawie!””, „bez gwiazdek i nie przedłuża serii” | Bursztynowe są znak i tytuł „Prawie!”; trafienie po pokazanym rozwiązaniu nie ma pulsu. |
+| 1 | `docs/SPEC.md`, „Wynik na ekranie (2026-12-24)”: „bez gwiazdek i bez serii” | „bez pulsu”. |
 | 1 | `docs/architecture.md`, opis `LessonStoryQuestionView`: „pytania nie zmieniają serii ani gwiazdki kamienia milowego” | Fragment znika razem z serią. |
 | 2 | `docs/architecture.md`, „Responsywny układ Kid UI” | Nowe zdanie: kiedy przycisk mówienia jest kręgiem, że głośność pokazuje linia w przycisku i że po wyniku rama odsłania słowo lub obrazek, nie przycisk. |
 | 2 | `docs/agents/kid-ui.md`, akapit „W mówieniu odsłuch stoi przy słowie” | `--picture-rest` zależy też od kształtu przycisku, a panel wyniku pomija cały przycisk mówienia. |

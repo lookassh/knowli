@@ -74,7 +74,7 @@ Długi panel wyniku (karta wymowy) zasłania dół zadania. Jaka część słowa
 
 Krótki panel („Świetnie!”) z nową regułą zostawia słowo i obrazek w całości we wszystkich oknach od 360×688.
 
-Szerokość słów w czcionce aplikacji, w em: „hammerhead” 6,09; „grandmother” 6,09; „washing machine” 8,04. Stąd 14,7vw i 11,3vw.
+Szerokość słów w czcionce aplikacji, w em: „hammerhead” 6,09; „grandmother” 6,09; „washing machine” 8,04.
 
 Nie zmierzono: prawdziwych urządzeń oraz listy zestawów i końca z kręgiem; te dwa ekrany i tak się przewijają.
 
