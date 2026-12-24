@@ -84,7 +84,8 @@ export function MockTestSummaryScreen({ summary, timedOut = false, activity, det
   summary: MockTestSummaryDto; timedOut?: boolean; activity: SessionActivityResultDto | null; detailsLoading: boolean; detailsError: boolean; onRetryDetails: () => Promise<void>; onPlay: (taskId: string) => Promise<void>; onPractice: () => Promise<void>; onChooseDeck: () => Promise<void>; onSwitchProfile?: () => Promise<void>;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const run = (promise: Promise<void>) => { setError(null); void promise.catch((failure: unknown) => setError(messageForError(failure))); };
+  // Stary komunikat znika dopiero po udanej akcji: wcześniej przesunąłby przyciski pod palcem.
+  const run = (promise: Promise<void>) => void promise.then(() => setError(null), (failure: unknown) => setError(messageForError(failure)));
   return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-mock-summary">
     <MockTestHeader testId="kid-mock-score" summary={summary} timedOut={timedOut} activity={activity} score={computeMockTestScore(summary.solutions)}
       statuses={summary.solutions.map(({ results }) => mockTestWordStatus(results))} finishedText={{ one: messages.kid.mockTestScoreWordOne, many: messages.kid.mockTestScoreWordMany }} />

@@ -127,12 +127,15 @@ describe("mock test screens", () => {
       expect([...document.querySelectorAll(".kid-mock-status")].map((chip) => chip.textContent)).toEqual(["Poprawnie", "Niesprawdzone", "Pominięte"]);
     });
 
-    it("shows a failed action and clears the message on the next try", async () => {
-      const onChooseDeck = vi.fn<() => Promise<void>>().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined);
+    it("shows a failed action, and clears the message only after a try that worked, so the buttons stay under the finger", async () => {
+      let finish!: () => void;
+      const onChooseDeck = vi.fn<() => Promise<void>>().mockRejectedValueOnce(new Error("offline")).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
       renderKid(render(outcomes(1, 2), { onChooseDeck }));
       fireEvent.click(screen.getByRole("button", { name: "Wybierz zestaw" }));
       expect((await screen.findByRole("alert")).className).toContain("kid-alert");
       fireEvent.click(screen.getByRole("button", { name: "Wybierz zestaw" }));
+      expect(screen.getByRole("alert")).toBeTruthy();
+      await act(async () => finish());
       expect(screen.queryByRole("alert")).toBeNull();
     });
 

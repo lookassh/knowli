@@ -125,5 +125,11 @@ describe("pytanie o koniec i pusta lista", () => {
     expect(list.onGuidance).toHaveBeenLastCalledWith("ask_parent_deck");
     rerender(<DeckScreen {...list} decks={[]} hasGuidance={() => false} />);
     expect(screen.queryByTestId("kid-deck-guidance")).toBeNull();
+    const first = () => document.querySelector(".kid-deck-screen__header-actions")!.firstElementChild!;
+    expect(first().className).toBe("kid-guidance-slot");
+    for (const decks of [[], [deck]]) {
+      rerender(<DeckScreen {...list} decks={decks} hasGuidance={() => true} />);
+      expect(first().getAttribute("data-testid"), "głośnik ma jedno miejsce na pustej i pełnej liście").toBe("kid-deck-guidance");
+    }
   });
 });

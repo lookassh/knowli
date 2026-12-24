@@ -29,7 +29,8 @@ export function LessonMockTestSummaryScreen({ summary, timedOut = false, activit
   onSwitchProfile?: () => Promise<void>;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const run = (promise: Promise<void>) => { setError(null); void promise.catch((failure: unknown) => setError(messageForError(failure))); };
+  // Stary komunikat znika dopiero po udanej akcji: wcześniej przesunąłby przyciski pod palcem.
+  const run = (promise: Promise<void>) => void promise.then(() => setError(null), (failure: unknown) => setError(messageForError(failure)));
   return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-lesson-mock-summary">
     <MockTestHeader testId="kid-lesson-mock-score" summary={summary} timedOut={timedOut} activity={activity} score={computeLessonMockScore(summary.solutions)}
       statuses={summary.solutions.map(({ outcome }) => lessonMockOutcomeStatus(outcome))} finishedText={{ one: messages.kid.mockTestScoreQuestionOne, many: messages.kid.mockTestScoreQuestionMany }} />
