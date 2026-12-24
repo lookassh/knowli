@@ -62,16 +62,6 @@ export function kidLoadingDotTransition(index: number): Transition {
   return { duration: 0.9, ease: "easeInOut", repeat: Infinity, delay: index * 0.15 };
 }
 
-/** Feedback dock grows up from its own bottom edge (transform origin at the
- * bottom) and leaves the same way, faster. It never moves below its resting
- * box: in the flow layout the exercise frame scrolls, and a dock translated
- * downwards would flash a scrollbar for the length of the entrance. */
-export const kidDockOrigin = "50% 100%";
-export const kidDockInitial = { opacity: 0, scale: 0.9 } as const;
-export const kidDockAnimate = { opacity: 1, scale: 1 } as const;
-export const kidDockExit = { opacity: 0, scale: 0.94 } as const;
-export const kidDockExitTransition: Transition = { duration: 0.14, ease: "easeIn" };
-
 /** End-session confirmation: the scrim fades, the bottom sheet slides up. */
 export const kidSheetInitial = { opacity: 0, y: 64 } as const;
 export const kidSheetAnimate = { opacity: 1, y: 0 } as const;
@@ -84,27 +74,16 @@ export const kidScrimTransition: Transition = { duration: 0.16, ease: "easeOut" 
 export const kidSoundRingAnimate = { scale: [1, 1.45], opacity: [0.55, 0] };
 export const kidSoundRingTransition: Transition = { duration: 1.1, ease: "easeOut", repeat: Infinity };
 
-/** Celebration bursts: particles fly out once and fade.
- * "lg" frames the summary title, "sm" a correct answer. */
-export const kidCelebrationDurationSeconds = 0.9;
-export function kidCelebrationTransition(index: number, baseDelay = 0.15): Transition {
-  return { duration: kidCelebrationDurationSeconds, ease: "easeOut", delay: baseDelay + index * 0.03 };
+/** Celebration burst around the summary title: particles fly out once and fade. */
+export function kidCelebrationTransition(index: number): Transition {
+  return { duration: 0.9, ease: "easeOut", delay: 0.15 + index * 0.03 };
 }
-export const kidBurstSizes = {
-  sm: { count: 8, distance: 34, spread: 10, particle: 7, baseDelay: 0.05 },
-  lg: { count: 16, distance: 64, spread: 22, particle: 10, baseDelay: 0.15 },
-} as const;
-export type KidBurstSize = keyof typeof kidBurstSizes;
-/** Whole burst incl. the last particle's delay, plus a frame of margin. */
-export function kidBurstSeconds(size: KidBurstSize): number {
-  const { count, baseDelay } = kidBurstSizes[size];
-  return baseDelay + (count - 1) * 0.03 + kidCelebrationDurationSeconds + 0.05;
-}
+export const kidBurst = { count: 16, distance: 64, spread: 22, particle: 10 } as const;
 
 /** Summary stars: each lands with a bounce, one after another. */
 export const kidStarStaggerSeconds = 0.16;
 
-/** Result marks, titles and pair lines appear by fading in; no geometry is animated. */
+/** Result marks, titles, pair lines and the result panel appear by fading in; no geometry is animated. */
 export const kidFadeInitial = { opacity: 0 } as const;
 export const kidFadeAnimate = { opacity: 1 } as const;
 export const kidFadeTransition: Transition = { duration: 0.18, ease: "easeOut" };

@@ -18,6 +18,15 @@ it.each(Object.entries(FEEDBACK_TONE_ICONS))("shows the %s tone with the %s icon
   expect(screen.getByTestId("kid-feedback-dock").getAttribute("data-tone")).toBe(tone);
 });
 
+it("pulses the badge only for a result to celebrate", () => {
+  const props = { tone: "correct" as const, primary: <span>Dalej</span>, children: <p>Dobrze!</p> };
+  const { rerender } = renderKid(<ExerciseFeedbackDock key="own" {...props} celebrate />);
+  expect([...document.querySelectorAll("[data-pulse]")]).toEqual([screen.getByTestId("kid-feedback-tone-icon")]);
+  // A right answer after the shown solution keeps its tone, without the pulse.
+  rerender(<ExerciseFeedbackDock key="copied" {...props} />);
+  expect(document.querySelector("[data-pulse]")).toBeNull();
+});
+
 it("maps every tone to its icon", () => {
   expect(FEEDBACK_TONE_ICONS).toEqual({ correct: "check", partial: "almost", incorrect: "close", technical: "info", neutral: "info" });
 });

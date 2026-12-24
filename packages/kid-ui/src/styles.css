@@ -2211,7 +2211,7 @@
 }
 
 /* The key is the sample, styled like its fragment in the word; the label next
-   to it stays in the text colour, so it reads on every dock tone. */
+   to it stays in the text colour. */
 .kid-speech-feedback__legend li {
   display: inline-flex;
   align-items: center;

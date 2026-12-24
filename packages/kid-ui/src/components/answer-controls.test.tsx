@@ -96,7 +96,6 @@ describe("AnswerGrid", () => {
     expect(screen.getAllByTestId("kid-option")[0]!.dataset.pulse).toBe("true");
     rerender(grid(false));
     expect(pulsing()).toEqual(["kid-outcome-correct"]);
-    expect(screen.queryByTestId("kid-answer-burst")).toBeNull();
   });
 
   it.each([true, false])("never pulses a mistake, a shown answer or a choice of many (pictures: %s)", (visualOnly) => {

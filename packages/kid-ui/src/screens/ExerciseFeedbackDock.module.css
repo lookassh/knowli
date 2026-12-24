@@ -1,8 +1,10 @@
-/* Panel w kolorze tonu wyniku: tło i kolor tekstu to para ról `*-container`
-   / `on-*-container`, więc kontrast każdego tonu wynika z palety M3. */
+/* Panel jest neutralny w każdym wyniku; ton widać w kole odznaki i w tytule. */
 .dock {
-  --dock-bg: var(--md-sys-color-surface-container-high);
+  --dock-bg: var(--md-sys-color-surface-container);
   --dock-fg: var(--md-sys-color-on-surface);
+  --tone-bg: var(--md-sys-color-surface-container-highest);
+  --tone-fg: var(--md-sys-color-on-surface);
+  --tone-title: var(--md-sys-color-on-surface);
   box-sizing: border-box;
   width: 100%;
   display: flex;
@@ -31,35 +33,16 @@
   }
 }
 
-.correct {
-  --dock-bg: var(--kid-color-success-container);
-  --dock-fg: var(--kid-color-on-success-container);
+.dock[data-tone="correct"] {
+  --tone-bg: var(--kid-color-success);
+  --tone-fg: var(--kid-color-on-success);
+  --tone-title: var(--kid-color-success);
 }
 
-.partial {
-  --dock-bg: var(--kid-color-warm-container);
-  --dock-fg: var(--kid-color-on-warm-container);
-}
-
-.incorrect {
-  --dock-bg: var(--md-sys-color-error-container);
-  --dock-fg: var(--md-sys-color-on-error-container);
-}
-
-.technical,
-.neutral {
-  --dock-bg: var(--md-sys-color-surface-container-high);
-  --dock-fg: var(--md-sys-color-on-surface);
-}
-
-/* Origin of the celebration burst: a point on the dock's top edge. */
-.burstAnchor {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 0;
-  height: 0;
-  pointer-events: none;
+.dock[data-tone="partial"] {
+  --tone-bg: var(--kid-color-warm);
+  --tone-fg: var(--kid-color-on-warm);
+  --tone-title: var(--kid-color-warm);
 }
 
 /* Obrazki: szeroka akcja pod odpowiedzią na telefonie; obok niej
@@ -157,7 +140,7 @@
 }
 
 /* Wiersz wyjaśnienia: „Posłuchaj wyjaśnienia” na początku, tekst w kolorze
-   panelu (ten sam kontrast co tytuł wyniku), wyrównany do początku. Stoi poza
+   tekstu panelu, wyrównany do początku. Stoi poza
    przewijaną kartą wyniku, między górnym wierszem a akcjami, więc jest zawsze
    widoczny; w panelu-nakładce karta wyniku traci jego wysokość z limitu
    (`--kid-feedback-pinned-height`), więc panel nie rośnie ponad dotychczasowy. */
@@ -190,7 +173,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Odznaka: koło w kolorze tekstu panelu z ikoną w kolorze tła. */
+/* Odznaka: koło i ikona w kolorach tonu. */
 .badge {
   flex: none;
   width: 40px;
@@ -198,8 +181,8 @@
   display: grid;
   place-items: center;
   border-radius: var(--kid-shape-full);
-  background: var(--dock-fg);
-  color: var(--dock-bg);
+  background: var(--tone-bg);
+  color: var(--tone-fg);
 }
 
 .badge :global(.kid-icon) {
@@ -468,10 +451,12 @@
   justify-items: start;
 }
 
-/* Treść karty dziedziczy kolor panelu (`on-*-container`), nie własne role
-   stanu, które były dobrane do szarej powierzchni. */
+.dock .content :global(:is(.kid-feedback-text, .kid-speech-feedback__heard)) {
+  color: var(--tone-title);
+}
+
+/* Reszta treści karty dziedziczy kolor tekstu panelu: ton ma tylko tytuł. */
 .dock .content :global(.kid-speech-feedback),
-.dock .content :global(.kid-speech-feedback__heard),
 .dock .content :global(.kid-speech-feedback__message),
 .dock .content :global(.kid-speech-feedback__pronunciation),
 .dock .content :global(.kid-speech-feedback__error),
@@ -483,21 +468,8 @@
   color: inherit;
 }
 
-/* Fokus nagłówka mowy w kolorze treści panelu: akcent (primary) może mieć
-   kontrast <3:1 na tłach error/warm. */
-.dock .content :global(.kid-speech-feedback__heard:focus-visible) {
-  outline-color: currentColor;
-}
-
 .dock .content :global(.kid-spelling-row-label) {
   opacity: 1;
-}
-
-/* Fragment w tonie panelu zlałby się z tłem — ma przezroczystą nakładkę. */
-.correct :global(.kid-fragment--good),
-.partial :global(.kid-fragment--almost) {
-  background: color-mix(in srgb, var(--dock-fg) 16%, transparent);
-  color: inherit;
 }
 
 .actions,

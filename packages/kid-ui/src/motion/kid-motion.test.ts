@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  kidBurstSizes,
   kidCelebrationTransition,
   kidCorrectPulse,
   kidCorrectPulseTransition,
-  kidDockAnimate,
-  kidDockInitial,
   kidScreenEnter,
   kidScreenExitTarget,
   kidScreenInitial,
@@ -22,7 +19,6 @@ import {
   kidListenFailWobble,
   kidListenFailWobbleTransition,
   kidMarkPulse,
-  kidDockExit,
   kidFadeAnimate,
   kidFadeInitial,
   kidFadeTransition,
@@ -44,7 +40,6 @@ const ANIMATED_VALUES = [
   kidCorrectPulse,
   kidOutcomeIconInitial,
   kidOutcomeIconAnimate,
-  kidDockExit,
   kidLoadingDotAnimate,
   kidListenFailWobble,
   kidTaskInitial,
@@ -53,8 +48,6 @@ const ANIMATED_VALUES = [
   kidScreenInitial,
   kidScreenEnter,
   kidScreenExitTarget,
-  kidDockInitial,
-  kidDockAnimate,
   kidSoundRingAnimate,
   kidFadeInitial,
   kidFadeAnimate,
@@ -85,7 +78,7 @@ describe("kid motion tokens", () => {
     expect(kidTapScale).toBe(0.97);
   });
 
-  it("switches tasks and shows marks and titles by opacity alone", () => {
+  it("switches tasks and shows marks, titles and the result panel by opacity alone", () => {
     expect([kidTaskInitial, kidTaskEnter, kidTaskExitTarget]).toEqual([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }]);
     expect(kidTaskTransition).toEqual({ duration: 0.18, ease: "easeOut" });
     expect(kidTaskExit).toEqual({ duration: 0.12, ease: "easeIn" });
@@ -103,11 +96,6 @@ describe("kid motion tokens", () => {
 
   it("moves the progress line without a bounce", () => {
     expect(kidProgressFillTransition).toEqual({ duration: 0.3, ease: "easeOut" });
-  });
-
-  it("keeps the answer burst smaller than the summary burst", () => {
-    expect(kidBurstSizes.sm.count).toBeLessThan(kidBurstSizes.lg.count);
-    expect(kidBurstSizes.sm.distance).toBeLessThan(kidBurstSizes.lg.distance);
   });
 
   it("caps stagger delays so long lists never lag behind the child", () => {

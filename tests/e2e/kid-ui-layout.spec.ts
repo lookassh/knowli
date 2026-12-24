@@ -84,8 +84,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     const feedback = page.getByTestId("kid-feedback");
     await expect(feedback.getByTestId("kid-feedback-correct-answer")).toHaveText("kot");
     await expect(page.getByTestId("kid-next")).toBeInViewport();
-    // The incorrect tone is the error-container dock with a close icon; the
-    // correct answer stays readable on that dock (measured against the dock).
+    // The incorrect tone is a close icon on the neutral dock; the correct
+    // answer stays readable on that dock (measured against the dock).
     const dock = page.getByTestId("kid-feedback-dock");
     await expect(dock).toHaveAttribute("data-tone", "incorrect");
     await expect(dock.getByTestId("kid-feedback-tone-icon")).toHaveAttribute("data-icon", "close");
@@ -105,7 +105,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       const bg = luminance(background);
       return { background, color, contrast: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05) };
     });
-    expect(colors.background).toBe(await kidTokenColor(page, "--md-sys-color-error-container"));
+    expect(colors.background).toBe(await kidTokenColor(page, "--md-sys-color-surface-container"));
     expect(colors.contrast, JSON.stringify(colors)).toBeGreaterThanOrEqual(4.5);
     await expect(page.getByTestId("kid-option").nth(0)).toHaveClass(/kid-option--correct/);
     await expect(page.getByTestId("kid-option").nth(1)).toHaveClass(/kid-option--wrong/);

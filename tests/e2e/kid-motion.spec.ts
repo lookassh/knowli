@@ -330,8 +330,24 @@ test.describe("calm motion", () => {
     await expect(page.getByTestId("kid-offline")).toBeVisible();
     await expect(page.getByTestId("kid-exercise")).toHaveCount(0);
   }
+  /** Plays the sentence again, which renders the screen anew. */
+  async function replaySentence(page: Page): Promise<void> {
+    const replayed = page.evaluate(() => new Promise<void>((resolve) => {
+      const { play } = HTMLMediaElement.prototype;
+      HTMLMediaElement.prototype.play = function replay() { resolve(); return play.call(this); };
+    }));
+    await page.getByTestId("kid-sentence-audio").click();
+    await replayed;
+  }
   const goOnline = (page: Page) => page.evaluate(() => { window.dispatchEvent(new Event("online")); });
   const scales = (samples: { transform: string }[]) => samples.map(({ transform }) => transform === "none" ? 1 : Number.parseFloat(transform.slice("matrix(".length)));
+  function expectOnePulse(pulse: number[]): void {
+    const peak = pulse.indexOf(Math.max(...pulse));
+    expect(pulse[peak], JSON.stringify(pulse)).toBeGreaterThan(1.01);
+    expect(pulse[peak]).toBeLessThan(1.05);
+    expect(pulse.slice(peak + 1).every((scale, index) => scale <= pulse[peak + index]! + 0.001), `after the peak it only settles: ${JSON.stringify(pulse)}`).toBe(true);
+    expect(pulse.at(-1)).toBe(1);
+  }
   for (const { place, begin } of [{ place: "first", begin: start }, { place: "second", begin: open }]) {
     for (const { name, shown, pulsing } of [
       { name: "a sentence, on its mark", shown: sentence, pulsing: "kid-outcome-correct" },
@@ -344,24 +360,14 @@ test.describe("calm motion", () => {
         await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
         const sampled = sampleFrames(page, "[data-pulse='true']", 1200);
         await right.click();
-        const pulse = scales(await sampled);
-        const peak = pulse.indexOf(Math.max(...pulse));
-        expect(pulse[peak], JSON.stringify(pulse)).toBeGreaterThan(1.01);
-        expect(pulse[peak]).toBeLessThan(1.05);
-        expect(pulse.slice(peak + 1).every((scale, index) => scale <= pulse[peak + index]! + 0.001), `after the peak it only settles: ${JSON.stringify(pulse)}`).toBe(true);
-        expect(pulse.at(-1)).toBe(1);
+        expectOnePulse(scales(await sampled));
         await expect(page.locator("[data-pulse]")).toHaveCount(1);
         await expect(page.locator("[data-pulse]")).toHaveAttribute("data-testid", pulsing);
 
         // Hearing the sentence again renders the screen anew: the answer rests.
         if (shown === sentence) {
           const again = sampleFrames(page, "[data-pulse='true']", 900);
-          const replayed = page.evaluate(() => new Promise<void>((resolve) => {
-            const { play } = HTMLMediaElement.prototype;
-            HTMLMediaElement.prototype.play = function replay() { resolve(); return play.call(this); };
-          }));
-          await page.getByTestId("kid-sentence-audio").click();
-          await replayed;
+          await replaySentence(page);
           expect(moved(await again), "a replay starts no second pulse").toEqual([]);
         }
 
@@ -389,28 +395,44 @@ test.describe("calm motion", () => {
     expect(Math.max(...scales(await sampled))).toBeGreaterThan(1.01);
   });
 
-  test("a written answer is rewarded once, not again after a lost connection", async ({ page }) => {
-    await open(page, { tasks: [recall], attempts: [answered(5, "text", { kind: "great" })] });
-    // The most rewards seen at once within 900 ms of the result panel's first frame.
-    const rewards = () => page.evaluate(() => new Promise<number>((resolve) => {
-      let seen: number | null = null;
-      let most = 0;
-      const frame = () => {
-        if (document.querySelector("[data-testid='kid-feedback-dock']") !== null) seen ??= performance.now();
-        most = Math.max(most, document.querySelectorAll("[data-testid='kid-answer-burst']").length);
-        if (seen === null || performance.now() - seen < 900) requestAnimationFrame(frame);
-        else resolve(most);
-      };
-      requestAnimationFrame(frame);
-    }));
-    await page.getByTestId("kid-input").fill("cat");
-    const first = rewards();
-    await page.getByTestId("kid-submit").click();
-    expect(await first).toBe(1);
+  const gap: TaskDto = { ...task(7, "recall"), exerciseType: "lesson_gap", direction: null,
+    prompt: { kind: "lesson_gap", instructionPl: "Uzupełnij lukę", stemWithGap: "He ___ to school.", hint: "(go)" } };
+  test("a written answer pulses once, on the badge of the panel", async ({ page }) => {
+    await open(page, { tasks: [gap], attempts: [answered(7, "text", { kind: "great", correctAudioAssetId: uid(901) })] });
+    await page.getByTestId("kid-lesson-gap-input").fill("goes");
+    const sampled = sampleFrames(page, "[data-pulse='true']", 1200);
+    await page.getByTestId("kid-lesson-check").click();
+    expectOnePulse(scales(await sampled));
+    await expect(page.locator("[data-pulse]")).toHaveCount(1);
+    await expect(page.locator("[data-pulse]")).toHaveAttribute("data-testid", "kid-feedback-tone-icon");
+
+    const again = sampleFrames(page, "[data-pulse='true']", 900);
+    await replaySentence(page);
+    expect(moved(await again), "a replay starts no second pulse").toEqual([]);
+
     await goOffline(page);
-    const back = rewards();
+    const back = sampleFrames(page, "[data-testid='kid-feedback-tone-icon']", 900);
     await goOnline(page);
-    expect(await back).toBe(0);
+    expect(moved(await back), "the returned result does not pulse again").toEqual([]);
+    await expect(page.locator("[data-pulse]")).toHaveCount(0);
+  });
+
+  test("the result panel only fades, in and out", async ({ page }) => {
+    await open(page, { tasks: [recall], attempts: [{ ...answered(5, "text", { kind: "almost" }), taskState: "issued" }] });
+    await page.getByTestId("kid-input").fill("ca");
+    const entering = sampleFrames(page, "[data-testid='kid-feedback-dock']", 900);
+    await page.getByTestId("kid-submit").click();
+    const shown = await entering;
+    expect(moved(shown), "the panel keeps its size and place").toEqual([]);
+    expect(Math.min(...shown.map(({ opacity }) => opacity)), "the panel fades in").toBeLessThan(1);
+    expect(shown.at(-1)!.opacity).toBe(1);
+
+    const leaving = sampleFrames(page, "[data-testid='kid-feedback-dock']", 900);
+    await page.getByTestId("kid-next").click();
+    const gone = await leaving;
+    await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
+    expect(moved(gone), "the leaving panel keeps its size and place").toEqual([]);
+    expect(Math.min(...gone.map(({ opacity }) => opacity)), "the panel fades out").toBeLessThan(1);
   });
 
   test("the first task of a session does not fade in", async ({ page }) => {
@@ -421,25 +443,36 @@ test.describe("calm motion", () => {
     expect([...new Set((await sampled).map(({ opacity }) => opacity))]).toEqual([1]);
   });
 
-  test("under reduced motion the marks are fully visible in their first frame", async ({ page }) => {
-    await open(page, { tasks: [task(2, "reading"), task(3, "reading")], attempts: [mistake(2), answered(3, "choice", { kind: "great" })] }, true);
-    for (const [index, marks] of [[1, 2], [0, 1]] as const) {
-      await expect(page.locator("[data-testid^='kid-outcome-']")).toHaveCount(0);
-      const first = page.evaluate(() => new Promise<{ opacity: number; scale: string }[]>((resolve) => {
+  test("under reduced motion the marks, the title and the badge are fully visible in their first frame", async ({ page }) => {
+    await open(page, { tasks: [task(2, "reading"), task(3, "reading"), recall],
+      attempts: [mistake(2), answered(3, "choice", { kind: "great" }), answered(5, "text", { kind: "great" })] }, true);
+    const choose = (index: number) => () => page.getByTestId("kid-option").nth(index).click();
+    const write = async () => { await page.getByTestId("kid-input").fill("cat"); await page.getByTestId("kid-submit").click(); };
+    for (const { answer, shown, pulsing } of [
+      { answer: choose(1), shown: ["kid-feedback-title", "kid-feedback-tone-icon", "kid-outcome-correct", "kid-outcome-wrong"], pulsing: [] },
+      { answer: choose(0), shown: ["kid-feedback-title", "kid-feedback-tone-icon", "kid-outcome-correct"], pulsing: ["kid-outcome-correct"] },
+      { answer: write, shown: ["kid-feedback-title", "kid-feedback-tone-icon"], pulsing: ["kid-feedback-tone-icon"] },
+    ]) {
+      await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
+      const first = page.evaluate(() => new Promise<{ name: string; opacity: number; scale: string }[]>((resolve) => {
         const frame = () => {
-          const shown = [...document.querySelectorAll("[data-testid^='kid-outcome-']")];
-          if (shown.length === 0) { requestAnimationFrame(frame); return; }
-          resolve(shown.map((mark) => {
+          const parts = [...document.querySelectorAll<HTMLElement>("[data-testid^='kid-outcome-'], [data-testid='kid-feedback-tone-icon'], #kid-feedback-title")];
+          if (parts.length === 0) { requestAnimationFrame(frame); return; }
+          resolve(parts.map((part) => {
             let opacity = 1;
-            for (let element: Element | null = mark; element !== null; element = element.parentElement) opacity *= Number(getComputedStyle(element).opacity);
-            return { opacity, scale: getComputedStyle(mark).transform };
+            for (let element: Element | null = part; element !== null; element = element.parentElement) opacity *= Number(getComputedStyle(element).opacity);
+            return { name: part.dataset.testid ?? part.id, opacity, scale: getComputedStyle(part).transform };
           }));
         };
         requestAnimationFrame(frame);
       }));
-      await page.getByTestId("kid-option").nth(index).click();
-      expect(await first).toEqual(Array.from({ length: marks }, () => ({ opacity: 1, scale: "none" })));
-      if (marks === 2) await page.getByTestId("kid-next").click();
+      await answer();
+      const parts = await first;
+      expect(parts.map(({ name }) => name).sort()).toEqual(shown);
+      for (const { name, opacity, scale } of parts) expect({ opacity, scale }, name).toEqual({ opacity: 1, scale: "none" });
+      // The attribute stays under reduced motion; Motion leaves out the movement.
+      expect(await page.locator("[data-pulse]").evaluateAll((elements) => elements.map((element) => element.getAttribute("data-testid")))).toEqual(pulsing);
+      if (answer !== write) await page.getByTestId("kid-next").click();
     }
   });
 

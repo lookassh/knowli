@@ -128,17 +128,17 @@ export function LearnScreen({
   const feedback = screen.feedback;
   // Dziecko, które nie czyta: głos gra sam (`presentTask`), a przyciski mówią to samo.
   const canRead = screen.session.canRead !== false;
-  // Błąd z drugą próbą pokazał już rozwiązanie: trafienie po nim to przepisanie, więc bez gwiazdek.
+  // Błąd z drugą próbą pokazał już rozwiązanie: trafienie po nim to przepisanie, więc bez pulsu.
   const solutionShownRef = useRef<string | null>(null);
   if (task !== null && feedback?.retry && solutionShown(task, feedback.dto)) solutionShownRef.current = task.taskId;
   const afterSolution = task !== null && feedback !== null && !feedback.retry && solutionShownRef.current === task.taskId;
-  // Karta braku sieci albo błędu zdejmuje zadanie z ekranu: wynik, który dziecko już widziało, wraca bez pulsu i gwiazdek.
+  // Karta braku sieci albo błędu zdejmuje zadanie z ekranu: wynik, który dziecko już widziało, wraca bez pulsu. Gdy znika z zadania (próba po limicie czasu), pamięć o nim też.
   const interrupted = offline || screen.error !== null;
   const seenResultRef = useRef({ attemptId: "", returned: false });
   if (feedback !== null) {
     if (seenResultRef.current.attemptId === feedback.attemptId) seenResultRef.current.returned ||= interrupted;
     else if (!interrupted) seenResultRef.current = { attemptId: feedback.attemptId, returned: false };
-  }
+  } else seenResultRef.current = { attemptId: "", returned: false };
   const mayCelebrate = !afterSolution && !seenResultRef.current.returned;
   // Nagranie mówi „Świetnie!”, więc dziecko, które słucha zamiast czytać, widzi to samo.
   const calmTitle = afterSolution && canRead;
@@ -338,14 +338,14 @@ export function LearnScreen({
     : speechTone === "practice" ? "partial"
       : speechTone === "technical" ? "technical" : "neutral";
 
-  // The tone of the result actually shown drives every reward, so a burst
+  // The tone of the result actually shown drives every reward, so a pulse
   // never contradicts the dock (e.g. pronunciation to practise).
   const shownTone: FeedbackDockTone | null = !hasFeedback || feedback === null ? null
     : speechFeedback ? speechDockTone
       // Rozwiązanie na życzenie („Pokaż odpowiedź”, „Nie pamiętam”) to nie pomyłka: bez czerwieni i krzyżyka.
       : feedback.modality === "dont_remember" ? "neutral"
         : feedback.dto?.kind === "incorrect" && task !== null && mostlyRight(task.prompt, feedback.itemResults) ? "partial" : answerDockTone(feedback.dto);
-  // A right choice pulses in its grid; written and spoken answers burst from the dock.
+  // A right choice pulses in its grid; written and spoken answers pulse on the badge of the dock.
   const celebrateInDock = feedback !== null && mayCelebrate && shownTone !== null && feedback.chosenOptionId === undefined
     && resultOutcome(shownTone, feedback.modality) === "correct";
 
