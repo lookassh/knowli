@@ -241,12 +241,16 @@ function startOnTap(start: () => void) {
   };
 }
 
-function DeckActions({ deck, onStart, onMockTest, onAskEnd, buttonRef, endButtonRef, inRow = false }: DeckActionProps & { inRow?: boolean }) {
+function DeckActions({ deck, onStart, onMockTest, onAskEnd, buttonRef, endButtonRef, inRow = false, leading = false }: DeckActionProps & {
+  inRow?: boolean;
+  /** Tylko pierwsza karta ma wypełniony przycisk: na ekranie wyróżnia się jeden krok. */
+  leading?: boolean;
+}) {
   const started = isStartedDeck(deck);
   const startLabel = started ? messages.kid.resumeSession : messages.kid.deckStart;
   return (
     <div className="kid-deck-actions">
-      <ActionButton ref={buttonRef} variant={inRow ? "tonal" : "filled"} size={inRow ? "sm" : "lg"} fullWidth={!inRow} data-testid={started ? "kid-resume-session" : "kid-deck"} aria-label={`${startLabel}: ${deck.title}`} onClick={() => onStart(deck.deckId)}>
+      <ActionButton ref={buttonRef} variant={leading ? "filled" : "tonal"} size={inRow ? "sm" : "lg"} fullWidth={!inRow} data-testid={started ? "kid-resume-session" : "kid-deck"} aria-label={`${startLabel}: ${deck.title}`} onClick={() => onStart(deck.deckId)}>
         {startLabel}
         <span className="kid-visually-hidden">{deck.title}</span>
         <KidIcon name="arrow-right" />
@@ -297,7 +301,7 @@ export function DeckCard({ mediaUrl, index = 0, sectionLabel, sectionTestId, ...
             <DeckTestDate deck={deck} />
           </div>
         </div>
-        <DeckActions {...actions} />
+        <DeckActions {...actions} leading={index === 0} />
       </article>
     </m.li>
   );

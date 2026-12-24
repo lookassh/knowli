@@ -19,6 +19,13 @@ const deck = (n: number, overrides: Partial<KidDeckDto> = {}): KidDeckDto => ({
 });
 
 describe("profile and deck screens", () => {
+  it("fills only the start button of the first card, so one step stands out", () => {
+    renderKid(<DeckScreen decks={[deck(1, { recommended: false, activeSession: { sessionId: id(30), mode: "training" } }), deck(2), deck(4)]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
+    const main = [screen.getByTestId("kid-resume-session"), ...screen.getAllByTestId("kid-deck")];
+    expect(main.map((button) => button.getAttribute("data-variant"))).toEqual(["filled", "tonal", "tonal"]);
+    expect(new Set(main.map((button) => button.getAttribute("data-size"))).size).toBe(1);
+  });
+
   it("renders all avatar keys, points, non-reader state and selection callbacks", () => {
     const avatars = ["fox", "bear", "cat", "dog", "owl", "rabbit"];
     const profiles = avatars.map((avatar, index) => ({ ...profile(avatar, index + 1), canRead: index !== 2 }));
