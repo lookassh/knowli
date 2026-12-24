@@ -2129,7 +2129,8 @@
 }
 
 .kid-summary-stats > .kid-stat {
-  flex: 1 1 140px;
+  /* `rem`: przy powiększonym tekście jeden kafelek w wierszu, bo obok siebie etykieta łamała się w środku słowa. */
+  flex: 1 1 max(140px, 6.5rem);
   /* Liczby w jednej linii także wtedy, gdy etykieta sąsiada się zawija (kolumna jest odwrócona). */
   justify-content: flex-end;
 }

@@ -46,6 +46,7 @@ export async function textProblems(root: Locator): Promise<{ scroll: number; out
     const texts = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);
     while (texts.nextNode()) {
       const parent = texts.currentNode.parentElement!;
+      if (texts.currentNode.textContent!.trim() === "") continue;
       // Names for a screen reader only and the initial value of a text field are not on the screen.
       if (parent.closest(".kid-visually-hidden, textarea") || parent.clientWidth === 1) continue;
       const range = document.createRange();

@@ -864,3 +864,16 @@ test("the points of each profile stand in one line on the narrowest phone", asyn
   }
   expect(await textProblems(page.locator(".kid-screen"))).toEqual({ scroll: 0, outside: [], broken: [] });
 });
+
+test("text enlarged to 200% breaks no word of the summary", async ({ page }) => {
+  await setup(page, { tasks: [null], summary: { ...summary(), state: "completed", tasksIssued: 10, assessedTasksIssued: 8,
+    independentSuccesses: { recall: 4, spelling: 2 }, recognition: { practicedWords: 8, firstTryWords: 5 } } });
+  await page.getByTestId("kid-profile").click();
+  await page.getByTestId("kid-deck").first().click();
+  await expect(page.getByTestId("kid-summary")).toBeVisible();
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await resizeAndSettle(page, viewport);
+    expect(await textProblems(page.locator(".kid-summary-stats")), `${viewport.width}`).toEqual({ scroll: 0, outside: [], broken: [] });
+  }
+});
