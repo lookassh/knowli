@@ -322,6 +322,22 @@ test("without borders the answers stay visible in forced colours", async ({ page
   await answers(page).first().click();
   await expect(answers(page).first()).toHaveAttribute("data-selected", "true");
   expect(await outline(answers(page).first()), "chosen").toEqual(await highlight(page));
+
+  for (const shown of [reading, keywords]) {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await openChoice(page, shown, { kind: "great" });
+    await answers(page).first().press("Enter");
+    await expect(answers(page).first()).toHaveAttribute("aria-pressed", "true");
+    await expect(answers(page).first()).toBeFocused();
+    expect(await outline(answers(page).first()), "chosen and focused").toEqual({ ...await highlight(page), outlineOffset: "3px" });
+  }
+});
+
+test("an answer focused from the keyboard shows its outline", async ({ page }) => {
+  await openChoice(page, reading, { kind: "great" });
+  await answers(page).first().press("Shift");
+  expect(await outline(answers(page).first())).toEqual({ outlineStyle: "solid", outlineWidth: "3px", outlineColor: await role(page, "primary"), outlineOffset: "3px" });
+  expect((await outline(answers(page).nth(1))).outlineStyle).toBe("none");
 });
 
 const PHONE = { width: 390, height: 844 };
@@ -486,6 +502,7 @@ for (const { name, shown, testId, show, scroll } of [
     await movePointerAway(page);
     const surface = await role(page, "surface-container");
     for (const element of [card, microphone]) expect(await look(element)).toMatchObject({ fill: surface, edge: CLEAR });
+    expect(await look(page.getByTestId("kid-end"))).toMatchObject({ edge: CLEAR });
 
     await page.getByTestId("kid-end").focus();
     await page.keyboard.press("Tab");
@@ -615,9 +632,13 @@ const BLOCK_TASKS: { name: string; shown: TaskDto; attempt: AttemptDto; answer: 
       expect(await look(members.first())).toMatchObject(placed);
       await pool.first().click();
       await target.click();
-      await block(page, "group-target").nth(1).click();
+      const active = block(page, "group-target").nth(1);
+      await active.click();
       await pool.first().click();
       await pool.first().click();
+      await expect(active).toHaveAttribute("aria-pressed", "true");
+      expect(await look(active), "the name of the active group is a heading, not a word").toMatchObject({ ...resting, fill: CLEAR });
+      expect(await look(members.last())).toMatchObject(placed);
     },
     marked: async (page) => ({ correct: [0, 2, 3].map((index) => block(page, "group-member").nth(index)), wrong: [block(page, "group-member").nth(1)], placed: [] }) },
   { name: "gaps", shown: gaps,

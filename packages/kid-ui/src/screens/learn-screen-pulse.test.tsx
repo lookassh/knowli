@@ -49,10 +49,13 @@ it.each<[string, TaskDto, LearningScreen["feedback"], string[]]>([
   expect(pulsing()).toEqual(expected);
 });
 
-it("a result that comes back after a lost connection does not pulse again", () => {
+it.each<[string, Partial<LearningScreen>]>([
+  ["a lost connection", { offline: true }],
+  ["an error", { error: "Coś poszło nie tak." }],
+])("a result that comes back after %s does not pulse again", (_name, interruption) => {
   const next = show({ ...waiting, feedback: great });
   expect(pulsing()).toEqual(["kid-feedback-tone-icon"]);
-  next({ ...waiting, feedback: great, offline: true });
+  next({ ...waiting, feedback: great, ...interruption });
   next({ ...waiting, feedback: great });
   expect(document.querySelector("[data-testid='kid-feedback-dock']")).not.toBeNull();
   expect(pulsing()).toEqual([]);

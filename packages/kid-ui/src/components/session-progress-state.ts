@@ -13,26 +13,6 @@ export const initialSessionProgress: SessionProgressState = {
   total: 0,
 };
 
-export type FeedbackOutcome = "correct" | "wrong" | "neutral";
-
-/** Tone of the result the child actually sees (the feedback dock tone). */
-export type ShownResultTone = "correct" | "incorrect" | "partial" | "technical" | "neutral";
-
-/** Correct / wrong exactly as the shown result says, so a celebration never
- * contradicts the dock (e.g. a matched word with pronunciation to practise
- * is "partial", not correct). Skip and technical results are neutral;
- * "nie pamiętam" is a difficulty, so it counts as wrong. */
-export function resultOutcome(tone: ShownResultTone, modality: string): FeedbackOutcome {
-  if (modality === "skip") return "neutral";
-  if (modality === "dont_remember") return "wrong";
-  switch (tone) {
-    case "correct": return "correct";
-    case "incorrect":
-    case "partial": return "wrong";
-    default: return "neutral";
-  }
-}
-
 export function advanceSessionProgress(
   state: SessionProgressState,
   event: {

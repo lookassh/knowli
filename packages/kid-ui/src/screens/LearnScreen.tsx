@@ -25,7 +25,7 @@ import { isLessonTask, questionAudioOf, type FeedbackRecording, type LearningSes
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
 import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, solutionShown } from "./learn-screen-state";
 import { SessionProgress } from "../components/SessionProgress";
-import { advanceSessionProgress, initialSessionProgress, progressDone, resultOutcome } from "../components/session-progress-state";
+import { advanceSessionProgress, initialSessionProgress, progressDone } from "../components/session-progress-state";
 import { TaskTransition } from "../motion/TaskTransition";
 import { ActionButton } from "../components/ActionButton";
 import { IconActionButton } from "../components/IconActionButton";
@@ -346,8 +346,7 @@ export function LearnScreen({
       : feedback.modality === "dont_remember" ? "neutral"
         : feedback.dto?.kind === "incorrect" && task !== null && mostlyRight(task.prompt, feedback.itemResults) ? "partial" : answerDockTone(feedback.dto);
   // A right choice pulses in its grid; written and spoken answers pulse on the badge of the dock.
-  const celebrateInDock = feedback !== null && mayCelebrate && shownTone !== null && feedback.chosenOptionId === undefined
-    && resultOutcome(shownTone, feedback.modality) === "correct";
+  const celebrateInDock = feedback !== null && mayCelebrate && shownTone === "correct" && feedback.chosenOptionId === undefined;
 
   // Decorative progress line; advancing is idempotent, so re-renders (and StrictMode) change nothing.
   const progressRef = useRef(initialSessionProgress);

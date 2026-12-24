@@ -563,9 +563,9 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  /* The pulse of a right answer may briefly reach past the pane; clip it at the
-     screen's padding edge (focus rings stay inside) instead of letting it
-     open a horizontal scrollbar. Vertical overflow stays visible. */
+  /* Guard: whatever ends up wider than the screen is clipped at its padding edge
+     (focus rings stay inside) and never opens a sideways scroll. Vertical
+     overflow stays visible. */
   overflow-x: clip;
 }
 
@@ -1425,9 +1425,6 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  --action-bg: var(--md-sys-color-inverse-surface);
-  --action-border: var(--md-sys-color-inverse-surface);
-  --action-fg: var(--md-sys-color-inverse-on-surface);
   font-weight: var(--kid-type-label-weight);
 }
 
@@ -3570,8 +3567,8 @@
   border-color: var(--kid-accent);
 }
 
-/* Przełącznik grupy to nagłówek, nie element: bez obwódki, aktywny wypełniony
-   rolą secondary-container (stan niesie też aria-pressed i obwódka grupy). */
+/* Przełącznik grupy to nagłówek, nie element: bez tła i obwódki także w aktywnej
+   grupie, bo z tłem wyglądałby jak włożone słowo (stan niesie aria-pressed i ramka grupy). */
 .kid-ui .kid-lesson-group__target {
   width: 100%;
   background: transparent;
@@ -3581,11 +3578,6 @@
 /* Po odpowiedzi nazwa grupy nadal mówi, gdzie dziecko włożyło elementy: bez przygaszenia. */
 .kid-ui .kid-lesson-block.kid-lesson-group__target:disabled {
   color: var(--md-sys-color-on-surface);
-}
-
-.kid-ui .kid-lesson-group__bin--active .kid-lesson-group__target {
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
 }
 
 .kid-lesson-group__members {

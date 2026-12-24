@@ -538,9 +538,10 @@
   opacity: var(--kid-state-dimmed-opacity);
 }
 
-/* Forced colors drop the shadow and the fill, so waiting and chosen answers get a system-colour ring, thicker than focus. */
+/* Forced colors drop the shadow and the fill, so waiting and chosen answers get a system-colour ring, thicker than focus
+   (`.kid-ui` lifts it above the focus ring of `.kid-screen button`). */
 @media (forced-colors: active) {
-  .option:is([data-outcome="pending"], [data-selected="true"]) {
+  :global(.kid-ui) .option:is([data-outcome="pending"], [data-selected="true"]) {
     outline: 4px solid Highlight;
   }
 }

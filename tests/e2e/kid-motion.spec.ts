@@ -435,6 +435,20 @@ test.describe("calm motion", () => {
     expect(Math.min(...gone.map(({ opacity }) => opacity)), "the panel fades out").toBeLessThan(1);
   });
 
+  test("a held answer and a held action shrink to 0.97", async ({ page }) => {
+    await start(page, { tasks: [task(2, "reading"), task(3, "reading")], attempts: [mistake(2)] });
+    for (const testId of ["kid-option", "kid-next"]) {
+      const button = page.getByTestId(testId).first();
+      await expect(button).toBeEnabled();
+      await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
+      await button.hover();
+      const held = sampleFrames(page, `[data-testid='${testId}']:active`, 900);
+      await page.mouse.down();
+      expect(scales(await held).at(-1), testId).toBeCloseTo(0.97, 3);
+      await page.mouse.up();
+    }
+  });
+
   test("the first task of a session does not fade in", async ({ page }) => {
     await chooseDeck(page, { tasks: [task(1, "reading")] });
     await expect(page.getByTestId("kid-deck")).toBeEnabled();

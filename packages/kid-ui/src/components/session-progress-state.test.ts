@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceSessionProgress, initialSessionProgress, progressDone, resultOutcome } from "./session-progress-state";
+import { advanceSessionProgress, initialSessionProgress, progressDone } from "./session-progress-state";
 
 describe("session progress state", () => {
   it("takes the largest remaining count of the session as its total", () => {
@@ -23,16 +23,6 @@ describe("session progress state", () => {
     let state = advanceSessionProgress(initialSessionProgress, { sessionId: "s1", remainingAssessed: 8 });
     state = advanceSessionProgress(state, { sessionId: "s2", remainingAssessed: 4 });
     expect(state).toEqual({ sessionId: "s2", total: 4 });
-  });
-
-  it("follows the tone of the result the child actually sees", () => {
-    expect(resultOutcome("correct", "choice")).toBe("correct");
-    expect(resultOutcome("incorrect", "text")).toBe("wrong");
-    // A matched word with pronunciation to practise is shown as partial: no celebration.
-    expect(resultOutcome("partial", "audio")).toBe("wrong");
-    expect(resultOutcome("technical", "audio")).toBe("neutral");
-    expect(resultOutcome("neutral", "skip")).toBe("neutral");
-    expect(resultOutcome("neutral", "dont_remember")).toBe("wrong");
   });
 
   it("never reports done tasks outside 0..total", () => {

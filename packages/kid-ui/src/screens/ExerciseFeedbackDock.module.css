@@ -1,6 +1,5 @@
 /* Panel jest neutralny w każdym wyniku; ton widać w kole odznaki i w tytule. */
 .dock {
-  --dock-bg: var(--md-sys-color-surface-container);
   --dock-fg: var(--md-sys-color-on-surface);
   --tone-bg: var(--md-sys-color-surface-container-highest);
   --tone-fg: var(--md-sys-color-on-surface);
@@ -13,7 +12,7 @@
   padding: 10px;
   border: 0;
   border-radius: var(--kid-shape-xxl) var(--kid-shape-xxl) var(--kid-shape-none) var(--kid-shape-none);
-  background: var(--dock-bg);
+  background: var(--md-sys-color-surface-container);
   color: var(--dock-fg);
   position: relative;
   /* Układ przycisków zdania zależy od szerokości doku, nie okna: od 600 px
