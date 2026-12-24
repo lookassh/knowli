@@ -543,7 +543,7 @@ const goals = { ...summary(), objectives: [{ objectiveId: "a", titlePl: "końcó
   activity: allTiles.activity };
 for (const [name, result, last] of [["words", allTiles, "kid-summary-spelling"], ["a lesson", goals, "kid-summary-objectives"]] as const) {
   test(`a finished session greets the child with a big animal and fits without scrolling: ${name}`, async ({ page }) => {
-    await setup(page, { tasks: [recallTask(), null], summary: { ...result, state: "completed" },
+    await setup(page, { tasks: [recallTask(), null], summary: { ...result, state: "completed", assessedTasksIssued: 8 },
       attempts: [{ attemptId: "10000000-0000-4000-8000-000000000077", taskId: recallTask().taskId, state: "completed", modality: "text", feedback: { kind: "great" }, taskState: "answered", stepId: "s1",
         receivedAt: "2026-10-16T10:00:01.000Z", completedAt: "2026-10-16T10:00:02.000Z" }] });
     await page.getByTestId("kid-profile").first().click();
@@ -552,6 +552,10 @@ for (const [name, result, last] of [["words", allTiles, "kid-summary-spelling"],
     await page.getByRole("button", { name: "Sprawdź" }).click();
     await page.getByTestId("kid-next").click();
     await expect(page.getByRole("heading", { level: 1, name: "Gotowe!" })).toBeFocused();
+    // Ukończona lekcja mówi, co się stało; słówka mają zamiast tego kafelki wyniku.
+    const lead = page.getByTestId("kid-summary-neutral");
+    if (name === "a lesson") await expect(lead).toHaveText("Wszystkie zadania zrobione!");
+    else await expect(lead).toHaveCount(0);
     await expect(page.getByTestId("kid-summary-reward")).toHaveText("Punkty: +6");
     await expect(page.getByTestId("kid-summary-reward")).toHaveAttribute("data-tone", "warm");
     for (const viewport of EXIT_VIEWPORTS) {

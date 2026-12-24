@@ -492,9 +492,10 @@ test("cisza bez wykrytej mowy anuluje automatyczne nagrywanie bez próby", async
   // auto-start bez kliknięcia; poziom pozostaje 0 (cisza) przez cały limit
   await expect(button).toHaveAttribute("data-phase", "recording", { timeout: 10_000 });
   // SPEC §15: limit 15 s w trybie auto anuluje nagrywanie — bez próby, z krótkim
-  // komunikatem; przycisk wraca jako fallback do ręcznej próby
-  await expect(button).toHaveAttribute("data-phase", "idle", { timeout: 25_000 });
-  await expect(page.getByTestId("kid-record-status")).toContainText("Nie słychać słowa. Dotknij i powiedz jeszcze raz.");
+  // komunikatem; przycisk wraca jako fallback do ręcznej próby. Po 5 s ciszy nagrywanie
+  // staje na czas powtórzonego polecenia, więc końcem jest komunikat, a nie pierwsze `idle`.
+  await expect(page.getByTestId("kid-record-status")).toContainText("Nie słychać słowa. Dotknij i powiedz jeszcze raz.", { timeout: 30_000 });
+  await expect(button).toHaveAttribute("data-phase", "idle");
   await expect(button).toHaveAttribute("aria-pressed", "false");
   expect(await query<{ modality: string }>(
     "select modality from learning_app.attempts where task_id = $1", [taskId],
@@ -548,8 +549,16 @@ for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "
       await expect(button).toHaveAttribute("data-phase", "idle");
     } else if (action === "listen" || action === "guidance") {
       await page.getByTestId(action === "listen" ? "kid-play" : "kid-guidance-play").click();
-      await expect(button).toHaveAttribute("data-phase", "idle");
+      // Porzucone nagranie nie jest wysyłane, a po głośniku automat wraca sam, tylko raz.
       await page.waitForTimeout(500);
+      await expect(button).toHaveAttribute("data-phase", "recording");
+      expect(submissions).toBe(0);
+      await button.focus();
+      await page.keyboard.press("Escape");
+      await expect(button).toHaveAttribute("data-phase", "idle", { timeout: 3_000 });
+      await page.getByTestId(action === "listen" ? "kid-play" : "kid-guidance-play").click();
+      await page.waitForTimeout(500);
+      await expect(button).toHaveAttribute("data-phase", "idle");
       expect(submissions).toBe(0);
     } else if (action === "skip") {
       await expect(page.getByTestId("kid-skip")).toHaveCount(0);
@@ -649,7 +658,7 @@ test("speech feedback stays inline, explains fragments and exposes only the avai
         modality: "audio",
         feedback: {
           kind: "almost",
-          heardText: "Thursday ".repeat(10).trim(),
+          heardText: "Thursday ".repeat(20).trim(),
           fragments: [{ text: "Thurs", verdict: "almost" }, { text: "day", verdict: "unknown" }],
           speech: { recognition: "matched", pronunciation: "practice", referenceText: "Thursday" },
           referenceAudioAvailable: true,

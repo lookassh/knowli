@@ -768,18 +768,16 @@ test(`${kind} microphone phases keep exercise controls in place`, async ({ page 
     });
     await expect(record).toHaveAttribute("data-phase", "recording", { timeout: 10_000 });
   } else {
-    // recall (WrittenView) pozostaje na ścieżce ręcznej — przygotowanie i start
-    // przez kliknięcia, jak dotychczas
+    // recall (WrittenView) pozostaje na ścieżce ręcznej; zgoda jest nadana, więc
+    // pierwsze dotknięcie od razu zaczyna nagranie
     before = await measure();
     await record.click();
-    await expect(record).toHaveAttribute("data-phase", "preparing");
+    await expect(record).toHaveAttribute("data-phase", "starting");
     preparing = await measure();
     await page.evaluate(() => {
       const browserWindow = window as typeof window & { resolveMicrophonePreparation?: () => void };
       browserWindow.resolveMicrophonePreparation?.();
     });
-    await expect(record).toHaveAttribute("data-ready", "true");
-    await record.click();
     await expect(record).toHaveAttribute("data-phase", "recording");
   }
   const recording = await measure();

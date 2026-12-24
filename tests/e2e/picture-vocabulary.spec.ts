@@ -96,7 +96,9 @@ test("mówione instrukcje prowadzą od profilu przez ćwiczenia i feedback do po
   });
   await installKidUiFixture(page, fixture);
   await page.goto("/");
-  const heard = async (...ids: string[]) => { await expect.poll(() => requested).toEqual(ids); };
+  // „Spróbuj jeszcze raz” pobiera się w tle na wypadek braku sieci: raz i bez odtwarzania.
+  const retryFetches = () => requested.filter((id) => id === audioIds.retry);
+  const heard = async (...ids: string[]) => { await expect.poll(() => requested.filter((id) => id !== audioIds.retry)).toEqual(ids); };
 
   // Wybór profilu mówi tylko na prośbę: dziecko może nie być tym, które nie czyta.
   await expect(page.getByTestId("kid-profile")).toBeVisible();
@@ -134,6 +136,7 @@ test("mówione instrukcje prowadzą od profilu przez ćwiczenia i feedback do po
   await expect(page.getByTestId("kid-summary")).toBeVisible();
   spoken.push(audioIds.summary!);
   await heard(...spoken);
+  expect(retryFetches()).toHaveLength(1);
 });
 
 const word = "10000000-0000-4000-8000-000000000012";

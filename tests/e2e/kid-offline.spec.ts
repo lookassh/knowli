@@ -317,6 +317,7 @@ test("brak internetu przy starcie aplikacji: właściwy komunikat, ponowienie i 
   await expect(alert).toHaveText("Nie ma internetu. Zaczekaj chwilę.");
   await expect(alert).toHaveAttribute("role", "alert");
   await expect(page.getByTestId("kid-retry")).toHaveText("Spróbuj jeszcze raz");
+  await expect(page.getByTestId("kid-retry")).toBeFocused();
   const before = reads;
   await page.getByTestId("kid-retry").click();
   await expect.poll(() => reads).toBe(before + 1);
@@ -357,6 +358,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
         expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       }
       await expect(page.locator(".kid-init-error-screen .kid-primary")).toHaveCount(1);
+      await expect(page.getByTestId("kid-retry")).toBeFocused();
       if (process.env.UMIEM_E2E_SCREENSHOTS === "1") await info.attach(`${exit}-${viewport.width}x${viewport.height}`, { body: await page.screenshot(), contentType: "image/png" });
     };
 
