@@ -65,5 +65,5 @@ Wartości są celem; pierwszeństwo mają gwarancje. Odstępstwo zapisuje raport
 
 - Zwierzak przy słówkach o zwierzętach może wyglądać jak podpowiedź. Stoi zawsze przy lewej krawędzi, u góry; bez badania z dziećmi.
 - Pusty dół ekranu zmaleje, ale zostanie: tam pojawia się wynik.
-- W słuchaniu z obrazkami na niskim tablecie kafelki maleją o ok. 12 px, bo biorą wysokość materiału.
+- Na niskim tablecie (1024×768) kafelki słuchania z obrazkami maleją z 229 do 213 px, bo biorą wysokość materiału, a obrazek przy mówieniu z 244 do 206 px, bo ustępuje większemu słowu i poleceniu.
 - Na iOS klawiatura zmienia tylko `visualViewport`; symulacja zmniejszeniem okna tego nie odtwarza. Do sprawdzenia na urządzeniu.
