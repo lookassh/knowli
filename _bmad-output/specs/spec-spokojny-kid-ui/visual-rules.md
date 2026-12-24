@@ -72,7 +72,7 @@ Dotyczy łączenia w pary, grup, luk i kolejności. Źródło znaków się nie z
 | Zaznaczony | ramka `primary` |
 | Położony lub połączony | `secondary-container` z tekstem `on-secondary-container`; linia pary `outline`; znak aktywnej luki `primary` |
 | Poprawny | ramka i linia `success`, znak ✓ |
-| Błędny | ramka `outline`, linia `outline` przerywana, znak ✕ na `surface-container-highest` |
+| Błędny | tło `surface-container-high`, bo na tle położonego bloku ramka ma za mały kontrast; ramka `outline`, linia `outline` przerywana, znak ✕ na `surface-container-highest` |
 
 Kafelek połączony z zaznaczonym nie ma ramki; wskazuje go grubsza linia `primary`, jak dziś. Kropka ma kolor swojej linii, a kropka zaznaczonego kafelka bez pary `primary`. Pojemnik grupy, także aktywny, wygląda jak dziś.
 
