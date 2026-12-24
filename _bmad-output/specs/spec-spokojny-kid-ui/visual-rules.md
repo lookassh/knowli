@@ -92,7 +92,7 @@ Teksty, ikony, kolejność treści, odsłuchy i akcje zostają. Fragmenty w karc
 
 | Chwila | Co się rusza |
 | --- | --- |
-| Pytanie | nic, poza: dzisiejszym pierścieniem (`SoundRing`) na każdym przycisku, którego nagranie właśnie gra, wskaźnikiem głosu podczas mówienia, wskaźnikiem ładowania i pojawieniem się wpisanej litery (180 ms, samo krycie) |
+| Pytanie | nic, poza: dzisiejszym pierścieniem (`SoundRing`) na każdym przycisku, którego nagranie właśnie gra, wskaźnikiem głosu podczas mówienia i wskaźnikiem ładowania; wpisana litera pojawia się od razu |
 | Dotknięcie | ściśnięcie do 0,97, wszędzie tam, gdzie dziś jest 0,92 albo 0,95 |
 | Dobra odpowiedź | jeden puls 420 ms: skala .96 → 1.04 → 1 |
 | „Prawie”, błąd, brak wyniku | znak i panel pojawiają się przez krycie, bez pulsu |

@@ -16,7 +16,7 @@ Okna kontrolne: telefon 390×844, 360×800, 360×688, 320×568; telefon poziomo 
 | AC-11 | 1 | Główna akcja na każdym ekranie dziecka | Ma tło `inverse-surface`, tekst `inverse-on-surface` i co najmniej 54 px. Nie dotyczy kręgów, przycisku mówienia ani akcji w wierszach zestawów; `kid-slow-next` ma te kolory i 48 px. |
 | AC-12 | 1 | Opcje, bloki i przyciski nagłówka w spoczynku | Nie mają widocznej ramki; fokus klawiatury jest widoczny, a przy wymuszonych kolorach systemu widać granice i zaznaczenie. |
 | AC-13 | 1 | Tokeny ruchu i rozmiaru (Vitest) | Wartości elementów zmienianych w tej historyjce są zgodne z sekcjami 1 i 3 `visual-rules.md`. Historyjki 2 i 3 dopisują do tego testu swoje kręgi. |
-| AC-14 | 1 | Dotknięcie przycisku i opcji; wpisanie litery w lukę; zmiana postępu | Ściśnięcie do 0,97; litera pojawia się bez zmiany skali; linia postępu nie odbija się poza wartość. |
+| AC-14 | 1 | Dotknięcie przycisku i opcji; wpisanie litery w lukę; zmiana postępu | Ściśnięcie do 0,97; litera pojawia się od razu, a pole ani drgnie; linia postępu nie odbija się poza wartość. |
 | AC-20 | 2 | Dobra odpowiedź tekstowa | Opcja ma tło `success` i ✓, opcje bez znaku mają krycie 0,6 i kontrast tekstu co najmniej 4,5, a panel mówi „Świetnie!”. |
 | AC-21 | 2 | Błędna odpowiedź, serwer podaje poprawną | Wybrana opcja jest przekreślona z ✕, poprawna ma ✓, pozostałe krycie 0,6. Kafelki z obrazkami i kolorami nie blakną. |
 | AC-22 | 2 | Błędna odpowiedź bez wskazania poprawnej | Tylko wybrana ma ✕; pozostałe wyglądają jak dzisiejsze nieaktywne opcje i żadna nie jest wskazana jako poprawna. |

@@ -53,7 +53,7 @@ Komendy (Bash):
   - `kidTapScale = 0.97` — jedyna skala dotknięcia; `kidTileTapScale` znika
   - `kidTaskInitial`, `kidTaskEnter`, `kidTaskExitTarget` — tylko `opacity`; `kidTaskTransition = { duration: 0.18, ease: "easeOut" }`, `kidTaskExit = { duration: 0.12, ease: "easeIn" }`
   - `kidCorrectPulse = { scale: [0.96, 1.04, 1] }`, `kidCorrectPulseTransition = { duration: 0.42, ease: "easeOut", times: [0, 0.5, 1] }`
-  - `kidFade*` (180 ms) to wspólne pojawianie się znaków, tytułów, liter i panelu
+  - `kidFade*` (180 ms) to wspólne pojawianie się znaków, tytułów i panelu
 - Produces: `SpellingPill({ segment, variant })` — bez `index` i `animation`, zwykły nieruchomy `span`
 - Znikają: `idleNudge`, `data-idle-nudge`, `kidIdleBreath*`, `kidLetterPop*`, `kidFeedbackTitle*`, `kidOutcomeShake*`. `kidListenFailWobbleTransition` dostaje własne liczby (dzisiejsze: 0,55 s, `easeOut`, `times` `[0, 0.35, 0.6, 0.8, 1]`) i nie zależy już od `kidWrongIcon*`.
 
@@ -62,10 +62,10 @@ Komendy (Bash):
 - [ ] **Step 2: Testy E2E** w `kid-motion.spec.ts`:
   - `task switch only fades` (AC-10): dzisiejsze próbkowanie klatek, `maxShift` `toBe(0)`, krycie w trakcie `< 1`, wychodzący panel `inert`; `inert` i krycie zapisuj w tej samej pętli klatek, bo wyjście trwa 120 ms
   - `nothing moves while the screen waits` (AC-09): po ustaniu wejścia próbkuj co 100 ms przez 10 s `getBoundingClientRect`, `transform` i `opacity` elementów `.kid-learning *`; każdy ma jedną wartość. Czerwone przypadki: panel wyniku z „Dalej” i odsłonięta odpowiedź z „Rozumiem”. `reading`, `picture_listening` po nagraniu i `recall` to strażnicy, zielone od początku.
-  - `a typed letter only fades in` (AC-14): w `letter_completion` żadna klatka nie ma skali innej niż 1, krycie spada poniżej 1 i wraca do 1, fokus zostaje w polu
+  - `a typed letter stays still` (AC-14): w `letter_completion` żadna klatka nie zmienia skali ani krycia pola, fokus zostaje
   - `spelling differences stay still` (AC-53): wynik ze `spelling_hint`; żadna klatka nie ma `transform` na `kid-spelling-pill`, kolory jak dziś
 - [ ] **Step 3: RED.** Stare wartości, przesunięcie 56 px, „oddychający” „Dalej”, skacząca litera i drgające różnice pisowni.
-- [ ] **Step 4: Zmień tokeny i ich użycia.** Znaki ✓/✕ (`AnswerGrid`, `OutcomeMark`) i tytuły pojawiają się przez `kidFade*`. W `AnswerGrid` znika wejście opcji (`m.li` → `li`), podskok i kołysanie; cząsteczki zostają do zadania 3. `LetterField` pokazuje literę klatkami krycia `[0, 1]` przy zmianie `filled`, bez `key`, żeby nie zgubić fokusu. Przy ograniczonym ruchu `initial={false}`, jak w `PairLines` (AC-29).
+- [ ] **Step 4: Zmień tokeny i ich użycia.** Znaki ✓/✕ (`AnswerGrid`, `OutcomeMark`) i tytuły pojawiają się przez `kidFade*`. W `AnswerGrid` znika wejście opcji (`m.li` → `li`), podskok i kołysanie; cząsteczki zostają do zadania 3. `LetterField` to zwykły `input` bez ruchu: przenikanie gasiłoby całe pole z ramką. Przy ograniczonym ruchu `initial={false}`, jak w `PairLines` (AC-29).
 - [ ] **Step 5: GREEN** oraz `kid-calm`, `kid-layout-stability`, `kid-exercise-mechanics` i typy.
 - [ ] **Step 6: Commit** `feat(kid): spokojny ruch — zadania przez krycie, bez zachęt i podskoków`
 
@@ -94,7 +94,7 @@ Komendy (Bash):
 ### Task 3: Stany odpowiedzi i jeden puls
 
 **Files:**
-- Modify: `components/AnswerGrid.tsx`, `answer-controls.module.css`, `exercises/lesson/LessonNoticeView.tsx`, `styles.css` (`.kid-picture-option*`, `.kid-picture-outcome*`, `.kid-lesson-notice__*`)
+- Modify: `motion/TaskTransition.tsx`, `components/AnswerGrid.tsx`, `answer-controls.module.css`, `exercises/lesson/LessonNoticeView.tsx`, `styles.css` (`.kid-picture-option*`, `.kid-picture-outcome*`, `.kid-lesson-notice__*`)
 - Test: `tests/e2e/kid-calm.spec.ts`, `answer-controls.test.tsx`, `non-reader-controls.test.tsx`; E2E `kid-answer-contrast`, `kid-ui-layout`, `kid-answer-result`, `kid-motion`, `picture-choice-layout`, `picture-vocabulary`, `picture-recognition`, `kid-responsive`, `kid-task-size`
 
 **Interfaces:**
@@ -116,6 +116,7 @@ Komendy (Bash):
 - [ ] **Step 4: RED.**
 - [ ] **Step 5: Kod.**
   - Obwódka zostaje 1 px we wszystkich stanach; grubość dopełnia `box-shadow: inset` 1 px przy tekście i 3 px przy obrazku. Znikają `border: 4px` w `styles.css` i zewnętrzne cienie stanów. Zysk: obrazek po wyniku już nie maleje.
+  - `TaskTransition`: `AnimatePresence initial={false}` wyłącza animacje wejścia we wszystkim, co pojawi się w pierwszym zadaniu sesji, więc ✓ nie pulsowałby tam wcale. Znaki i puls mają działać także w pierwszym zadaniu, a samo pierwsze zadanie nadal nie wchodzi przez krycie. Test pulsu sprawdza pierwsze i drugie zadanie.
   - Kolory tekstu stanów działają tylko poza `data-visual-only`; kafelek obrazka ma zawsze `on-surface` (dziś chronią go reguły w `styles.css`, które znikają).
   - W spoczynku obwódka przezroczysta, w `:hover` i fokusie jak dziś. Kolor nieaktywnego tekstu nie nakłada się na krycie 0,6: `data-dimmed` ma `on-surface`.
   - Obrazek bez znaku, gdy inny ma ✓: tło i obwódka przezroczyste, bez krycia.
