@@ -832,7 +832,7 @@ for (const viewport of SIDEWAYS) for (const [name, shown, broken] of [["with an 
     await page.screenshot({ path: testInfo.outputPath("word.png") });
     await expect(page.getByTestId("kid-done")).toBeInViewport({ ratio: 1 });
     const button = (await page.getByTestId("kid-done").boundingBox())!;
-    for (const testId of shown === pictureWord ? [] : broken ? ["kid-target"] : ["kid-target", "kid-source", "kid-example"]) {
+    for (const testId of shown === pictureWord ? [] : broken ? ["kid-target", "kid-source"] : ["kid-target", "kid-source", "kid-example"]) {
       const word = (await page.getByTestId(testId).boundingBox())!;
       expect(word.y + word.height, `${testId} above the button`).toBeLessThanOrEqual(button.y);
     }
@@ -840,19 +840,24 @@ for (const viewport of SIDEWAYS) for (const [name, shown, broken] of [["with an 
 }
 
 for (const viewport of SIDEWAYS) for (const visual of [{ kind: "number", count: 4 }, { kind: "image", imageAssetId: u(901) }] as const) {
-  test(`naming a picture (${visual.kind}) with the microphone: „Nie pamiętam” is whole at ${viewport.width} px and nothing moves while recording`, async ({ page }, testInfo) => {
+  test(`naming a picture (${visual.kind}) with the microphone: „Nie pamiętam” is whole at ${viewport.width} px and nothing moves while recording, checking or after a recording that did not work`, async ({ page }, testInfo) => {
     await open(page, viewport, task({ kind: "picture_recall", visual }, "recall"), [], { microphone: true });
     await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
     const [record, forgot] = [page.getByTestId("kid-record"), page.getByTestId("kid-not-remember")];
-    const places = async (phase: string) => {
+    const places = async (name: string, phase = name) => {
       await expect(record).toHaveAttribute("data-phase", phase);
       await nextFrames(page);
-      await page.screenshot({ path: testInfo.outputPath(`${phase}.png`) });
+      await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
       for (const button of [record, forgot]) await expect(button).toBeInViewport({ ratio: 1 });
-      await expect(page.getByTestId("kid-record-status")).toBeInViewport({ ratio: 1 });
-      const [mic, other, status] = [(await record.boundingBox())!, (await forgot.boundingBox())!, (await page.getByTestId("kid-record-status").boundingBox())!];
+      const [mic, other] = [(await record.boundingBox())!, (await forgot.boundingBox())!];
       expect(other.height).toBeGreaterThanOrEqual(48);
-      expect(status.y + status.height, "the bar covers no message").toBeLessThanOrEqual(other.y);
+      // W czasie sprawdzania przy mikrofonie nie ma komunikatu: stoi u góry.
+      await expect(page.getByTestId("kid-record-status")).toHaveCount(name === "checking" ? 0 : 1);
+      for (const message of await page.getByTestId("kid-record-status").all()) {
+        await expect(message).toBeInViewport({ ratio: 1 });
+        const status = (await message.boundingBox())!;
+        expect(status.y + status.height, "the bar covers no message").toBeLessThanOrEqual(other.y);
+      }
       return { mic, other };
     };
     const before = await places("idle");
@@ -861,9 +866,34 @@ for (const viewport of SIDEWAYS) for (const visual of [{ kind: "number", count: 
       await record.click();
       await expect(record).toHaveAttribute("data-ready", "true");
     }
-    await page.mouse.down();
-    expect(await places("recording")).toEqual(before);
-    await page.mouse.up();
+    // Zegar strony stoi, więc długość nagrania zależy od testu, a nie od szybkości maszyny.
+    const speak = async (milliseconds: number) => {
+      await page.evaluate(() => { const now = Date.now(); Date.now = () => now; });
+      await page.mouse.down();
+      expect(await places("recording")).toEqual(before);
+      await page.evaluate((length) => { const now = Date.now() + length; Date.now = () => now; }, milliseconds);
+      await page.mouse.up();
+    };
+    // Ciszę w tym zadaniu ocenia serwer (panel wyniku); komunikat przy mikrofonie daje za krótkie nagranie.
+    await speak(100);
+    await expect(page.getByTestId("kid-record-status")).toHaveText("Za krótko. Przytrzymaj i powiedz całe słowo.");
+    expect(await places("too short", "idle")).toEqual(before);
+
+    let answerNow!: () => void;
+    const held = new Promise<void>((resolve) => { answerNow = resolve; });
+    await page.route("**/tasks/*/attempts", async (route) => { await held; await route.abort(); });
+    await speak(1_000);
+    const checking = page.getByTestId("kid-processing");
+    await expect(checking).toBeInViewport({ ratio: 1 });
+    expect(await places("checking", "idle")).toEqual(before);
+    // Odczyt bez ponawiania: po 8 s komunikat o długim sprawdzaniu sam chowa polecenie. Krój ma 3 px zapasu nad literami.
+    const covered = await page.getByTestId("kid-instruction").evaluate((instruction) => {
+      const bottom = document.querySelector("[data-testid='kid-processing']")!.getBoundingClientRect().bottom;
+      return [...instruction.children].filter((part) => getComputedStyle(part).visibility === "visible" && part.getBoundingClientRect().top < bottom - 3).map((part) => part.outerHTML.slice(0, 80));
+    });
+    expect(covered, "nothing sticks out half-covered from under the message").toEqual([]);
+    await expect(page.getByTestId("kid-instruction-text")).toBeVisible();
+    answerNow();
   });
 }
 

@@ -1521,9 +1521,14 @@
 }
 
 /* Bardzo niskie okno: słowa, mikrofon z „Nie pamiętam” albo nowe słowo z przykładem mieszczą się tylko kosztem pustego wiersza statusu. Krótki
-   komunikat zachodzi wtedy na górny margines polecenia, nie na jego tekst. */
+   komunikat zachodzi wtedy na polecenie, ale nie na jego tekst. */
 .kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"]:has([data-prompt-kind="picture_recognition"], [data-prompt-kind="exposure"], [data-prompt-kind="picture_recall"] .kid-record-controls) .kid-session-status[data-mode="training"] {
   margin-bottom: -20px;
+}
+
+/* „?” i ikona są wyższe niż tekst polecenia, więc wystawałyby spod komunikatu ucięte; ich miejsce zostaje. */
+.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"]:has([data-prompt-kind="picture_recognition"], [data-prompt-kind="exposure"], [data-prompt-kind="picture_recall"] .kid-record-controls) .kid-session-status[data-mode="training"]:not(:empty) ~ .kid-task .kid-exercise-instruction > :is(button, .kid-exercise-instruction-icon) {
+  visibility: hidden;
 }
 
 .kid-session-status[data-mode="training"] > .kid-notice:not(:has(> button)) {
@@ -1571,6 +1576,15 @@
 .kid-session-status > .kid-notice > p {
   margin: 0;
   flex: 1 1 100%;
+}
+
+/* Bardzo niskie okno: tekst obok przycisku, żeby komunikat nie zepchnął słowa pod „Rozumiem”. */
+.kid-page[data-viewport-very-short="true"] .kid-session-status > .kid-notice > p {
+  flex: 1 1 9rem;
+}
+
+.kid-page[data-viewport-very-short="true"] .kid-session-status > .kid-notice > button {
+  flex: none;
 }
 
 /* Błąd z akcjami rozpycha pasek statusu zamiast przykrywać odpowiedzi:
