@@ -203,8 +203,10 @@ export function ExerciseFrame({
       // Bramka rezerwy zatrzaskuje się na cały panel: późniejsze pomiary
       // (rAF, ResizeObserver) nie włączają jej wbrew pierwszemu pomiarowi,
       // a włącza ją dopiero realna zakładka po zmianie rozmiaru.
+      let settle = false;
       if (gatedDockRef.current?.overlay !== overlay) {
         gatedDockRef.current = { overlay, enabled: covers };
+        settle = true;
       } else if (covers) {
         gatedDockRef.current.enabled = true;
       }
@@ -230,8 +232,10 @@ export function ExerciseFrame({
         if (scrolledKeyRef.current?.overlay !== overlay || scrolledKeyRef.current.key !== scrollKey) {
           scrolledKeyRef.current = { overlay, key: scrollKey };
           material.scrollTop += overlap + 8;
+          settle = true;
         }
       }
+      if (settle) showFirstWrong(material);
     };
     measureRef.current = measure;
     measure("layout");
@@ -409,6 +413,15 @@ function syncFrameFull(overlay: HTMLElement): void {
   const full = !pageScroll && frame !== null && footer !== null
     && frame.getBoundingClientRect().bottom - footer.getBoundingClientRect().bottom < 1;
   overlay.toggleAttribute("data-frame-full", full);
+}
+
+/** Pierwszy element z ✕ wraca nad górną krawędź materiału: panel nazywa pomyłkę, więc dziecko ma ją widzieć. */
+function showFirstWrong(material: HTMLElement): void {
+  const mark = material.querySelector(".kid-outcome-mark--wrong");
+  if (!mark?.parentElement) return;
+  // 10px: ✕ wystaje ponad element.
+  const hidden = toLayoutPx(material.getBoundingClientRect().top - mark.parentElement.getBoundingClientRect().top, material) + 10;
+  if (hidden > 0) material.scrollTop -= hidden;
 }
 
 /**

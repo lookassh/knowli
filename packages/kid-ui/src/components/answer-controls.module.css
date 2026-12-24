@@ -454,8 +454,6 @@
   color: var(--md-sys-color-on-error-container);
 }
 
-/* Multi-select tiles: the chosen state is a filled check mark and a
-   stronger outline, so colour is never the only channel. */
 /* Powiększony tekst na telefonie: obok znacznika wyboru słowo w połowie szerokości łamało się w środku. */
 @container (max-width: 13rem) {
   .grid[data-selection="multiple"] {
@@ -463,6 +461,8 @@
   }
 }
 
+/* Multi-select tiles: the chosen state is a filled check mark and a
+   stronger outline, so colour is never the only channel. */
 .grid[data-selection="multiple"] .option {
   gap: 10px;
 }

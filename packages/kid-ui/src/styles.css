@@ -700,6 +700,7 @@
 
 .kid-deck-list > li {
   min-width: 0;
+  container-type: inline-size;
 }
 
 .kid-deck-card {
@@ -736,6 +737,14 @@
   gap: 12px;
   min-width: 0;
   text-align: left;
+}
+
+/* Powiększony tekst na telefonie: okładka nad tekstem, bo obok niej łamał się tytuł, a gwiazdki wychodziły za kartę. */
+@container (max-width: 13rem) {
+  .kid-deck-card__details {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .kid-deck-cover,
@@ -2612,6 +2621,18 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
+}
+
+/* Najwęższy telefon: „Punkty: 212” w jednym wierszu. */
+@media (max-width: 359px) {
+  .kid-screen--profile .kid-profile {
+    padding-inline: 4px;
+  }
+
+  .kid-screen--profile .kid-profile .kid-profile-chips > * {
+    gap: 4px;
+    padding-inline: 6px;
+  }
 }
 
 .kid-profile-empty,

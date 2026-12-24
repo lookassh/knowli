@@ -362,10 +362,13 @@ test.describe("a double tap acts once", () => {
         });
 
         test("„Nie pamiętam” keeps the revealed word and the focus on its action", async ({ page }) => {
-          await boot(page, { tasks: [recall, reading(6)], disclosure: { taskId: uid(10), stepId: "hint", kind: "hint", reveal: { target: "rabbit" } } });
+          const sent = await boot(page, { tasks: [recall, reading(6)], disclosure: { taskId: uid(10), stepId: "hint", kind: "hint", reveal: { target: "rabbit" } } });
           await enter(page);
-          await doubleTap(page, page.getByTestId("kid-not-remember"), gap);
+          const point = await doubleTap(page, page.getByTestId("kid-not-remember"), gap);
           await expect(page.getByTestId("kid-reveal")).toBeVisible();
+          const confirm = (await page.getByTestId("kid-next").boundingBox())!;
+          if (viewport.height > viewport.width) expect(point.x > confirm.x && point.x < confirm.x + confirm.width && point.y > confirm.y && point.y < confirm.y + confirm.height, "the finger is over „Rozumiem”").toBe(true);
+          expect(sent, "the second tap confirmed nothing").toEqual([]);
           await expect(page.getByTestId("kid-next")).toBeFocused();
         });
 

@@ -838,3 +838,29 @@ test("text enlarged to 200% breaks no name and no points on the profile screen",
     expect(await textProblems(page.locator(".kid-screen")), `${viewport.width}`).toEqual({ scroll: 0, outside: [], broken: [] });
   }
 });
+
+test("text enlarged to 200% breaks no name on the deck list and keeps the stars inside", async ({ page }) => {
+  await setup(page, { decks: [
+    deck({ title: "Zwierzęta domowe", coverVisual: { kind: "color", color: "#ff8800" }, testDate: "2027-01-12" }),
+    deck({ deckId: otherDeckId, title: "Dni tygodnia" }),
+  ] });
+  await page.getByTestId("kid-profile").click();
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  await expect(page.getByTestId("kid-deck-card").first()).toBeVisible();
+  await resizeAndSettle(page, { width: 320, height: 640 });
+  expect(await textProblems(page.locator(".kid-deck-content"))).toEqual({ scroll: 0, outside: [], broken: [] });
+});
+
+test("the points of each profile stand in one line on the narrowest phone", async ({ page }) => {
+  await setup(page, { profiles: [profile(childId, "Szymon"), { ...profile(otherChildId, "Aleksandra"), rewardPoints: 212 }] });
+  await expect(page.getByTestId("kid-profile").first()).toBeVisible();
+  await resizeAndSettle(page, { width: 320, height: 640 });
+  for (const points of await page.getByTestId("kid-profile-points").all()) {
+    expect(await points.evaluate((chip) => {
+      const text = document.createRange();
+      text.selectNodeContents(chip.lastChild!);
+      return new Set([...text.getClientRects()].map((line) => Math.round(line.top))).size;
+    })).toBe(1);
+  }
+  expect(await textProblems(page.locator(".kid-screen"))).toEqual({ scroll: 0, outside: [], broken: [] });
+});

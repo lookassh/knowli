@@ -164,6 +164,11 @@
   flex: none;
 }
 
+/* Bez nagrania tekst zaczyna się przy krawędzi tytułu: odznaka 40px, odstęp 10px i margines karty 4px. */
+.explanationText:first-child {
+  padding-inline-start: 54px;
+}
+
 .explanationText {
   flex: 1 1 0;
   min-width: 0;
@@ -238,6 +243,11 @@
     flex-direction: row;
     margin-inline-start: auto;
   }
+
+  /* Wynik stoi tu pod odznaką, na całą szerokość. */
+  .withSentence ~ .explanation > .explanationText:first-child {
+    padding-inline-start: 4px;
+  }
 }
 
 /* Powiększony tekst na telefonie: odznaka i głośnik w pierwszym wierszu, wynik pod nimi na całą szerokość. */
@@ -250,12 +260,26 @@
 
   /* Dwa wysokie przyciski: niższa karta (i tak przewijana), żeby nad panelem został kawałek zadania. */
   .dock:has(.secondary button) .scroll {
-    --kid-feedback-toolbar-height: 110px;
+    --kid-feedback-toolbar-height: 64px;
+  }
+
+  .dock:has(.secondary button) button {
+    padding-block: 4px;
+    line-height: 1.15;
   }
 
   .scroll .content {
     order: 1;
     flex: 1 0 100%;
+  }
+
+  /* Tytuł w wielkości tekstu: pod nim od razu widać początek wskazówki. */
+  .content :global(:is(.kid-feedback-text, .kid-speech-feedback__heard)) {
+    font-size: var(--kid-type-body-size);
+  }
+
+  .explanation > .explanationText:first-child {
+    padding-inline-start: 4px;
   }
 
   .guidance {

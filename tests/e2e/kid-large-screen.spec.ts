@@ -1265,14 +1265,14 @@ test("pinch zoom brings back the old card limit", async ({ page }) => {
   const details = JSON.stringify({ grown, zoomed });
   expect(zoomed.variable, `no card limit variable: ${details}`).toBeNull();
   expect(Math.abs(zoomed.card - CARD_LIMIT), `the old card limit: ${details}`).toBeLessThanOrEqual(1);
-  await expectPanelFillsFooter(page, "pinch zoom at 3440x1440");
+  await expectPanelFillsFooter(page, "pinch zoom at 3440x1440", 2);
 });
 
 /**
  * In page-scroll mode the panel spans the footer (± 1 screen px) and the empty action slots of its anchor take no
  * space (spec 2026-10-31-kid-ui-dock-followups §3.2).
  */
-async function expectPanelFillsFooter(page: Page, label: string) {
+async function expectPanelFillsFooter(page: Page, label: string, slots: number) {
   const [panel] = await boxes(page, ".kid-feedback-overlay");
   const [footer] = await boxes(page, "[data-testid='kid-exercise-actions']");
   expect(Math.abs(panel!.width - footer!.width), `${label}: the panel spans the footer: ${JSON.stringify({ panel, footer })}`)
@@ -1281,8 +1281,7 @@ async function expectPanelFillsFooter(page: Page, label: string) {
     .locator("[data-testid='kid-primary-slot'], [data-testid='kid-secondary-slot']")
     .evaluateAll((slots) => slots.map((slot) => slot.getClientRects().length));
   // The primary slot is always there, the secondary one only in tasks with a second button; none has a box.
-  expect(slotBoxes.length, `${label}: the anchor keeps its slots`).toBeGreaterThanOrEqual(1);
-  expect(slotBoxes.filter((count) => count > 0), `${label}: the empty action slots take no space`).toEqual([]);
+  expect(slotBoxes, `${label}: the anchor keeps its slots and they take no space`).toEqual(Array.from({ length: slots }, () => 0));
 }
 
 // A very short window (a phone in landscape) scrolls the session as a page and the panel is part of it: it takes the
@@ -1290,7 +1289,7 @@ async function expectPanelFillsFooter(page: Page, label: string) {
 // 2026-10-31-kid-ui-dock-followups §3.2). The reveal scrolls the page, so positions are taken against the frame.
 const PAGE_SCROLL_DOCK_CASES = [
   ...[{ width: 844, height: 390 }, { width: 667, height: 375 }].map((viewport) => ({
-    name: "written answer", viewport, layout: "inline", answer: "[data-testid='kid-input']", submit: "kid-submit",
+    name: "written answer", viewport, layout: "inline", slots: 2, answer: "[data-testid='kid-input']", submit: "kid-submit",
     open: async (page: Page) => {
       await page.setViewportSize(viewport);
       await openWrittenRecall(page, completedRecallFixture({ feedback: { kind: "incorrect", correctText: "cat" } }));
@@ -1298,13 +1297,13 @@ const PAGE_SCROLL_DOCK_CASES = [
     },
   })),
   {
-    name: "cloze", viewport: { width: 812, height: 375 }, layout: "stacked", answer: ".kid-lesson-cloze__text", submit: "kid-lesson-check",
+    name: "cloze", viewport: { width: 812, height: 375 }, layout: "stacked", slots: 1, answer: ".kid-lesson-cloze__text", submit: "kid-lesson-check",
     open: (page: Page) => openAnsweredCloze(page, { width: 812, height: 375 }),
   },
 ];
 
 test("result panel takes the place of the actions when the page scrolls", async ({ page }) => {
-  for (const { name, viewport, layout, answer, submit, open } of PAGE_SCROLL_DOCK_CASES) {
+  for (const { name, viewport, layout, slots, answer, submit, open } of PAGE_SCROLL_DOCK_CASES) {
     const label = `${name} at ${viewport.width}x${viewport.height}`;
     await open(page);
     await expect(page.locator(".kid-page")).toHaveAttribute("data-viewport-very-short", "true");
@@ -1318,7 +1317,7 @@ test("result panel takes the place of the actions when the page scrolls", async 
     const details = `${label}: ${JSON.stringify({ before, after })}`;
     expect(Math.abs(after.panel - before.slot), `the panel stands where the actions stood: ${details}`).toBeLessThanOrEqual(1);
     expect(Math.abs(after.answer - before.answer), `the answer keeps its place: ${details}`).toBeLessThanOrEqual(1);
-    await expectPanelFillsFooter(page, label);
+    await expectPanelFillsFooter(page, label, slots);
   }
 });
 

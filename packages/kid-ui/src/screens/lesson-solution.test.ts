@@ -50,15 +50,26 @@ describe("movedBlocks", () => {
   const order = (...texts: string[]): Prompt => ({ kind: "lesson_order", instructionPl: "Ułóż.", items: texts.map((text, index) => ({ id: `i${index}`, text })) });
   const moved = (prompt: Prompt, given: string[], solution: string) => movedBlocks(prompt, given, solution)?.filter((segment) => segment.state === "pill").map((segment) => segment.text);
 
-  it("wskazuje klocki, które stoją gdzie indziej niż w rozwiązaniu, i zachowuje jego zapis", () => {
+  it("jeden przestawiony klocek to jedno zaznaczenie, a zapis rozwiązania zostaje", () => {
     const prompt = order("on Monday", "we", "play");
-    expect(moved(prompt, ["i1", "i0", "i2"], "On Monday, we play.")).toEqual(["On Monday,", "we"]);
+    expect(moved(prompt, ["i1", "i0", "i2"], "On Monday, we play.")).toHaveLength(1);
     expect(movedBlocks(prompt, ["i1", "i0", "i2"], "On Monday, we play.")!.map((segment) => segment.text).join("")).toBe("On Monday, we play.");
   });
 
+  it("ostatni klocek ustawiony na początku: zaznaczony jest tylko on, a nie cała reszta", () => {
+    expect(moved(order("he", "plays", "football", "today"), ["i3", "i0", "i1", "i2"], "He plays football today.")).toEqual(["today."]);
+  });
+
   it("takie same klocki są zamienne, a klocek zaczynający się jak inny nie myli", () => {
-    expect(moved(order("the", "dog", "the", "cat"), ["i2", "i1", "i0", "i3"], "the dog the cat")).toEqual([]);
-    expect(moved(order("a", "a cat", "sees"), ["i0", "i2", "i1"], "a cat sees a")).toEqual(["a cat", "a"]);
+    const twice = order("the", "dog", "sees", "the", "cat");
+    expect(moved(twice, ["i3", "i2", "i1", "i0", "i4"], "the dog sees the cat")).toHaveLength(1);
+    expect(moved(twice, ["i0", "i1", "i2", "i4", "i3"], "the dog sees the cat")).toHaveLength(1);
+    expect(moved(order("a", "a cat", "sees"), ["i0", "i1", "i2"], "a cat sees a")).toEqual(["a"]);
+  });
+
+  it("bez zaznaczeń, gdy nie ma czego przestawić albo zaznaczona byłaby ponad połowa zdania", () => {
+    expect(movedBlocks(order("the", "dog", "the", "cat"), ["i2", "i1", "i0", "i3"], "the dog the cat")).toBeNull();
+    expect(movedBlocks(order("he", "plays", "football", "today"), ["i3", "i2", "i1", "i0"], "He plays football today.")).toBeNull();
   });
 
   it("rozwiązanie z innych słów, brak odpowiedzi albo inny typ zadania: bez zaznaczeń", () => {

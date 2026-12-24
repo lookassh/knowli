@@ -77,6 +77,14 @@ describe("głośnik wyniku mówi to samo co ekran", () => {
     expect([recordingOf(row, true), recordingOf(row, false)]).toEqual([null, null]);
   });
 
+  // Ekran podaje tu `afterSolution={false}` (LearnScreen); sprawdza to kid-answer-result.spec.ts.
+  it("dziecko, które nie czyta, po pokazanym rozwiązaniu słyszy i widzi „Świetnie!”", () => {
+    const row = ANSWERS[1]!;
+    const { container } = renderKid(<AnswerFeedbackContent dto={row.dto} busy={false} closed afterSolution={false} prompt={row.task.prompt} />);
+    expect(row.afterSolution).toBe(true);
+    expect([container.textContent, recordingOf(row, false)]).toEqual(["Świetnie!", say.correct]);
+  });
+
   // Głos prowadzi to dziecko, więc zawsze coś słyszy, a głośnik powtarza dokładnie to.
   it("dziecko, które nie czyta: głośnik powtarza głos, a nieocenione nie brzmi jak pominięte", () => {
     const heard = (row: Row) => say[feedbackGuidanceKey(feedbackOf(row), row.task.exerciseType, false)];

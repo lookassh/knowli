@@ -128,6 +128,8 @@ export function LearnScreen({
   const solutionShownRef = useRef<string | null>(null);
   if (task !== null && feedback?.retry && solutionShown(task, feedback.dto)) solutionShownRef.current = task.taskId;
   const afterSolution = task !== null && feedback !== null && !feedback.retry && solutionShownRef.current === task.taskId;
+  // Nagranie mówi „Świetnie!”, więc dziecko, które słucha zamiast czytać, widzi to samo.
+  const calmTitle = afterSolution && canRead;
   const guidanceKey: UiAudioAnyKey | null = feedback !== null && task !== null ? resultSpeakerKey(feedback, task, canRead, afterSolution) : taskGuidanceKey(task);
   // Nagranie dodane po wdrożeniu może jeszcze nie istnieć: wtedy bez głośnika.
   const instructionAudioKey = guidanceKey === "recognition" && !controller.hasGuidance(guidanceKey) ? null : guidanceKey;
@@ -377,7 +379,7 @@ export function LearnScreen({
           </div>
         ) : undefined}
       >
-        <SpeechFeedbackContent {...speechFeedbackProps} afterSolution={afterSolution} inDock />
+        <SpeechFeedbackContent {...speechFeedbackProps} afterSolution={calmTitle} inDock />
       </ExerciseFeedbackDock>
     ) : (
       <ExerciseFeedbackDock
@@ -394,7 +396,7 @@ export function LearnScreen({
             onNext={() => void controller.continueLearning()} onSkip={() => void (correcting ? controller.notRemember() : controller.skip())} />
         ) : undefined}
       >
-        <AnswerFeedbackContent dto={feedback.dto} busy={busy} closed={!feedback.retry} afterSolution={afterSolution}
+        <AnswerFeedbackContent dto={feedback.dto} busy={busy} closed={!feedback.retry} afterSolution={calmTitle}
           {...(task !== null ? { prompt: task.prompt } : {})} itemResults={feedback.itemResults} answerFormatHint={feedback.answerFormatHint}
           placedIds={placedRef.current?.taskId === task?.taskId ? placedRef.current?.ids : undefined}
           practiceLater={!feedback.retry && !isLessonTask(task) && (shownTone === "incorrect" || shownTone === "partial")} />
@@ -472,9 +474,7 @@ export function LearnScreen({
                   {screen.reveal.audioAssetId && <ListenButton size="lg" data-testid="kid-reveal-audio" onClick={() => void controller.playRevealAudio()} aria-label={messages.kid.listen} />}
                 </section>
                 </>
-              )} actions={<RevealActions busy={busy} onConfirm={() => void controller.confirmReveal()} />}
-              // Pusty rząd po „Nie pamiętam”: przycisk zostaje tam, gdzie przed chwilą stało „Sprawdź”.
-              secondaryActions={null} />
+              )} actions={<RevealActions busy={busy} onConfirm={() => void controller.confirmReveal()} />} />
             ) : (
               <ExerciseView
                 mockTest={screen.session.mode === "mock_test"}

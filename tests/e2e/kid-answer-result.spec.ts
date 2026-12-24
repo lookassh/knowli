@@ -24,13 +24,13 @@ const attempt = (feedback: FeedbackDto, modality: AttemptDto["modality"], extra:
   receivedAt: "2026-12-23T10:00:01.000Z", completedAt: "2026-12-23T10:00:02.000Z", ...extra,
 });
 
-async function open(page: Page, viewport: { width: number; height: number }, shown: TaskDto, attempts: AttemptDto[], extra: { reveal?: string; microphone?: boolean } = {}): Promise<void> {
+async function open(page: Page, viewport: { width: number; height: number }, shown: TaskDto, attempts: AttemptDto[], extra: { reveal?: string; microphone?: boolean; canRead?: boolean } = {}): Promise<void> {
   const lesson = shown.exerciseType.startsWith("lesson");
   const fixture: KidUiFixture = {
-    profiles: [{ childId, displayName: "Ola", avatarKey: "fox", recordingMode: "hold" }],
+    profiles: [{ childId, displayName: "Ola", avatarKey: "fox", recordingMode: "hold", canRead: extra.canRead ?? true }],
     decks: [{ deckId, title: "Zestaw", itemCount: 12, independentlyRecalledCount: 5, testDate: null, recommended: true, mockTestAvailable: false, activeSession: null,
       ...(lesson ? { kind: "lesson" as const, subjectTitle: "Przyroda" } : {}) }],
-    session: { mode: "training", sessionId, childId, deckId, deckVersionId: u(5), policyId: "default", microphoneEnabled: extra.microphone === true, state: "active",
+    session: { mode: "training", sessionId, childId, deckId, deckVersionId: u(5), policyId: "default", microphoneEnabled: extra.microphone === true, canRead: extra.canRead ?? true, state: "active",
       taskBudget: 8, tasksIssued: 3, assessedTasksIssued: 3, startedAt: "2026-12-23T10:00:00.000Z", resumed: false },
     tasks: [shown], attempts, uiAudio: { ready: true, assets: {} },
     ...(extra.reveal ? { disclosure: { taskId, stepId: "s0", kind: "hint" as const, reveal: { target: extra.reveal } } } : {}),
@@ -170,6 +170,23 @@ test("groups: every placed item is marked and stays reachable with the panel ope
   }
 });
 
+// Panel nazywa pomyłkę, więc pierwszy zły element widać od razu, a nie dopiero po przewinięciu.
+for (const [name, shown, wrongAttempt, answer, wrongItem] of [
+  ["groups", group, groupAttempt, answerGroup, "kid-lesson-group-member"],
+  ["pairs", task({ ...match.prompt, instructionPl: "Połącz w pary słowa, które razem tworzą zdanie o tym, co ktoś robi." } as TaskDto["prompt"], "lesson_match"),
+    { ...matchAttempt, ...result([[140, false, 153], [141, false, 152], [142, false, 151], [143, false, 150]]) }, answerMatch, "kid-lesson-match-left"],
+] as [string, TaskDto, AttemptDto, (page: Page) => Promise<void>, string][]) {
+  test(`${name}: the first wrong item is in view above the panel on a small phone`, async ({ page }) => {
+    await open(page, NARROW, shown, [wrongAttempt]);
+    await answer(page);
+    const item = page.getByTestId(wrongItem).filter({ has: page.getByTestId("kid-item-wrong") }).first();
+    await expect(item).toBeInViewport({ ratio: 0.99 });
+    expect((await item.boundingBox())!.y + (await item.boundingBox())!.height).toBeLessThanOrEqual((await page.getByTestId("kid-feedback-dock").boundingBox())!.y + 1);
+    await expect(page.locator("#kid-feedback-title")).toBeFocused();
+    await expect(page.getByTestId("kid-next")).toBeInViewport({ ratio: 1 });
+  });
+}
+
 // Wiersz bez zawijania ściskał obie strony naraz: słowa pękały w środku i wychodziły poza panel.
 const LONG_WORD = "Konstantynopolitańczykowianeczkaprzedwczorajsza";
 const wideMatch = (last: string) => task({ kind: "lesson_match", instructionPl: "Połącz w pary.", left: items(140, "krzyżak", "It", "krzyżak ogrodowy", "osa"),
@@ -217,7 +234,9 @@ for (const [name, feedback] of Object.entries({
     await settled(page);
     expect(await placed.boundingBox(), "the panel moves no block").toEqual(before);
     const marks = page.getByTestId("kid-feedback").locator("[data-testid='kid-solution-fix'], [data-testid='kid-spelling-pill']");
-    await expect(marks).toHaveText(["plays", "football"]);
+    // Przestawiony jest jeden klocek, więc jeden jest zaznaczony.
+    await expect(marks).toHaveCount(1);
+    await expect(marks).toHaveText(/^(?:plays|football)$/);
     await expect(page.getByTestId("kid-feedback")).toContainText("He plays football every day.");
     // Nie sam kolor: podkreślenie widać też bez barw.
     for (const mark of await marks.all()) expect(await mark.evaluate((node) => getComputedStyle(node).textDecorationLine)).toBe("underline");
@@ -462,6 +481,18 @@ for (const [name, shown, wrong, answer] of [
   });
 }
 
+// Nagranie mówi „Świetnie!”, więc dziecko, które słucha zamiast czytać, widzi to samo słowo.
+test("a child who cannot read sees the praise it hears after copying the solution, still without stars", async ({ page }) => {
+  await open(page, PHONE, reading, [attempt({ kind: "incorrect", correctText: "chomik" }, "choice", { taskState: "issued" }), attempt({ kind: "great" }, "choice", { attemptId: u(11) })], { canRead: false });
+  await page.getByTestId("kid-option").nth(2).click();
+  await settled(page);
+  await page.getByTestId("kid-next").click();
+  await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
+  await page.getByTestId("kid-option").nth(0).click();
+  await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
+  await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0);
+});
+
 const openAnswer = task({ kind: "lesson_open_answer", instructionPl: "Odpowiedz pełnym zdaniem.", prompt: "Czym pająk różni się od owada? Podaj dwie różnice w budowie ciała.", promptLocale: "pl-PL", answerLocale: "pl-PL" }, "lesson_open_answer");
 const LONG = "Pająk ma osiem nóg, a owad ma sześć nóg. Ciało pająka składa się z dwóch części, głowotułowia i odwłoka, a ciało owada z trzech: głowy, tułowia i odwłoka. Pająk nie ma czułków ani skrzydeł, a owad ma jedną parę czułków i najczęściej dwie pary skrzydeł. Pająk ma też kilka par oczu prostych.";
 
@@ -506,6 +537,7 @@ for (const [kind, prompt] of Object.entries({
     await expect(polish).toHaveText("papuga");
     await expect(polish).toHaveAttribute("lang", "pl-PL");
     for (const word of [polish, english]) await expect(word).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("kid-next")).toBeInViewport({ ratio: 1 });
     const size = (word: typeof polish) => word.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
     expect(await size(english), "the English word leads").toBeGreaterThanOrEqual(await size(polish));
   });
@@ -663,7 +695,7 @@ test("in landscape the pronunciation card shows its title and the word whole", a
 async function textEdges(page: Page): Promise<Record<string, number>> {
   return page.locator(".kid-feedback-content, .kid-speech-feedback__body").evaluate((card) => {
     const edges: Record<string, number> = {};
-    for (const block of card.querySelectorAll("h2, h2 > *, h3, p, li, .kid-lesson-compare__label, .kid-lesson-compare__answer, .kid-spelling-row-label, .kid-spelling-row > :last-child")) {
+    for (const block of card.closest("[data-testid='kid-feedback-dock']")!.querySelectorAll("[data-testid='kid-explanation-text'], h2, h2 > *, h3, p, li, .kid-lesson-compare__label, .kid-lesson-compare__answer, .kid-spelling-row-label, .kid-spelling-row > :last-child")) {
       const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
       const range = document.createRange();
       const lefts: number[] = [];
@@ -680,7 +712,7 @@ async function textEdges(page: Page): Promise<Record<string, number>> {
 
 const gap = task({ kind: "lesson_gap", instructionPl: "Uzupełnij.", stemWithGap: "He ___ football.", contentLocale: "en-GB" }, "lesson_gap");
 for (const [name, shown, feedback, answer] of [
-  ["a choice", choice, { kind: "incorrect", correctText: "plays" }, null],
+  ["a choice", choice, { kind: "incorrect", correctText: "plays", hintPl: "Przy he, she, it dodajemy -s." }, null],
   ["a spelling mistake", recall, spelling, "rabit"],
   ["a gap", gap, { kind: "lesson_hint", hintPl: "Dodaj -s.", correctText: "He plays football.", answerSegments: [{ text: "He ", state: "plain" }, { text: "play", state: "pill" }, { text: " football.", state: "plain" }] }, "play"],
   ["a calculation", calculation, { kind: "lesson_hint", hintPl: "Zamień jednostkę.", correctText: "50 m", answerSegments: [{ text: "75 m", state: "plain" }] }, "75 m"],
@@ -691,7 +723,12 @@ for (const [name, shown, feedback, answer] of [
       await page.getByTestId("kid-option").first().click();
       await settled(page);
     } else await write(page, answer);
-    for (const [text, left] of Object.entries(await textEdges(page))) expect(left, text).toBeLessThanOrEqual(10);
+    const edges = Object.entries(await textEdges(page));
+    for (const [text, left] of edges) {
+      expect(left, text).toBeLessThanOrEqual(10);
+      expect(left, text).toBeGreaterThanOrEqual(0);
+    }
+    expect(edges.some(([text]) => text.startsWith("Przy he")), "the explanation is measured").toBe(name === "a choice");
     // Odpowiedź bez zaznaczeń stoi już w polu powyżej; z zaznaczeniem zostaje w panelu.
     await expect(page.getByTestId("kid-lesson-answer-segments")).toHaveCount(name === "a gap" ? 1 : 0);
     if (answer !== null) await expect(page.locator(".kid-exercise-frame").locator("input, textarea").first()).toBeInViewport({ ratio: 1 });
@@ -715,13 +752,20 @@ test("the pronunciation result does not look like a field, and keyboard focus st
 const lessonCard = task({ kind: "lesson_card", card: { title: "Present Simple", body: "Mówimy o tym, co się powtarza.", examples: ["He plays football."] } }, "lesson_card");
 const speechTask = task({ kind: "speech", text: "rabbit", audioAssetId: u(900), imageAssetId: null, visualType: "none" }, "speech", "source_to_target");
 const newWord = task({ kind: "exposure", source: "królik", target: "rabbit", example: null, audioAssetId: null, exampleAudioAssetId: null, imageAssetId: null, visualType: "none" }, "exposure");
+const freeBelowMain = (page: Page) => page.getByTestId("kid-primary-slot").evaluate((slot) => Math.round(slot.closest(".kid-exercise-frame")!.getBoundingClientRect().bottom - slot.getBoundingClientRect().bottom));
 for (const viewport of [PHONE, NARROW]) {
   test(`the main button stands at the same height in tasks that never have a second one, at ${viewport.width} px`, async ({ page }) => {
     const free: Record<string, number> = {};
     for (const [name, shown] of Object.entries({ newWord, lessonCard, speechTask, order })) {
       await open(page, viewport, shown, []);
-      free[name] = await page.getByTestId("kid-primary-slot").evaluate((slot) => Math.round(slot.closest(".kid-exercise-frame")!.getBoundingClientRect().bottom - slot.getBoundingClientRect().bottom));
+      free[name] = await freeBelowMain(page);
     }
+    // Rozwiązanie po „Nie pamiętam”: „Rozumiem” staje w rzędzie „Sprawdź”.
+    await open(page, viewport, recall, [], { reveal: "rabbit" });
+    free["written"] = await freeBelowMain(page);
+    await page.getByTestId("kid-not-remember").click();
+    await page.getByTestId("kid-reveal").waitFor();
+    free["reveal"] = await freeBelowMain(page);
     expect(new Set(Object.values(free)).size, JSON.stringify(free)).toBe(1);
   });
 }
@@ -780,6 +824,11 @@ for (const viewport of [NARROW, PHONE]) for (const [name, { shown, feedback, ans
     const [material, dock] = [(await page.getByTestId("kid-material").boundingBox())!, (await page.getByTestId("kid-feedback-dock").boundingBox())!];
     const top = Math.max(material.y, (await exercise.boundingBox())!.y);
     expect(Math.min(material.y + material.height, dock.y) - top, "a part of the task above the result").toBeGreaterThanOrEqual(48);
+    if (name === "a lesson hint") {
+      const [hint, card] = [(await page.getByTestId("kid-lesson-feedback-hint").boundingBox())!, (await page.locator(".kid-feedback-content").boundingBox())!];
+      const line = await page.getByTestId("kid-lesson-feedback-hint").evaluate((node) => Number.parseFloat(getComputedStyle(node).lineHeight) || Number.parseFloat(getComputedStyle(node).fontSize) * 1.2);
+      expect(hint.y + line, "the first line of the hint shows in the card").toBeLessThanOrEqual(card.y + card.height);
+    }
     const instruction = (await page.getByTestId("kid-instruction-text").boundingBox())!;
     expect(instruction.y + instruction.height, "the instruction covers no task").toBeLessThanOrEqual(material.y + 1);
     await page.getByTestId("kid-instruction-text").evaluate((node) => node.scrollIntoView({ block: "start" }));

@@ -52,8 +52,9 @@ export function mostlyRight(prompt: Pick<Prompt, "kind">, results: AttemptDto["i
 }
 
 /**
- * Rozwiązanie układania ze wskazanymi klockami (`pill`), które u dziecka stoją na innym miejscu. Miejsca bierze
- * z tekstu serwera (`solution`); `null`, gdy ten tekst nie składa się z klocków zadania (inny zatwierdzony wariant).
+ * Rozwiązanie układania ze wskazanymi klockami (`pill`), które trzeba przestawić: te spoza najdłuższego ciągu,
+ * który dziecko ma już w dobrej kolejności. Miejsca bierze z tekstu serwera (`solution`). `null`, gdy ten tekst nie
+ * składa się z klocków zadania (inny zatwierdzony wariant) albo zaznaczona byłaby ponad połowa z nich.
  */
 export function movedBlocks(prompt: Prompt, given: readonly string[] | undefined, solution: string | undefined): SpellingDiffSegmentDto[] | null {
   if (prompt.kind !== "lesson_order" || given === undefined || solution === undefined) return null;
@@ -71,11 +72,25 @@ export function movedBlocks(prompt: Prompt, given: readonly string[] | undefined
     return null;
   };
   const textOf = new Map(prompt.items.map((item) => [item.id, plain(item.text)]));
-  return place(0, [...textOf.values()])?.flatMap((part, index) => {
-    const text = part.join(" ");
-    const segment: SpellingDiffSegmentDto = { text, state: textOf.get(given[index] ?? "") === plain(text) ? "plain" : "pill" };
+  const parts = place(0, [...textOf.values()])?.map((part) => part.join(" "));
+  if (!parts) return null;
+  // Najdłuższy wspólny podciąg: `best[i]` to miejsca rozwiązania zgodne z pierwszymi `i` klockami dziecka.
+  let best: number[][] = Array.from({ length: given.length + 1 }, () => []);
+  for (const [index, text] of parts.entries()) {
+    const next: number[][] = [[]];
+    for (const [at, id] of given.entries()) {
+      const [without, before] = [best[at + 1]!, next[at]!];
+      next.push(textOf.get(id) === plain(text) ? [...best[at]!, index] : before.length > without.length ? before : without);
+    }
+    best = next;
+  }
+  const kept = new Set(best.at(-1));
+  const moved = parts.length - kept.size;
+  if (moved === 0 || moved * 2 > parts.length) return null;
+  return parts.flatMap((text, index) => {
+    const segment: SpellingDiffSegmentDto = { text, state: kept.has(index) ? "plain" : "pill" };
     return index === 0 ? [segment] : [{ text: " ", state: "plain" as const }, segment];
-  }) ?? null;
+  });
 }
 
 /**
