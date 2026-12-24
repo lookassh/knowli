@@ -741,6 +741,8 @@ export const messages = {
     pictureChoiceCorrect: "Poprawna odpowiedź: {answer}",
     pictureChoiceWrong: "Twój błędny wybór: {answer}",
     feedbackGreat: "Świetnie!",
+    /** Trafienie po błędzie, który pokazał już rozwiązanie. */
+    feedbackGood: "Dobrze!",
     feedbackAlmost: "Prawie! Posłuchaj jeszcze raz.",
     feedbackCapitalization: "To właściwe słowo! {word} piszemy wielką literą",
     feedbackIncorrect: "Posłuchaj: {word}. Poćwiczymy razem",

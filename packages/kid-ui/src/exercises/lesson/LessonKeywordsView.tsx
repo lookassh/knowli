@@ -20,7 +20,7 @@ const NO_OPTIONS: never[] = [];
  * „Sprawdź” aktywne od `minSelected` i wysyła zbiór `selection` — kolejność
  * nie ma znaczenia. Które pojęcia są kluczowe, wie wyłącznie serwer.
  */
-export function LessonKeywordsView({ task, busy, dock, handlers, optionOutcomes }: ExerciseProps) {
+export function LessonKeywordsView({ task, busy, dock, handlers, optionOutcomes, celebrate = true }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_keywords" ? task.prompt : null;
   const [selected, setSelected] = useAnswerDraft<readonly string[]>([], (ids) => ids.length > 0);
   const options = prompt?.options ?? NO_OPTIONS;
@@ -51,6 +51,7 @@ export function LessonKeywordsView({ task, busy, dock, handlers, optionOutcomes 
             options={prompt.options.map((option) => ({ id: option.id, label: option.text, content: null }))}
             // Pominięte pojęcie nie dostaje ✓ na kafelku, którego dziecko nie wybrało: stoi w rozwiązaniu.
             outcomes={new Map([...optionOutcomes].filter(([id]) => selectedIds.has(id)))}
+            celebrate={celebrate}
             disabled={disabled}
             optionRefs={optionRefs}
             onChoose={toggle}

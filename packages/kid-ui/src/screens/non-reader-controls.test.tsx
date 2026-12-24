@@ -78,7 +78,7 @@ describe("„Nie pamiętam” przy obrazku", () => {
 
   it("pokazane słowo da się odsłuchać, ale nie świętuje jak trafienie", () => {
     const shown = { optionOutcomes: new Map([[id(3), "correct" as const]]), feedbackAudio: { assetId: id(9), onPlay: vi.fn() } };
-    renderKid(<PictureRecognitionView {...makeExerciseProps(recognition, { ...shown, optionRevealed: true })} />);
+    renderKid(<PictureRecognitionView {...makeExerciseProps(recognition, { ...shown, celebrate: false })} />);
     expect(screen.getByTestId("kid-option-audio")).toBeTruthy();
     expect(screen.queryByTestId("kid-answer-burst")).toBeNull();
     cleanup();

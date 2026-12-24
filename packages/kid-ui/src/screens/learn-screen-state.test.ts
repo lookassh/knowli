@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { messages, type TaskDto, type TaskPrompt } from "@learning/contracts";
 import { advanceSessionProgress, initialSessionProgress, progressAttempt } from "../components/session-progress-state";
-import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, streakAttemptFor } from "./learn-screen-state";
+import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, solutionShown, streakAttemptFor } from "./learn-screen-state";
 
 const id = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const options = [{ id: id(10), text: "Sam" }, { id: id(11), text: "Mama" }, { id: id(12), text: "Nikt" }];
@@ -63,6 +63,22 @@ describe("learn screen state", () => {
     expect(streakAttemptFor(storyTask(4), attempt)).toBeNull();
     expect(streakAttemptFor(choice(4), attempt)).toBe(attempt);
     expect(streakAttemptFor(null, attempt)).toBe(attempt);
+  });
+
+  it("a hit after the solution was shown moves neither the streak nor the star", () => {
+    const attempt = progressAttempt({ taskId: id(4), feedback: { attemptId: "a4", modality: "choice" }, feedbackTone: "correct", revealShown: false });
+    expect(streakAttemptFor(choice(4), attempt, true)).toBeNull();
+    expect(streakAttemptFor(choice(4), attempt, false)).toBe(attempt);
+  });
+
+  it("knows when a wrong answer already showed the solution", () => {
+    const word = { exerciseType: "recall" } as const;
+    expect(solutionShown(word, { kind: "incorrect", correctText: "rabbit" })).toBe(true);
+    expect(solutionShown(word, { kind: "incorrect", speech: { recognition: "different", pronunciation: "not_applicable", referenceText: "rabbit" } })).toBe(true);
+    expect(solutionShown({ exerciseType: "lesson_open_answer" }, { kind: "lesson_hint", hintPl: "Dodaj resztę." })).toBe(false);
+    expect(solutionShown(word, null)).toBe(false);
+    // Ćwiczenie wymowy pokazuje słowo od początku, więc udana powtórka to prawdziwy sukces.
+    expect(solutionShown({ exerciseType: "speech" }, { kind: "almost", correctText: "rabbit" })).toBe(false);
   });
 
   it("feedback hides the story listen button", () => {

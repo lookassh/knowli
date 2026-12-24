@@ -9,7 +9,7 @@ import type { LearningScreen } from "./session-controller";
 
 type Feedback = NonNullable<LearningScreen["feedback"]>;
 type Task = Pick<TaskDto, "exerciseType" | "prompt">;
-interface Row { name: string; task: Task; dto: FeedbackDto | null; modality?: Feedback["modality"]; retry?: boolean; repeated?: boolean; screen: string; recording: string | null }
+interface Row { name: string; task: Task; dto: FeedbackDto | null; modality?: Feedback["modality"]; retry?: boolean; afterSolution?: boolean; screen: string; recording: string | null }
 
 const recall: Task = { exerciseType: "recall", prompt: { kind: "recall", prompt: "królik" } };
 const reading: Task = { exerciseType: "reading", prompt: { kind: "reading", text: "rabbit", options: [{ id: "a", text: "królik" }] } };
@@ -22,6 +22,7 @@ const say = messages.uiAudio;
 
 const ANSWERS: Row[] = [
   { name: "dobrze", task: recall, dto: { kind: "great" }, screen: "Świetnie!", recording: say.correct },
+  { name: "dobrze po pokazanym rozwiązaniu", task: recall, dto: { kind: "great" }, afterSolution: true, screen: "Dobrze!", recording: null },
   { name: "wielka litera", task: recall, dto: { kind: "capitalization_hint", correctText: "Monday" }, screen: "To właściwe słowo!", recording: say.correct },
   { name: "dobrze, ale długo", task: open, dto: { kind: "lesson_precision_hint", hintPl: "Krócej." }, screen: "Świetnie!", recording: say.correct },
   { name: "prawie, z odsłuchem", task: recall, dto: { kind: "almost" }, screen: "Prawie! Posłuchaj jeszcze raz.", recording: say.partial },
@@ -48,7 +49,7 @@ const SPOKEN: Row[] = [
 
 const feedbackOf = ({ dto, retry = false, modality = "text" }: Row): Feedback => ({ dto, retry, modality, attemptId: "a1" });
 const recordingOf = (row: Row, canRead: boolean) => {
-  const key = resultSpeakerKey(feedbackOf(row), row.task, canRead);
+  const key = resultSpeakerKey(feedbackOf(row), row.task, canRead, row.afterSolution);
   return key === null ? null : say[key];
 };
 
@@ -57,7 +58,7 @@ describe("głośnik wyniku mówi to samo co ekran", () => {
 
   it.each(ANSWERS)("$name", (row) => {
     const closed = row.retry !== true;
-    const { container } = renderKid(<AnswerFeedbackContent dto={row.dto} busy={false} closed={closed} prompt={row.task.prompt}
+    const { container } = renderKid(<AnswerFeedbackContent dto={row.dto} busy={false} closed={closed} afterSolution={row.afterSolution === true} prompt={row.task.prompt}
       practiceLater={closed && row.task === recall && row.dto?.kind === "spelling_hint"} />);
     expect(container.textContent).toContain(row.screen);
     expect(recordingOf(row, true)).toBe(row.recording);

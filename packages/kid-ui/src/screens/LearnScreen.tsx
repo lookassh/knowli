@@ -21,7 +21,7 @@ import { describeSpeechFeedback } from "./speech-feedback-view";
 import { resultSpeakerKey, taskGuidanceKey } from "../session/guidance-keys";
 import { isLessonTask, questionAudioOf, type FeedbackRecording, type LearningSessionController, type LearningScreen as LearningScreenState, type SentenceRate } from "../session/session-controller";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
-import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, streakAttemptFor } from "./learn-screen-state";
+import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, solutionShown, streakAttemptFor } from "./learn-screen-state";
 import { SessionProgress } from "../components/SessionProgress";
 import { advanceSessionProgress, initialSessionProgress, progressAttempt, progressDone, resultOutcome } from "../components/session-progress-state";
 import { kidStreakLength } from "../motion/kid-motion";
@@ -123,7 +123,11 @@ export function LearnScreen({
   const feedback = screen.feedback;
   // Dziecko, które nie czyta: głos gra sam (`presentTask`), a przyciski mówią to samo.
   const canRead = screen.session.canRead !== false;
-  const guidanceKey: UiAudioAnyKey | null = feedback !== null && task !== null ? resultSpeakerKey(feedback, task, canRead) : taskGuidanceKey(task);
+  // Błąd z drugą próbą pokazał już rozwiązanie: trafienie po nim to przepisanie, więc bez gwiazdek i serii.
+  const solutionShownRef = useRef<string | null>(null);
+  if (task !== null && feedback?.retry && solutionShown(task, feedback.dto)) solutionShownRef.current = task.taskId;
+  const afterSolution = task !== null && feedback !== null && !feedback.retry && solutionShownRef.current === task.taskId;
+  const guidanceKey: UiAudioAnyKey | null = feedback !== null && task !== null ? resultSpeakerKey(feedback, task, canRead, afterSolution) : taskGuidanceKey(task);
   // Nagranie dodane po wdrożeniu może jeszcze nie istnieć: wtedy bez głośnika.
   const instructionAudioKey = guidanceKey === "recognition" && !controller.hasGuidance(guidanceKey) ? null : guidanceKey;
   // Odczyt pełnego zdania w doku lekcji (zwykłe tempo i żółw); obok niego
@@ -308,7 +312,7 @@ export function LearnScreen({
       // Rozwiązanie na życzenie („Pokaż odpowiedź”, „Nie pamiętam”) to nie pomyłka: bez czerwieni i krzyżyka.
       : feedback.modality === "dont_remember" ? "neutral" : answerDockTone(feedback.dto);
   // Choice tiles burst on their own; written and spoken answers burst from the dock.
-  const celebrateInDock = feedback !== null && shownTone !== null && feedback.chosenOptionId === undefined
+  const celebrateInDock = feedback !== null && !afterSolution && shownTone !== null && feedback.chosenOptionId === undefined
     && resultOutcome(shownTone, feedback.modality) === "correct";
 
   // Decorative progress fill and correct-answer streak; advancing is
@@ -323,7 +327,7 @@ export function LearnScreen({
       feedback,
       feedbackTone: shownTone,
       revealShown: screen.reveal !== null,
-    })),
+    }), afterSolution),
   }, kidStreakLength);
   const progress = progressRef.current;
 
@@ -366,7 +370,7 @@ export function LearnScreen({
           </div>
         ) : undefined}
       >
-        <SpeechFeedbackContent {...speechFeedbackProps} inDock />
+        <SpeechFeedbackContent {...speechFeedbackProps} afterSolution={afterSolution} inDock />
       </ExerciseFeedbackDock>
     ) : (
       <ExerciseFeedbackDock
@@ -383,7 +387,7 @@ export function LearnScreen({
             onNext={() => void controller.continueLearning()} onSkip={() => void (correcting ? controller.notRemember() : controller.skip())} />
         ) : undefined}
       >
-        <AnswerFeedbackContent dto={feedback.dto} busy={busy} closed={!feedback.retry}
+        <AnswerFeedbackContent dto={feedback.dto} busy={busy} closed={!feedback.retry} afterSolution={afterSolution}
           {...(task !== null ? { prompt: task.prompt } : {})} itemResults={feedback.itemResults}
           practiceLater={!feedback.retry && !isLessonTask(task) && (shownTone === "incorrect" || shownTone === "partial")} />
       </ExerciseFeedbackDock>
@@ -479,7 +483,7 @@ export function LearnScreen({
                 dictation={screen.dictation?.taskId === task.taskId ? screen.dictation : null}
                 mediaUrl={(assetId) => controller.mediaUrl(assetId)}
                 optionOutcomes={outcomes}
-                optionRevealed={optionRevealed}
+                celebrate={!optionRevealed && !afterSolution}
                 dock={screen.reveal === null ? dock : undefined}
                 keepDraftOnRetry={hasFeedback && feedback !== null && (correction || feedback.dto === null || feedback.dto.kind === "not_assessed")}
                 correction={correcting ? correctionRef.current : null}

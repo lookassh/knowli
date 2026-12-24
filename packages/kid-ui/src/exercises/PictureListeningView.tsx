@@ -7,7 +7,7 @@ import { useChoiceKeyboard } from "./useChoiceKeyboard";
 import { AnswerGrid } from "../components/AnswerGrid";
 import classes from "./PictureListeningView.module.css";
 
-export function PictureListeningView({ task, busy, mediaUrl, optionOutcomes, dock, listenStimulus = null, handlers }: ExerciseProps) {
+export function PictureListeningView({ task, busy, mediaUrl, optionOutcomes, celebrate = true, dock, listenStimulus = null, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "picture_listening" ? task.prompt : null;
   const options = prompt ? prompt.options : [];
   const playRef = useRef<HTMLButtonElement>(null);
@@ -46,6 +46,7 @@ export function PictureListeningView({ task, busy, mediaUrl, optionOutcomes, doc
                 content: <span className="kid-picture-choice-visual"><MeaningVisualView visual={option.visual} mediaUrl={mediaUrl} numberDisplay="digit" /></span>,
               }))}
               outcomes={optionOutcomes}
+              celebrate={celebrate}
               disabled={optionsLocked}
               onChoose={handlers.onAnswerChoice}
               optionRefs={optionRefs}

@@ -10,7 +10,7 @@ import { isShortChoiceSet } from "./choice-layout";
  * Rozpoznawanie tekstu i odwrotne (SPEC §12.3–12.4): widoczne słowo/prompt
  * i wybór odpowiedzi; wynik nie awansuje samodzielnego przypominania.
  */
-export function ReadingView({ task, busy, optionOutcomes, dock, handlers }: ExerciseProps) {
+export function ReadingView({ task, busy, optionOutcomes, celebrate = true, dock, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "reading" || task.prompt.kind === "reverse_recognition" ? task.prompt : null;
   const options = prompt ? prompt.options : [];
   const optionRefs = useChoiceKeyboard({
@@ -37,6 +37,7 @@ export function ReadingView({ task, busy, optionOutcomes, dock, handlers }: Exer
           shortChoiceGrid={isShortChoiceSet(options.map((option) => option.text))}
           options={options.map((option) => ({ id: option.id, label: option.text, content: null }))}
           outcomes={optionOutcomes}
+          celebrate={celebrate}
           disabled={busy}
           optionRefs={optionRefs}
           {...(reading ? {} : { optionLang: locale })}

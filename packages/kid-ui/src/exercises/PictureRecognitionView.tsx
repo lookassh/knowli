@@ -15,7 +15,7 @@ import { MeaningVisualView } from "../visuals/MeaningVisualView";
  * dopiero w feedbackzie, przy podświetlonej poprawnej odpowiedzi. „Nie pamiętam”
  * kończy zadanie bez wcześniejszej podpowiedzi i pokazuje to samo.
  */
-export function PictureRecognitionView({ task, busy, mediaUrl, optionOutcomes, optionRevealed = false, dock, feedbackAudio, handlers }: ExerciseProps) {
+export function PictureRecognitionView({ task, busy, mediaUrl, optionOutcomes, celebrate = true, dock, feedbackAudio, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "picture_recognition" ? task.prompt : null;
   const options = prompt ? prompt.options : [];
   const optionRefs = useChoiceKeyboard({
@@ -42,7 +42,7 @@ export function PictureRecognitionView({ task, busy, mediaUrl, optionOutcomes, o
             optionLang="en-GB"
             options={options.map((option) => ({ id: option.id, label: option.text, content: null }))}
             outcomes={optionOutcomes}
-            celebrate={!optionRevealed}
+            celebrate={celebrate}
             disabled={busy}
             optionRefs={optionRefs}
             onChoose={handlers.onAnswerChoice}

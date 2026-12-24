@@ -405,6 +405,33 @@ test("on a small phone the labels of a spelling mistake are readable", async ({ 
   await expectReadableLabels(page, ".kid-spelling-row-label", 2);
 });
 
+for (const [name, shown, wrong, answer] of [
+  ["a choice", reading, { kind: "incorrect", correctText: "chomik" }, async (page: Page, turn: number) => { await page.getByTestId("kid-option").nth(turn === 0 ? 2 : 0).click(); await settled(page); }],
+  ["a written word", recall, spelling, async (page: Page, turn: number) => write(page, turn === 0 ? "rabit" : "rabbit")],
+] as const) {
+  test(`copying the solution that was just shown gets a calm "Dobrze!" without stars: ${name}`, async ({ page }) => {
+    const modality = shown === reading ? "choice" : "text";
+    await open(page, PHONE, shown, [attempt(wrong, modality, { taskState: "issued" }), attempt({ kind: "great" }, modality, { attemptId: u(11) })]);
+    // Gwiazdki znikają po sekundzie, więc liczy je obserwator, nie zrzut po fakcie.
+    await page.evaluate(() => {
+      const seen = window as unknown as { bursts: number };
+      seen.bursts = 0;
+      new MutationObserver((records) => {
+        for (const added of records.flatMap((record) => [...record.addedNodes])) {
+          if (added instanceof Element && (added.matches("[data-testid='kid-answer-burst']") || added.querySelector("[data-testid='kid-answer-burst']"))) seen.bursts += 1;
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await answer(page, 0);
+    await page.getByTestId("kid-next").click();
+    await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
+    await answer(page, 1);
+    await expect(page.locator("#kid-feedback-title")).toHaveText("Dobrze!");
+    await expect(page.getByTestId("kid-feedback-dock")).toHaveAttribute("data-tone", "correct");
+    expect(await page.evaluate(() => (window as unknown as { bursts: number }).bursts)).toBe(0);
+  });
+}
+
 const openAnswer = task({ kind: "lesson_open_answer", instructionPl: "Odpowiedz pełnym zdaniem.", prompt: "Czym pająk różni się od owada? Podaj dwie różnice w budowie ciała.", promptLocale: "pl-PL", answerLocale: "pl-PL" }, "lesson_open_answer");
 const LONG = "Pająk ma osiem nóg, a owad ma sześć nóg. Ciało pająka składa się z dwóch części, głowotułowia i odwłoka, a ciało owada z trzech: głowy, tułowia i odwłoka. Pająk nie ma czułków ani skrzydeł, a owad ma jedną parę czułków i najczęściej dwie pary skrzydeł. Pająk ma też kilka par oczu prostych.";
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { messages, type TaskDto } from "@learning/contracts";
+import { messages, type FeedbackDto, type TaskDto } from "@learning/contracts";
 import { countsTowardStreak, type progressAttempt } from "../components/session-progress-state";
 
 /**
@@ -10,9 +10,14 @@ import { countsTowardStreak, type progressAttempt } from "../components/session-
 
 type StreakAttempt = ReturnType<typeof progressAttempt>;
 
-/** Próba widziana przez serię: pytania i historyjka nie ruszają serii ani gwiazdki. */
-export function streakAttemptFor(task: TaskDto | null, attempt: StreakAttempt): StreakAttempt {
-  return countsTowardStreak(task) ? attempt : null;
+/** Próba widziana przez serię: historyjka, jej pytania i trafienie po pokazanym rozwiązaniu nie ruszają serii ani gwiazdki. */
+export function streakAttemptFor(task: TaskDto | null, attempt: StreakAttempt, afterSolution = false): StreakAttempt {
+  return countsTowardStreak(task) && !afterSolution ? attempt : null;
+}
+
+/** Czy wynik próby pokazał rozwiązanie. Ćwiczenie wymowy pokazuje słowo od początku, więc tam niczego nie zdradza. */
+export function solutionShown(task: Pick<TaskDto, "exerciseType">, dto: FeedbackDto | null): boolean {
+  return task.exerciseType !== "speech" && (dto?.correctText ?? dto?.speech?.referenceText) !== undefined;
 }
 
 /**

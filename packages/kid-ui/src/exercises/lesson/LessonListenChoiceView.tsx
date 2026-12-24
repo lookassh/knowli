@@ -15,7 +15,7 @@ import { useChoiceKeyboard } from "../useChoiceKeyboard";
  * wydanego nagrania odpowiedź byłaby nieoceniona. Po odpowiedzi ten sam
  * przycisk odtwarza nagranie z feedbacku (`feedbackAudio`), jeśli jest.
  */
-export function LessonListenChoiceView({ task, busy, optionOutcomes, dock, feedbackAudio, listenStimulus, handlers }: ExerciseProps) {
+export function LessonListenChoiceView({ task, busy, optionOutcomes, celebrate = true, dock, feedbackAudio, listenStimulus, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_listen_choice" ? task.prompt : null;
   const options = prompt ? prompt.options : [];
   const playRef = useRef<HTMLButtonElement>(null);
@@ -66,6 +66,7 @@ export function LessonListenChoiceView({ task, busy, optionOutcomes, dock, feedb
             className="kid-options"
             options={options.map((option) => ({ id: option.id, label: option.text, content: null }))}
             outcomes={optionOutcomes}
+            celebrate={celebrate}
             disabled={optionsLocked}
             optionRefs={optionRefs}
             optionLang={task.prompt.contentLocale}

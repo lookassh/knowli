@@ -85,13 +85,15 @@ function SolutionRows({ rows }: { rows: readonly SolutionRow[] }): ReactElement 
   );
 }
 
-export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemResults, practiceLater = false }: Pick<AnswerFeedbackProps, "dto" | "busy"> & {
+export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemResults, practiceLater = false, afterSolution = false }: Pick<AnswerFeedbackProps, "dto" | "busy"> & {
   /** Zadanie bez kolejnej próby: rozwiązanie nie nazywa się wtedy wskazówką. */
   closed?: boolean;
   prompt?: TaskDto["prompt"];
   itemResults?: AttemptDto["itemResults"];
   /** Słówka po ostatniej nieudanej próbie: „Jeszcze to poćwiczymy.” */
   practiceLater?: boolean;
+  /** Wcześniejsza próba pokazała już rozwiązanie: spokojne „Dobrze!” zamiast „Świetnie!”. */
+  afterSolution?: boolean;
 }): ReactElement {
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -108,7 +110,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
   );
   // Rozwiązanie stoi przed podpowiedzią: w niskim panelu długa podpowiedź spychała je pod krawędź.
   const solutionFirst = lesson !== null && lesson.correctText !== null;
-  const title = feedbackText(dto, closed);
+  const title = afterSolution && feedback.kind === "great" ? messages.kid.feedbackGood : feedbackText(dto, closed);
   const rows = prompt ? solutionRows(prompt, itemResults) : null;
   const solutionLang = prompt && solutionLocale(prompt);
   // Zamknięty błąd pisowni nie prosi o poprawkę, której nie da się już wpisać.

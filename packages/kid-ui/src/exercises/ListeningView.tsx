@@ -13,7 +13,7 @@ import { useChoiceKeyboard } from "./useChoiceKeyboard";
  * zapis nie jest widoczny przed odpowiedzią; ponowny odsłuch nie zdradza
  * polskiej odpowiedzi (§13.2). Opcje czekają na pierwszy udany odsłuch.
  */
-export function ListeningView({ task, busy, optionOutcomes, dock, listenStimulus = null, handlers, mockTest }: ExerciseProps) {
+export function ListeningView({ task, busy, optionOutcomes, celebrate = true, dock, listenStimulus = null, handlers, mockTest }: ExerciseProps) {
   const prompt = task.prompt.kind === "listening" ? task.prompt : null;
   const options = prompt ? prompt.options : [];
   const playRef = useRef<HTMLButtonElement>(null);
@@ -51,6 +51,7 @@ export function ListeningView({ task, busy, optionOutcomes, dock, listenStimulus
             shortChoiceGrid={isShortChoiceSet(options.map((option) => option.text))}
             options={options.map((option) => ({ id: option.id, label: option.text, content: null }))}
             outcomes={optionOutcomes}
+            celebrate={celebrate}
             disabled={optionsLocked}
             optionRefs={optionRefs}
             onChoose={handlers.onAnswerChoice}

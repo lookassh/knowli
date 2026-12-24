@@ -35,10 +35,10 @@ export function feedbackGuidanceKey(feedback: ShownFeedback, exerciseType: strin
  * Głośnik w panelu wyniku; `null` = bez głośnika. Dziecku nieczytającemu powtarza głos, a czytającemu
  * mówi to, co stoi na ekranie: gdy żadne nagranie nie znaczy tego samego, głośnika nie ma.
  */
-export function resultSpeakerKey(feedback: ShownFeedback, task: Pick<TaskDto, "exerciseType" | "prompt">, canRead: boolean): UiAudioKey | null {
+export function resultSpeakerKey(feedback: ShownFeedback, task: Pick<TaskDto, "exerciseType" | "prompt">, canRead: boolean, afterSolution = false): UiAudioKey | null {
   const key = feedbackGuidanceKey(feedback, task.exerciseType, canRead);
   if (!canRead) return key;
-  if (key === "dont_remember") return null;
+  if (key === "dont_remember" || (key === "correct" && afterSolution)) return null;
   // „Posłuchaj jeszcze raz.” ma sens tylko wtedy, gdy zaraz gra słowo albo zdanie (`#playResultWord`).
   const wordFollows = feedback.dto?.correctAudioAssetId !== undefined || feedback.dto?.referenceAudioAvailable === true
     || task.prompt.kind === "listening" || task.prompt.kind === "picture_listening" || task.prompt.kind === "lesson_listen_choice";

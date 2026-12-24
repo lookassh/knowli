@@ -37,8 +37,9 @@ export function SpeechFeedbackReferenceAction(props: SpeechFeedbackCardProps): R
   );
 }
 
-export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?: boolean }): ReactElement {
+export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?: boolean; afterSolution?: boolean }): ReactElement {
   const view = describeSpeechFeedback(props.dto, props.exerciseType);
+  const message = props.afterSolution && view.message === messages.kid.feedbackGreat ? messages.kid.feedbackGood : view.message;
   const referenceTitle = props.audioAvailable ? messages.kid.feedbackReferenceTitle : messages.kid.feedbackReferenceTitleSilent;
   const headingRef = useRef<HTMLHeadingElement>(null);
   // `audioError` dokłada akapit, więc obserwowane dzieci trzeba zebrać od nowa.
@@ -66,9 +67,9 @@ export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?
         <m.h2 id="kid-speech-feedback-title" ref={headingRef} tabIndex={-1} className="kid-speech-feedback__heard" initial={kidOutcomeIconInitial} animate={kidOutcomeIconAnimate} transition={kidSpringGentle}>
           {view.heardText
             ? format(messages.kid.feedbackHeard, { word: view.heardText })
-            : view.message}
+            : message}
         </m.h2>
-        {view.heardText && <p className="kid-speech-feedback__message">{view.message}</p>}
+        {view.heardText && <p className="kid-speech-feedback__message">{message}</p>}
         {!props.retry && props.dto?.speech?.recognition === "different" && <p className="kid-speech-feedback__message">{messages.kid.feedbackPracticeLater}</p>}
         {view.pronunciationMessage && (
           <p className="kid-speech-feedback__pronunciation" data-testid="kid-pronunciation-result">
