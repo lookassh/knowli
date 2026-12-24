@@ -28,7 +28,7 @@ Ekran uzupełniania liter już istnieje (dziś jako poprawka po błędzie w piso
 ## Reguły
 
 1. Dotyczy tylko ostatniego kroku planera w zestawie standardowym (powody `filler-practice` i `extra-practice`). Wszystko, co planer wybiera wcześniej, zostaje bez zmian.
-2. Litery wypadają przy nieparzystym `nextOrdinal`, gdy profil czyta (`capabilities.exerciseTypes`) i pula utrwalania ma słowo po pierwszym zadaniu przypominania (`introducedSkills.recall`), niezarezerwowane dla należnego sprawdzenia.
+2. Litery wypadają przy nieparzystym `nextOrdinal`, gdy profil czyta (`capabilities.exerciseTypes`) i pula utrwalania ma słowo po pierwszym zadaniu przypominania (`introducedSkills.recall`), niezarezerwowane dla należnego sprawdzenia i niepokazane przed chwilą kartą wsparcia.
 3. Z tych słów wybieramy to, które miało najmniej zadań z literami. Remis rozstrzyga dotychczasowa kolejność puli.
 4. W pozostałych slotach zostaje rozpoznawanie. Gdy jest słowo do liter, świeże słowa dostają słuch przy `nextOrdinal % 4 === 0`, inaczej tekst; bez tego parzyste sloty dawałyby sam słuch. Gdy takiego słowa nie ma, wszystko jest jak dziś.
 5. Maska na zmianę: przy parzystej liczbie dotychczasowych zadań z literami dzisiejsza (`M_n_a_`), przy nieparzystej odwrotna (`_o_d_y`). Inaczej dziecko w kółko wpisywałoby te same litery, w `red` zawsze samo `e`. Poprawka po wsparciu zostaje przy dzisiejszej masce.
@@ -58,7 +58,7 @@ Litery to 10 z 20 zadań sesji.
 
 - `packages/server/src/domain/scheduler.ts`: krok 6 w `selectTask`, pole kandydata `letterCompletionCount`, wybór maski w `TaskPlan`. Zadanie ujawnia klucz własnego celu, jak poprawka po wsparciu.
 - `packages/server/src/domain/letter-fragment.ts` i `task-materialization.ts`: druga maska.
-- `packages/server/src/modules/learning/sessions.ts`: istniejące zapytanie o wprowadzone etapy czyta też `letter_completion` i liczy zadania na słowo. Sloty planu układanego przy starcie trzeba doliczyć przed warunkiem, który pomija wszystko poza `stage-introduction`.
+- `packages/server/src/modules/learning/sessions.ts`: liczba zadań z literami na słowo z tablicy `supportTasks`, która zawiera już historię dziecka i sloty układanego planu.
 - Dokumentacja: `docs/SPEC.md` §12.7 (litery nie tylko w cyklu wsparcia, dwie maski) i §17, `docs/architecture.md` §9.3.
 
 Bez migracji, nowych zapytań, zmian API, DTO, Kid UI i tekstów. Plan nadal powstaje w transakcji startu sesji; trwające sesje kończą się według przypiętego planu.
