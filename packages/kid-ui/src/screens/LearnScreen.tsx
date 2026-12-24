@@ -18,7 +18,7 @@ import { SpeechFeedbackActions, SpeechFeedbackContent, SpeechFeedbackReferenceAc
 import { lessonFeedbackView } from "./lesson-feedback-view";
 import { lessonQuestion, solutionLocale } from "./lesson-solution";
 import { describeSpeechFeedback } from "./speech-feedback-view";
-import { feedbackGuidanceKey, taskGuidanceKey } from "../session/guidance-keys";
+import { resultSpeakerKey, taskGuidanceKey } from "../session/guidance-keys";
 import { isLessonTask, questionAudioOf, type FeedbackRecording, type LearningSessionController, type LearningScreen as LearningScreenState, type SentenceRate } from "../session/session-controller";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
 import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, streakAttemptFor } from "./learn-screen-state";
@@ -123,7 +123,7 @@ export function LearnScreen({
   const feedback = screen.feedback;
   // Dziecko, które nie czyta: głos gra sam (`presentTask`), a przyciski mówią to samo.
   const canRead = screen.session.canRead !== false;
-  const guidanceKey: UiAudioAnyKey | null = feedback !== null ? feedbackGuidanceKey(feedback, task?.exerciseType ?? "", canRead) : taskGuidanceKey(task);
+  const guidanceKey: UiAudioAnyKey | null = feedback !== null && task !== null ? resultSpeakerKey(feedback, task, canRead) : taskGuidanceKey(task);
   // Nagranie dodane po wdrożeniu może jeszcze nie istnieć: wtedy bez głośnika.
   const instructionAudioKey = guidanceKey === "recognition" && !controller.hasGuidance(guidanceKey) ? null : guidanceKey;
   // Odczyt pełnego zdania w doku lekcji (zwykłe tempo i żółw); obok niego
