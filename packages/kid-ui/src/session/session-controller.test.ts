@@ -6994,18 +6994,40 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
 
   it.each([
     { name: "dobre słowo, wymowa do poćwiczenia", speechResult: { recognition: "matched", pronunciation: "practice" }, kind: "content_matched", said: ["voice:incorrect", "reference-audio"] },
+    { name: "prawie, z drugą próbą", speechResult: { recognition: "matched", pronunciation: "practice" }, kind: "almost", taskState: "issued", said: ["voice:retry", "reference-audio"] },
+    { name: "prawie, bez drugiej próby", speechResult: { recognition: "matched", pronunciation: "practice" }, kind: "almost", said: ["voice:incorrect", "reference-audio"] },
+    { name: "inne słowo, z drugą próbą", speechResult: { recognition: "different", pronunciation: "not_applicable" }, kind: "incorrect", taskState: "issued", said: ["voice:retry"] },
     { name: "dobre słowo", speechResult: { recognition: "matched", pronunciation: "good" }, kind: "great", said: ["voice:correct"] },
     { name: "nic nie słychać", speechResult: { recognition: "no_speech", pronunciation: "not_applicable" }, kind: "not_assessed", said: ["voice:unevaluated"] },
-  ] as const)("wynik mowy zgadza się z ekranem: $name", async ({ speechResult, kind, said }) => {
+  ] as const)("wynik mowy zgadza się z ekranem: $name", async ({ speechResult, kind, said, ...result }) => {
     const task = recall("77777777-7777-7777-7777-777777777777");
     const state = baseState();
-    state.attempts = [attemptDto({ taskId: task.taskId, modality: "audio", taskState: "answered", feedback: { kind, speech: speechResult, referenceAudioAvailable: true } })];
+    state.attempts = [attemptDto({ taskId: task.taskId, modality: "audio", taskState: "answered", ...result, feedback: { kind, speech: speechResult, referenceAudioAvailable: true } })];
     const harness = await atTask([task], { state });
     await harness.controller.skip();
     await flush();
     await harness.finish();
     if (harness.plays.some((play) => !play.settled)) await harness.finish();
     expect(harness.names()).toEqual(said);
+  });
+
+  it("wzorzec po „prawie” nie wchodzi w następne nagranie", async () => {
+    const task = recall("77777777-7777-7777-7777-777777777777");
+    const state = baseState();
+    state.attempts = [attemptDto({ taskId: task.taskId, modality: "audio", taskState: "issued", feedback: { kind: "almost", speech: { recognition: "matched", pronunciation: "practice" }, referenceAudioAvailable: true } })];
+    let release!: () => void;
+    state.feedbackAudioGate = new Promise<void>((resolve) => { release = resolve; });
+    const harness = await atTask([task], { state, mic: true });
+    await harness.controller.skip();
+    await flush();
+    await harness.finish();
+    expect(state.feedbackAudioCalls).toHaveLength(1);
+    await harness.controller.continueLearning();
+    await harness.controller.startRecording();
+    release();
+    await flush();
+    expect(harness.screen().recordingPhase).toBe("recording");
+    expect(harness.names()).toEqual(["voice:retry"]);
   });
 
   it("wynik pod otwartym pytaniem o koniec milczy", async () => {

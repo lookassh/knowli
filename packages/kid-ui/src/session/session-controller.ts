@@ -727,7 +727,10 @@ export class LearningSessionController {
     const screen = this.#learning();
     const task = screen?.task;
     const feedback = screen?.feedback;
-    if (!task || !feedback || (key !== "incorrect" && key !== "dont_remember")) return;
+    if (!task || !feedback) return;
+    // „Prawie!” w mówieniu też każe posłuchać, więc wzorzec gra także przed drugą próbą.
+    const almostSpoken = key === "retry" && feedback.modality === "audio" && feedback.dto?.kind === "almost";
+    if (key !== "incorrect" && key !== "dont_remember" && !almostSpoken) return;
     if (feedback.dto?.correctAudioAssetId !== undefined) await this.playCorrectOptionAudio();
     else if (isListenTask(task)) await this.#playWord(audioAssetOf(task));
     else await this.playFeedbackAudio({ auto: true });

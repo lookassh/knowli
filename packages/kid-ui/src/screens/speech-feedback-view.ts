@@ -55,7 +55,8 @@ export function describeSpeechFeedback(
             : messages.kid.feedbackGreat;
     let pronunciationMessage: string | undefined;
     switch (speech.pronunciation) {
-      case "practice": pronunciationMessage = messages.kid.feedbackPronunciationPractice; break;
+      // „Prawie!” mówi już to samo.
+      case "practice": if (dto.kind !== "almost") pronunciationMessage = messages.kid.feedbackPronunciationPractice; break;
       case "unreliable":
       case "unavailable": pronunciationMessage = messages.kid.feedbackPronunciationUnavailable; break;
       case "not_configured":
