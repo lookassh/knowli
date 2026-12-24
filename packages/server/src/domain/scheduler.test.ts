@@ -966,6 +966,9 @@ describe("selectTask — extra-practice: ćwiczenie bez blokady harmonogramu", (
         exerciseType: "letter_completion",
         alternateLetters: true,
       });
+      expect(selectTask(input({
+        ...pair({ letterCompletionCount: 2 }, { letterCompletionCount: 3 }), nextOrdinal: 1,
+      }))).toMatchObject({ itemRevisionId: "rev-a", alternateLetters: false });
     });
 
     it.each([[0, "listening"], [2, "reading"], [4, "listening"]])(
@@ -991,6 +994,7 @@ describe("selectTask — extra-practice: ćwiczenie bez blokady harmonogramu", (
       expect(selectTask(input({ ...pair(), reservedTargetKeys: [KEY_THURSDAY], nextOrdinal: 1 }))).toMatchObject({
         itemRevisionId: "rev-b",
         exerciseType: "letter_completion",
+        keepsReservations: [KEY_THURSDAY],
       });
     });
 
@@ -1005,6 +1009,21 @@ describe("selectTask — extra-practice: ćwiczenie bez blokady harmonogramu", (
       );
       expect(selectTask(input({ ...words, nextOrdinal: 1 }))).toMatchObject({
         itemRevisionId: "rev-b",
+        exerciseType: "letter_completion",
+      });
+    });
+
+    it("karta wsparcia z poprzedniej sesji nie blokuje liter", () => {
+      const words = pair(
+        {
+          letterCompletionCount: 0,
+          lastUsedOrdinal: null,
+          support: { phase: "waiting", cycleId: "t", sourceTaskId: "t", retryType: "listening" },
+        },
+        { letterCompletionCount: 1 },
+      );
+      expect(selectTask(input({ ...words, nextOrdinal: 1 }))).toMatchObject({
+        itemRevisionId: "rev-a",
         exerciseType: "letter_completion",
       });
     });

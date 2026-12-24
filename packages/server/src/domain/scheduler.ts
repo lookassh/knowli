@@ -932,10 +932,12 @@ export function selectTask(input: ScheduleInput): TaskPlan | null {
   //     Czytający w co drugim slocie uzupełnia litery w słowie po pierwszym
   //     przypominaniu, które miało ich najmniej. Widoczne litery są wsparciem,
   //     więc nie budują serii ani nie przesuwają powtórki.
+  const pool = practicePool(input.candidates, input).filter((candidate) => !reserved.has(keyOfCandidate(candidate)));
   const letterTarget = capabilities.exerciseTypes.includes("letter_completion")
-    ? practicePool(input.candidates, input)
+    ? pool
+        // Karta wsparcia z tej sesji była przed chwilą; z poprzedniej już nie przeszkadza.
         .filter((candidate) => candidate.introducedSkills.recall &&
-          candidate.support?.phase !== "waiting" && !reserved.has(keyOfCandidate(candidate)))
+          !(candidate.support?.phase === "waiting" && candidate.lastUsedOrdinal !== null))
         .sort((a, b) => (a.letterCompletionCount ?? 0) - (b.letterCompletionCount ?? 0))[0]
     : undefined;
   if (letterTarget && input.nextOrdinal % 2 === 1) {
@@ -949,8 +951,7 @@ export function selectTask(input: ScheduleInput): TaskPlan | null {
       keepsReservations,
     };
   }
-  for (const practiceTarget of practicePool(input.candidates, input)) {
-    if (reserved.has(keyOfCandidate(practiceTarget))) continue;
+  for (const practiceTarget of pool) {
     const consolidating = practiceTarget.usedThisSession > 0;
     const plan = recognitionPlan(
       practiceTarget,

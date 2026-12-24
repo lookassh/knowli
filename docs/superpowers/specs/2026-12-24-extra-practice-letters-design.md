@@ -21,7 +21,7 @@ Dziesięć słów, każde miało już zadanie wpisania z pamięci, nic należneg
 | 3 | posłuchaj i wybierz | przeczytaj i wybierz |
 | 4 | przeczytaj i wybierz | „środa” → `W_d_e_d_y` |
 
-Gdy „poniedziałek” wróci z literami następnym razem, luki będą w drugiej połowie: `_o_d_y`.
+Gdy „poniedziałek” wróci z literami następnym razem, luki będą w pozostałych literach: `_o_d_y`.
 
 Ekran uzupełniania liter już istnieje (dziś jako poprawka po błędzie w pisowni) i się nie zmienia, tak samo „Nie pamiętam” i druga próba.
 

@@ -1,4 +1,4 @@
-/** Deterministycznie pokazuje co drugą literę (`alternate`: tę drugą połowę) i zawsze ukrywa co najmniej jedną. */
+/** Deterministycznie pokazuje co drugą literę (`alternate`: ukrywanie zaczyna od pierwszej) i zawsze ukrywa co najmniej jedną. */
 export function buildLetterFragment(target: string, alternate = false): string {
   const characters = Array.from(target);
   const hiddenPositions = new Set<number>();

@@ -12,7 +12,7 @@ describe("buildLetterFragment", () => {
     expect(buildLetterFragment("New York!")).toBe("N_w Y_r_!");
   });
 
-  it("odwrotna maska ukrywa drugą połowę liter", () => {
+  it("odwrotna maska zaczyna ukrywanie od pierwszej litery", () => {
     expect(buildLetterFragment("Monday", true)).toBe("_o_d_y");
     expect(buildLetterFragment("red")).toBe("r_d");
     expect(buildLetterFragment("red", true)).toBe("_e_");
