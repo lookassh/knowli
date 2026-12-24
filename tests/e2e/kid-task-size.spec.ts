@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { AttemptDto, TaskDto } from "@learning/contracts";
 import { installFakeMicrophone } from "./helpers/fake-microphone";
+import { STORY_WORST_CASE } from "./helpers/lesson-audio";
 import { nextFrames } from "./helpers/kid-frame";
 import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
 
@@ -48,6 +49,27 @@ const NON_READER: Record<string, TaskDto["prompt"]> = {
 const MICROPHONE: Record<string, TaskDto["prompt"]> = {
   "saying a picture": { kind: "picture_recall", visual: image },
   speaking: { kind: "speech", text: "caterpillar", audioAssetId, imageAssetId: u(901), visualType: "image" },
+};
+/** Ok. 300 znaków: tyle ma zwykła historyjka na koniec lekcji. */
+const STORY = { sentences: ["Kuba dostał na urodziny nowy czerwony rower z dzwonkiem i koszykiem na książki.", "W piątek rano jechał do szkoły przez park i ścigał się z siostrą Olą.", "Nagle koło wpadło w głęboką dziurę i z głośnym hukiem pękła opona.", "Tata obiecał, że w niedzielę razem ją naprawią, więc w sobotę Kuba poszedł na trening pieszo."] };
+/** Długa treść (fala końcowa F3, F5, F6). */
+const LONG: Record<string, TaskDto["prompt"]> = {
+  "story question": { kind: "lesson_story_question", question: "Dlaczego Kuba nie pojechał w sobotę rowerem na trening?", options: items(100, "Bo padał deszcz.", "Bo zepsuł mu się rower.", "Bo był chory."), story: STORY },
+  "story question, 700 characters": { kind: "lesson_story_question", question: STORY_WORST_CASE.question, options: items(100, ...STORY_WORST_CASE.options), story: { sentences: [...STORY_WORST_CASE.sentences] }, contentLocale: "en-GB" },
+  "question of 110 characters": { kind: "lesson_short_answer", question: "Dlaczego najstarsza siostra Kuby nie chciała pojechać z nim nowym rowerem nad jezioro w ostatnią sobotę wakacji?", options: items(100, "Bo padał deszcz.", "Bo zepsuł jej się rower.", "Bo była chora.") },
+  "answers in sentences": { kind: "lesson_choice", instructionPl: "Wybierz poprawną odpowiedź.", stem: "Ile nóg ma pająk?", options: items(100, "Pająk ma sześć nóg i dwa czułki.", "Pająk ma osiem nóg i nie ma czułków.", "Pająk ma dziesięć nóg."), contentLocale: "pl-PL" },
+  "two words for a picture": { kind: "picture_recognition", visual: image, source: "wóz strażacki", options: items(100, "swimming pool", "fire engine", "polar bear", "ice cream") },
+  gaps: { kind: "lesson_cloze", instructionPl: "Uzupełnij tekst. Wybierz słowo do każdej luki.", contentLocale: "pl-PL",
+    segments: [{ text: "Pająk nie jest owadem, choć wiele osób tak myśli. Pająk ma " }, { gapId: u(110) }, { text: " nóg, a owad ma ich " }, { gapId: u(111) }, { text: ". Ciało owada składa się z trzech części: głowy, tułowia i odwłoka. Na głowie owad ma dwa " }, { gapId: u(112) }, { text: ", którymi bada zapachy i dotyka roślin. Pająk ich nie ma, za to potrafi zbudować ze swojej nici " }, { gapId: u(113) }, { text: ", w którą łapie muchy i komary." }],
+    words: items(100, "osiem", "sześć", "czułki", "sieć", "skrzydła") },
+  groups: { kind: "lesson_group", instructionPl: "Pogrupuj zwierzęta.", contentLocale: "pl-PL", groups: items(110, "owady", "pajęczaki", "ssaki"), items: items(100, "mucha", "krzyżak", "pszczoła", "kleszcz", "nietoperz", "jeż", "biedronka", "skorpion") },
+};
+/** Bez odpowiedzi: każde otwiera się osobno. */
+const TO_READ: Record<string, TaskDto["prompt"]> = {
+  card: { kind: "lesson_card", card: { title: "Present Simple", body: "Tego czasu używamy, gdy mówimy o tym, co się powtarza: codziennie, w soboty, zawsze albo nigdy. Przy he, she i it czasownik dostaje końcówkę -s. Gdy kończy się na -ch, -sh, -s albo -x, dodajemy -es.", examples: ["He plays football every day.", "She watches TV in the evening.", "My dog likes milk."] } },
+  "new word": { kind: "exposure", target: "hippopotamus", source: "hipopotam", example: "The hippopotamus sleeps in the water all day.", audioAssetId, exampleAudioAssetId: null, imageAssetId: u(901), visualType: "image" },
+  story: { kind: "lesson_story", story: STORY, contentLocale: "pl-PL" },
+  "story, 700 characters": { kind: "lesson_story", story: { sentences: [...STORY_WORST_CASE.sentences] }, contentLocale: "en-GB" },
 };
 const MOCK_TEST = { reading: READER.reading!, recall: READER.recall!, "lesson choice": READER["lesson choice"]! };
 
@@ -102,7 +124,14 @@ async function measure(page: Page, fromTop = false) {
       if (!whole) cut.push(`${type} ${nth}`);
       if (!inDock && node.matches("[data-testid='kid-option'], [data-testid='kid-lesson-notice-word'], input, textarea")) places.push([rect.left, rect.top + scrolled, rect.width, rect.height].map(Math.round));
     }
-    return { cut, places, scroll: Math.round(scrollers.reduce((sum, node) => sum + Math.max(0, node.scrollHeight - node.clientHeight), 0)) };
+    // Znak wyniku na tekście odpowiedzi.
+    const covered = [...document.querySelectorAll<HTMLElement>("[data-testid='kid-option']")].flatMap((option, index) => {
+      const badge = option.querySelector("[data-testid^='kid-outcome']")?.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(option.querySelector("span") ?? option);
+      return badge && [...range.getClientRects()].some((line) => line.width > 1 && line.right > badge.left + 1 && line.left < badge.right - 1 && line.bottom > badge.top + 1 && line.top < badge.bottom - 1) ? [`option ${index + 1}`] : [];
+    });
+    return { cut, covered, places, scroll: Math.round(scrollers.reduce((sum, node) => sum + Math.max(0, node.scrollHeight - node.clientHeight), 0)) };
   }, fromTop);
 }
 
@@ -112,7 +141,7 @@ async function answer(page: Page, prompt: TaskDto["prompt"]): Promise<void> {
   switch (prompt.kind) {
     case "lesson_notice": return page.getByTestId("kid-lesson-notice-word").first().click();
     case "lesson_order": await clickAll("kid-lesson-order-block"); break;
-    case "lesson_cloze": for (const _ of [0, 1]) await page.getByTestId("kid-lesson-cloze-option").first().click(); break;
+    case "lesson_cloze": for (const _ of prompt.segments.filter((segment) => "gapId" in segment)) await page.getByTestId("kid-lesson-cloze-option").first().click(); break;
     case "lesson_keywords": for (const nth of [0, 1]) await page.getByTestId("kid-option").nth(nth).click(); break;
     case "lesson_group":
       for (const _ of prompt.items) {
@@ -133,14 +162,21 @@ interface Baseline {
   /** Co nie jest całe w oknie: przed odpowiedzią i po błędzie. */
   cut?: string[];
   cutAfter?: string[];
+  /** Na których odpowiedziach znak wyniku zasłania tekst. */
+  covered?: string[];
   /** O ile px wynik przesuwa odpowiedzi. */
   moves?: number;
 }
 
-/** Zmierzone na 438fc742, przed zwierzakiem i dymkiem. Zadanie bez wpisu: wszystko całe, nic się nie przewija ani nie przesuwa. */
+/** Zmierzone na 438fc742, przed zwierzakiem i dymkiem; okna od "360x800" i wpisy "long: " tam samo, w fali końcowej. Zadanie bez wpisu: wszystko całe, nic się nie przewija ani nie przesuwa. */
 const BASELINE: Record<string, Record<string, Baseline>> = {
   "390x844": {
     sentence: { moves: 2 },
+    "long: story question": { scroll: [0, 50] },
+    "long: story question, 700 characters": { scroll: [360, 569], covered: ["option 1", "option 2"] },
+    "long: answers in sentences": { covered: ["option 1", "option 2"] },
+    "long: gaps": { scroll: [47, 98], cut: ["lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1"] },
+    "long: story, 700 characters": { scroll: [91, 0] },
   },
   "390x664": {
     "reading, long answers": { scroll: [0, 25], cutAfter: ["option 4"] },
@@ -153,6 +189,13 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "non-reader: listening to pictures": { moves: 35 },
     "non-reader: naming a picture": { scroll: [0, 17], cutAfter: ["option 3", "option 4"] },
     "microphone: saying a picture": { scroll: [35, 0], cut: ["record-status 1"] },
+    "long: story question": { scroll: [58, 222] },
+    "long: story question, 700 characters": { scroll: [532, 741], cutAfter: ["option 3"], covered: ["option 1", "option 2"] },
+    "long: answers in sentences": { covered: ["option 1", "option 2"] },
+    "long: two words for a picture": { scroll: [0, 38], cutAfter: ["option 3", "option 4"] },
+    "long: gaps": { scroll: [219, 257], cut: ["lesson-cloze-gap 4", "lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4", "lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2", "lesson-cloze-gap 3"] },
+    "long: groups": { scroll: [52, 134], cut: ["lesson-group-item 7", "lesson-group-item 8"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6"] },
+    "long: story, 700 characters": { scroll: [263, 0] },
   },
   "360x640": {
     "reading, long answers": { scroll: [0, 45], cutAfter: ["option 4"] },
@@ -166,24 +209,50 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "non-reader: listening to pictures": { moves: 32 },
     "non-reader: naming a picture": { scroll: [0, 35], cutAfter: ["option 3", "option 4"] },
     "microphone: saying a picture": { scroll: [50, 0], cut: ["record-status 1"] },
+    "long: story question": { scroll: [110, 302] },
+    "long: story question, 700 characters": { scroll: [608, 842], cutAfter: ["option 2", "option 3"], covered: ["option 1", "option 2"] },
+    "long: question of 110 characters": { scroll: [0, 180] },
+    "long: answers in sentences": { scroll: [0, 39], cutAfter: ["option 3"], covered: ["option 1", "option 2"] },
+    "long: two words for a picture": { scroll: [0, 56], cutAfter: ["option 1", "option 2", "option 3", "option 4"] },
+    "long: gaps": { scroll: [284, 322], cut: ["lesson-cloze-gap 4", "lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4", "lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2", "lesson-cloze-gap 3"] },
+    "long: groups": { scroll: [76, 158], cut: ["lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6", "lesson-group-item 7", "lesson-group-item 8"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6"] },
+    "long: story": { scroll: [11, 0] },
+    "long: story, 700 characters": { scroll: [315, 0] },
   },
   "360x740": {
     "lesson choice": { scroll: [0, 34], cutAfter: ["option 4"] },
     "story question": { scroll: [0, 44] },
     sentence: { moves: 2 },
+    "long: story question": { scroll: [18, 210] },
+    "long: story question, 700 characters": { scroll: [516, 750], cutAfter: ["option 3"], covered: ["option 1", "option 2"] },
+    "long: question of 110 characters": { scroll: [0, 180] },
+    "long: answers in sentences": { covered: ["option 1", "option 2"] },
+    "long: gaps": { scroll: [192, 230], cut: ["lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4", "lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
+    "long: groups": { scroll: [0, 98], cutAfter: ["lesson-group-target 1"] },
+    "long: story, 700 characters": { scroll: [223, 0] },
   },
   "320x640": {
     "reading, long answers": { scroll: [0, 57], cutAfter: ["option 4"] },
     "the word for a picture": { scroll: [10, 141], cut: ["option 4"], cutAfter: ["option 2", "option 3", "option 4"] },
     "lesson choice": { scroll: [0, 182], cutAfter: ["option 2", "option 3", "option 4"] },
     "lesson question": { scroll: [0, 150] },
-    "story question": { scroll: [0, 179] },
+    "story question": { scroll: [0, 179], covered: ["option 2"] },
     sentence: { moves: 2 },
     groups: { scroll: [76, 156], cut: ["lesson-group-item 3", "lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4"] },
     "instruction of 95 characters": { scroll: [0, 117], cutAfter: ["option 3", "option 4"] },
     "non-reader: listening to pictures": { moves: 23 },
     "non-reader: naming a picture": { scroll: [0, 56], cutAfter: ["option 1", "option 2", "option 3", "option 4"] },
     "microphone: saying a picture": { scroll: [50, 0], cut: ["record-status 1"] },
+    "long: story question": { scroll: [154, 344], covered: ["option 2"] },
+    "long: story question, 700 characters": { scroll: [758, 990], cutAfter: ["option 2", "option 3"], covered: ["option 1", "option 2"] },
+    "long: question of 110 characters": { scroll: [0, 178] },
+    "long: answers in sentences": { scroll: [0, 108], cutAfter: ["option 2", "option 3"], covered: ["option 1", "option 2"] },
+    "long: two words for a picture": { scroll: [10, 141], cut: ["option 4"], cutAfter: ["option 2", "option 3", "option 4"] },
+    "long: gaps": { scroll: [368, 404], cut: ["lesson-cloze-gap 4", "lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4", "lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2", "lesson-cloze-gap 3"] },
+    "long: groups": { scroll: [140, 212], cut: ["lesson-group-item 3", "lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6", "lesson-group-item 7", "lesson-group-item 8"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6"] },
+    "long: card": { scroll: [38, 0] },
+    "long: story": { scroll: [39, 0] },
+    "long: story, 700 characters": { scroll: [425, 0] },
   },
   "844x390": {
     reading: { scroll: [72, 230], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
@@ -209,6 +278,17 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "mock test: reading": { scroll: [92, 0], cut: ["option 3", "option 4"] },
     "mock test: lesson choice": { scroll: [106, 0], cut: ["option 3", "option 4"] },
     "microphone: speaking": { scroll: [64, 0] },
+    "long: story question": { scroll: [218, 353], cutAfter: ["option 1", "option 2", "option 3"], moves: 4 },
+    "long: story question, 700 characters": { scroll: [487, 644], cut: ["option 3"], cutAfter: ["option 1", "option 2", "option 3"], covered: ["option 1", "option 2"], moves: 4 },
+    "long: question of 110 characters": { scroll: [0, 110] },
+    "long: answers in sentences": { scroll: [0, 159], moves: 12 },
+    "long: two words for a picture": { scroll: [0, 15] },
+    "long: gaps": { scroll: [397, 494], cut: ["lesson-cloze-gap 3", "lesson-cloze-gap 4", "lesson-check 1"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2", "lesson-cloze-gap 3"] },
+    "long: groups": { scroll: [191, 425], cut: ["lesson-group-item 1", "lesson-group-item 2", "lesson-group-item 3", "lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6", "lesson-group-item 7", "lesson-group-item 8", "lesson-check 1"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6", "lesson-group-target 2"] },
+    "long: card": { scroll: [147, 0] },
+    "long: story": { scroll: [147, 0] },
+    "long: story, 700 characters": { scroll: [340, 0] },
+    "long: new word": { scroll: [211, 0], cut: ["illustration 1", "target 1", "play 1", "source 1"] },
   },
   "740x360": {
     reading: { scroll: [102, 260], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
@@ -235,6 +315,17 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "mock test: recall": { scroll: [4, 0] },
     "mock test: lesson choice": { scroll: [136, 0], cut: ["option 2", "option 3", "option 4"] },
     "microphone: speaking": { scroll: [88, 0] },
+    "long: story question": { scroll: [248, 383], cutAfter: ["option 1", "option 2", "option 3"], moves: 4 },
+    "long: story question, 700 characters": { scroll: [517, 674], cut: ["option 3"], cutAfter: ["option 1", "option 2", "option 3"], covered: ["option 1", "option 2"], moves: 4 },
+    "long: question of 110 characters": { scroll: [0, 140] },
+    "long: answers in sentences": { scroll: [23, 189], cut: ["option 3"], cutAfter: ["lesson-stem 1"], moves: 12 },
+    "long: two words for a picture": { scroll: [0, 45] },
+    "long: gaps": { scroll: [427, 524], cut: ["lesson-cloze-gap 3", "lesson-cloze-gap 4", "lesson-check 1"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2", "lesson-cloze-gap 3"] },
+    "long: groups": { scroll: [221, 455], cut: ["lesson-group-item 1", "lesson-group-item 2", "lesson-group-item 3", "lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6", "lesson-group-item 7", "lesson-group-item 8", "lesson-check 1"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6", "lesson-group-member 7", "lesson-group-member 8", "lesson-group-target 2"] },
+    "long: card": { scroll: [177, 0] },
+    "long: story": { scroll: [177, 0] },
+    "long: story, 700 characters": { scroll: [370, 0] },
+    "long: new word": { scroll: [241, 0], cut: ["illustration 1", "target 1", "play 1", "source 1"] },
   },
   "667x375": {
     reading: { scroll: [87, 245], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
@@ -260,10 +351,26 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "mock test: reading": { scroll: [107, 0], cut: ["option 3", "option 4"] },
     "mock test: lesson choice": { scroll: [121, 0], cut: ["option 3", "option 4"] },
     "microphone: speaking": { scroll: [76, 0] },
+    "long: story question": { scroll: [233, 368], cutAfter: ["option 1", "option 2", "option 3"], moves: 4 },
+    "long: story question, 700 characters": { scroll: [502, 659], cut: ["option 3"], cutAfter: ["option 1", "option 2", "option 3"], covered: ["option 1", "option 2"], moves: 4 },
+    "long: question of 110 characters": { scroll: [0, 125] },
+    "long: answers in sentences": { scroll: [8, 174], cutAfter: ["lesson-stem 1"], moves: 12 },
+    "long: two words for a picture": { scroll: [0, 30] },
+    "long: gaps": { scroll: [412, 509], cut: ["lesson-cloze-gap 3", "lesson-cloze-gap 4", "lesson-check 1"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2", "lesson-cloze-gap 3"] },
+    "long: groups": { scroll: [206, 440], cut: ["lesson-group-item 1", "lesson-group-item 2", "lesson-group-item 3", "lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6", "lesson-group-item 7", "lesson-group-item 8", "lesson-check 1"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6", "lesson-group-member 7", "lesson-group-member 8", "lesson-group-target 2"] },
+    "long: card": { scroll: [162, 0] },
+    "long: story": { scroll: [162, 0] },
+    "long: story, 700 characters": { scroll: [355, 0] },
+    "long: new word": { scroll: [226, 0], cut: ["illustration 1", "target 1", "play 1", "source 1"] },
   },
-  "768x1024": {},
+  "768x1024": {
+    "long: story question, 700 characters": { scroll: [0, 78], covered: ["option 1", "option 2"] },
+  },
   "1024x768": {
     "non-reader: listening to pictures": { moves: 10 },
+    "long: story question": { scroll: [0, 44] },
+    "long: story question, 700 characters": { scroll: [141, 334], covered: ["option 1", "option 2"] },
+    "long: groups": { scroll: [0, 105], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-target 2", "lesson-group-target 3"] },
   },
   "1280x800": {
     reading: { moves: 23 },
@@ -271,6 +378,66 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "lesson choice": { moves: 12 },
     "story question": { moves: 22 },
     "non-reader: listening to pictures": { moves: 10 },
+    "long: story question": { scroll: [0, 12], moves: 90 },
+    "long: story question, 700 characters": { scroll: [109, 302], covered: ["option 1", "option 2"] },
+    "long: groups": { scroll: [0, 73], cutAfter: ["lesson-group-target 1", "lesson-group-target 2", "lesson-group-target 3"] },
+  },
+  "360x800": {
+    sentence: { moves: 2 },
+    "long: story question": { scroll: [0, 150] },
+    "long: story question, 700 characters": { scroll: [456, 690], cutAfter: ["option 3"], covered: ["option 1", "option 2"] },
+    "long: answers in sentences": { covered: ["option 1", "option 2"] },
+    "long: gaps": { scroll: [132, 170], cut: ["lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4", "lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
+    "long: story, 700 characters": { scroll: [163, 0] },
+  },
+  "375x812": {
+    sentence: { moves: 2 },
+    "long: story question": { scroll: [0, 110] },
+    "long: story question, 700 characters": { scroll: [444, 653], covered: ["option 1", "option 2"] },
+    "long: answers in sentences": { covered: ["option 1", "option 2"] },
+    "long: gaps": { scroll: [79, 117], cut: ["lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
+    "long: story, 700 characters": { scroll: [151, 0] },
+  },
+  "1024x701": {
+    "lesson choice": { scroll: [0, 17], cutAfter: ["option 4"] },
+    "story question": { scroll: [0, 28] },
+    groups: { scroll: [0, 44], cutAfter: ["lesson-group-target 1", "lesson-group-target 2", "lesson-group-target 3"] },
+    "non-reader: listening to pictures": { moves: 11 },
+    "long: story question": { scroll: [0, 111] },
+    "long: story question, 700 characters": { scroll: [208, 401], covered: ["option 1", "option 2"] },
+    "long: gaps": { scroll: [0, 49] },
+    "long: groups": { scroll: [0, 172], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-target 2", "lesson-group-target 3"] },
+    "long: story, 700 characters": { scroll: [45, 0] },
+    "microphone: saying a picture": { scroll: [23, 0] },
+  },
+  "1080x735": {
+    groups: { scroll: [0, 10] },
+    "non-reader: listening to pictures": { moves: 11 },
+    "long: story question": { scroll: [0, 77] },
+    "long: story question, 700 characters": { scroll: [174, 367], covered: ["option 1", "option 2"] },
+    "long: gaps": { scroll: [0, 15] },
+    "long: groups": { scroll: [0, 138], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-target 2", "lesson-group-target 3"] },
+    "long: story, 700 characters": { scroll: [11, 0] },
+  },
+  "1133x744": {
+    groups: { scroll: [0, 1] },
+    "non-reader: listening to pictures": { moves: 11 },
+    "long: story question": { scroll: [0, 68] },
+    "long: story question, 700 characters": { scroll: [165, 358], covered: ["option 1", "option 2"] },
+    "long: gaps": { scroll: [0, 6] },
+    "long: groups": { scroll: [0, 129], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-target 2", "lesson-group-target 3"] },
+    "long: story, 700 characters": { scroll: [2, 0] },
+  },
+  "1280x720": {
+    "story question": { scroll: [0, 9] },
+    groups: { scroll: [0, 98] },
+    "non-reader: listening to pictures": { moves: 10 },
+    "long: story question": { scroll: [0, 92] },
+    "long: story question, 700 characters": { scroll: [197, 382], covered: ["option 1", "option 2"] },
+    "long: gaps": { scroll: [0, 98] },
+    "long: groups": { scroll: [0, 153], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-target 2", "lesson-group-target 3"] },
+    "long: story, 700 characters": { scroll: [22, 0] },
+    "microphone: saying a picture": { scroll: [7, 0] },
   },
 };
 
@@ -278,11 +445,16 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
 const SIZES: Record<string, Record<string, [instruction: number, word: number, answer: number, height: number]>> = {
   "390x664": { reading: [16, 40, 22, 56], "lesson listening": [16, 26, 22, 48] },
   "390x844": {
-    reading: [19, 46, 22, 100], "reading, long answers": [19, 46, 22, 60], listening: [19, 0, 22, 100], "the word for a picture": [19, 0, 16, 60],
+    reading: [19, 46, 22, 100], "reading, long answers": [19, 46, 22, 60], listening: [19, 0, 22, 100], "non-reader: naming a picture": [19, 0, 20, 60], "the word for a picture": [19, 0, 16, 60], "long: two words for a picture": [19, 0, 20, 60],
     recall: [19, 40, 26, 60], "lesson choice": [19, 24, 22, 60], "lesson listening": [19, 26, 22, 60], "lesson question": [19, 0, 22, 60], sentence: [19, 24, 22, 100],
     "microphone: speaking": [19, 46, 0, 0], "mock test: reading": [19, 46, 22, 100],
   },
+  "360x800": { reading: [16, 40, 22, 74], "non-reader: naming a picture": [16, 0, 20, 48], "lesson choice": [16, 24, 22, 56], "long: answers in sentences": [16, 26, 18, 56] },
+  "1080x735": {
+    reading: [24, 56, 28, 112], "the word for a picture": [24, 0, 24, 64], recall: [24, 48, 28, 72], "lesson choice": [24, 28, 24, 56], "story question": [24, 0, 24, 56],
+  },
   "768x1024": {
+    "long: answers in sentences": [24, 34, 28, 72], "long: two words for a picture": [24, 0, 24, 72],
     reading: [24, 56, 28, 112], "reading, long answers": [24, 56, 28, 72], listening: [24, 0, 28, 112], "the word for a picture": [24, 0, 24, 72],
     recall: [24, 48, 28, 72], "lesson choice": [24, 28, 28, 72], "lesson listening": [24, 34, 28, 72], "lesson question": [24, 0, 28, 72], sentence: [24, 28, 24, 100],
     notice: [24, 0, 24, 56], order: [24, 0, 24, 56], gaps: [24, 0, 24, 48], groups: [24, 0, 24, 56], pairs: [24, 0, 22, 56], keywords: [24, 28, 24, 64],
@@ -300,6 +472,22 @@ const sizes = (page: Page) => page.evaluate(() => {
   const font = (node: HTMLElement | null) => node === null ? 0 : Number.parseFloat(getComputedStyle(node).fontSize);
   const answer = of(".kid-material :is([data-testid='kid-option'], [data-testid='kid-lesson-notice-word'], .kid-lesson-block, input, textarea)");
   return [font(of("[data-testid='kid-instruction-text']")), font(of(":is(.kid-word, .kid-source, .kid-lesson-stem, .kid-lesson-source)")), font(answer), answer?.offsetHeight ?? 0];
+});
+
+test("small texts and buttons grow with the answers from a tablet of 768px, not on a phone", async ({ page }) => {
+  const prompts: Record<string, TaskDto["prompt"]> = { word: TO_READ["new word"]!, picture: READER["the word for a picture"]!, gap: { kind: "lesson_gap", instructionPl: "Uzupełnij lukę.", stemWithGap: "He ___ football.", hint: "(play)" } };
+  for (const [name, prompt] of Object.entries(prompts)) {
+    await open(page, { [name]: prompt });
+    const note = page.locator({ word: ".kid-example", picture: ".kid-picture-caption", gap: ".kid-lesson-gap__hint" }[name]!);
+    const button = page.locator(".kid-exercise-frame .kid-action:not([aria-label])").first();
+    const font = (node: Locator) => node.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+    for (const [size, small, action] of [["390x844", name === "picture" ? 18.4 : 16.8, 16], ["1080x735", 22, name === "gap" ? 20 : 16], ["1024x768", 22, 20], ["768x1024", 22, 20]] as const) {
+      const [width, height] = size.split("x").map(Number) as [number, number];
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => font(note), `${name} ${size}: note`).toBeCloseTo(small, 1);
+      await expect.poll(() => font(button), `${name} ${size}: button`).toBeCloseTo(action, 1);
+    }
+  }
 });
 
 for (const [size, baseline] of Object.entries(BASELINE)) test.describe(size, () => {
@@ -329,6 +517,7 @@ for (const [size, baseline] of Object.entries(BASELINE)) test.describe(size, () 
         await page.getByTestId("kid-feedback-dock").waitFor();
         const after = await measure(page);
         check("wrong answer", after, was.scroll?.[1], was.cutAfter);
+        expect.soft(after.covered.filter((part) => !was.covered?.includes(part)), `${prefix}${name}: the mark covers the answer`).toEqual([]);
         const shift = Math.max(0, ...after.places.flatMap((place, option) => place.map((edge, side) => Math.abs(edge - before.places[option]![side]!))));
         expect.soft(shift, `${prefix}${name}: the result moves the answers`).toBeLessThanOrEqual((was.moves ?? 0) + 1);
         await page.getByTestId("kid-next").click();
@@ -337,6 +526,8 @@ for (const [size, baseline] of Object.entries(BASELINE)) test.describe(size, () 
     await walk("", READER);
     await walk("non-reader: ", NON_READER, { canRead: false, vocabularyFormat: "picture" });
     await walk("mock test: ", MOCK_TEST, { mode: "mock_test" });
+    await walk("long: ", { ...LONG, last: READER.recall! });
+    for (const [name, prompt] of Object.entries(TO_READ)) await walk("long: ", { [name]: prompt });
     await installFakeMicrophone(page, { permission: "prompt" });
     for (const [name, prompt] of Object.entries(MICROPHONE)) await walk("microphone: ", { [name]: prompt }, { microphoneEnabled: true });
   });

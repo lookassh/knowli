@@ -202,8 +202,13 @@
   --kid-task-question: var(--kid-type-title-sm-size);
   --kid-task-option: var(--kid-type-title-md-size);
   --kid-task-picture-option: var(--kid-type-label-size);
+  /* W tylu wierszach może stać powiększona odpowiedź; dłuższa ma dotychczasowy rozmiar. */
+  --kid-task-option-lines: 1;
   --kid-task-block: var(--kid-type-title-md-size);
   --kid-task-text: var(--kid-type-title-md-size);
+  /* Przykład, podpowiedź w luce i podpis obrazka: 0 = rozmiar z ich własnej reguły. */
+  --kid-task-note: 0px;
+  --kid-task-action: 0px;
   --kid-task-field: var(--kid-type-headline-sm-size);
   --kid-task-sentence: var(--kid-type-title-lg-size);
   --kid-task-field-height: 60px;
@@ -257,17 +262,18 @@
   .kid-theme,
   .kid-ui {
     --kid-task-option: max(var(--kid-type-title-md-size), 22px);
+    --kid-task-picture-option: max(var(--kid-type-label-size), 20px);
   }
 }
 
 /* Większe słowo wypychało tu przycisk nagrywania poza okno. */
-@media (min-width: 360px) and (max-width: 599px) and (max-height: 799px) {
+@media (min-width: 360px) and (max-width: 599px) and (max-height: 839px) {
   .kid-exercise-frame[data-prompt-kind="speech"] {
     --kid-task-word: 0px;
   }
 }
 
-@media (min-width: 360px) and (max-width: 599px) and (min-height: 800px) {
+@media (min-width: 360px) and (max-width: 599px) and (min-height: 840px) {
   :root:has(.kid-ui),
   .kid-theme,
   .kid-ui {
@@ -275,9 +281,8 @@
     --kid-task-speaker: 64px;
     --kid-task-instruction: max(var(--kid-type-title-sm-size), 19px);
     --kid-task-word: 46px;
-    --kid-task-stem: max(var(--kid-type-headline-sm-size), 26px);
+    --kid-task-option-lines: 2;
     --kid-task-question: max(var(--kid-type-title-sm-size), 26px);
-    --kid-task-option: max(var(--kid-type-title-md-size), 22px);
     --kid-task-tile: 60px;
     --kid-task-short-tile: 100px;
     --kid-task-picture-tile: 60px;
@@ -287,9 +292,16 @@
   .kid-exercise-frame[data-prompt-kind="exposure"] {
     --kid-task-word: 40px;
   }
+
+  /* Najwięcej treści pod poleceniem. */
+  .kid-exercise-frame:is([data-prompt-kind="lesson_story"], [data-prompt-kind="lesson_story_question"], [data-prompt-kind="lesson_cloze"]) {
+    --kid-task-pet: 48px;
+    --kid-task-speaker: 48px;
+    --kid-task-tile: 56px;
+  }
 }
 
-@media (min-width: 600px) and (min-height: 701px) {
+@media (min-width: 600px) and (min-height: 735px) {
   :root:has(.kid-ui),
   .kid-theme,
   .kid-ui {
@@ -304,6 +316,7 @@
     --kid-task-picture-option: max(var(--kid-type-label-size), 24 * var(--kid-task-px));
     --kid-task-block: max(var(--kid-type-title-md-size), 24 * var(--kid-task-px));
     --kid-task-text: max(var(--kid-type-title-md-size), 22 * var(--kid-task-px));
+    --kid-task-note: calc(22 * var(--kid-task-px));
     --kid-task-tile: 60px;
     --kid-task-short-tile: max(64px, 112 * var(--kid-task-px));
     --kid-task-picture-tile: max(48px, 64 * var(--kid-task-px));
@@ -312,17 +325,39 @@
 }
 
 /* Niski tablet i laptop: lekcje mają więcej treści, więc kafelki, grupy i pytanie do historyjki są niższe. */
-@media (min-width: 600px) and (min-height: 701px) and (max-height: 911px) {
+@media (min-width: 600px) and (min-height: 735px) and (max-height: 911px) {
   .kid-exercise-frame[data-prompt-kind^="lesson_"] {
     --kid-task-tile: 56px;
   }
 
   .kid-exercise-frame[data-prompt-kind="lesson_story_question"] {
+    --kid-task-pet: 48px;
+    --kid-task-speaker: 48px;
     --kid-task-question: var(--kid-task-instruction);
   }
 
   .kid-exercise-frame[data-prompt-kind="lesson_group"] {
     --kid-task-block: max(var(--kid-type-title-md-size), 20px);
+  }
+}
+
+/* iPad poziomo w przeglądarce i najniższy laptop: wynik zasłaniał ostatnią odpowiedź. */
+@media (min-width: 600px) and (min-height: 735px) and (max-height: 767px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-pet: 48px;
+    --kid-task-speaker: 48px;
+    --kid-task-tile: 56px;
+    --kid-task-picture: 200px;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 768px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-action: calc(20 * var(--kid-task-px));
   }
 }
 
@@ -332,6 +367,7 @@
   .kid-ui {
     --kid-task-pet: 96px;
     --kid-task-word: 56px;
+    --kid-task-option-lines: 2;
     --kid-task-stem: max(var(--kid-type-headline-sm-size), 34px);
     --kid-task-question: max(var(--kid-type-title-sm-size), 34px);
     --kid-task-option: max(var(--kid-type-title-md-size), 28px);
@@ -341,10 +377,22 @@
     --kid-task-picture: 240px;
   }
 
-  /* Kafelki biorą wysokość materiału, więc duży zwierzak by je zmniejszył. */
-  .kid-exercise-frame[data-prompt-kind="picture_listening"] {
+  /* Kafelki biorą wysokość materiału, więc duży zwierzak by je zmniejszył; historyjkę wypychałby z okna. */
+  .kid-exercise-frame:is([data-prompt-kind="picture_listening"], [data-prompt-kind="lesson_story_question"]) {
     --kid-task-pet: 72px;
   }
+}
+
+/* Historyjka stoi pod pytaniem i odpowiedziami, więc większy tekst odsuwałby jej koniec. */
+.kid-exercise-frame[data-prompt-kind="lesson_story_question"] {
+  --kid-task-option-lines: 1;
+  --kid-task-text: var(--kid-type-title-md-size);
+}
+
+/* Długi tekst (`longText`) wraca do dotychczasowego rozmiaru, żeby mieścił się w oknie jak dawniej. */
+.kid-exercise-frame :is(.kid-lesson-story, .kid-lesson-cloze)[data-long] {
+  --kid-task-text: var(--kid-type-title-md-size);
+  --kid-task-block: var(--kid-type-title-md-size);
 }
 
 /* Pisanie: rozmiar nie zależy od wysokości okna, bo klawiatura ekranowa ją zmienia. */
@@ -354,13 +402,14 @@
   --kid-task-word: 0px;
   --kid-task-stem: var(--kid-type-headline-sm-size);
   --kid-task-long-stem: var(--kid-type-headline-sm-size);
+  --kid-task-note: 0px;
+  --kid-task-action: 0px;
 }
 
 @media (min-width: 360px) and (max-width: 479px) {
   .kid-exercise-frame[data-writing] {
     --kid-task-instruction: max(var(--kid-type-title-sm-size), 19px);
     --kid-task-word: 40px;
-    --kid-task-stem: max(var(--kid-type-headline-sm-size), 26px);
     --kid-task-field: max(var(--kid-type-headline-sm-size), 26px);
   }
 }
@@ -375,18 +424,27 @@
     --kid-task-field: max(var(--kid-type-headline-sm-size), 28 * var(--kid-task-px));
     --kid-task-sentence: max(var(--kid-type-title-lg-size), 26 * var(--kid-task-px));
     --kid-task-field-height: max(60px, 72 * var(--kid-task-px));
+    --kid-task-note: calc(22 * var(--kid-task-px));
+    --kid-task-action: calc(20 * var(--kid-task-px));
   }
 }
 
 /* Monitor: skala okna (KidPage) już powiększa zwierzaka, a miejsce potrzebne jest kafelkom z obrazkami
    i karcie wyniku pod odpowiedzią, w oknie laptopa co do piksela. */
-@media (min-width: 600px) and (min-height: 701px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 600px) and (min-height: 735px) and (hover: hover) and (pointer: fine) {
   :root:has(.kid-ui),
   .kid-theme,
   .kid-ui {
     --kid-task-pet: 48px;
     --kid-task-speaker: 48px;
-    /* W oknie laptopa większa treść zajmuje część tego odstępu, a wynik odsuwałby ją do góry. */
+  }
+}
+
+/* W oknie laptopa większa treść zajmuje część odstępu ramy, a wynik odsuwałby ją do góry. */
+@media (max-height: 911px) and (hover: hover) and (pointer: fine) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
     --kid-compact-frame-offset: 48px;
   }
 }
@@ -396,7 +454,6 @@
   .kid-theme,
   .kid-ui {
     --kid-task-pet: 56px;
-    --kid-compact-frame-offset: 90px;
   }
 }
 
@@ -1186,7 +1243,7 @@
 }
 
 .kid-ui .kid-example {
-  font-size: var(--kid-type-title-sm-size);
+  font-size: max(var(--kid-type-title-sm-size), var(--kid-task-note));
   color: var(--kid-muted);
   margin: 0;
   text-align: center;
@@ -1469,7 +1526,7 @@
 
 .kid-picture-caption {
   margin: 0;
-  font-size: var(--kid-type-title-md-size);
+  font-size: max(var(--kid-type-title-md-size), var(--kid-task-note));
   color: var(--kid-muted);
   text-align: center;
 }
@@ -3146,6 +3203,8 @@
    żeby pierwszeństwo miały pytanie i opcje. Kolumna tekstu i stała kolumna
    odsłuchu bez zmian. */
 .kid-ui .kid-lesson-story--reread {
+  padding: 8px 16px 12px;
+  gap: 4px;
   background: var(--md-sys-color-surface-container);
 }
 
@@ -3231,16 +3290,15 @@
   color: var(--md-sys-color-on-error-container);
 }
 
-/* Znacznik wyniku (ikona, nie tylko kolor) w zarezerwowanym pasie po lewej. */
+/* Znacznik wyniku (ikona, nie tylko kolor) w rogu klocka, z dala od słowa. */
 .kid-lesson-notice__outcome {
   position: absolute;
-  inset-inline-start: 6px;
-  top: 50%;
+  inset-inline-end: 4px;
+  top: 4px;
   width: 22px;
   height: 22px;
   display: grid;
   place-items: center;
-  transform: translateY(-50%);
   border-radius: var(--kid-shape-full);
   pointer-events: none;
 }
@@ -3280,6 +3338,7 @@
 
 .kid-lesson-stem {
   margin: 0;
+  text-wrap: balance;
   font-family: var(--kid-font-display);
   font-size: var(--kid-task-stem);
   font-weight: var(--kid-type-headline-sm-weight);
@@ -3782,13 +3841,14 @@
 
 .kid-lesson-gap__hint {
   margin: 0;
-  font-size: var(--kid-type-title-sm-size);
+  font-size: max(var(--kid-type-title-sm-size), var(--kid-task-note));
   color: var(--kid-muted);
   font-weight: var(--kid-type-caption-weight);
 }
 
 .kid-lesson-source {
   margin: 0;
+  text-wrap: balance;
   font-family: var(--kid-font-display);
   font-size: max(clamp(var(--kid-type-headline-sm-size), calc(6 * var(--kid-vw)), var(--kid-type-display-sm-size)), var(--kid-task-stem));
   font-weight: var(--kid-type-headline-sm-weight);
@@ -3799,7 +3859,7 @@
 
 /* Niskie okno (landscape telefonu): bodziec o stopień mniejszy, by kafelki
    i akcja zmieściły się w oknie materiału. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (min-width: 480px) {
   .kid-lesson-source {
     font-size: var(--kid-type-title-lg-size);
   }
@@ -4124,6 +4184,13 @@
   --action-bg: transparent;
   --action-fg: var(--md-sys-color-primary);
   --action-border: var(--md-sys-color-primary);
+}
+
+/* Dymek o wysokości samego przycisku: ramka stoi w środku, a cel dotyku dalej ma 48 px. */
+.kid-ui .kid-exercise-instruction :is(.kid-listen, .kid-icon-button) {
+  border: max(1px, calc(4px - clamp(0px, calc(var(--kid-task-pet) - 48px), 4px))) solid transparent;
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 2px var(--action-border);
 }
 
 .kid-ui .kid-exercise-instruction .kid-icon-button {

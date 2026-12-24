@@ -129,6 +129,7 @@
   [data-prompt-kind="lesson_cloze"],
   [data-prompt-kind="lesson_notice"],
   [data-prompt-kind="lesson_keywords"],
+  [data-prompt-kind="lesson_short_answer"],
   [data-prompt-kind="picture_recall"],
   [data-prompt-kind="picture_recognition"]
 ) .materialContent {

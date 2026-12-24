@@ -12,7 +12,7 @@
   background: var(--action-bg, var(--md-sys-color-surface-container-high));
   color: var(--action-fg, var(--md-sys-color-on-surface));
   font-weight: var(--kid-type-label-weight);
-  font-size: var(--kid-type-label-size);
+  font-size: max(var(--kid-type-label-size), var(--kid-task-action, 0px));
   line-height: var(--kid-type-label-line-height);
   white-space: normal;
   cursor: pointer;
@@ -217,6 +217,11 @@
   }
 }
 
+/* Znak kończy się tam, gdzie zaczyna się miejsce na tekst. */
+.choiceList .outcome {
+  right: 4px;
+}
+
 .choiceList .item {
   width: 100%;
 }
@@ -233,7 +238,7 @@
    centre of the card (≈76px). Labels never break mid-word: cards pair up in a
    wrapping row, and a label too wide for half the row (wide glyphs pass the
    length check) takes the full row instead of being clipped. */
-@media (max-width: 599px), (min-height: 701px) {
+@media (max-width: 599px), (min-height: 735px) {
   .choiceList.shortChoiceGrid {
     flex-direction: row;
     flex-wrap: wrap;
@@ -258,7 +263,7 @@
 }
 
 /* Tablet: więcej miejsca, więc większe słowo, a znak wyniku ma pełny rozmiar i stoi po prawej, poza tekstem. */
-@media (min-width: 600px) and (min-height: 701px) {
+@media (min-width: 600px) and (min-height: 735px) {
   :global(.kid-exercise-frame):has(.shortChoiceGrid) {
     --kid-task-word: calc(56 * var(--kid-task-px));
     --kid-task-option: max(var(--kid-type-title-md-size), 28 * var(--kid-task-px));
@@ -266,10 +271,6 @@
 
   :global(.kid-ui) .choiceList.shortChoiceGrid .option {
     padding-inline: 48px;
-  }
-
-  .choiceList.shortChoiceGrid .outcome {
-    right: 4px;
   }
 }
 
@@ -352,8 +353,8 @@
   color: var(--md-sys-color-on-surface);
   font-family: var(--kid-font-display);
   font-weight: var(--kid-type-answer-weight);
-  /* Większy tekst tylko wtedy, gdy najdłuższe słowo zostaje w jednym wierszu. */
-  font-size: max(var(--option-base, var(--kid-type-title-md-size)), min(var(--kid-task-option), calc(var(--option-room, 100cqi - 90px) / (var(--kid-longest-word, 1) * 0.64))));
+  /* Większy tekst tylko wtedy, gdy najdłuższe słowo zostaje w jednym wierszu, a cała odpowiedź w `--kid-task-option-lines`. */
+  font-size: max(var(--option-base, var(--kid-type-title-md-size)), min(var(--kid-task-option), calc(var(--option-room, 100cqi - 90px) / max(var(--kid-longest-word, 1) * 0.64, var(--kid-text-length, 1) * 0.55 / var(--kid-task-option-lines)))));
   text-align: center;
   touch-action: manipulation;
   transition: background-color 150ms, border-color 150ms;
@@ -440,6 +441,36 @@
 .option:hover:not(:disabled, [aria-disabled="true"]) {
   border-color: var(--md-sys-color-primary);
   background: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--kid-state-hover-opacity) * 100%), var(--md-sys-color-surface-container-high));
+}
+
+/* Zdania w odpowiedziach lekcji: znak wyniku nie wchodzi na ostatnie słowo. */
+@media (min-width: 600px) {
+  :global(.kid-exercise-frame[data-prompt-kind^="lesson_"]) .grid:not([data-selection]) .option {
+    --option-room: calc(100cqi - 98px);
+    padding-inline: 48px;
+  }
+}
+
+/* Telefon: przy długiej odpowiedzi znak maleje do wolnego miejsca obok niej, zamiast zabierać jej wiersz (11px to
+   szerokość litery przy największym tekście); na najwęższym zostaje jak dawniej. */
+@media (min-width: 360px) and (max-width: 599px) {
+  :global(.kid-exercise-frame[data-prompt-kind^="lesson_"]) .grid:not([data-selection]) .option {
+    --option-room: calc(100cqi - 42px);
+    padding-inline: 20px;
+  }
+
+  :global(.kid-exercise-frame[data-prompt-kind^="lesson_"]) .grid:not([data-selection]) .outcome {
+    --mark: clamp(18px, calc((100cqi - var(--kid-text-length) * 11px) / 2 - 12px), 40px);
+    width: var(--mark);
+    height: var(--mark);
+    top: calc(50% - var(--mark) / 2);
+    right: clamp(2px, calc(var(--mark) - 18px), 8px);
+  }
+
+  :global(.kid-ui .kid-exercise-frame[data-prompt-kind^="lesson_"]) .grid:not([data-selection]) .outcome :global(.kid-icon) {
+    width: 65%;
+    height: 65%;
+  }
 }
 
 .option:focus-visible {
@@ -544,6 +575,7 @@
   font: inherit;
   line-height: var(--kid-type-label-line-height);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .visualOnly,

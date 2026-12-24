@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode, RefObject } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../format";
 import type { OptionOutcome } from "../exercises/option-outcome";
-import { textFit } from "../exercises/text-fit";
+import { lineFit } from "../exercises/text-fit";
 import classes from "./answer-controls.module.css";
 import { m } from "motion/react";
 import { BurstParticles } from "./CelebrationBurst";
@@ -103,7 +103,7 @@ export function AnswerGrid({
       }}
       className={[classes.grid, choiceList ? classes.choiceList : undefined, compactChoiceGrid ? classes.compactChoiceGrid : undefined, shortChoiceGrid ? classes.shortChoiceGrid : undefined, className].filter(Boolean).join(" ")} data-visual-only={visualOnly || undefined} data-testid={listTestId}
       data-selection={selection ? "multiple" : undefined} aria-label={listLabel}
-      style={visualOnly ? { "--visual-choice-count": options.length, "--visual-choice-rows": Math.ceil(options.length / 2) } as CSSProperties : textFit(...options.map((option) => option.label))}>
+      style={visualOnly ? { "--visual-choice-count": options.length, "--visual-choice-rows": Math.ceil(options.length / 2) } as CSSProperties : lineFit(...options.map((option) => option.label))}>
       {options.map((option, index) => {
         const outcome = outcomes.get(option.id);
         const accessibleName = outcome === "correct"

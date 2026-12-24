@@ -6,9 +6,13 @@ import { format } from "../../format";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
+import { longText } from "../text-fit";
 import type { ExerciseProps } from "../types";
 import { AssignmentCheckButton, AssignmentPool } from "./AssignmentPool";
 import { matchAssignments, matchComplete, matchPool, matchState, placeRight, rightOf, selectSlot } from "./assignment-state";
+
+/** Dłuższy tekst z lukami dużą czcionką wychodził po wyniku poza okno tabletu. */
+const LONG_CLOZE = 250;
 
 /**
  * „Uzupełnij tekst” (`lesson_cloze`, design szkoły §13.5; UX: spec
@@ -40,7 +44,7 @@ export function LessonClozeView({ task, busy, dock, handlers, optionOutcomes }: 
       dock={dock}
       task={task}
       content={(
-        <div ref={containerRef} className="kid-lesson-cloze" data-testid="kid-lesson-cloze">
+        <div ref={containerRef} className="kid-lesson-cloze" {...longText(prompt.segments.map((segment) => "text" in segment ? segment.text : "").join(""), LONG_CLOZE)} data-testid="kid-lesson-cloze">
           <div className="kid-lesson-cloze__main">
             <p className="kid-lesson-cloze__text" data-testid="kid-lesson-cloze-text">
               {prompt.segments.map((segment, index) => {

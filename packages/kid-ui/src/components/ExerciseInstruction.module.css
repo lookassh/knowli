@@ -74,7 +74,9 @@
   /* Rozmiar, przy którym tekst zająłby jeden wiersz: 0.55em to średnia szerokość litery, a najdłuższe słowo to strata na łamaniu. */
   --one-line: calc(var(--bubble-room) / ((var(--kid-text-length) + var(--kid-longest-word)) * 0.55));
   /* Większe polecenie ma najwyżej ok. czterech wierszy; dłuższe maleje do dotychczasowego rozmiaru, żeby nie wypychało odpowiedzi. */
-  font-size: max(var(--kid-type-title-sm-size), min(var(--kid-task-instruction), 4 * var(--one-line)));
+  --instruction: max(var(--kid-type-title-sm-size), min(var(--kid-task-instruction), var(--most-lines, 4) * var(--one-line)));
+  font-size: var(--instruction);
+  text-wrap: balance;
   min-width: 0;
   /* Od 2px przy zwierzaku 48px (dwa wiersze mieszczą się w jego wysokości) do 8px przy 72px. */
   margin: calc((var(--kid-task-pet) - 40px) / 4) auto;
@@ -83,7 +85,12 @@
 
 /* Pytanie zamiast polecenia ma rozmiar zdania lekcji, a dłuższe maleje, żeby zmieścić się w dwóch wierszach, najdalej do rozmiaru polecenia. */
 :global(:is([data-prompt-kind="lesson_story_question"], [data-prompt-kind="lesson_short_answer"])) .text {
-  font-size: clamp(var(--kid-task-instruction), 2 * var(--one-line), max(var(--kid-task-instruction), var(--kid-task-question)));
+  font-size: max(var(--instruction), min(var(--kid-task-question), 2 * var(--one-line)));
+}
+
+/* Pod tym pytaniem stoi jeszcze cała historyjka. */
+:global([data-prompt-kind="lesson_story_question"]) .text {
+  --most-lines: 2;
 }
 
 .root:has(> :is(button, :global(.kid-guidance-slot))) {
@@ -130,8 +137,8 @@
   }
 }
 
-/* Długie polecenie na telefonie: w niskim oknie i przy pisaniu od 51 znaków, w wysokim od 101. */
-@media (max-width: 599px) and (max-height: 799px) {
+/* Długie polecenie na telefonie (progi w ExerciseInstruction.tsx): w wysokim oknie dopiero bardzo długie. */
+@media (max-width: 599px) and (max-height: 839px) {
   .root[data-long] {
     --kid-task-pet: 48px;
     --bubble-start: 0px;
@@ -146,13 +153,28 @@
 
 @media (max-width: 599px) {
   .root:is([data-long="very"], :global([data-writing]) > [data-long]) {
-    --kid-task-pet: 48px;
+    /* Bez zwierzaka tekst nie potrzebuje odstępu od krawędzi dymku. */
+    --kid-task-pet: 40px;
     --bubble-start: 0px;
     padding-inline-start: 14px;
   }
 
   .root:is([data-long="very"], :global([data-writing]) > [data-long]) > .pet,
   .root:is([data-long="very"], :global([data-writing]) > [data-long])::after {
+    display: none;
+  }
+}
+
+/* Telefon w poziomie; przy pisaniu nie, bo takie okno zostawia też klawiatura. */
+@media (max-height: 479px) {
+  :global(.kid-exercise-frame:not([data-writing])) .root[data-long="very"] {
+    --kid-task-pet: 40px;
+    --bubble-start: 0px;
+    padding-inline-start: 14px;
+  }
+
+  :global(.kid-exercise-frame:not([data-writing])) .root[data-long="very"] > .pet,
+  :global(.kid-exercise-frame:not([data-writing])) .root[data-long="very"]::after {
     display: none;
   }
 }

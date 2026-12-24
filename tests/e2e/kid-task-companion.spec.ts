@@ -48,13 +48,13 @@ async function resize(page: Page, size: string): Promise<void> {
 }
 
 for (const [name, shown, sizes] of [
-  ["a choice", reading, { "390x844": 64, "390x664": 48, "320x640": 0, "844x390": 48, "1024x768": 72, "768x1024": 96 }],
+  ["a choice", reading, { "390x844": 64, "390x839": 48, "390x664": 48, "320x640": 0, "844x390": 48, "1080x735": 48, "1024x767": 48, "1024x768": 72, "768x1024": 96 }],
   // Klawiatura zmniejsza okno, więc rozmiar przy pisaniu nie zależy od wysokości.
   ["writing", recall, { "390x844": 48, "390x560": 48, "768x1024": 72, "768x560": 72, "1366x600": 72 }],
   ["listening to pictures", colours, { "390x844": 64, "768x1024": 72 }],
   // Na wysokim telefonie obok zwierzaka jest miejsce; przy pisaniu decyduje sama długość, bo okno zmniejsza klawiatura.
-  ["a choice with an instruction of 100 characters", longChoice(100), { "390x844": 64, "360x800": 64, "390x799": 0, "768x1024": 96 }],
-  ["a choice with an instruction of 101 characters", longChoice(101), { "390x844": 0, "768x1024": 96 }],
+  ["a choice with an instruction of 100 characters", longChoice(100), { "390x844": 64, "390x840": 64, "390x839": 0, "768x1024": 96 }],
+  ["a choice with an instruction of 101 characters", longChoice(101), { "390x844": 0, "844x390": 0, "768x1024": 96 }],
   ["writing with an instruction of 58 characters", longWriting, { "390x844": 0, "390x560": 0, "768x1024": 72 }],
 ] as const) test(`the pet of the profile stands by the instruction: ${name}`, async ({ page }) => {
   await open(page, [shown]);
@@ -67,12 +67,13 @@ for (const [name, shown, sizes] of [
   }
 });
 
-test("a question in the bubble is as big as a lesson sentence only while it takes two lines", async ({ page }) => {
-  const questions = ["Does Sam ride?", "Does your brother play tennis?", "Dlaczego Kuba nie pojechał w sobotę rowerem?", "Dlaczego najstarsza siostra Kuby nie chciała pojechać z nim rowerem nad jezioro w ostatnią sobotę?"];
+for (const kind of ["lesson_short_answer", "lesson_story_question"] as const) test(`a question in the bubble is as big as a lesson sentence only while it takes two lines: ${kind}`, async ({ page }) => {
+  const questions = ["Does Sam ride?", "Does your brother play tennis?", "Dlaczego Kuba nie pojechał w sobotę rowerem?", "Dlaczego najstarsza siostra Kuby nie chciała pojechać z nim rowerem nad jezioro w ostatnią sobotę?",
+    "Dlaczego najstarsza siostra Kuby nie chciała pojechać z nim nowym rowerem nad jezioro w ostatnią sobotę wakacji, chociaż od rana świeciło słońce i było ciepło?"];
   for (const [index, text] of questions.entries()) {
     const shown = await page.context().newPage();
-    await open(shown, [task(20, { kind: "lesson_short_answer", question: text, options: items(130, "Tak.", "Nie.") })]);
-    for (const [size, instruction, most] of [["390x844", 19, 26], ["768x1024", 24, 34], ["1024x768", 24, 28]] as const) {
+    await open(shown, [task(20, kind === "lesson_short_answer" ? { kind, question: text, options: items(130, "Tak.", "Nie.") } : { kind, question: text, options: items(130, "Tak.", "Nie.", "Nie wiem."), story: { sentences: ["Kuba ma rower.", "Lubi jeździć."] } })]);
+    for (const [size, instruction, most] of [["390x844", 19, 26], ["768x1024", 24, 34], ["1024x768", 24, kind === "lesson_short_answer" ? 28 : 24]] as const) {
       await resize(shown, size);
       const [font, lines] = await shown.getByTestId("kid-instruction-text").evaluate((node) => {
         const range = document.createRange();
@@ -80,9 +81,9 @@ test("a question in the bubble is as big as a lesson sentence only while it take
         return [Number.parseFloat(getComputedStyle(node).fontSize), new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size] as const;
       });
       const details = `${text} (${size}): ${font} px, ${lines} lines`;
-      expect(font, details).toBeGreaterThanOrEqual(instruction);
+      expect(font, details).toBeGreaterThanOrEqual(16.8);
       expect(font, details).toBeLessThanOrEqual(most);
-      if (lines > 2) expect(font, details).toBe(instruction);
+      if (lines > 2) expect(font, details).toBeLessThanOrEqual(instruction);
       if (index === 0) expect(font, details).toBe(most);
     }
     await shown.close();
@@ -102,6 +103,23 @@ test.describe("mouse", () => {
       await resize(page, size);
       expect(await page.locator(".kid-exercise-instruction-icon").evaluate((pet) => Number.parseFloat(getComputedStyle(pet).width)), size).toBeCloseTo(side, 1);
     }
+  });
+});
+
+test.describe("large monitor", () => {
+  test.use({ hasTouch: false, isMobile: false });
+
+  test("the window scale does not enlarge the word and the answers a second time", async ({ page }) => {
+    await open(page, [reading]);
+    await resize(page, "3440x1440");
+    const [zoom, word, option] = await page.evaluate(() => {
+      const scale = Number(getComputedStyle(document.querySelector(".kid-page")!).getPropertyValue("--kid-zoom"));
+      return [scale, ...[".kid-word", "[data-testid='kid-option']"].map((selector) => Number.parseFloat(getComputedStyle(document.querySelector(selector)!).fontSize) * scale)] as [number, number, number];
+    });
+    expect(zoom).toBeCloseTo(1.6, 2);
+    // Dotychczasowe rozmiary razem ze skalą są już większe niż 56 i 28 px na tablecie.
+    expect(word, "word on the screen").toBeCloseTo(38.4 * 1.6, 0);
+    expect(option, "answer on the screen").toBeCloseTo(18.4 * 1.6, 0);
   });
 });
 
@@ -137,6 +155,17 @@ for (const [name, shown, canRead, button] of [["„?”", naming, false, "kid-gu
   await page.getByTestId("kid-feedback-dock").waitFor();
   await expect(page.getByTestId("kid-instruction").getByRole("button")).toHaveCount(0);
   expect(await boxes()).toEqual(before);
+});
+
+test("a very low window with the keyboard does not break the sentence into other lines", async ({ page }) => {
+  await open(page, [task(28, { kind: "lesson_error_fix", instructionPl: "Popraw błąd w zdaniu.", statement: "My brother play football with his friends in the park every day." })]);
+  const field = () => page.evaluate(() => document.querySelector("[data-testid='kid-material'] :is(input, textarea)")!.getBoundingClientRect().top - document.querySelector("[data-testid='kid-material']")!.getBoundingClientRect().top);
+  for (const width of [360, 375, 390, 412]) {
+    await resize(page, `${width}x800`);
+    const before = await field();
+    await resize(page, `${width}x470`);
+    expect(Math.abs(await field() - before), `${width}`).toBeLessThanOrEqual(1);
+  }
 });
 
 test("the on-screen keyboard moves neither the instruction nor the field", async ({ page }) => {
