@@ -341,7 +341,8 @@ async function createLearningTask(page: Page, name: string, recordingMode: "hold
 
 test("hold gesture handles keyboard, capture loss and release outside the button", async ({ page }) => {
   test.slow();
-  await installFakeMicrophone(page, { level: 0 });
+  // Bez zgody pierwsze dotknięcie tylko włącza mikrofon.
+  await installFakeMicrophone(page, { level: 0, permission: "prompt" });
   await createLearningTask(page, `Gest ${randomUUID().slice(0, 6)}`);
   const button = page.getByTestId("kid-record");
   await expect(button).toHaveText(/Włącz mikrofon/);
@@ -439,8 +440,8 @@ test("tryb toggle z profilu rodzica działa po odświeżeniu i nie pokazuje prze
   await expect(page.getByTestId("kid-record")).toBeVisible();
   await expect(page.getByTestId("kid-record-mode")).toHaveCount(0);
   const button = page.getByTestId("kid-record");
-  await button.click();
-  await expect(button).toHaveAttribute("data-ready", "true");
+  // Zgoda już jest: pierwsze dotknięcie od razu nagrywa.
+  await expect(button).toHaveText(/Nagraj/);
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
   await expect(button).toHaveAttribute("data-phase", "recording");

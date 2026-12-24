@@ -3842,6 +3842,7 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
   it("auto-próba: bip startu po gotowości mikrofonu i przed rozpoczęciem przechwytywania (D-04)", async () => {
     const log: string[] = [];
     const harness = await startAtTask(baseState(), speechTask(), { sharedLog: log });
+    log.length = 0;
     await harness.controller.prepareMicrophone();
     await harness.controller.autoCaptureSpeech();
     expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "recording" });
@@ -4587,6 +4588,8 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
   it("WR-02: uprawnienie „prompt” pomija auto-start — bez sondy i bez getUserMedia; micDenied nie zostaje zapamiętane", async () => {
     const log: string[] = [];
     const harness = await startAtTask(baseState(), speechTask(), { sharedLog: log, microphonePermission: "prompt" });
+    harness.media.permissionQueries = 0;
+    log.length = 0;
     await harness.controller.autoCaptureSpeech();
     expect(harness.media.permissionQueries).toBe(1);
     // cichy skip: żadnej sondy prepareMicrophone ani startu rejestratora
@@ -4602,6 +4605,62 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
     expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "recording" });
     expect(harness.recorder.started).toBe(1);
     harness.controller.cancelRecording();
+  });
+
+  describe("pierwsze dotknięcie przycisku nagrywania", () => {
+    it.each([["czyta", { ...PROFILE_A, recordingMode: "hold" as const }], ["czyta, tryb dotknięcia", { ...PROFILE_A, recordingMode: "toggle" as const }], ["nie czyta", { ...PROFILE_A, canRead: false }]] as const)("zgoda już jest: od razu nagrywa, a przed dotknięciem mikrofon jest zamknięty (%s)", async (_name, profile) => {
+      const log: string[] = [];
+      const state = baseState();
+      state.profiles = [profile];
+      const harness = await startAtTask(state, speechTask(), { sharedLog: log });
+      const phases = new Set<string>();
+      harness.controller.subscribe(() => phases.add((harness.controller.getScreen() as LearningScreen).recordingPhase));
+      expect(harness.controller.getScreen()).toMatchObject({ microphoneGranted: true, microphoneReady: false, recordingPhase: "idle" });
+      expect(log.filter((entry) => !entry.startsWith("permission"))).toEqual([]);
+      await harness.controller.startRecording();
+      expect([...phases]).toEqual(["starting", "recording"]);
+      expect(log).not.toContain("prepareMicrophone");
+      harness.controller.teardown();
+    });
+
+    it.each(["prompt", "unknown", "denied"] as const)("zgoda „%s”: dotknięcie najpierw włącza mikrofon", async (microphonePermission) => {
+      const harness = await startAtTask(baseState(), speechTask(), { microphonePermission });
+      await harness.controller.startRecording();
+      expect(harness.recorder.started).toBe(0);
+      expect(harness.controller.getScreen()).toMatchObject({ microphoneReady: true, recordingPhase: "idle" });
+      harness.controller.teardown();
+    });
+
+    it("błąd Permissions API: dotknięcie najpierw włącza mikrofon", async () => {
+      const state = baseState();
+      state.tasks = [speechTask()];
+      const harness = makeHarness(state);
+      harness.media.getMicrophonePermission = async () => { throw new Error("no api"); };
+      await harness.controller.start();
+      await harness.controller.selectProfile(state.profiles[0]!.childId);
+      await harness.controller.setMicrophone(true);
+      await harness.controller.startLearning(DECK.deckId);
+      await harness.controller.startRecording();
+      expect(harness.recorder.started).toBe(0);
+      expect(harness.controller.getScreen()).toMatchObject({ microphoneReady: true });
+      harness.controller.teardown();
+    });
+
+    it("po awarii mikrofonu następne dotknięcie też od razu nagrywa", async () => {
+      const harness = await startAtTask(baseState(), speechTask());
+      await harness.controller.startRecording();
+      harness.recorder.fail();
+      expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "idle", microphoneReady: false });
+      await harness.controller.startRecording();
+      expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "recording" });
+      harness.controller.teardown();
+    });
+
+    it("sesja bez mikrofonu nie pyta o uprawnienie", async () => {
+      const harness = await startAtTask(baseState(), speechTask(), { microphone: false });
+      expect(harness.media.permissionQueries).toBe(0);
+      harness.controller.teardown();
+    });
   });
 
   it("WR-02: uprawnienie „denied” również pomija auto-start bez zapamiętania odmowy", async () => {
@@ -4621,6 +4680,7 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
   it("WR-02: uprawnienie „granted” — auto-start przebiega jak dotychczas", async () => {
     const log: string[] = [];
     const harness = await startAtTask(baseState(), speechTask(), { sharedLog: log, microphonePermission: "granted" });
+    log.length = 0;
     await harness.controller.autoCaptureSpeech();
     expect(harness.controller.getScreen()).toMatchObject({ recordingPhase: "recording" });
     expect(log).toEqual(["permission:granted", "prepareMicrophone", "beep:start", "capture"]);
@@ -4669,6 +4729,7 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
       sharedLog: log,
       failStartWith: new LevelMonitorUnavailableError(),
     });
+    log.length = 0;
     await harness.controller.autoCaptureSpeech();
     // czysta przerwa: żadnego bipu startu, żadnego przechwytywania, zero prób
     expect(log).toEqual(["permission:granted", "prepareMicrophone"]);
@@ -7051,7 +7112,6 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
 
   it("odmowa mikrofonu mówi, co się stało, zanim odezwie się następne zadanie", async () => {
     const harness = await atTask([recall("t1"), listening("t2")], { mic: true, failStartWith: new DOMException("Permission denied", "NotAllowedError") });
-    await harness.controller.startRecording();
     await harness.controller.startRecording();
     harness.plays.length = 0;
     expect(harness.screen().task?.taskId).toBe("t2");

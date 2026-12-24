@@ -114,6 +114,8 @@ export interface LearningScreen {
   busy: boolean;
   micDenied: boolean;
   microphoneReady: boolean;
+  /** Zgoda na mikrofon już jest: pierwsze dotknięcie przycisku od razu nagrywa. Sam mikrofon jest jeszcze zamknięty. */
+  microphoneGranted?: boolean;
   recordingPhase: "idle" | "preparing" | "starting" | "recording" | "stopping";
   inputLevel: number | null;
   recordingNotice: string | null;
@@ -1391,6 +1393,7 @@ export class LearningSessionController {
     const generation = ++this.#loadGeneration;
     // Odświeżenie otwartego zadania („task_open”) niczego dziecku nie zabiera: jego szkic zostaje.
     this.#setResume(() => this.#loadNext(epoch, sessionId, end), false, end === "task_open" ? null : "step");
+    void this.#readMicrophonePermission();
     try {
       const prefetched = await this.#takePrefetchedTask(epoch, sessionId);
       const task = prefetched.hit ? prefetched.task : await this.#api.nextTask(sessionId);
@@ -2423,6 +2426,16 @@ export class LearningSessionController {
     this.#releaseStoryPlaying(playbackGeneration);
   }
 
+  /** Samo pytanie o stan zgody: bez okienka i bez włączania mikrofonu. */
+  async #readMicrophonePermission(): Promise<void> {
+    const screen = this.#learning();
+    if (!screen?.session.microphoneEnabled) return;
+    const microphoneGranted = await this.#media.getMicrophonePermission().catch(() => "unknown") === "granted";
+    const current = this.#learning();
+    if (this.#disposed || current?.session.sessionId !== screen.session.sessionId || (current.microphoneGranted ?? false) === microphoneGranted) return;
+    this.#setLearning({ microphoneGranted });
+  }
+
   async prepareMicrophone(options: { automatic?: boolean } = {}): Promise<void> {
     const screen = this.#learning();
     if (!screen?.task || screen.offline || screen.busy || screen.recordingPhase !== "idle" || screen.microphoneReady) return;
@@ -2569,7 +2582,7 @@ export class LearningSessionController {
   async startRecording(): Promise<void> {
     const screen = this.#learning();
     if (!screen?.task || screen.offline || screen.busy || screen.processing || this.#recorder !== null || screen.recordingPhase !== "idle") return;
-    if (!screen.microphoneReady) {
+    if (!screen.microphoneReady && !screen.microphoneGranted) {
       await this.prepareMicrophone();
       return;
     }
@@ -2645,7 +2658,7 @@ export class LearningSessionController {
         return;
       }
       this.#recordingStartedAt = Date.now();
-      this.#setLearning({ recordingPhase: "recording", micDenied: false });
+      this.#setLearning({ recordingPhase: "recording", microphoneReady: true, micDenied: false });
       if (dictationLimitMs !== null) this.#startCountdown(dictationLimitMs, generation);
     } catch (error) {
       if (generation !== this.#recordingGeneration || epoch !== this.#epoch) return;
