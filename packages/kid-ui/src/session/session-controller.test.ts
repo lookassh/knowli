@@ -7113,6 +7113,21 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
       expect(harness.screen().recordingNotice).not.toBeNull();
     });
 
+    it.each([
+      { name: "dziecko, które nie czyta, dotknęło", reader: false, automatic: false, heard: ["voice:retry"] },
+      { name: "dziecko, które czyta", reader: true, automatic: false, heard: [] },
+      { name: "automat, który zaraz nagrywa", reader: false, automatic: true, heard: [] },
+    ])("mikrofon gotowy: $name", async ({ reader, automatic, heard }) => {
+      const harness = await atTask([speech("t1")], { mic: true, reader });
+      await harness.controller.prepareMicrophone({ automatic });
+      await flush();
+      expect(harness.screen().microphoneReady).toBe(true);
+      expect(harness.names()).toEqual(heard);
+      // Nagranie zaczęte od razu ucisza zachętę.
+      await harness.controller.startRecording();
+      expect(harness.plays.every((entry) => entry.settled)).toBe(true);
+    });
+
     it("nagrania nie dało się zapisać: karta błędu też się odzywa", async () => {
       const harness = await recording("awaria urządzenia");
       harness.recorder.stop = async () => { throw new Error("encode failed"); };
@@ -7126,6 +7141,7 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     it("puszczenie przycisku, zanim mikrofon się włączy, nie kończy się samym napisem", async () => {
       const harness = await atTask([speech("t1")], { mic: true, startGate: new Promise(() => undefined) });
       await harness.controller.prepareMicrophone();
+      harness.plays.length = 0;
       void harness.controller.startRecording();
       expect(harness.screen().recordingPhase).toBe("starting");
       await harness.controller.stopRecording();

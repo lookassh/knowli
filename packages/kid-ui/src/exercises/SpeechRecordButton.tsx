@@ -99,6 +99,9 @@ export function SpeechRecordButton({ phase, ready, disabled, level, notice = nul
 
   function toggle(): void {
     if (blocked) return;
+    if (phase === "idle") pressedAtRef.current = Date.now();
+    // Jak w trybie „przytrzymaj”: drugie z dwóch szybkich dotknięć nie kończy nagrania.
+    else if (tapToRecord && Date.now() - pressedAtRef.current < TAP_MS) return;
     // Automatyczny start nie ma właściciela gestu. Pierwszy klik zatrzymuje
     // rzeczywiście trwające nagranie, zamiast ponownie żądać startu.
     if (phase === "recording" && !gesture.active) {

@@ -209,6 +209,21 @@ describe("SpeechRecordButton", () => {
       expect(calls).toEqual(["start", "stop"]);
     });
 
+    it("tryb dotykania: drugie z dwóch szybkich dotknięć nie kończy nagrania, późniejsze kończy; dziecko, które czyta, kończy od razu", () => {
+      for (const [tapToRecord, afterDouble, afterLater] of [[true, ["start"], ["start", "stop"]], [false, ["start", "stop"], ["start", "stop"]]] as const) {
+        const { button, opened, wait, heard } = live(tapToRecord, "toggle");
+        fireEvent.click(button, { detail: 1 });
+        opened();
+        wait(200);
+        fireEvent.click(button, { detail: 2 });
+        expect(heard()).toEqual(afterDouble);
+        wait(1_000);
+        fireEvent.click(button, { detail: 1 });
+        expect(heard()).toEqual(afterLater);
+        cleanup();
+      }
+    });
+
     it("tryb dotykania też nie wymaga trzymania; dziecko, które czyta, kończy samo", () => {
       for (const [tapToRecord, expected] of [[true, ["start", "hands-free"]], [false, ["start"]]] as const) {
         const { calls, button } = live(tapToRecord, "toggle");

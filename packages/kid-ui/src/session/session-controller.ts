@@ -2445,6 +2445,8 @@ export class LearningSessionController {
         recordingNotice: options.automatic ? null
           : messages.kid.recordingMicReady[this.#dictationLimitMs(screen) !== null ? "toggle" : screen.recordingMode],
       });
+      // Dotknięcie tylko włączyło mikrofon: dziecko, które nie czyta, słyszy, że ma dotknąć jeszcze raz.
+      if (!options.automatic && this.#dictationLimitMs(screen) === null) this.#announceRecordingRetry();
     } catch (error) {
       if (!isCurrent()) return;
       const denied = (error as { name?: unknown } | null)?.name === "NotAllowedError" ||

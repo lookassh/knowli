@@ -278,6 +278,8 @@ describe("kartkówka lekcji — raport, ekspozycje, omówienie", () => {
     expect(persisted).toBe("completed");
     const summary = await readLessonMockTestSummary(services, session.sessionId);
     expect(summary.state).toBe("completed");
+    // Same poprawne odpowiedzi: nie ma czego powtarzać, więc nie ma też listy.
+    expect(summary.reviewObjectives).toBeUndefined();
   });
 
   it("gramatyka: pominięte zagadnienia trafiają do „Warto powtórzyć”, ale bez szkolnych wskazówek precyzji", async () => {
