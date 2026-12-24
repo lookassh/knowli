@@ -27,8 +27,10 @@ export function LessonNoticeView({ task, busy, optionOutcomes, dock, handlers }:
                     data-testid="kid-lesson-notice-word"
                     className={["kid-lesson-notice__word", outcome === undefined ? "" : `kid-option--${outcome}`].filter(Boolean).join(" ")}
                     aria-pressed={outcome === "pending"}
-                    disabled={busy}
-                    onClick={() => handlers.onAnswerChoice(segment.id)}
+                    // Jak w AnswerGrid: wybrane słowo zatrzymuje fokus do wyniku.
+                    disabled={busy && outcome !== "pending"}
+                    aria-disabled={busy || undefined}
+                    onClick={() => { if (!busy) handlers.onAnswerChoice(segment.id); }}
                   >
                     {segment.text}
                     {(outcome === "correct" || outcome === "wrong") && (

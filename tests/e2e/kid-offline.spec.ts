@@ -104,6 +104,7 @@ async function loseConnection(page: Page, waits: boolean): Promise<void> {
   await page.context().setOffline(true);
   await expect(page.getByTestId("kid-offline").getByRole("alert")).toHaveText(`Nie ma internetu. Zaczekaj chwilę.${waits ? " Twoja odpowiedź czeka." : ""}`);
   await expect(page.getByTestId("kid-exercise")).toHaveCount(0);
+  if (!await page.getByTestId("kid-end-continue").isVisible()) await expect(page.getByTestId("kid-retry")).toBeFocused();
   await page.waitForTimeout(1_200);
   await page.context().setOffline(false);
   await expect(page.getByTestId("kid-exercise")).toBeVisible();
@@ -205,6 +206,35 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
     await page.waitForTimeout(300);
     await expect(page.getByTestId("kid-end-continue")).toBeFocused();
   });
+});
+
+test("wolny serwer po wyborze: komunikat bez przesuwania ekranu, a fokus zostaje na wybranej odpowiedzi", async ({ page }) => {
+  await page.clock.install();
+  await open(page, [reading, recall(812)], { attempts: [attempt(891, 811, { modality: "choice" })] });
+  let answer!: () => void;
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route("**/api/v1/kid/tasks/*/attempts", async (route) => { await answered; await route.fallback(); });
+  await enter(page);
+  const rects = () => page.locator("[data-testid='kid-exercise'], [data-testid='kid-option']").evaluateAll((elements) => elements.map((element) => JSON.stringify(element.getBoundingClientRect())));
+  const chosen = page.getByTestId("kid-option").first();
+  await chosen.focus();
+  await page.keyboard.press("Enter");
+  await expect(chosen).toHaveAttribute("data-outcome", "pending");
+  await expect(page.getByTestId("kid-processing")).toHaveCount(0);
+  await page.clock.fastForward(1_000);
+  const before = await rects();
+  await page.clock.fastForward(1_100);
+  await expect(page.getByTestId("kid-session-status").getByTestId("kid-processing")).toHaveText("Sprawdzam odpowiedź…");
+  expect(await rects()).toEqual(before);
+  await expect(chosen).toBeFocused();
+  // Druga odpowiedź nie wychodzi, choć przycisk ma fokus.
+  let sent = 0;
+  page.on("request", (request) => { if (request.url().endsWith("/attempts")) sent += 1; });
+  await page.keyboard.press("Enter");
+  answer();
+  await expect(page.getByTestId("kid-feedback")).toBeVisible();
+  await expect(page.getByTestId("kid-processing")).toHaveCount(0);
+  expect(sent).toBe(0);
 });
 
 test("karta braku internetu nie wygląda jak błędna odpowiedź i mówi o odpowiedzi tylko wtedy, gdy ona czeka", async ({ page }) => {
