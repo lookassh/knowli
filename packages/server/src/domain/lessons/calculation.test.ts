@@ -57,6 +57,7 @@ describe("działanie z danymi zadania i przykład zapisu", () => {
     ["różnica z punktem pod poziomem morza", { ...height, params: { upperHeightM: 400, lowerHeightM: -50 } }, "400 m − (-50 m) = 450 m"],
     ["różnica w innej jednostce", { ...height, unit: "km" }, "400 m − 150 m = 250 m = 0,25 km"],
     ["na mniejszą jednostkę", conversion, "0,75 km = 0,75 × 1000 m = 750 m"],
+    ["przelicznik grupuje cyfry jak inne liczby", { ...conversion, params: { value: 0.75, fromUnit: "km" }, unit: "cm" }, "0,75 km = 0,75 × 100 000 cm = 75 000 cm"],
     ["na większą jednostkę", { ...conversion, params: { value: 250, fromUnit: "cm" } }, "250 cm = 250 : 100 m = 2,5 m"],
   ])("%s", (_name, spec, working) => {
     const shown = calculationWorking(spec);
@@ -68,9 +69,11 @@ describe("działanie z danymi zadania i przykład zapisu", () => {
   });
 
   it("przykład ma jednostkę zadania i nigdy nie jest jego wynikiem", () => {
-    expect(calculationAnswerExample(height)).toBe("750 m");
-    expect(calculationAnswerExample({ ...height, unit: "km" })).toBe("750 km");
-    expect(evaluateCalculationAnswer(calculationAnswerExample(scale), scale)).toBe("incorrect");
+    expect(calculationAnswerExample(height)).toBe("7,5 m");
+    expect(calculationAnswerExample({ ...height, unit: "km" })).toBe("7,5 km");
+    const same: CalculationSpec = { ...height, params: { upperHeightM: 107.5, lowerHeightM: 100 } };
+    expect(calculationAnswerExample(same)).toBe("12,5 m");
+    expect(evaluateCalculationAnswer(calculationAnswerExample(same), same)).toBe("incorrect");
   });
 });
 

@@ -57,11 +57,6 @@ describe("lessonFeedbackView — mapowanie feedbacku lekcji na model widoku", ()
     expect(view!.technical).toBe(false);
   });
 
-  it("nieczytelny wynik: zamiast „Nie udało się ocenić” mówi, jak go zapisać", () => {
-    expect(lessonFeedbackView({ kind: "not_assessed", hintPl: "Wpisz liczbę i jednostkę, np. 750 m." }))
-      .toMatchObject({ title: "Wpisz liczbę i jednostkę, np. 750 m.", hint: null, technical: true, tone: "neutral" });
-  });
-
   it("not_assessed: komunikat techniczny, bez segmentów i bez sugestii błędu", () => {
     const dto: FeedbackDto = { kind: "not_assessed" };
     const view = lessonFeedbackView(dto);

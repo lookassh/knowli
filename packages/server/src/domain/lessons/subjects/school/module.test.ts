@@ -174,6 +174,8 @@ describe("przedmiot school", () => {
       expect(hint.length).toBeLessThanOrEqual(60);
     }
 
+    expect(hints.confused_concept).toBe("Chyba mylisz dwa pojęcia. Sprawdź użyte słowa.");
+
     const registry = createSubjectRegistry([schoolSubject]);
     const resolved = resolveLessonTopic(registry, {
       subjectId: "school",

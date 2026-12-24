@@ -51,7 +51,7 @@ const OBJECTIVE_CATEGORIES: readonly ErrorCategoryCode[] = [
 const OBJECTIVE_HINTS: Readonly<Record<ErrorCategoryCode, string>> = {
   missing_element: "Brakuje jeszcze czegoś ważnego.",
   wrong_fact: "Coś się tu nie zgadza. Sprawdź swoją odpowiedź.",
-  confused_concept: "To chyba opis czegoś innego. Przeczytaj jeszcze raz pytanie.",
+  confused_concept: "Chyba mylisz dwa pojęcia. Sprawdź użyte słowa.",
   incomplete: "Pomyśl jeszcze raz, o co jest pytanie.",
 };
 

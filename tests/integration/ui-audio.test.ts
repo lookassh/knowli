@@ -54,7 +54,7 @@ describe("wskazówki głosowe Kid UI (integracja)", () => {
     expect(fakes.tts.requests).toHaveLength(0);
   });
 
-  it("kolejne prepare jest idempotentne, executor tworzy 22 gotowe plików, a zmiana głosu zachowuje stare bajty", async () => {
+  it("kolejne prepare jest idempotentne, executor tworzy 22 gotowe pliki, a zmiana głosu zachowuje stare bajty", async () => {
     await prepareUiAudio(services);
     await prepareUiAudio(services);
     const pending = await rows<{ id: string; metadata: { text: string } }>(

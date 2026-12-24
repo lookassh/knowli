@@ -289,7 +289,7 @@ export function calculationWorking(input: CalculationSpec): string {
     case "unit_conversion": {
       const value = fromNumber(spec.params.value);
       const [from, to] = [CENTIMETERS[spec.params.fromUnit], CENTIMETERS[spec.unit]];
-      const step = from >= to ? `× ${from / to}` : `: ${to / from}`;
+      const step = from >= to ? `× ${shownNumber(fromNumber(Number(from / to)))}` : `: ${shownNumber(fromNumber(Number(to / from)))}`;
       return equation(
         amount(value, spec.params.fromUnit),
         `${shownNumber(value)} ${step} ${spec.unit}`,
@@ -299,10 +299,10 @@ export function calculationWorking(input: CalculationSpec): string {
   }
 }
 
-/** Przykład zapisu w jednostce zadania; nigdy nie jest jego wynikiem. */
+/** Przykład zapisu w jednostce zadania, z przecinkiem; nigdy nie jest jego wynikiem. */
 export function calculationAnswerExample(spec: CalculationSpec): string {
-  const example = `750 ${spec.unit}`;
-  return evaluateCalculationAnswer(example, spec) === "correct" ? `120 ${spec.unit}` : example;
+  const example = `7,5 ${spec.unit}`;
+  return evaluateCalculationAnswer(example, spec) === "correct" ? `12,5 ${spec.unit}` : example;
 }
 
 export function renderCalculationPrompt(input: CalculationSpec): string {

@@ -42,7 +42,7 @@ function feedbackText(feedback: FeedbackDto | null, closed: boolean): string {
       }
       return messages.kid.feedbackSpelling;
     case "content_matched": return messages.kid.feedbackContentMatched;
-    case "not_assessed": return dto.hintPl ?? messages.kid.feedbackNotAssessed;
+    case "not_assessed": return messages.kid.feedbackNotAssessed;
     // Lekcje: tytuł bez odwołania do odsłuchu (lekcje są tekstowe).
     case "lesson_almost": return messages.kid.lessonAlmostTitle;
     case "lesson_hint": return closed && dto.correctText !== undefined ? messages.kid.lessonSolutionTitle : messages.kid.lessonHintTitle;
@@ -85,11 +85,13 @@ function SolutionRows({ rows }: { rows: readonly SolutionRow[] }): ReactElement 
   );
 }
 
-export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemResults, practiceLater = false }: Pick<AnswerFeedbackProps, "dto" | "busy"> & {
+export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemResults, answerFormatHint, practiceLater = false }: Pick<AnswerFeedbackProps, "dto" | "busy"> & {
   /** Zadanie bez kolejnej próby: rozwiązanie nie nazywa się wtedy wskazówką. */
   closed?: boolean;
   prompt?: TaskDto["prompt"];
   itemResults?: AttemptDto["itemResults"];
+  /** Nieczytelny wynik rachunku: zamiast „Nie udało się ocenić” tytuł mówi, jak go zapisać. */
+  answerFormatHint?: AttemptDto["answerFormatHint"];
   /** Słówka po ostatniej nieudanej próbie: „Jeszcze to poćwiczymy.” */
   practiceLater?: boolean;
 }): ReactElement {
@@ -108,7 +110,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
   );
   // Rozwiązanie stoi przed podpowiedzią: w niskim panelu długa podpowiedź spychała je pod krawędź.
   const solutionFirst = lesson !== null && lesson.correctText !== null;
-  const title = feedbackText(dto, closed);
+  const title = answerFormatHint ?? feedbackText(dto, closed);
   const rows = prompt ? solutionRows(prompt, itemResults) : null;
   const solutionLang = prompt && solutionLocale(prompt);
   // Zamknięty błąd pisowni nie prosi o poprawkę, której nie da się już wpisać.

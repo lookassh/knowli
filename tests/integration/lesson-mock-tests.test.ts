@@ -280,7 +280,7 @@ describe("kartkówka lekcji — raport, ekspozycje, omówienie", () => {
     expect(summary.state).toBe("completed");
   });
 
-  it("gramatyka bez zmian (design §8): pominięte odpowiedzi nie dają wskazówek ani „Warto powtórzyć”", async () => {
+  it("gramatyka: pominięte zagadnienia trafiają do „Warto powtórzyć”, ale bez szkolnych wskazówek precyzji", async () => {
     const { services } = buildTestServices();
     const child = await createChild(services, { displayName: "G", avatarKey: "owl" });
     const lesson = await lessonWorld(pool, { childId: child.id, richPool: true, testDate: "2026-10-20" });
@@ -292,7 +292,9 @@ describe("kartkówka lekcji — raport, ekspozycje, omówienie", () => {
     }
     const summary = await readLessonMockTestSummary(services, session.sessionId);
     expect(summary.solutions.every((solution) => solution.outcome === "skipped")).toBe(true);
-    expect(summary.reviewObjectives).toBeUndefined();
+    expect(summary.reviewObjectives!.map((objective) => objective.objectiveId).sort())
+      .toEqual([...new Set(summary.solutions.map((solution) => solution.objectiveId))].sort());
+    expect(summary.reviewObjectives!.every((objective) => objective.titlePl.length > 0)).toBe(true);
     expect(summary.solutions.some((solution) => solution.hintPl !== undefined)).toBe(false);
     expect((await getLessonMockTestReport(services, session.sessionId)).objectives[0]!.school).toBeUndefined();
   });

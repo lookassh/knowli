@@ -18,8 +18,7 @@ import { messages, type FeedbackDto, type SpellingDiffSegmentDto } from "@learni
  *   ton sukcesu, bez segmentów i bez osobnej poprawnej odpowiedzi.
  * - `not_assessed` → komunikat techniczny bez sugerowania błędu, bez segmentów
  *   i bez poprawnej odpowiedzi; ton neutralny, `technical=true` (widok daje
- *   „Spróbuj jeszcze raz” / „Dalej”). Z `hintPl` (nieczytelny wynik rachunku)
- *   tytułem jest sama wskazówka, jak zapisać odpowiedź.
+ *   „Spróbuj jeszcze raz” / „Dalej”).
  *
  * Zwraca `null` dla rodzajów nie-lekcyjnych — te obsługuje istniejący widok.
  */
@@ -44,7 +43,7 @@ export function lessonFeedbackView(dto: FeedbackDto | null): LessonFeedbackView 
   if (dto === null || !LESSON_KINDS.has(dto.kind)) return null;
   if (dto.kind === "not_assessed") {
     return {
-      title: dto.hintPl ?? messages.kid.feedbackNotAssessed,
+      title: messages.kid.feedbackNotAssessed,
       tone: "neutral",
       answerSegments: null,
       correctText: null,

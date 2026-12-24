@@ -108,9 +108,9 @@ describe("wyjaśnienie ćwiczenia lekcji w feedbacku (spec 2026-11-01 §4.5)", (
     expect(FeedbackDtoSchema.safeParse({ kind: "incorrect", correctText: "plays", hintPl, explanationAudioAssetId: "nie-uuid" }).success).toBe(false);
   });
 
-  it("hintPl nadal zabronione przy great; not_assessed może powiedzieć, jak zapisać odpowiedź; lesson_hint bez hintPl nadal błąd", () => {
+  it("hintPl nadal zabronione przy great i not_assessed; lesson_hint bez hintPl nadal błąd", () => {
     expect(FeedbackDtoSchema.safeParse({ kind: "great", hintPl }).success).toBe(false);
-    expect(FeedbackDtoSchema.safeParse({ kind: "not_assessed", hintPl }).success).toBe(true);
+    expect(FeedbackDtoSchema.safeParse({ kind: "not_assessed", hintPl }).success).toBe(false);
     expect(FeedbackDtoSchema.safeParse({ kind: "lesson_almost", correctText: "plays", hintPl }).success).toBe(false);
     expect(FeedbackDtoSchema.safeParse({ kind: "lesson_hint", correctText: "plays" }).success).toBe(false);
   });

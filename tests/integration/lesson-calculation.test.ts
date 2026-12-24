@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   completePresentation, createChild, createLessonDraftFromPublished, createServices,
-  editLessonDraft, endSession, readLessonMockTestSummary, fakeSessionActivityDeps, FakeSessionActivityReviewer, reviewSessionActivity, loginParent, nextTask, publishLessonDraft, readLessonDeck, setupParent, startSession, submitAttempt,
+  editLessonDraft, endSession, readLessonMockTestSummary, fakeSessionActivityDeps, FakeSessionActivityReviewer, reviewSessionActivity, loginParent, nextTask, publishLessonDraft, readAttempt, readLessonDeck, setupParent, startSession, submitAttempt,
 } from "@learning/server/testing";
 import { LessonExerciseInputSchema, type CalculationSpec, type LessonExerciseInput } from "@learning/contracts";
 import { writeSealedEvent } from "../../packages/server/src/modules/learning/events";
@@ -225,9 +225,12 @@ describe("calculation grading on PostgreSQL", () => {
     const exposed = (await pool.query(`select count(*)::int as count from learning_app.event_exposures x
       join learning_app.learning_events e on e.id = x.event_id where e.task_id = $1 and e.kind = 'feedback_issued'`, [task.taskId])).rows[0]!.count;
     expect(exposed).toBe(outcome === "correct" ? 1 : 0);
+    if (outcome !== "unevaluated") expect(result).not.toHaveProperty("answerFormatHint");
     if (outcome === "unevaluated") {
-      // Wynik tego zadania to 750 m, więc przykład musi być inny.
-      expect(result.feedback).toEqual({ kind: "not_assessed", hintPl: "Wpisz liczbę i jednostkę, np. 120 m." });
+      // Karta sprzed wdrożenia waliduje feedback ściśle: wskazówka jedzie obok niego, nie w nim.
+      expect(result.feedback).toEqual({ kind: "not_assessed" });
+      expect(result.answerFormatHint).toBe("Wpisz liczbę i jednostkę, np. 7,5 m.");
+      expect(await readAttempt(activeServices, result.attemptId)).toMatchObject({ feedback: { kind: "not_assessed" }, answerFormatHint: result.answerFormatHint });
       expect(await progressOf(child.id)).toEqual(before);
       expect(result.taskState).toBe("issued");
     }

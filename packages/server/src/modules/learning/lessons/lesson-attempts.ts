@@ -361,8 +361,7 @@ function gradeLessonAnswer(
       throw new AppError("internal", { message: "invalid private calculation payload" });
     }
     if (outcome === "unevaluated") {
-      const hintPl = messages.kid.lessonCalculationFormat.replace("{example}", calculationAnswerExample(key.calculation!));
-      return { grade: { outcome, reason: "technical", verdict: "unavailable" }, feedback: { kind: "not_assessed", hintPl }, exposures: [], details: { objectiveId, verdict: "unavailable" } };
+      return { grade: { outcome, reason: "technical", verdict: "unavailable" }, feedback: { kind: "not_assessed" }, exposures: [], details: { objectiveId, verdict: "unavailable" } };
     }
     const verdict = outcome === "correct" ? "closed_correct" : "closed_incorrect";
     // Błędny wynik: podpowiedź metody bez wyniku, więc bez ekspozycji odpowiedzi.
@@ -937,7 +936,7 @@ async function startLessonAttempt(
     // Kartkówka: idempotentny odczyt NIE ujawnia feedbacku (omówienie po końcu).
     if (session.mode !== "mock_test" && fresh.state === "completed" && fresh.feedback) {
       const stepId = await discloseLessonFeedback(tx, task, itemId, fresh.feedback as FeedbackDto, now);
-      return { kind: "dto", dto: { ...dtoOf(fresh, state, stepId), ...itemResultsOf(fresh.answer, task, state, fresh.feedback as FeedbackDto) } };
+      return { kind: "dto", dto: { ...dtoOf(fresh, state, stepId), ...resultDetailsOf(fresh.answer, task, state, fresh.feedback as FeedbackDto) } };
     }
     return { kind: "dto", dto: dtoOf(fresh, state) };
   }
@@ -1053,9 +1052,13 @@ function dtoOf(attempt: AttemptRow, taskState: string, stepId: string | null = n
  * ✓/✕ przy elementach odpowiedzi, liczone przy każdym wydaniu próby z zapisanej odpowiedzi
  * i klucza. Tylko zamknięte zadanie i błąd, którego feedback pokazał już dokładnie rozwiązanie
  * z klucza — pole nie ujawnia niczego ponad ten feedback. Kartkówka ma feedback `null`.
+ * Nieczytelny wynik rachunku dostaje zamiast tego wskazówkę, jak go zapisać (nigdy wynik).
  */
-function itemResultsOf(answer: unknown, task: TaskRow, taskState: string, feedback: FeedbackDto | null): Pick<AttemptDto, "itemResults"> {
+function resultDetailsOf(answer: unknown, task: TaskRow, taskState: string, feedback: FeedbackDto | null): Pick<AttemptDto, "itemResults" | "answerFormatHint"> {
   const key = keyOf(task);
+  if (key.calculation && taskState === "issued" && feedback?.kind === "not_assessed") {
+    return { answerFormatHint: messages.kid.lessonCalculationFormat.replace("{example}", calculationAnswerExample(key.calculation)) };
+  }
   if (taskState === "issued" || feedback?.kind !== "incorrect" || feedback.correctText !== correctTextFor(key)) return {};
   const itemResults = itemResultsFor(answer, key);
   return itemResults ? { itemResults } : {};
@@ -1321,7 +1324,7 @@ async function finalizeLessonAttempt(
     stepId,
     receivedAt: receivedAt.toISOString(),
     completedAt: receivedAt.toISOString(),
-    ...itemResultsOf(valid, task, finalTaskState, feedback),
+    ...resultDetailsOf(valid, task, finalTaskState, feedback),
   };
 }
 
@@ -1886,7 +1889,7 @@ export async function readLessonAttempt(services: Services, attempt: AttemptRow)
     const freshTask = (await tx.select().from(sessionTasks).where(eq(sessionTasks.id, task.id)))[0]!;
     if (session.mode !== "mock_test" && fresh.state === "completed" && fresh.feedback) {
       const stepId = await discloseLessonFeedback(tx, freshTask, itemId, fresh.feedback as FeedbackDto, now);
-      return { ...dtoOf(fresh, freshTask.state, stepId), ...itemResultsOf(fresh.answer, freshTask, freshTask.state, fresh.feedback as FeedbackDto) };
+      return { ...dtoOf(fresh, freshTask.state, stepId), ...resultDetailsOf(fresh.answer, freshTask, freshTask.state, fresh.feedback as FeedbackDto) };
     }
     return dtoOf(fresh, freshTask.state);
   });

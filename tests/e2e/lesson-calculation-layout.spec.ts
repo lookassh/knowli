@@ -193,8 +193,8 @@ test("a typed answer says it is being checked after half a second, without movin
 });
 
 test("an unreadable result says how to write it and keeps the typed text", async ({ page }, testInfo) => {
-  const example = "Wpisz liczbę i jednostkę, np. 750 m.";
-  await openCalculation(page, [attempt(7, { taskState: "issued", feedback: { kind: "not_assessed", hintPl: example } })]);
+  const example = "Wpisz liczbę i jednostkę, np. 7,5 m.";
+  await openCalculation(page, [attempt(7, { taskState: "issued", feedback: { kind: "not_assessed" }, answerFormatHint: example })]);
   await expect(page.getByTestId("kid-not-remember")).toHaveText("Nie wiem");
   await page.getByTestId("kid-lesson-input").fill("dużo");
   await page.getByTestId("kid-lesson-check").click();
