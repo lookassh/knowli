@@ -106,8 +106,9 @@ test("picture_recognition: pomyłka podświetla wybór, odsłuch poprawnego sło
   await expect(page.getByTestId("kid-option-audio")).toHaveCount(0);
   // klawiatura 1–4 wybiera opcję bez myszy (1 = poprawne "red")
   await page.keyboard.press("1");
-  // pomyłka pokazała już rozwiązanie, więc spokojne „Dobrze!”
-  await expect(page.getByTestId("kid-feedback")).toContainText("Dobrze!");
+  // dziecko, które nie czyta, widzi to, co słyszy; gwiazdek nie ma, bo pomyłka pokazała już rozwiązanie
+  await expect(page.getByTestId("kid-feedback")).toContainText("Świetnie!");
+  await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0);
   await expect(options.nth(0)).toHaveClass(/kid-option--correct/);
   expect(attemptPosts.map((post) => post.optionId)).toEqual([optionBlue, optionRed]);
   await page.getByTestId("kid-next").click();
