@@ -93,7 +93,7 @@ test("picture_recognition: pomyłka podświetla wybór, odsłuch poprawnego sło
 
   const options = page.getByTestId("kid-option");
   await expect(page.getByTestId("kid-option-audio")).toHaveCount(0);
-  // pomyłka: wybrana opcja czerwona podświetlenia, poprawna zielona + głośniczek
+  // pomyłka: wybrana opcja przekreślona, poprawna zielona + głośniczek
   await options.nth(1).click();
   await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText("red");
   await expect(options.nth(1)).toHaveClass(/kid-option--wrong/);
@@ -108,10 +108,10 @@ test("picture_recognition: pomyłka podświetla wybór, odsłuch poprawnego sło
   const red = page.locator(`[data-option-id="${optionRed}"]`);
   await expect(options.first()).not.toHaveAttribute("data-option-id", optionRed);
   await page.keyboard.press(String((await options.evaluateAll((cards) => cards.map((card) => card.getAttribute("data-option-id")))).indexOf(optionRed) + 1));
-  // dziecko, które nie czyta, widzi to, co słyszy; gwiazdek nie ma, bo pomyłka pokazała już rozwiązanie
+  // dziecko, które nie czyta, widzi to, co słyszy; nic nie pulsuje, bo pomyłka pokazała już rozwiązanie
   await expect(page.getByTestId("kid-feedback")).toContainText("Świetnie!");
-  await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0);
   await expect(red).toHaveClass(/kid-option--correct/);
+  await expect(page.locator("[data-pulse]")).toHaveCount(0);
   expect(attemptPosts.map((post) => post.optionId)).toEqual([optionBlue, optionRed]);
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-summary")).toBeVisible();

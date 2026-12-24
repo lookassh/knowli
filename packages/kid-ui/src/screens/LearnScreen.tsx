@@ -337,7 +337,7 @@ export function LearnScreen({
       // Rozwiązanie na życzenie („Pokaż odpowiedź”, „Nie pamiętam”) to nie pomyłka: bez czerwieni i krzyżyka.
       : feedback.modality === "dont_remember" ? "neutral"
         : feedback.dto?.kind === "incorrect" && task !== null && mostlyRight(task.prompt, feedback.itemResults) ? "partial" : answerDockTone(feedback.dto);
-  // Choice tiles burst on their own; written and spoken answers burst from the dock.
+  // A right choice pulses in its grid; written and spoken answers burst from the dock.
   const celebrateInDock = feedback !== null && !afterSolution && shownTone !== null && feedback.chosenOptionId === undefined
     && resultOutcome(shownTone, feedback.modality) === "correct";
 

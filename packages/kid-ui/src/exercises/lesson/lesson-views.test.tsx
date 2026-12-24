@@ -269,6 +269,22 @@ describe("lesson exercise views", () => {
     expect(words.map((word) => word.textContent)).toEqual(["He", "plays", "ball"]);
   });
 
+  it.each([
+    { name: "a right word pulses on its mark", outcomes: [[id(4), "correct"]], celebrate: true, pulsing: ["kid-lesson-notice-outcome"], dimmed: [true, false, true] },
+    { name: "a right word after the shown solution does not pulse", outcomes: [[id(4), "correct"]], celebrate: false, pulsing: [], dimmed: [true, false, true] },
+    { name: "a mistake with the right word shown does not pulse", outcomes: [[id(4), "correct"], [id(3), "wrong"]], celebrate: true, pulsing: [], dimmed: [false, false, true] },
+    { name: "a mistake alone points at nothing", outcomes: [[id(3), "wrong"]], celebrate: true, pulsing: [], dimmed: [false, false, false] },
+    { name: "a word waiting for its result points at nothing", outcomes: [[id(3), "pending"]], celebrate: true, pulsing: [], dimmed: [false, false, false] },
+  ] as const)("notice word looks like a text answer: $name", ({ outcomes, celebrate, pulsing, dimmed }) => {
+    const props = makeExerciseProps(
+      task({ kind: "lesson_notice", instructionPl: "Dotknij", segments: [[{ id: id(3), text: "He" }, { id: id(4), text: "plays" }, { id: id(5), text: "ball" }]] }),
+      { optionOutcomes: new Map(outcomes), celebrate },
+    );
+    renderKid(<LessonNoticeView {...props} />);
+    expect([...document.querySelectorAll<HTMLElement>("[data-pulse]")].map((element) => element.dataset.testid)).toEqual(pulsing);
+    expect(screen.getAllByTestId("kid-lesson-notice-word").map((word) => word.dataset.dimmed === "true")).toEqual(dimmed);
+  });
+
   it("short answer sends a choice immediately", () => {
     const props = makeExerciseProps(task({ kind: "lesson_short_answer", question: "Does he play?", options: [{ id: id(5), text: "Yes" }] }));
     renderKid(<LessonShortAnswerView {...props} />);

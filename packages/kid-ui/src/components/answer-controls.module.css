@@ -348,7 +348,8 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 1px solid var(--md-sys-color-outline);
+  /* Always 1px, so no state changes the box; a state's frame gets its thickness from an inset shadow. */
+  border: 1px solid transparent;
   border-radius: var(--kid-shape-l);
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
@@ -393,21 +394,14 @@
   min-height: 0;
   aspect-ratio: 1;
   padding: 8px;
-  border-color: transparent;
   border-radius: var(--kid-shape-xl);
+  /* A number is drawn in the text colour and is what the child learns: no state repaints it. */
+  color: var(--md-sys-color-on-surface);
 }
 
 /* Keep neutral image choices quiet; focus and server outcomes remain explicit. */
-:global(.kid-ui) .grid[data-visual-only="true"] .option[data-outcome="pending"] {
-  border-color: var(--kid-accent);
-}
-
-:global(.kid-ui) .grid[data-visual-only="true"] .option[data-outcome="correct"] {
-  border-color: var(--kid-good);
-}
-
-:global(.kid-ui) .grid[data-visual-only="true"] .option[data-outcome="wrong"] {
-  border-color: var(--kid-wrong);
+:global(.kid-ui) .grid[data-visual-only="true"] .option:not([data-outcome]) {
+  border-color: transparent;
 }
 
 .grid[data-visual-only="true"] .item {
@@ -495,23 +489,60 @@
   background: var(--md-sys-color-surface-container-low);
 }
 
-.option[data-outcome="pending"] {
-  border-color: var(--md-sys-color-primary);
+/* Next to the right picture the others lose their container; the picture itself never fades. */
+.grid[data-visual-only="true"]:has(.option[data-outcome="correct"]) .option:not([data-outcome]) {
+  background: transparent;
+}
+
+/* The frame of a state: 2px around text, 4px around a picture, drawn inwards. */
+.option:is([data-outcome], [data-selected="true"]) {
+  border-color: var(--option-frame);
+  box-shadow: inset 0 0 0 1px var(--option-frame);
+}
+
+.grid[data-visual-only="true"] .option[data-outcome] {
+  box-shadow: inset 0 0 0 3px var(--option-frame);
+}
+
+.option:is([data-outcome="pending"], [data-selected="true"]) {
+  --option-frame: var(--md-sys-color-primary);
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
-  box-shadow: 0 0 0 1px var(--md-sys-color-primary);
 }
 
 .option[data-outcome="correct"] {
-  border-color: var(--kid-color-success);
-  background: var(--kid-color-success-container);
-  color: var(--kid-color-on-success-container);
+  --option-frame: var(--kid-color-success);
 }
 
 .option[data-outcome="wrong"] {
-  border-color: var(--md-sys-color-error);
-  background: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
+  --option-frame: var(--md-sys-color-outline);
+}
+
+.grid:not([data-visual-only="true"]) .option[data-outcome="correct"] {
+  background: var(--kid-color-success);
+  color: var(--kid-color-on-success);
+}
+
+.grid:not([data-visual-only="true"]) .option[data-outcome="wrong"] {
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.option[data-outcome="wrong"] .label {
+  text-decoration: line-through;
+}
+
+.option[data-dimmed="true"] {
+  border-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  opacity: var(--kid-state-dimmed-opacity);
+}
+
+/* Forced colors drop the shadow and the fill, so waiting and chosen answers get a system-colour ring. */
+@media (forced-colors: active) {
+  .option:is([data-outcome="pending"], [data-selected="true"]) {
+    outline: 2px solid Highlight;
+  }
 }
 
 /* Powiększony tekst na telefonie: obok znacznika wyboru słowo w połowie szerokości łamało się w środku. */
@@ -538,13 +569,6 @@
 /* Znak wyniku stoi z boku, więc tekst kafelka z zaznaczaniem nie wchodzi pod niego. */
 .grid[data-selection="multiple"] .option[data-outcome] {
   padding-inline-end: 52px;
-}
-
-.option[data-selected="true"] {
-  border-color: var(--md-sys-color-primary);
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-  box-shadow: 0 0 0 1px var(--md-sys-color-primary);
 }
 
 .option[data-selected="true"]:hover:not(:disabled) {
@@ -627,8 +651,8 @@
 
 .outcome[data-outcome="wrong"] {
   border-radius: var(--kid-shape-m);
-  background: var(--md-sys-color-error);
-  color: var(--md-sys-color-on-error);
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .outcome[data-outcome="correct"] {

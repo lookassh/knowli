@@ -31,41 +31,34 @@ test("animated task switch and feedback dock keep the session flow working", asy
 
   // The answer mark and the dock entrance must never give any scroller a
   // transient range: a scrollbar flashing for a few frames reads as a glitch.
-  // The same loop records the answer burst: it is transient (about 1.2 s, `kidBurstSeconds("sm")`), so a check after
-  // the sampling window could come too late on a slow runner (CI flake 2026-11-01: burst already removed).
-  const answerSamples = page.evaluate(() => new Promise<{ hits: string[]; burstAriaHidden: string[] }>((resolve) => {
+  const answerSamples = page.evaluate(() => new Promise<string[]>((resolve) => {
     const hits = new Set<string>();
-    const burstAriaHidden = new Set<string>();
     // Keep sampling until the dock has been on screen for a full second,
     // so a slow answer cannot end the window before its entrance.
     const started = performance.now();
     let dockSeen: number | null = null;
     const frame = () => {
       if (dockSeen === null && document.querySelector("[data-testid='kid-feedback-dock']")) dockSeen = performance.now();
-      for (const burst of document.querySelectorAll("[data-testid='kid-answer-burst']")) burstAriaHidden.add(String(burst.getAttribute("aria-hidden")));
       for (const scroller of document.querySelectorAll<HTMLElement>("[data-testid='kid-exercise'], [data-testid='kid-material'], .kid-page--session")) {
         const style = getComputedStyle(scroller);
         if (/auto|scroll/.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight + 1) hits.add(`${scroller.dataset.testid ?? scroller.className} Y`);
         if (/auto|scroll/.test(style.overflowX) && scroller.scrollWidth > scroller.clientWidth + 1) hits.add(`${scroller.dataset.testid ?? scroller.className} X`);
       }
       const now = performance.now();
-      if (dockSeen === null && now - started > 10_000) resolve({ hits: ["dock never appeared"], burstAriaHidden: [...burstAriaHidden] });
+      if (dockSeen === null && now - started > 10_000) resolve(["dock never appeared"]);
       else if (dockSeen === null || now - dockSeen < 1000) requestAnimationFrame(frame);
-      else resolve({ hits: [...hits], burstAriaHidden: [...burstAriaHidden] });
+      else resolve([...hits]);
     };
     requestAnimationFrame(frame);
   }));
   await page.getByTestId("kid-option").first().click();
   await expect(page.getByTestId("kid-feedback-dock")).toBeVisible();
-  const answer = await answerSamples;
-  expect(answer.hits, "no transient scroll range while the answer animates").toEqual([]);
-  // The first tile of the fixture is the right answer: it reports its outcome (✓ mark) and bursts
-  // decoratively, hidden from assistive tech, then the burst is removed. That a wrong choice never
-  // celebrates the revealed answer is covered by `answer-controls.test.tsx` (AnswerGrid).
+  expect(await answerSamples, "no transient scroll range while the answer animates").toEqual([]);
+  // The first tile of the fixture is the right answer: it reports its outcome (✓ mark) and pulses. The pulse itself is
+  // sampled in "the right answer pulses once"; that a shown answer never pulses is covered by `answer-controls.test.tsx`.
   await expect(page.getByTestId("kid-outcome-correct")).toHaveCount(1);
   await expect(page.getByTestId("kid-outcome-wrong")).toHaveCount(0);
-  expect(answer.burstAriaHidden, "the right choice bursts, hidden from assistive tech").toEqual(["true"]);
-  await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0, { timeout: 3000 });
+  await expect(page.getByTestId("kid-option").first()).toHaveAttribute("data-pulse", "true");
   // One of the two assessed tasks is done: the progress line in the header is half full.
   await expect(page.getByTestId("kid-progress-fill")).toHaveCSS("transform", "matrix(0.5, 0, 0, 1, 0, 0)");
 
@@ -141,16 +134,21 @@ test.describe("calm motion", () => {
     state: "completed", modality, taskState: "answered", stepId: `s${n}`, receivedAt: "2026-12-24T10:00:01.000Z", completedAt: "2026-12-24T10:00:02.000Z", feedback });
   const mistake = (n: number) => answered(n, "choice", { kind: "incorrect", correctText: "kot" });
 
-  /**
-   * Opens `tasks` as the second and later tasks of the session. Motion skips the entrance of everything mounted inside
-   * the first one (`AnimatePresence initial={false}` in `TaskTransition`), so nothing would be seen to move there.
-   */
-  async function open(page: Page, { tasks, attempts = [], ...fixture }: Partial<KidUiFixture> & { tasks: TaskDto[] }, reducedMotion = false): Promise<void> {
+  type Shown = Partial<KidUiFixture> & { tasks: TaskDto[] };
+  async function chooseDeck(page: Page, fixture: Shown, reducedMotion = false): Promise<void> {
     await page.setViewportSize({ width: 390, height: 844 });
-    await installKidUiFixture(page, { ...recallFixture(), tasks: [task(1, "reading"), ...tasks], attempts: [mistake(1), ...attempts], ...fixture }, { reducedMotion });
+    await installKidUiFixture(page, { ...recallFixture(), ...fixture }, { reducedMotion });
     await page.goto("/");
     await page.getByTestId("kid-profile").click();
+  }
+  async function start(page: Page, fixture: Shown, reducedMotion = false): Promise<void> {
+    await chooseDeck(page, fixture, reducedMotion);
     await page.getByTestId("kid-deck").click();
+  }
+
+  /** Opens `tasks` as the second and later tasks of the session: the first one does not fade in (`TaskTransition`). */
+  async function open(page: Page, { tasks, attempts = [], ...fixture }: Shown, reducedMotion = false): Promise<void> {
+    await start(page, { tasks: [task(1, "reading"), ...tasks], attempts: [mistake(1), ...attempts], ...fixture }, reducedMotion);
     await page.getByTestId("kid-option").nth(1).click();
     await page.getByTestId("kid-next").click();
     await expect(page.locator("main[data-task-id]")).toHaveAttribute("data-task-id", tasks[0]!.taskId);
@@ -323,6 +321,75 @@ test.describe("calm motion", () => {
       expect(moved(await shown!), "the shown answer stays in place").toEqual([]);
     });
   }
+
+  const sentence: TaskDto = { ...task(6, "reading"), exerciseType: "lesson_choice", direction: null, prompt: { kind: "lesson_choice", instructionPl: "Wybierz formę.",
+    stem: "He ___ football.", options: ["plays", "play", "playing"].map((text, index) => ({ id: uid(110 + index), text })) } };
+  const great = (n: number) => answered(n, "choice", { kind: "great", correctAudioAssetId: uid(901) });
+  const scales = (samples: { transform: string }[]) => samples.map(({ transform }) => transform === "none" ? 1 : Number.parseFloat(transform.slice("matrix(".length)));
+  for (const { place, begin } of [{ place: "first", begin: start }, { place: "second", begin: open }]) {
+    for (const { name, shown, pulsing } of [
+      { name: "a sentence, on its mark", shown: sentence, pulsing: "kid-outcome-correct" },
+      { name: "a picture, as a whole", shown: pictureListening, pulsing: "kid-option" },
+    ]) {
+      test(`the right answer pulses once: ${name}, ${place} task`, async ({ page }) => {
+        await begin(page, { tasks: [shown], attempts: [great(shown === sentence ? 6 : 9)] });
+        const right = page.getByTestId("kid-option").first();
+        await expect(right).toBeEnabled();
+        await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
+        const sampled = sampleFrames(page, "[data-pulse='true']", 1200);
+        await right.click();
+        const pulse = scales(await sampled);
+        const peak = pulse.indexOf(Math.max(...pulse));
+        expect(pulse[peak], JSON.stringify(pulse)).toBeGreaterThan(1.01);
+        expect(pulse[peak]).toBeLessThan(1.05);
+        expect(pulse.slice(peak + 1).every((scale, index) => scale <= pulse[peak + index]! + 0.001), `after the peak it only settles: ${JSON.stringify(pulse)}`).toBe(true);
+        expect(pulse.at(-1)).toBe(1);
+        await expect(page.locator("[data-pulse]")).toHaveCount(1);
+        await expect(page.locator("[data-pulse]")).toHaveAttribute("data-testid", pulsing);
+
+        // Hearing the sentence again renders the screen anew: the answer rests.
+        if (shown !== sentence) return;
+        const again = sampleFrames(page, "[data-pulse='true']", 900);
+        const replayed = page.evaluate(() => new Promise<void>((resolve) => {
+          const { play } = HTMLMediaElement.prototype;
+          HTMLMediaElement.prototype.play = function replay() { resolve(); return play.call(this); };
+        }));
+        await page.getByTestId("kid-sentence-audio").click();
+        await replayed;
+        expect(moved(await again), "a replay starts no second pulse").toEqual([]);
+      });
+    }
+  }
+
+  test("the first task of a session does not fade in", async ({ page }) => {
+    await chooseDeck(page, { tasks: [task(1, "reading")] });
+    await expect(page.getByTestId("kid-deck")).toBeEnabled();
+    const sampled = sampleFrames(page, "[data-testid='kid-task-transition']", 400);
+    await page.getByTestId("kid-deck").click();
+    expect([...new Set((await sampled).map(({ opacity }) => opacity))]).toEqual([1]);
+  });
+
+  test("under reduced motion the marks are fully visible in their first frame", async ({ page }) => {
+    await open(page, { tasks: [task(2, "reading"), task(3, "reading")], attempts: [mistake(2), answered(3, "choice", { kind: "great" })] }, true);
+    for (const [index, marks] of [[1, 2], [0, 1]] as const) {
+      await expect(page.locator("[data-testid^='kid-outcome-']")).toHaveCount(0);
+      const first = page.evaluate(() => new Promise<{ opacity: number; scale: string }[]>((resolve) => {
+        const frame = () => {
+          const shown = [...document.querySelectorAll("[data-testid^='kid-outcome-']")];
+          if (shown.length === 0) { requestAnimationFrame(frame); return; }
+          resolve(shown.map((mark) => {
+            let opacity = 1;
+            for (let element: Element | null = mark; element !== null; element = element.parentElement) opacity *= Number(getComputedStyle(element).opacity);
+            return { opacity, scale: getComputedStyle(mark).transform };
+          }));
+        };
+        requestAnimationFrame(frame);
+      }));
+      await page.getByTestId("kid-option").nth(index).click();
+      expect(await first).toEqual(Array.from({ length: marks }, () => ({ opacity: 1, scale: "none" })));
+      if (marks === 2) await page.getByTestId("kid-next").click();
+    }
+  });
 
   test("spelling differences stay still", async ({ page }) => {
     await open(page, { tasks: [recall], attempts: [answered(5, "text", { kind: "spelling_hint", correctText: "cat", spellingDiff: {

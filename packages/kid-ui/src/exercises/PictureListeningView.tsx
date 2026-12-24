@@ -52,7 +52,6 @@ export function PictureListeningView({ task, busy, mediaUrl, optionOutcomes, cel
               optionRefs={optionRefs}
               visualOnly
               className="kid-picture-options"
-              optionClassName="kid-picture-option"
               labelClassName="kid-picture-choice-label"
             />
           </div>

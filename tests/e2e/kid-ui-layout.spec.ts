@@ -1,7 +1,7 @@
 import { expect as baseExpect, test, type Locator } from "@playwright/test";
 import type { TaskDto } from "@learning/contracts";
 import { assertKidLayout, installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
-import { expectReadableOnDarkContainer, kidTokenColor, paintedContrast } from "./helpers/contrast";
+import { kidTokenColor, paintedContrast } from "./helpers/contrast";
 import { installFakeMicrophone, releaseMicrophone } from "./helpers/fake-microphone";
 import { waitForSettledPicture } from "./helpers/kid-frame";
 import { recallFixture, taskFor, taskId } from "./helpers/kid-fixtures";
@@ -109,9 +109,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(colors.contrast, JSON.stringify(colors)).toBeGreaterThanOrEqual(4.5);
     await expect(page.getByTestId("kid-option").nth(0)).toHaveClass(/kid-option--correct/);
     await expect(page.getByTestId("kid-option").nth(1)).toHaveClass(/kid-option--wrong/);
-    // Outcome colors come from AnswerGrid's M3 containers, never a light card.
-    await expectReadableOnDarkContainer(page.getByTestId("kid-option").nth(0));
-    await expectReadableOnDarkContainer(page.getByTestId("kid-option").nth(1));
+    // The right answer has a light fill and the wrong one none, so the text is measured as painted.
+    for (const index of [0, 1]) expect((await paintedContrast(page.getByTestId("kid-option").nth(index))).text).toBeGreaterThanOrEqual(4.5);
     await expect(page.getByTestId("kid-option").nth(1).getByTestId("kid-outcome-wrong")).toHaveCount(1);
     expect(await page.getByTestId("kid-option").nth(1).evaluate((element) => getComputedStyle(element, "::before").content)).toBe("none");
     await page.screenshot({ path: testInfo.outputPath(`feedback-${colorScheme}.png`) });
@@ -890,7 +889,7 @@ test(`${kind} choice keeps the highlighted option and readable success action in
   // One non-color outcome marker: AnswerGrid's ✓ badge, no legacy ::before copy.
   await expect(correct.getByTestId("kid-outcome-correct")).toBeVisible();
   expect(await correct.evaluate((element) => getComputedStyle(element, "::before").content)).toBe("none");
-  await expectReadableOnDarkContainer(correct);
+  expect((await paintedContrast(correct)).text).toBeGreaterThanOrEqual(4.5);
   await expect(page.getByTestId("kid-feedback-dock")).toContainText("Świetnie");
   await expect(page.getByTestId("kid-next")).toBeInViewport();
 });

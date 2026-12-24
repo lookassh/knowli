@@ -5,9 +5,8 @@ import type { OptionOutcome } from "../exercises/option-outcome";
 import { lineFit } from "../exercises/text-fit";
 import classes from "./answer-controls.module.css";
 import { m, useReducedMotion } from "motion/react";
-import { BurstParticles } from "./CelebrationBurst";
 import { KidIcon } from "./KidIcon";
-import { kidFadeAnimate, kidFadeInitial, kidFadeTransition, kidSpringSnappy, kidTapScale } from "../motion/kid-motion";
+import { kidCorrectPulse, kidCorrectPulseTransition, kidFadeAnimate, kidFadeInitial, kidFadeTransition, kidMarkPulse, kidSpringSnappy, kidTapScale } from "../motion/kid-motion";
 
 export interface AnswerGridOption {
   id: string;
@@ -35,7 +34,6 @@ export interface AnswerGridProps {
   optionRefs?: RefObject<Array<HTMLButtonElement | null>>;
   visualOnly?: boolean;
   className?: string;
-  optionClassName?: string;
   labelClassName?: string;
   afterOption?: (option: AnswerGridOption) => ReactNode;
   itemClassName?: (option: AnswerGridOption) => string | undefined;
@@ -61,7 +59,6 @@ export function AnswerGrid({
   optionRefs,
   visualOnly = false,
   className,
-  optionClassName,
   labelClassName,
   afterOption,
   itemClassName,
@@ -77,8 +74,12 @@ export function AnswerGrid({
   const reduceMotion = useReducedMotion();
   // After a wrong choice the server's correct option is also lit green to
   // show the answer; that reveal must never look like praise, so only a
-  // tile the child chose correctly (no wrong outcome anywhere) celebrates.
-  const choseCorrectly = celebrate && !Array.from(outcomes.values()).includes("wrong");
+  // tile the child chose correctly (no wrong outcome anywhere) pulses. In
+  // multi-select the pulse belongs to the result panel.
+  const shownOutcomes = [...outcomes.values()];
+  const choseCorrectly = celebrate && selection === undefined && !shownOutcomes.includes("wrong");
+  // A picture may be the very colour or number the child learns, so it never fades.
+  const dimUnmarked = !visualOnly && selection === undefined && shownOutcomes.includes("correct");
   const selectionFull = selection !== undefined && selection.selectedIds.size >= selection.maxSelected;
   return (
     <ul
@@ -91,6 +92,7 @@ export function AnswerGrid({
       style={visualOnly ? { "--visual-choice-count": options.length, "--visual-choice-rows": Math.ceil(options.length / 2) } as CSSProperties : lineFit(...options.map((option) => option.label))}>
       {options.map((option) => {
         const outcome = outcomes.get(option.id);
+        const pulses = outcome === "correct" && choseCorrectly;
         const accessibleName = outcome === "correct"
           ? format(messages.kid.pictureChoiceCorrect, { answer: option.label })
           : outcome === "wrong"
@@ -104,10 +106,12 @@ export function AnswerGrid({
           <li className={[classes.item, itemClassName?.(option)].filter(Boolean).join(" ")} key={option.id}>
             <m.button
               type="button"
-              className={[classes.option, optionClassName, outcome ? `kid-option--${outcome}` : undefined].filter(Boolean).join(" ")}
+              className={[classes.option, outcome ? `kid-option--${outcome}` : undefined].filter(Boolean).join(" ")}
               data-testid="kid-option"
               data-option-id={option.id}
               data-outcome={outcome}
+              data-pulse={(pulses && visualOnly) || undefined}
+              data-dimmed={(dimUnmarked && outcome === undefined) || undefined}
               lang={optionLang}
               aria-label={accessibleName}
               aria-pressed={selection ? selected : outcome === "pending" ? true : undefined}
@@ -116,6 +120,7 @@ export function AnswerGrid({
               disabled={optionDisabled && outcome !== "pending"}
               aria-disabled={optionDisabled || undefined}
               whileTap={optionDisabled ? undefined : { scale: kidTapScale }}
+              animate={pulses && visualOnly ? { ...kidCorrectPulse, transition: kidCorrectPulseTransition } : undefined}
               transition={kidSpringSnappy}
               onClick={() => {
                 if (!optionDisabled) onChoose(option.id);
@@ -138,12 +143,9 @@ export function AnswerGrid({
               {option.content !== null && option.content !== undefined && (
                 <span className={classes.content} data-testid="kid-option-content">{option.content}</span>
               )}
-              {outcome === "correct" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--correct`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-correct" initial={reduceMotion ? false : kidFadeInitial} animate={kidFadeAnimate} transition={kidFadeTransition}><KidIcon name="check" /></m.span>}
-              {outcome === "wrong" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--wrong`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-wrong" initial={reduceMotion ? false : kidFadeInitial} animate={kidFadeAnimate} transition={kidFadeTransition}><KidIcon name="close" /></m.span>}
+              {outcome === "correct" && <m.span className={`${classes.outcome} kid-picture-outcome`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-correct" data-pulse={(pulses && !visualOnly) || undefined} initial={reduceMotion ? false : kidFadeInitial} animate={pulses && !visualOnly ? kidMarkPulse : kidFadeAnimate} transition={kidFadeTransition}><KidIcon name="check" /></m.span>}
+              {outcome === "wrong" && <m.span className={`${classes.outcome} kid-picture-outcome`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-wrong" initial={reduceMotion ? false : kidFadeInitial} animate={kidFadeAnimate} transition={kidFadeTransition}><KidIcon name="close" /></m.span>}
             </m.button>
-          {/* Chosen correct tile: a small star burst out of the tile (outside
-              the button, whose overflow is clipped). Decorative only. */}
-          {outcome === "correct" && choseCorrectly && <BurstParticles size="sm" transient testId="kid-answer-burst" />}
           {afterOption?.(option)}
           </li>
         );

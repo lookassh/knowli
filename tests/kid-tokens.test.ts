@@ -69,7 +69,6 @@ const legacyAliases: Record<string, string> = {
   "--kid-good": "--kid-color-success",
   "--kid-good-bg": "--kid-color-success-container",
   "--kid-wrong": "--md-sys-color-error",
-  "--kid-wrong-bg": "--md-sys-color-error-container",
   "--kid-warm": "--kid-color-warm-container",
 };
 

@@ -1,4 +1,4 @@
-import type { Transition } from "motion/react";
+import type { TargetAndTransition, Transition } from "motion/react";
 
 /** Motion tokens for Kid UI: the only place with motion numbers.
  * Only transform and opacity are ever animated (geometry stays stable).
@@ -108,3 +108,6 @@ export const kidStarStaggerSeconds = 0.16;
 export const kidFadeInitial = { opacity: 0 } as const;
 export const kidFadeAnimate = { opacity: 1 } as const;
 export const kidFadeTransition: Transition = { duration: 0.18, ease: "easeOut" };
+
+/** The mark of a right answer the child chose: it fades in like every mark and pulses once. */
+export const kidMarkPulse: TargetAndTransition = { ...kidFadeAnimate, ...kidCorrectPulse, transition: { ...kidCorrectPulseTransition, opacity: kidFadeTransition } };

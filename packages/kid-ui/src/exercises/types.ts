@@ -54,7 +54,7 @@ export interface ExerciseProps {
   mediaUrl: (assetId: string) => string;
   /** Podświetlenia opcji po próbie wyboru; puste poza feedbackiem. */
   optionOutcomes: ReadonlyMap<string, OptionOutcome>;
-  /** `false`: rozwiązanie już pokazano („Nie pamiętam” albo wcześniejsza próba), więc bez gwiazdek. */
+  /** `false`: rozwiązanie już pokazano („Nie pamiętam” albo wcześniejsza próba), więc bez pulsu. */
   celebrate?: boolean;
   /**
    * Odsłuch poprawnego słowa w feedbacku `picture_recognition`: identyfikator

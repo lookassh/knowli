@@ -506,18 +506,19 @@ for (const [name, shown, wrong, answer] of [
   ["a choice", reading, { kind: "incorrect", correctText: "chomik" }, async (page: Page, turn: number) => { await page.getByTestId("kid-option").filter({ hasText: turn === 0 ? "papuga" : "chomik" }).click(); await settled(page); }],
   ["a written word", recall, spelling, async (page: Page, turn: number) => write(page, turn === 0 ? "rabit" : "rabbit")],
 ] as const) {
-  test(`copying the solution that was just shown gets a calm "Dobrze!" without stars: ${name}`, async ({ page }) => {
+  test(`copying the solution that was just shown gets a calm "Dobrze!" without a reward: ${name}`, async ({ page }) => {
     const modality = shown === reading ? "choice" : "text";
     await open(page, PHONE, shown, [attempt(wrong, modality, { taskState: "issued" }), attempt({ kind: "great" }, modality, { attemptId: u(11) })]);
-    // Gwiazdki znikają po sekundzie, więc liczy je obserwator, nie zrzut po fakcie.
+    // Gwiazdki panelu znikają po sekundzie, a puls to atrybut, który może dojść do stojącej opcji: liczy je obserwator, nie zrzut po fakcie.
     await page.evaluate(() => {
-      const seen = window as unknown as { bursts: number };
-      seen.bursts = 0;
+      const seen = window as unknown as { rewards: number };
+      seen.rewards = 0;
+      const reward = "[data-pulse], [data-testid='kid-answer-burst']";
       new MutationObserver((records) => {
-        for (const added of records.flatMap((record) => [...record.addedNodes])) {
-          if (added instanceof Element && (added.matches("[data-testid='kid-answer-burst']") || added.querySelector("[data-testid='kid-answer-burst']"))) seen.bursts += 1;
+        for (const changed of records.flatMap((record) => record.type === "attributes" ? [record.target] : [...record.addedNodes])) {
+          if (changed instanceof Element && (changed.matches(reward) || changed.querySelector(reward))) seen.rewards += 1;
         }
-      }).observe(document.body, { childList: true, subtree: true });
+      }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-pulse"] });
     });
     await answer(page, 0);
     await page.getByTestId("kid-next").click();
@@ -525,7 +526,7 @@ for (const [name, shown, wrong, answer] of [
     await answer(page, 1);
     await expect(page.locator("#kid-feedback-title")).toHaveText("Dobrze!");
     await expect(page.getByTestId("kid-feedback-dock")).toHaveAttribute("data-tone", "correct");
-    expect(await page.evaluate(() => (window as unknown as { bursts: number }).bursts)).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { rewards: number }).rewards)).toBe(0);
   });
 }
 
@@ -608,7 +609,7 @@ test("an answer that was not assessed comes back in the same order", async ({ pa
 });
 
 // Nagranie mówi „Świetnie!”, więc dziecko, które słucha zamiast czytać, widzi to samo słowo.
-test("a child who cannot read sees the praise it hears after copying the solution, still without stars", async ({ page }) => {
+test("a child who cannot read sees the praise it hears after copying the solution, still without a reward", async ({ page }) => {
   await open(page, PHONE, reading, [attempt({ kind: "incorrect", correctText: "chomik" }, "choice", { taskState: "issued" }), attempt({ kind: "great" }, "choice", { attemptId: u(11) })], { canRead: false });
   await page.getByTestId("kid-option").nth(2).click();
   await settled(page);
@@ -616,7 +617,8 @@ test("a child who cannot read sees the praise it hears after copying the solutio
   await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
   await page.getByTestId("kid-option").filter({ hasText: "chomik" }).click();
   await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
-  await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0);
+  await expect(page.getByTestId("kid-outcome-correct")).toHaveCount(1);
+  await expect(page.locator("[data-pulse]")).toHaveCount(0);
 });
 
 const openAnswer = task({ kind: "lesson_open_answer", instructionPl: "Odpowiedz pełnym zdaniem.", prompt: "Czym pająk różni się od owada? Podaj dwie różnice w budowie ciała.", promptLocale: "pl-PL", answerLocale: "pl-PL" }, "lesson_open_answer");

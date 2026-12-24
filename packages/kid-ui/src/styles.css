@@ -64,6 +64,8 @@
   --kid-state-hover-opacity: 0.08;
   --kid-state-focus-opacity: 0.1;
   --kid-state-pressed-opacity: 0.1;
+  /* A text answer without a mark once the right one is known. */
+  --kid-state-dimmed-opacity: 0.6;
   --kid-color-disabled-container: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
   /* M3 uses 38%, which stays under 3:1 here; a child still has to read the label. */
   --kid-color-disabled-content: color-mix(in srgb, var(--md-sys-color-on-surface) 55%, transparent);
@@ -140,9 +142,6 @@
   --kid-good: var(--kid-color-success);
   --kid-good-bg: var(--kid-color-success-container);
   --kid-wrong: var(--md-sys-color-error);
-  --kid-wrong-bg: var(--md-sys-color-error-container);
-  --kid-on-good: var(--kid-color-on-success);
-  --kid-on-wrong: var(--md-sys-color-on-error);
   --kid-warm: var(--kid-color-warm-container);
   --kid-warm-text: var(--kid-color-warm);
   --kid-warm-line: var(--kid-color-warm);
@@ -1417,13 +1416,6 @@
   gap: 10px;
 }
 
-/* Neutral selection of a picture option while the answer is in flight; text
-   options take their states (pending/correct/wrong) from AnswerGrid. */
-.kid-picture-options .kid-picture-option.kid-option--pending {
-  border-color: var(--kid-accent);
-  background: var(--md-sys-color-secondary-container);
-}
-
 .kid-screen button {
   font-family: inherit;
 }
@@ -1442,23 +1434,6 @@
 .kid-exercise-actions .kid-primary {
   width: 100%;
   min-height: 52px;
-}
-
-.kid-picture-options .kid-picture-option.kid-option--correct {
-  border: 4px solid var(--kid-good);
-  background: var(--kid-good-bg);
-  color: var(--kid-text);
-}
-
-.kid-picture-options .kid-picture-option.kid-option--wrong {
-  border: 4px solid var(--kid-wrong);
-  background: var(--kid-wrong-bg);
-  color: var(--kid-text);
-}
-
-.kid-picture-options .kid-picture-option.kid-option--correct::before,
-.kid-picture-options .kid-picture-option.kid-option--wrong::before {
-  content: none;
 }
 
 .kid-picture-choice-visual {
@@ -1522,18 +1497,6 @@
   font-weight: var(--kid-type-headline-weight);
   line-height: 1;
   box-shadow: var(--kid-shadow-level1);
-}
-
-.kid-picture-outcome--correct {
-  color: var(--kid-on-good);
-  background: var(--kid-good);
-  border-radius: 50%;
-}
-
-.kid-picture-outcome--wrong {
-  color: var(--kid-on-wrong);
-  background: var(--kid-wrong);
-  border-radius: var(--kid-shape-m);
 }
 
 /* picture_recognition (SPEC §12.4a): obrazek znaczenia z małym polskim
@@ -2091,7 +2054,7 @@
 }
 
 /* Sukces jest zielony; wsparcie po pomyłce korzysta z niebieskiej palety.
-   Wynik nadal wynika z tekstu oraz zielonych/czerwonych oznaczeń opcji. */
+   Wynik nadal wynika z tekstu oraz oznaczeń opcji (✓ i ✕). */
 .kid-feedback--correct {
   border-color: var(--kid-good);
   background: var(--kid-good-bg);
@@ -3270,7 +3233,7 @@
   font-family: var(--kid-font-display);
   font-size: var(--kid-task-block);
   font-weight: var(--kid-type-answer-weight);
-  border: 1px solid var(--md-sys-color-outline);
+  border: 1px solid transparent;
   border-radius: var(--kid-shape-l);
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
@@ -3286,6 +3249,7 @@
 
 .kid-ui .kid-lesson-notice__word:where(:disabled) {
   color: var(--kid-color-disabled-content);
+  border-color: var(--kid-color-disabled-container);
 }
 
 .kid-ui .kid-lesson-notice__word:active {
@@ -3297,24 +3261,38 @@
   outline-offset: 3px;
 }
 
-/* Stany jak w AnswerGrid (.option): oczekiwanie, poprawna, błędna. */
+/* Stany jak w AnswerGrid (.option): oczekiwanie, poprawna, błędna, bez znaku przy znanej poprawnej. */
 .kid-ui .kid-lesson-notice__word.kid-option--pending {
   border-color: var(--md-sys-color-primary);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
-  box-shadow: 0 0 0 1px var(--md-sys-color-primary);
 }
 
 .kid-ui .kid-lesson-notice__word.kid-option--correct {
   border-color: var(--kid-color-success);
-  background: var(--kid-color-success-container);
-  color: var(--kid-color-on-success-container);
+  background: var(--kid-color-success);
+  color: var(--kid-color-on-success);
 }
 
 .kid-ui .kid-lesson-notice__word.kid-option--wrong {
-  border-color: var(--md-sys-color-error);
-  background: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
+  border-color: var(--md-sys-color-outline);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-outline);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  text-decoration: line-through;
+}
+
+.kid-ui .kid-lesson-notice__word[data-dimmed="true"] {
+  border-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  opacity: var(--kid-state-dimmed-opacity);
+}
+
+@media (forced-colors: active) {
+  .kid-ui .kid-lesson-notice__word.kid-option--pending {
+    outline: 2px solid Highlight;
+  }
 }
 
 /* Znacznik wyniku (ikona, nie tylko kolor) w rogu klocka, z dala od słowa. */
@@ -3342,8 +3320,8 @@
 
 .kid-lesson-notice__outcome[data-outcome="wrong"] {
   border-radius: var(--kid-shape-s);
-  background: var(--md-sys-color-error);
-  color: var(--md-sys-color-on-error);
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .kid-lesson-visual {

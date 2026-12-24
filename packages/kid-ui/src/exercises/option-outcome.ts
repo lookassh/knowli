@@ -6,9 +6,9 @@ export type OptionOutcome = "correct" | "wrong" | "pending";
  * Podświetlenie opcji po próbie wyboru (design 2026-10-09): kolor wyniku
  * pochodzi wyłącznie z feedbacku serwera — lokalne zgadywanie nie zapala
  * zielonego także przy braku sieci (plan zadania 9). Sukces zapala wybraną
- * opcję; pomyłka zapala wybraną na czerwono, a poprawną — dopasowaną po
+ * opcję; pomyłka przekreśla wybraną, a poprawną — dopasowaną po
  * tekście `correctText`, który serwer buduje z tekstów opcji zadania —
- * na zielono. Próby nieocenione i pozawyborowe nie podświetlają nic.
+ * zapala na zielono. Próby nieocenione i pozawyborowe nie podświetlają nic.
  */
 export function optionOutcomes(
   feedback: FeedbackDto | null,

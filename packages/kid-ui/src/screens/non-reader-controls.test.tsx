@@ -76,14 +76,15 @@ describe("„Nie pamiętam” przy obrazku", () => {
     expect(screen.getByTestId("kid-guidance-play").getAttribute("data-variant")).toBe("outlined");
   });
 
-  it("pokazane słowo da się odsłuchać, ale nie świętuje jak trafienie", () => {
+  it("pokazane słowo da się odsłuchać, ale nie pulsuje jak trafienie", () => {
+    const pulsing = () => [...document.querySelectorAll<HTMLElement>("[data-pulse]")].map((element) => element.dataset.testid);
     const shown = { optionOutcomes: new Map([[id(3), "correct" as const]]), feedbackAudio: { assetId: id(9), onPlay: vi.fn() } };
     renderKid(<PictureRecognitionView {...makeExerciseProps(recognition, { ...shown, celebrate: false })} />);
     expect(screen.getByTestId("kid-option-audio")).toBeTruthy();
-    expect(screen.queryByTestId("kid-answer-burst")).toBeNull();
+    expect(pulsing()).toEqual([]);
     cleanup();
     renderKid(<PictureRecognitionView {...makeExerciseProps(recognition, shown)} />);
-    expect(screen.getByTestId("kid-answer-burst")).toBeTruthy();
+    expect(pulsing()).toEqual(["kid-outcome-correct"]);
   });
 });
 
