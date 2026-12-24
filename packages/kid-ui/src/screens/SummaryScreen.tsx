@@ -16,6 +16,7 @@ import { useAutoFocus } from "./useAutoFocus";
 export function SummaryScreen({
   summary,
   finished = false,
+  allDone = false,
   timeLimitReached = false,
   profiles,
   avatarKey,
@@ -26,6 +27,8 @@ export function SummaryScreen({
   summary: SessionSummaryDto;
   /** Sesja doszła do końca planu; przerwana albo nieznana kończy się spokojnie, bez świętowania. */
   finished?: boolean;
+  /** Ukończona lekcja z oceną w każdym zadaniu planu. */
+  allDone?: boolean;
   /** Naukę zatrzymał limit czasu, nie dziecko. */
   timeLimitReached?: boolean;
   profiles: KidProfileDto[];
@@ -69,7 +72,8 @@ export function SummaryScreen({
           {summary.recognition !== undefined && (
             <p className="kid-summary-practiced" data-testid="kid-summary-practiced">{format(messages.kid.summaryPracticed, { n: summary.recognition.practicedWords })}</p>
           )}
-          {neutral && <p className="kid-hint" data-testid="kid-summary-neutral">{timeLimitReached ? messages.kid.summaryTimeLimit : messages.kid.summaryNeutral}</p>}
+          {neutral && <p className="kid-hint" data-testid="kid-summary-neutral">{timeLimitReached ? messages.kid.summaryTimeLimit
+            : allDone ? messages.kid.summaryAllDone : messages.kid.summaryNeutral}</p>}
         </div>
       )}
       {summary.activity !== undefined && <SessionActivityResultView activity={summary.activity} />}

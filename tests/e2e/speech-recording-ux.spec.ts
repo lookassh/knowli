@@ -341,7 +341,8 @@ async function createLearningTask(page: Page, name: string, recordingMode: "hold
 
 test("hold gesture handles keyboard, capture loss and release outside the button", async ({ page }) => {
   test.slow();
-  await installFakeMicrophone(page, { level: 0 });
+  // Bez zgody pierwsze dotknięcie tylko włącza mikrofon.
+  await installFakeMicrophone(page, { level: 0, permission: "prompt" });
   await createLearningTask(page, `Gest ${randomUUID().slice(0, 6)}`);
   const button = page.getByTestId("kid-record");
   await expect(button).toHaveText(/Włącz mikrofon/);
@@ -439,8 +440,8 @@ test("tryb toggle z profilu rodzica działa po odświeżeniu i nie pokazuje prze
   await expect(page.getByTestId("kid-record")).toBeVisible();
   await expect(page.getByTestId("kid-record-mode")).toHaveCount(0);
   const button = page.getByTestId("kid-record");
-  await button.click();
-  await expect(button).toHaveAttribute("data-ready", "true");
+  // Zgoda już jest: pierwsze dotknięcie od razu nagrywa.
+  await expect(button).toHaveText(/Nagraj/);
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
   await expect(button).toHaveAttribute("data-phase", "recording");
@@ -491,9 +492,10 @@ test("cisza bez wykrytej mowy anuluje automatyczne nagrywanie bez próby", async
   // auto-start bez kliknięcia; poziom pozostaje 0 (cisza) przez cały limit
   await expect(button).toHaveAttribute("data-phase", "recording", { timeout: 10_000 });
   // SPEC §15: limit 15 s w trybie auto anuluje nagrywanie — bez próby, z krótkim
-  // komunikatem; przycisk wraca jako fallback do ręcznej próby
-  await expect(button).toHaveAttribute("data-phase", "idle", { timeout: 25_000 });
-  await expect(page.getByTestId("kid-record-status")).toContainText("Nie słychać słowa. Dotknij i powiedz jeszcze raz.");
+  // komunikatem; przycisk wraca jako fallback do ręcznej próby. Po 5 s ciszy nagrywanie
+  // staje na czas powtórzonego polecenia, więc końcem jest komunikat, a nie pierwsze `idle`.
+  await expect(page.getByTestId("kid-record-status")).toContainText("Nie słychać słowa. Dotknij i powiedz jeszcze raz.", { timeout: 30_000 });
+  await expect(button).toHaveAttribute("data-phase", "idle");
   await expect(button).toHaveAttribute("aria-pressed", "false");
   expect(await query<{ modality: string }>(
     "select modality from learning_app.attempts where task_id = $1", [taskId],
@@ -522,6 +524,16 @@ for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "
     page.on("request", (request) => {
       if (request.method() === "POST" && /\/tasks\/[^/]+\/attempts$/.test(new URL(request.url()).pathname)) submissions += 1;
     });
+    await page.addInitScript(() => {
+      const log: string[] = [];
+      (window as unknown as { __played: string[] }).__played = log;
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        log.push("start");
+        this.addEventListener("ended", () => log.push("end"), { once: true });
+        return play.call(this);
+      };
+    });
     await installKidUiFixture(page, fixture);
     await page.goto("/");
     await page.getByTestId("kid-profile").click();
@@ -546,9 +558,21 @@ for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "
       await page.keyboard.press("Escape");
       await expect(button).toHaveAttribute("data-phase", "idle");
     } else if (action === "listen" || action === "guidance") {
-      await page.getByTestId(action === "listen" ? "kid-play" : "kid-guidance-play").click();
+      const speak = page.getByTestId(action === "listen" ? "kid-play" : "kid-guidance-play");
+      const spoken = () => page.evaluate(() => (window as unknown as { __played: string[] }).__played);
+      await speak.click();
+      // Porzucone nagranie nie jest wysyłane, a po głośniku automat wraca sam, tylko raz.
+      await expect.poll(spoken).toEqual(["start", "end"]);
+      await expect(button).toHaveAttribute("data-phase", "recording");
+      expect(submissions).toBe(0);
+      await button.focus();
+      await page.keyboard.press("Escape");
+      await expect(button).toHaveAttribute("data-phase", "idle", { timeout: 3_000 });
+      await speak.click();
+      await expect.poll(spoken).toEqual(["start", "end", "start", "end"]);
+      // Powrót automatu zmieniłby stan zaraz po dźwięku: dwie klatki wystarczą, żeby go zobaczyć.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       await expect(button).toHaveAttribute("data-phase", "idle");
-      await page.waitForTimeout(500);
       expect(submissions).toBe(0);
     } else if (action === "skip") {
       await expect(page.getByTestId("kid-skip")).toHaveCount(0);
@@ -648,7 +672,7 @@ test("speech feedback stays inline, explains fragments and exposes only the avai
         modality: "audio",
         feedback: {
           kind: "almost",
-          heardText: "Thursday ".repeat(10).trim(),
+          heardText: "Thursday ".repeat(20).trim(),
           fragments: [{ text: "Thurs", verdict: "almost" }, { text: "day", verdict: "unknown" }],
           speech: { recognition: "matched", pronunciation: "practice", referenceText: "Thursday" },
           referenceAudioAvailable: true,

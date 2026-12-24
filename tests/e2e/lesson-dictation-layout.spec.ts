@@ -84,7 +84,8 @@ async function microphoneTrackStops(page: Page): Promise<number> {
 }
 
 async function open(page: Page, kidFixture: KidUiFixture, results: DictationDto[]): Promise<DictationCall[]> {
-  await installFakeMicrophone(page);
+  // `prompt`: pierwsze dotknięcie włącza mikrofon; przy nadanej zgodzie od razu by nagrywało.
+  await installFakeMicrophone(page, { permission: "prompt" });
   await installKidUiFixture(page, kidFixture);
   const calls: DictationCall[] = [];
   // po fixture, więc ma pierwszeństwo przed jego trasą „brak dopasowania”

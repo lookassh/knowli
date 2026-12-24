@@ -170,6 +170,12 @@ describe("summary screen states", () => {
     expect(legend!.textContent).toBe("Legenda");
   });
 
+  it.each([[true, "Wszystkie zadania zrobione!"], [false, "Do następnego razu!"]])("komplet zadań lekcji (%s) → „%s”", (allDone, text) => {
+    renderKid(<SummaryScreen finished allDone={allDone} profiles={[profile]} onChooseDeck={vi.fn()} onSwitchProfile={vi.fn()}
+      summary={{ ...summary, independentSuccesses: { recall: 0, spelling: 0 }, objectives: [{ objectiveId: "a", titlePl: "Skala mapy", practiced: 6, correct: 0 }] }} />);
+    expect(screen.getByTestId("kid-summary-neutral").textContent).toBe(text);
+  });
+
   it("renders practice items and lesson objectives as named lists", () => {
     renderKid(<SummaryScreen
       summary={{

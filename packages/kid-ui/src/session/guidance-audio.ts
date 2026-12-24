@@ -6,16 +6,21 @@ export function createGuidanceAudio(
   catalog: UiAudioCatalogDto,
   player: AudioPlayer,
   mediaUrl: (assetId: string) => string,
-): { has(key: UiAudioAnyKey): boolean; play(key: UiAudioAnyKey, onStarted?: () => void, options?: AudioPlaybackOptions): Promise<void>; stop(): void } {
+): { has(key: UiAudioAnyKey): boolean; url(key: UiAudioAnyKey): string | null; play(key: UiAudioAnyKey, onStarted?: () => void, options?: AudioPlaybackOptions): Promise<void>; stop(): void } {
   let generation = 0;
   let queue: Promise<void> = Promise.resolve();
   const assetOf = (key: UiAudioAnyKey): string | undefined => {
     if (!catalog.ready) return undefined;
-    // Zanim worker nagra pytanie o angielskie słowo, gra dotychczasowe „Co to za słowo?”.
-    return catalog.assets[key as UiAudioKey] ?? catalog.extraAssets?.[key] ?? (key === "recall_question" ? catalog.assets.recall : undefined);
+    // Zanim worker nagra nowe zdanie, gra dotychczasowe: „Co to za słowo?” i zwykłe pożegnanie.
+    return catalog.assets[key as UiAudioKey] ?? catalog.extraAssets?.[key]
+      ?? (key === "recall_question" ? catalog.assets.recall : key === "summary_all_done" ? catalog.assets.summary : undefined);
   };
   return {
     has: (key) => assetOf(key) !== undefined,
+    url: (key) => {
+      const assetId = assetOf(key);
+      return assetId === undefined ? null : mediaUrl(assetId);
+    },
     play(key, onStarted, options) {
       const ticket = generation;
       const assetId = assetOf(key);

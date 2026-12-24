@@ -33,6 +33,14 @@ describe("describeSpeechFeedback", () => {
     });
   });
 
+  it("says „almost” once: the pronunciation line would only repeat it", () => {
+    const view = describeSpeechFeedback({ kind: "almost", heardText: "Thursday", speech });
+    expect(view).toMatchObject({ message: messages.kid.feedbackAlmost, tone: "practice" });
+    expect(view.pronunciationMessage).toBeUndefined();
+    // Po „Świetnie!” to jedyna wiadomość, że wymowę warto poćwiczyć.
+    expect(describeSpeechFeedback({ kind: "great", speech }).pronunciationMessage).toBe(messages.kid.feedbackPronunciationPractice);
+  });
+
   it("keeps matched speech content positive without turning it into pronunciation praise", () => {
     const view = describeSpeechFeedback({
       kind: "content_matched",

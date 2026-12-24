@@ -196,11 +196,12 @@ export function LearnScreen({
   // Słowo do powtórzenia, którego nie słychać: przy mikrofonie „Dalej” jest dopiero po problemie z nagraniem.
   // Pozostałe zadania mają „Rozumiem”, „Nie pamiętam” albo pole odpowiedzi.
   const audioIsOnlyWay = (task?.prompt.kind === "picture_speech" || task?.prompt.kind === "speech") && micAvailable && screen.technicalRecordingIssue !== true;
+  const microphoneReady = screen.microphoneReady || screen.microphoneGranted === true;
   const micState = screen.session.mode === "mock_test" ? "off"
     : !screen.session.microphoneEnabled ? "off"
       : screen.micDenied ? "unavailable"
         : screen.recordingNotice === messages.kid.recordingUnavailable ? "unavailable"
-          : screen.microphoneReady ? "ready" : "pending";
+          : microphoneReady ? "ready" : "pending";
   const micLabel = micState === "unavailable" ? messages.kid.microphoneUnavailable
     : micState === "off" ? messages.kid.microphoneOff
       : micState === "ready" ? messages.kid.microphoneReady : messages.kid.microphonePending;
@@ -491,7 +492,7 @@ export function LearnScreen({
                 recording={screen.recording}
                 automaticRecording={screen.automaticRecording}
                 recordingPhase={screen.recordingPhase}
-                microphoneReady={screen.microphoneReady}
+                microphoneReady={microphoneReady}
                 inputLevel={screen.inputLevel}
                 recordingNotice={screen.recordingNotice}
                 technicalRecordingIssue={screen.technicalRecordingIssue}
