@@ -817,6 +817,56 @@ for (const viewport of [PHONE, NARROW]) {
   });
 }
 
+const SIDEWAYS = [LANDSCAPE, { width: 740, height: 360 }, { width: 667, height: 375 }];
+const exampleWord = task({ kind: "exposure", source: "królik", target: "rabbit", example: "The rabbit is eating a carrot.", audioAssetId: u(900), exampleAudioAssetId: u(900), imageAssetId: null, visualType: "none" }, "exposure");
+const pictureWord = task({ kind: "picture_exposure", visual: { kind: "number", count: 4 }, audioAssetId: u(900) }, "exposure");
+for (const viewport of SIDEWAYS) for (const [name, shown, broken] of [["with an example", exampleWord, false], ["with an example under a notice", exampleWord, true], ["as a picture under a notice", pictureWord, true]] as const) {
+  test(`a new word: „Rozumiem” is whole on a phone on its side, ${name}, at ${viewport.width} px`, async ({ page }, testInfo) => {
+    await open(page, viewport, shown, []);
+    if (broken) {
+      await page.route("**/api/v1/media/**", (route) => route.fulfill({ status: 500, body: "x" }));
+      await page.getByTestId("kid-play").click();
+      await expect(page.getByTestId("kid-task-audio-error")).toBeVisible();
+    }
+    await nextFrames(page);
+    await page.screenshot({ path: testInfo.outputPath("word.png") });
+    await expect(page.getByTestId("kid-done")).toBeInViewport({ ratio: 1 });
+    const button = (await page.getByTestId("kid-done").boundingBox())!;
+    for (const testId of shown === pictureWord ? [] : broken ? ["kid-target"] : ["kid-target", "kid-source", "kid-example"]) {
+      const word = (await page.getByTestId(testId).boundingBox())!;
+      expect(word.y + word.height, `${testId} above the button`).toBeLessThanOrEqual(button.y);
+    }
+  });
+}
+
+for (const viewport of SIDEWAYS) for (const visual of [{ kind: "number", count: 4 }, { kind: "image", imageAssetId: u(901) }] as const) {
+  test(`naming a picture (${visual.kind}) with the microphone: „Nie pamiętam” is whole at ${viewport.width} px and nothing moves while recording`, async ({ page }, testInfo) => {
+    await open(page, viewport, task({ kind: "picture_recall", visual }, "recall"), [], { microphone: true });
+    await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
+    const [record, forgot] = [page.getByTestId("kid-record"), page.getByTestId("kid-not-remember")];
+    const places = async (phase: string) => {
+      await expect(record).toHaveAttribute("data-phase", phase);
+      await nextFrames(page);
+      await page.screenshot({ path: testInfo.outputPath(`${phase}.png`) });
+      for (const button of [record, forgot]) await expect(button).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId("kid-record-status")).toBeInViewport({ ratio: 1 });
+      const [mic, other, status] = [(await record.boundingBox())!, (await forgot.boundingBox())!, (await page.getByTestId("kid-record-status").boundingBox())!];
+      expect(other.height).toBeGreaterThanOrEqual(48);
+      expect(status.y + status.height, "the bar covers no message").toBeLessThanOrEqual(other.y);
+      return { mic, other };
+    };
+    const before = await places("idle");
+    await page.mouse.move(before.mic.x + 40, before.mic.y + 20);
+    if (await record.getAttribute("data-ready") === "false") {
+      await record.click();
+      await expect(record).toHaveAttribute("data-ready", "true");
+    }
+    await page.mouse.down();
+    expect(await places("recording")).toEqual(before);
+    await page.mouse.up();
+  });
+}
+
 for (const viewport of [NARROW, PHONE]) test(`the joining dots of pairs stand clear of the letters at ${viewport.width} px`, async ({ page }) => {
   await open(page, viewport, match, []);
   for (const selected of [null, "kid-lesson-match-left", "kid-lesson-match-right"]) {

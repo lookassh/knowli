@@ -410,6 +410,12 @@
   }
 }
 
+/* A phone on its side: the word, its meaning and the example stand above the pinned main action. */
+.kid-page[data-viewport-very-short="true"] .kid-exposure-content {
+  gap: 2px;
+  padding: 0;
+}
+
 /* The target word keeps the shared stimulus scale of .kid-word (at least
    display-sm on phones), as in every other exercise. */
 .kid-ui .kid-exposure-content .kid-word {
@@ -1514,9 +1520,9 @@
   min-height: max(32px, calc(1.5rem + 8px));
 }
 
-/* Bardzo niskie okno: słowa i „Nie pamiętam” mieszczą się tylko kosztem pustego wiersza statusu. Krótki
+/* Bardzo niskie okno: słowa, mikrofon z „Nie pamiętam” albo nowe słowo z przykładem mieszczą się tylko kosztem pustego wiersza statusu. Krótki
    komunikat zachodzi wtedy na górny margines polecenia, nie na jego tekst. */
-.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"]:has([data-prompt-kind="picture_recognition"]) .kid-session-status[data-mode="training"] {
+.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"]:has([data-prompt-kind="picture_recognition"], [data-prompt-kind="exposure"], [data-prompt-kind="picture_recall"] .kid-record-controls) .kid-session-status[data-mode="training"] {
   margin-bottom: -20px;
 }
 
