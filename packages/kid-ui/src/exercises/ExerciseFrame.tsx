@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { AnimatePresence } from "motion/react";
 import type { TaskDto } from "@learning/contracts";
@@ -7,7 +7,7 @@ import { cssZoomOf, toLayoutPx } from "../layout/css-zoom";
 import { KID_FINE_POINTER_QUERY } from "../layout/viewport";
 import { useIsomorphicLayoutEffect } from "../layout/isomorphic-layout-effect";
 import classes from "./ExerciseFrame.module.css";
-import { useExerciseGuidance } from "./exercise-guidance";
+import { ExerciseAvatarContext, useExerciseGuidance } from "./exercise-guidance";
 import { getExercisePresentation } from "./exercise-presentation";
 import { feedbackCardMax, type FeedbackCardGeometry } from "./feedback-card-space";
 import {
@@ -49,6 +49,7 @@ export function ExerciseFrame({
 }): ReactElement {
   const presentation = getExercisePresentation(task);
   const guidance = useExerciseGuidance();
+  const avatarKey = useContext(ExerciseAvatarContext);
   const materialRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -289,7 +290,7 @@ export function ExerciseFrame({
 
   return (
     <div className={`kid-exercise-frame ${classes.root}`} data-testid="kid-exercise" data-prompt-kind={task.prompt.kind} data-feedback-layout={feedbackLayout} data-action-layout={actionLayout}>
-      <ExerciseInstruction instruction={presentation.instruction} icon={presentation.icon} audio={instructionAudio} guidance={guidance} />
+      <ExerciseInstruction instruction={presentation.instruction} avatarKey={avatarKey} audio={instructionAudio} guidance={guidance} />
       <div ref={materialRef} className={`kid-material ${classes.material}`} data-testid="kid-material">
         <div className={`kid-material-content ${classes.materialContent}`} style={reserveStyle} data-dock-reserve={reserveActive || undefined}>{content}</div>
       </div>

@@ -859,8 +859,9 @@ test("picture listening keeps the instruction guidance distinct and clear of the
         document.querySelector("[data-testid='kid-instruction'] > span")!.textContent = value;
       }, text);
     }
-    for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }]) {
-      const name = `${viewport.width}x${viewport.height}${text === null ? "" : " long"}`;
+    for (const [viewport, rootFontSize] of [[{ width: 360, height: 800 }, "100%"], [{ width: 320, height: 640 }, "100%"], [{ width: 390, height: 844 }, "130%"], [{ width: 390, height: 844 }, "150%"], [{ width: 320, height: 640 }, "150%"]] as const) {
+      const name = `${viewport.width}x${viewport.height} ${rootFontSize}${text === null ? "" : " long"}`;
+      await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, rootFontSize);
       await resizeAndSettle(page, viewport);
       const layout = await measure(page, {
         row: "[data-testid='kid-instruction']",
@@ -879,6 +880,22 @@ test("picture listening keeps the instruction guidance distinct and clear of the
         expect(intersects(rect, layout.text), `${label} intersects the instruction text: ${name}`).toBe(false);
       }
       expect(layout.scrollWidth, `horizontal overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+      expect(layout.text.top, `text inside the bubble: ${name}`).toBeGreaterThanOrEqual(layout.row.top);
+      expect(layout.text.bottom, `text inside the bubble: ${name}`).toBeLessThanOrEqual(layout.row.bottom);
+      expect(await page.getByTestId("kid-instruction-text").evaluate((node) => {
+        const range = document.createRange();
+        return [...node.textContent!.matchAll(/\p{L}+/gu)].filter((word) => {
+          range.setStart(node.firstChild!, word.index);
+          range.setEnd(node.firstChild!, word.index + word[0].length);
+          return range.getClientRects().length > 1;
+        }).map(([word]) => word);
+      }), `words broken between lines: ${name}`).toEqual([]);
     }
   }
+  // With forced colours backgrounds disappear, so only the border shows the bubble.
+  await page.emulateMedia({ forcedColors: "active" });
+  expect(await page.getByTestId("kid-instruction").evaluate((node) => {
+    const bubble = getComputedStyle(node, "::before");
+    return bubble.borderTopWidth !== "0px" && bubble.borderTopColor !== "rgba(0, 0, 0, 0)" && bubble.borderTopColor !== bubble.backgroundColor;
+  }), "the bubble has a visible border").toBe(true);
 });

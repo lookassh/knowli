@@ -8,6 +8,7 @@ import { NavigationContext, useSystemBack, type PlatformNavigation, type SystemB
 import type { KidScreen as KidScreenState, LearningSessionController } from "./session/session-controller";
 import { DeckCover, DeckScreen, hasCover } from "./screens/DeckScreen";
 import { LearnScreen } from "./screens/LearnScreen";
+import { ExerciseAvatarContext } from "./exercises/exercise-guidance";
 import { ProfileScreen } from "./screens/ProfileScreen";
 import { SummaryScreen } from "./screens/SummaryScreen";
 import { MockTestReadyScreen, MockTestSummaryScreen, SessionConflictScreen } from "./screens/MockTestSummaryScreen";
@@ -260,7 +261,7 @@ function KidAppContent({
       );
     }
     case "learning":
-      return <KidPage mode="session"><LearnScreen screen={screen} controller={controller} /></KidPage>;
+      return <KidPage mode="session"><ExerciseAvatarContext.Provider value={controller.avatarKeyOf(screen.session.childId)}><LearnScreen screen={screen} controller={controller} /></ExerciseAvatarContext.Provider></KidPage>;
     case "mockTestReady":
       return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><MockTestReadyScreen session={screen.session} onStart={() => controller.beginMockTest()} onCancel={() => controller.cancelMockTest()} /></ScreenTransition></KidPage>;
     case "mockTestSummary":

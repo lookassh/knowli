@@ -93,6 +93,11 @@ describe("learn screen state", () => {
     expect(frameGuidance({ guidanceInDock: false, instruction: null, question: null })).toBeNull();
   });
 
+  it("keeps the place of the instruction guidance under the result", () => {
+    expect(frameGuidance({ guidanceInDock: true, instruction: "guidance", question: null, slot: "slot" })).toBe("slot");
+    expect(frameGuidance({ guidanceInDock: false, instruction: "guidance", question: null, slot: "slot" })).toBe("guidance");
+  });
+
   it("pane mount autoplays only the current lesson story", () => {
     expect(paneMountEffect(storyTask(4), id(4))).toBe("play_story");
     expect(paneMountEffect(storyTask(4), id(3))).toBeNull();

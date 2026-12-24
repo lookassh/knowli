@@ -3117,6 +3117,10 @@ export class LearningSessionController {
     return this.#profiles.length > 1;
   }
 
+  avatarKeyOf(childId: string): string | undefined {
+    return this.#profiles.find((profile) => profile.childId === childId)?.avatarKey;
+  }
+
   /** Refresh reward balances and parent-managed profile settings without discarding a usable screen. */
   async refreshProfiles(): Promise<boolean> {
     const epoch = this.#epoch;

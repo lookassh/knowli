@@ -186,6 +186,10 @@
      w compact (kafelki mają tam przy kropce szerszy margines), od 600 px
      szerokości 72 px (reguła @media pod blokiem). */
   --kid-pair-gutter: 40px;
+  /* Zwierzak przy poleceniu i głośnik zadania słuchania (spec 2026-12-24 §1–2). Tu okna, w których miejsca
+     jest mało; większe rozmiary w regułach @media pod blokiem. */
+  --kid-task-pet: 48px;
+  --kid-task-speaker: 48px;
   /* Window units. KidPage scales a large window with CSS zoom (inline
      --kid-zoom), and zoom multiplies vh/dvh/svh/vw by the scale, so every
      window-relative length is written calc(N * var(--kid-dvh)) etc. Each token
@@ -213,6 +217,63 @@
   .kid-theme,
   .kid-ui {
     --kid-pair-gutter: 72px;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 599px) and (min-height: 800px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-pet: 64px;
+    --kid-task-speaker: 64px;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 701px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-pet: 72px;
+    --kid-task-speaker: 72px;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 912px) and (pointer: coarse) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-pet: 96px;
+  }
+
+  /* Kafelki biorą wysokość materiału, więc duży zwierzak by je zmniejszył. */
+  .kid-exercise-frame[data-prompt-kind="picture_listening"] {
+    --kid-task-pet: 72px;
+  }
+}
+
+/* Pisanie: rozmiar nie zależy od wysokości okna, bo klawiatura ekranowa ją zmienia. */
+.kid-exercise-frame:has(input, textarea) {
+  --kid-task-pet: 48px;
+}
+
+@media (min-width: 600px) and (min-height: 480px), (min-width: 960px) {
+  .kid-exercise-frame:has(input, textarea) {
+    --kid-task-pet: 72px;
+  }
+}
+
+/* Monitor: skala okna (KidPage) już powiększa zwierzaka, a miejsce potrzebne jest kafelkom z obrazkami
+   i karcie wyniku pod odpowiedzią. */
+@media (min-width: 840px) and (min-height: 701px) and (hover: hover) and (pointer: fine) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-pet: 56px;
+    --kid-task-speaker: 48px;
+  }
+
+  .kid-exercise-frame:has(input, textarea) {
+    --kid-task-pet: 56px;
   }
 }
 
@@ -1082,15 +1143,15 @@
 /* Obrazek ustępuje nagrywaniu: przycisk i podpis pod nim są całe bez przewijania. `--picture-rest` to reszta ekranu,
    więc rozmiar zależy od okna, a nie od materiału, i nie zmienia się przy wyniku. */
 [data-prompt-kind="speech"] {
-  --picture-rest: 442px;
+  --picture-rest: calc(442px + var(--kid-task-pet) - 48px);
 }
 
 [data-prompt-kind="speech"]:has(.kid-record-controls) {
-  --picture-rest: 524px;
+  --picture-rest: calc(524px + var(--kid-task-pet) - 48px);
 }
 
 [data-prompt-kind="picture_speech"]:has(.kid-record-controls) {
-  --picture-rest: 472px;
+  --picture-rest: calc(472px + var(--kid-task-pet) - 48px);
 }
 
 .kid-picture-listen {
@@ -1526,9 +1587,13 @@
   margin-bottom: -20px;
 }
 
-/* „?” i ikona są wyższe niż tekst polecenia, więc wystawałyby spod komunikatu ucięte; ich miejsce zostaje. */
-.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"]:has([data-prompt-kind="picture_recognition"], [data-prompt-kind="exposure"], [data-prompt-kind="picture_recall"] .kid-record-controls) .kid-session-status[data-mode="training"]:not(:empty) ~ .kid-task .kid-exercise-instruction > :is(button, .kid-exercise-instruction-icon) {
+/* Dymek, zwierzak i przyciski są wyższe niż tekst polecenia, więc wystawałyby spod komunikatu ucięte; ich miejsce zostaje. */
+.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"]:has([data-prompt-kind="picture_recognition"], [data-prompt-kind="exposure"], [data-prompt-kind="picture_recall"] .kid-record-controls) .kid-session-status[data-mode="training"]:not(:empty) ~ .kid-task .kid-exercise-instruction {
   visibility: hidden;
+}
+
+.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"]:has([data-prompt-kind="picture_recognition"], [data-prompt-kind="exposure"], [data-prompt-kind="picture_recall"] .kid-record-controls) .kid-session-status[data-mode="training"]:not(:empty) ~ .kid-task .kid-exercise-instruction > [data-testid="kid-instruction-text"] {
+  visibility: visible;
 }
 
 .kid-session-status[data-mode="training"] > .kid-notice:not(:has(> button)) {
@@ -3902,6 +3967,17 @@
 .kid-ui .kid-record-status:empty {
   position: absolute;
   inset-block-start: 0;
+}
+
+/* Przyciski w dymku: głośnik w spoczynku ma sam obrys, a „?” obrys w kolorze tekstu dymku. */
+.kid-ui .kid-exercise-instruction .kid-listen {
+  --action-bg: transparent;
+  --action-fg: var(--md-sys-color-primary);
+  --action-border: var(--md-sys-color-primary);
+}
+
+.kid-ui .kid-exercise-instruction .kid-icon-button {
+  --action-border: var(--md-sys-color-on-secondary-container);
 }
 
 /* Głośnik polecenia wyróżniony wypełnieniem (wariant filled, nie obrys jak fokus), gdy przeglądarka

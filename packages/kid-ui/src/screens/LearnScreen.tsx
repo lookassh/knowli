@@ -137,7 +137,8 @@ export function LearnScreen({
   const calmTitle = afterSolution && canRead;
   const guidanceKey: UiAudioAnyKey | null = feedback !== null && task !== null ? resultSpeakerKey(feedback, task, canRead, afterSolution) : taskGuidanceKey(task);
   // Nagranie dodane po wdrożeniu może jeszcze nie istnieć: wtedy bez głośnika.
-  const instructionAudioKey = guidanceKey === "recognition" && !controller.hasGuidance(guidanceKey) ? null : guidanceKey;
+  const recorded = (key: UiAudioAnyKey | null) => key === "recognition" && !controller.hasGuidance(key) ? null : key;
+  const instructionAudioKey = recorded(guidanceKey);
   // Odczyt pełnego zdania w doku lekcji (zwykłe tempo i żółw); obok niego
   // komunikat dostaje „?”, nie drugi głośnik — tak samo zawsze przy głośniku
   // polecenia „Posłuchaj i wybierz” (także po „Pomiń”, gdy feedback nie ma odczytu).
@@ -194,6 +195,9 @@ export function LearnScreen({
         {...(questionAudio.playing !== undefined ? { playing: questionAudio.playing } : {})}
         disabled={offline || busy || screen.processing || screen.recordingPhase !== "idle"} />
     : null;
+  // Historyjka ma odsłuch w swoim nagłówku, a nie przy poleceniu.
+  const guidanceSlot = recorded(taskGuidanceKey(task)) !== null ? <span className="kid-guidance-slot" />
+    : questionAudioButton !== null && task?.prompt.kind !== "lesson_story_question" ? <span className="kid-guidance-slot" data-leading="true" /> : null;
   const questionAudioError = questionAudioButton !== null && screen.questionAudioError === true;
   const actionNotice = screen.taskAudioError != null || (screen.guidanceError && instructionAudioKey) || questionAudioError ? "true" : "false";
   const micWanted = screen.session.mode !== "mock_test" && screen.session.microphoneEnabled;
@@ -476,7 +480,7 @@ export function LearnScreen({
           <div className="kid-task" ref={taskRef}>
             <TaskTransition taskId={task.taskId} guardKey={`${feedback?.attemptId ?? ""}|${screen.reveal !== null}|${endConfirmOpen}`} onPaneMount={handlePaneMount}>
             <AnswerDraftProvider slot={draftRef.current}>
-            <ExerciseGuidanceProvider value={frameGuidance({ guidanceInDock, instruction: instructionGuidanceButton, question: questionAudioButton })}>
+            <ExerciseGuidanceProvider value={frameGuidance({ guidanceInDock, instruction: instructionGuidanceButton, question: questionAudioButton, slot: guidanceSlot })}>
             {screen.reveal !== null ? (
               <ExerciseFrame task={task} content={(
                 <>

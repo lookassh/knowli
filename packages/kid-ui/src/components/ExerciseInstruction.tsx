@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import { messages } from "@learning/contracts";
-import { KidIcon, type KidIconName } from "./KidIcon";
+import { ProfileAvatar } from "../illustrations/ProfileAvatar";
 import { ListenButton } from "./ListenButton";
 import { SoundRing } from "../motion/SoundRing";
 import classes from "./ExerciseInstruction.module.css";
@@ -17,23 +17,30 @@ export interface ExerciseInstructionAudio {
   attention?: boolean;
 }
 
-/** Instrukcja zadania, opcjonalny odsłuch bodźca przez kontroler sesji (z przodu)
- * i opcjonalny odsłuch samej instrukcji (`guidance`, za tekstem). */
-export function ExerciseInstruction({ instruction, icon, audio, guidance }: {
+/** Od tylu znaków polecenie na telefonie ma ponad cztery wiersze, więc zwierzak oddaje mu miejsce. */
+const LONG_INSTRUCTION = 100;
+
+/** Głośnik bodźca większy niż zwykły odsłuch; w niskim oknie token wraca do 48 px. */
+const SPEAKER_SIZE = { width: "var(--kid-task-speaker)", height: "var(--kid-task-speaker)" };
+
+/** Instrukcja zadania w dymku zwierzaka z profilu dziecka, opcjonalny odsłuch bodźca przez
+ * kontroler sesji (z przodu) i opcjonalny odsłuch samej instrukcji (`guidance`, za tekstem). */
+export function ExerciseInstruction({ instruction, avatarKey, audio, guidance }: {
   instruction: string;
-  icon: KidIconName;
+  avatarKey?: string | undefined;
   audio?: ExerciseInstructionAudio;
   guidance?: ReactNode;
 }) {
   return (
-    <header className={`kid-exercise-instruction ${classes.root}`} data-testid="kid-instruction">
-      {audio ? (
+    <header className={`kid-exercise-instruction ${classes.root}`} data-testid="kid-instruction" data-long={instruction.length > LONG_INSTRUCTION || undefined}>
+      <div className={`kid-exercise-instruction-icon ${classes.pet}`} aria-hidden="true"><ProfileAvatar avatarKey={avatarKey} /></div>
+      {audio && (
         <ListenButton ref={audio.ref} disabled={audio.disabled} onClick={audio.onPlay}
-          aria-label={audio.label ?? messages.kid.listen} data-testid="kid-play"
+          aria-label={audio.label ?? messages.kid.listen} data-testid="kid-play" style={SPEAKER_SIZE}
           data-sound-active={audio.playing || undefined} data-attention={audio.attention || undefined}>
           {audio.playing && <SoundRing />}
         </ListenButton>
-      ) : <KidIcon name={icon} className="kid-exercise-instruction-icon" />}
+      )}
       {/* Cel fokusu po powrocie do zadania bez pola do pisania (`LearnScreen`). */}
       <span className={classes.text} data-testid="kid-instruction-text" tabIndex={-1}>{instruction}</span>
       {guidance}

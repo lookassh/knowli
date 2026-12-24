@@ -23,10 +23,12 @@ export function solutionShown(task: Pick<TaskDto, "exerciseType">, dto: Feedback
 /**
  * Odsłuch w ramie zadania (wiersz instrukcji albo nagłówek karty/historyjki).
  * Przy widocznym wyniku odsłuch polecenia stoi w panelu wyniku, a odsłuchu
- * pytania/historyjki nie ma wcale — w ramie nie zostaje drugi głośnik.
+ * pytania/historyjki nie ma wcale — w ramie nie zostaje drugi głośnik. W wierszu
+ * instrukcji zostaje po nim puste miejsce (`slot`), żeby polecenie nie zawinęło
+ * się inaczej i odpowiedzi nie skoczyły.
  */
-export function frameGuidance(args: { guidanceInDock: boolean; instruction: ReactNode | null; question: ReactNode | null }): ReactNode | null {
-  return args.guidanceInDock ? null : args.instruction ?? args.question;
+export function frameGuidance(args: { guidanceInDock: boolean; instruction: ReactNode | null; question: ReactNode | null; slot?: ReactNode | null }): ReactNode | null {
+  return args.guidanceInDock ? args.slot ?? null : args.instruction ?? args.question;
 }
 
 export type PaneMountEffect = "capture_speech" | "play_story" | null;

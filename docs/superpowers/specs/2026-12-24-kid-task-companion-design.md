@@ -20,6 +20,7 @@ Hierarchia ekranu: 1. słowo, obrazek albo głośnik, 2. odpowiedzi, 3. poleceni
 - Długie sprawdzanie (`data-slow-result`) zwija polecenie razem ze zwierzakiem i tłem, bez resztki wysokości. Bardzo niskie okno z komunikatem: tło, zwierzak i przyciski ukryte, tekst widoczny.
 - Tryb wymuszonych kolorów: dymek ma widoczną granicę.
 - Zwierzaka nie ma przy szerokości okna poniżej 360 px ani przy powiększonym tekście (kontener poniżej 17 rem); dymek bierze wtedy całą szerokość.
+- Na telefonie zwierzaka nie ma też przy poleceniu dłuższym niż 100 znaków (tekst zamiast polecenia, np. przy lukach): obok zwierzaka miałoby osiem wierszy i panel wyniku zasłaniał pierwszą lukę.
 
 ## 2. Większa treść
 
@@ -44,6 +45,7 @@ Rozmiary są tokenami `--kid-task-*` w bloku `.kid-theme, .kid-ui`. Okno, które
 - Pytanie dłuższe niż 60 znaków nie rośnie ponad 28 px na tablecie i 24 px na telefonie. Nowe słowo na telefonie ma najwyżej 40 px. Liter w zadaniu z brakującymi literami nie powiększamy.
 - **Pisanie** ma własny zestaw, niezależny od wysokości okna, żeby klawiatura niczego nie zmieniała. Tablet (`(min-width:600px) and (min-height:480px), (min-width:960px)`): zwierzak 72, słowo 48, pole 28 px tekstu i 72 px wysokości. Telefon (szerokość 360–479 px): zwierzak 48, słowo 40, pole 26 px tekstu.
 - Duży monitor ma skalę okna (`--kid-zoom`) i nie dostaje więcej, niż mieści się w §3; dotychczasowe testy `kid-large-screen` pozostają bez zmian.
+- Komputer z myszą (szerokość ≥ 840 px, wysokość ≥ 701 px): zwierzak 56 px, głośnik 48 px, także przy pisaniu. Przy 72 px kafelki z obrazkami na 3440×1440 malały poniżej 290 px, karta wyniku traciła zapas, a głośnik przy 1280×800 przesuwał się po wyniku.
 
 Wartości są celem; pierwszeństwo mają gwarancje. Odstępstwo zapisuje raport i ta tabela.
 

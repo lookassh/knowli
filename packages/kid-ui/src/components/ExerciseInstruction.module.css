@@ -1,40 +1,152 @@
+/* Zwierzak i dymek: `[zwierzak][głośnik][tekst][„?”]` w jednym wierszu, a tło dymku leży pod wszystkim poza zwierzakiem.
+   Odstępy w pionie mają dzieci, nie nagłówek, żeby zwinięte polecenie (`data-slow-result`) nie zostawiało resztki. */
 .root {
+  --bubble-start: calc(var(--kid-task-pet) + 18px);
+  position: relative;
+  isolation: isolate;
   min-width: 0;
   min-height: 48px;
-  padding-inline: 0.25rem;
+  padding-inline-end: 14px;
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 0.625rem;
-  color: var(--kid-text);
+  color: var(--md-sys-color-on-secondary-container);
   font-size: var(--kid-type-title-sm-size);
   font-weight: var(--kid-type-title-sm-weight);
   line-height: var(--kid-type-title-sm-line-height);
-  text-align: center;
 }
 
+.root::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  inset-inline-start: var(--bubble-start);
+  /* Widoczna tylko w trybie wymuszonych kolorów. */
+  border: 1px solid transparent;
+  border-radius: var(--kid-shape-xl);
+  background: var(--md-sys-color-secondary-container);
+}
+
+/* Ogonek w stronę zwierzaka. */
+.root::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline-start: calc(var(--bubble-start) - 10px);
+  width: 11px;
+  height: 18px;
+  margin-block: auto;
+  background: var(--md-sys-color-secondary-container);
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+
+/* Ogonek zasłaniałby tu granicę dymku tłem systemu. */
+@media (forced-colors: active) {
+  .root::after {
+    display: none;
+  }
+}
+
+.pet {
+  order: -2;
+  box-sizing: border-box;
+  width: var(--kid-task-pet);
+  height: var(--kid-task-pet);
+  flex: none;
+  /* 18px do dymku i 14px w dymku, razem z odstępem wiersza. */
+  margin-inline-end: calc(32px - 0.625rem);
+  display: grid;
+  place-items: center;
+  border-radius: var(--kid-shape-full);
+  background: var(--md-sys-color-primary-container);
+}
+
+.pet > svg {
+  width: 82%;
+  height: 82%;
+}
+
+/* Jeden wiersz stoi na środku, a zawinięty tekst zajmuje całą szerokość i zaczyna się od strony zwierzaka. */
 .text {
   min-width: 0;
+  /* Od 2px przy zwierzaku 48px (dwa wiersze mieszczą się w jego wysokości) do 8px przy 72px. */
+  margin: calc((var(--kid-task-pet) - 40px) / 4) auto;
   overflow-wrap: anywhere;
 }
 
-/* Only the standalone instruction icon; icons inside buttons keep the
-   button's own role colour, so the speaker looks the same everywhere. */
-.root > :global(.kid-icon) {
-  width: 1.375rem;
-  height: 1.375rem;
+.root > :is(button, :global(.kid-guidance-slot)) {
   flex: none;
-  color: var(--kid-accent);
+  /* Przy zwierzaku 48px (mało miejsca) dymek ma wysokość samego przycisku. */
+  margin-block: clamp(0px, calc(var(--kid-task-pet) - 48px), 4px);
+}
+
+.root > :global(.kid-guidance-slot) {
+  width: 48px;
+  height: 48px;
+}
+
+.root > :is(:global(.kid-listen), :global(.kid-guidance-slot[data-leading])) {
+  order: -1;
+}
+
+@media (min-width: 600px) {
+  .text {
+    margin-inline: 0 auto;
+  }
+}
+
+/* Wąski telefon i powiększony tekst: zwierzak ustępuje pierwszy, a dymek bierze całą szerokość. */
+@media (max-width: 359px) {
+  .root {
+    --bubble-start: 0px;
+    padding-inline-start: 14px;
+  }
+
+  .root > .pet,
+  .root::after {
+    display: none;
+  }
+}
+
+/* Długi tekst zamiast krótkiego polecenia (np. tekst z lukami po polsku) na telefonie. */
+@media (max-width: 599px) {
+  .root[data-long] {
+    --kid-task-pet: 48px;
+    --bubble-start: 0px;
+    padding-inline-start: 14px;
+  }
+
+  .root[data-long] > .pet,
+  .root[data-long]::after {
+    display: none;
+  }
+}
+
+@container (max-width: 17rem) {
+  .root {
+    --bubble-start: 0px;
+    padding-inline-start: 14px;
+  }
+
+  .root > .pet,
+  .root::after {
+    display: none;
+  }
 }
 
 /* Powiększony tekst na telefonie: przyciski nad poleceniem, bo obok zostawało mu kilka liter w wierszu. */
 @container (max-width: 13rem) {
-  .root:has(button) {
+  .root:has(button, :global(.kid-guidance-slot)) {
     flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 0;
   }
 
-  .root:has(button) .text {
+  .root:has(button, :global(.kid-guidance-slot)) .text {
     order: 1;
     flex-basis: 100%;
+    text-align: center;
   }
 }

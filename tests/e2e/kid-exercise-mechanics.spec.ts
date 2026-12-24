@@ -147,7 +147,7 @@ for (const { name, shown, box, moves } of [
   for (const viewport of [PHONE, LAPTOP, TABLET]) test(`${name}: the content stands under the instruction${moves.length > 0 ? " and keeps its place after a tap" : ""} (${viewport.width}x${viewport.height})`, async ({ page }) => {
     await open(page, viewport, [shown]);
     const top = async () => { await nextFrames(page); return (await page.getByTestId(box).first().boundingBox())!.y; };
-    const instruction = (await page.getByTestId("kid-instruction-text").boundingBox())!;
+    const instruction = (await page.getByTestId("kid-instruction").boundingBox())!;
     const start = await top();
     expect(start - instruction.y - instruction.height).toBeLessThanOrEqual(32);
     for (const testId of moves) {
@@ -332,7 +332,7 @@ test("a new task takes the focus: the instruction in a choice, the field in a wr
 
 for (const viewport of [PHONE, LAPTOP, TABLET]) test(`the content of a written task stands right under the instruction, before and after the answer (${viewport.width}x${viewport.height})`, async ({ page, context }) => {
   const gapUnderInstruction = async (target: Page, content: string) => {
-    const [instruction, first] = [(await target.getByTestId("kid-instruction-text").boundingBox())!, (await target.getByTestId(content).boundingBox())!];
+    const [instruction, first] = [(await target.getByTestId("kid-instruction").boundingBox())!, (await target.getByTestId(content).boundingBox())!];
     return first.y - instruction.y - instruction.height;
   };
   await open(page, PHONE, [reading()]);

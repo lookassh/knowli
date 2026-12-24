@@ -2,6 +2,9 @@ import { createContext, useContext, type ReactElement, type ReactNode } from "re
 
 const ExerciseGuidanceContext = createContext<ReactNode | null>(null);
 
+/** `avatarKey` profilu dziecka: zwierzak przy poleceniu każdego zadania. */
+export const ExerciseAvatarContext = createContext<string | undefined>(undefined);
+
 /** Przycisk odsłuchu instrukcji zadania, który `ExerciseFrame` stawia obok jej tekstu.
  * Kontekst oszczędza przekazywania go przez `ExerciseView` i każdy widok ćwiczenia. */
 export function ExerciseGuidanceProvider({ value, children }: {
