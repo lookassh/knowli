@@ -440,6 +440,8 @@ Domyślna reguła początkowa po dwóch nieudanych próbach w tym samym zadaniu:
 
 Problemy techniczne nie liczą się do dwóch błędnych odpowiedzi. Sukces po pokazaniu odpowiedzi nie jest samodzielnym przypomnieniem.
 
+Zmiana 2026-12-24: w zadaniu z wyborem jednej odpowiedzi druga próba po pokazanym rozwiązaniu ma inną kolejność odpowiedzi, a każda z nich stoi w nowym miejscu, żeby dziecko szukało jej po treści, a nie po zapamiętanym położeniu. Kolejność zmienia się raz, w chwili „Spróbuj jeszcze raz”; nic nie rusza się przy oglądaniu wyniku ani po drugiej odpowiedzi. To tylko układ na ekranie: wydane zadanie, klucz i ocena pozostają bez zmian, a po odświeżeniu strony może wrócić kolejność z serwera. Ponowienie po problemie technicznym, bez pokazanego rozwiązania, zostawia kolejność.
+
 Nie wolno zapętlać dziecka na jednym słowie ani wydłużać sesji bez końca. Gdy nadal jest trudno, element wraca w kolejnej sesji.
 
 Feedback ma być pozytywny i zgodny z wynikiem:

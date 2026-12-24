@@ -95,7 +95,12 @@ export function AnswerGrid({
   const choseCorrectly = celebrate && !Array.from(outcomes.values()).includes("wrong");
   const selectionFull = selection !== undefined && selection.selectedIds.size >= selection.maxSelected;
   return (
-    <ul className={[classes.grid, choiceList ? classes.choiceList : undefined, compactChoiceGrid ? classes.compactChoiceGrid : undefined, shortChoiceGrid ? classes.shortChoiceGrid : undefined, className].filter(Boolean).join(" ")} data-visual-only={visualOnly || undefined} data-testid={listTestId}
+    <ul
+      // Motion woła `ref` przycisku tylko przy montowaniu, więc po zmianie kolejności strzałki szłyby po starej: bierzemy ją z listy.
+      ref={(list) => {
+        if (optionRefs) optionRefs.current = list ? [...list.querySelectorAll<HTMLButtonElement>("[data-testid='kid-option']")] : [];
+      }}
+      className={[classes.grid, choiceList ? classes.choiceList : undefined, compactChoiceGrid ? classes.compactChoiceGrid : undefined, shortChoiceGrid ? classes.shortChoiceGrid : undefined, className].filter(Boolean).join(" ")} data-visual-only={visualOnly || undefined} data-testid={listTestId}
       data-selection={selection ? "multiple" : undefined} aria-label={listLabel}
       style={visualOnly ? { "--visual-choice-count": options.length, "--visual-choice-rows": Math.ceil(options.length / 2) } as CSSProperties : undefined}>
       {options.map((option, index) => {
@@ -114,9 +119,6 @@ export function AnswerGrid({
         return (
           <m.li className={[classes.item, itemClassName?.(option)].filter(Boolean).join(" ")} key={option.id} initial={visualOnly ? false : kidEntranceInitial} animate={kidEntranceAnimate} transition={{ ...kidSpringGentle, delay: kidStaggerDelay(index) }}>
             <m.button
-              ref={(element) => {
-                if (optionRefs) optionRefs.current[index] = element;
-              }}
               type="button"
               className={[classes.option, optionClassName, outcome ? `kid-option--${outcome}` : undefined].filter(Boolean).join(" ")}
               data-testid="kid-option"

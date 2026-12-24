@@ -368,7 +368,8 @@ const pictures: Extract<TaskDto["prompt"], { kind: "picture_listening" }>["optio
   { id: u(102), labelPl: "cztery", visual: { kind: "number", count: 4 } },
 ];
 
-const reading = task({ kind: "reading", text: "hamster", options: items(100, "chomik", "królik", "papuga") }, "reading", "target_to_source");
+const ANIMALS = ["chomik", "królik", "papuga"] as const;
+const reading = task({ kind: "reading", text: "hamster", options: items(100, ...ANIMALS) }, "reading", "target_to_source");
 
 test("in landscape the word stays readable while the child tries again", async ({ page }) => {
   await open(page, LANDSCAPE, reading, [attempt({ kind: "incorrect", correctText: "chomik" }, "choice", { taskState: "issued" })]);
@@ -502,7 +503,7 @@ test("on a small phone the labels of a spelling mistake are readable", async ({ 
 });
 
 for (const [name, shown, wrong, answer] of [
-  ["a choice", reading, { kind: "incorrect", correctText: "chomik" }, async (page: Page, turn: number) => { await page.getByTestId("kid-option").nth(turn === 0 ? 2 : 0).click(); await settled(page); }],
+  ["a choice", reading, { kind: "incorrect", correctText: "chomik" }, async (page: Page, turn: number) => { await page.getByTestId("kid-option").filter({ hasText: turn === 0 ? "papuga" : "chomik" }).click(); await settled(page); }],
   ["a written word", recall, spelling, async (page: Page, turn: number) => write(page, turn === 0 ? "rabit" : "rabbit")],
 ] as const) {
   test(`copying the solution that was just shown gets a calm "Dobrze!" without stars: ${name}`, async ({ page }) => {
@@ -528,6 +529,84 @@ for (const [name, shown, wrong, answer] of [
   });
 }
 
+const RETRY_CHOICES: Record<string, { shown: TaskDto; correctText: string }> = {
+  reading: { shown: reading, correctText: "chomik" },
+  "reading, four short words": { shown: task({ kind: "reading", text: "cat", options: items(100, "kot", "pies", "ptak", "ryba") }, "reading", "target_to_source"), correctText: "pies" },
+  "reading, two words": { shown: task({ kind: "reading", text: "cat", options: items(100, "kot", "pies") }, "reading", "target_to_source"), correctText: "kot" },
+  "the English word": { shown: task({ kind: "reverse_recognition", prompt: "kot", options: items(100, "cat", "dog", "bird") }, "reverse_recognition", "target_to_source"), correctText: "dog" },
+  listening: { shown: task({ kind: "listening", audioAssetId: u(900), options: items(100, "marzec", "kwiecień", "październik") }, "listening", "target_to_source"), correctText: "kwiecień" },
+  "listening to pictures": { shown: task({ kind: "picture_listening", audioAssetId: u(900), options: pictures }, "listening", "target_to_source"), correctText: "czerwony" },
+  "naming a picture": { shown: task({ kind: "picture_recognition", visual: { kind: "number", count: 4 }, source: "cztery", options: items(100, "four", "five", "seven", "three") }, "picture_recognition"), correctText: "four" },
+};
+for (const [name, { shown, correctText }] of Object.entries(RETRY_CHOICES)) {
+  test(`the second try shows the answers in a new order: ${name}`, async ({ page }) => {
+    if (!("options" in shown.prompt)) throw new Error("choice expected");
+    const names = shown.prompt.options.map((option) => "labelPl" in option ? option.labelPl : "text" in option ? option.text : "");
+    const ids = shown.prompt.options.map(({ id }) => id);
+    const right = names.indexOf(correctText);
+    const wrong = right === 0 ? 1 : 0;
+    await open(page, PHONE, shown, [attempt({ kind: "incorrect", correctText }, "choice", { taskState: "issued" }), attempt({ kind: "great" }, "choice", { attemptId: u(11) })]);
+    const options = page.getByTestId("kid-option");
+    const order = () => options.evaluateAll((cards, known) => cards.map((card) => known.findIndex((text) => `${card.getAttribute("aria-label") ?? ""} ${card.textContent}`.includes(text))), names);
+    const grid = async () => { const { x, y, width, height } = (await options.first().locator("xpath=ancestor::ul[1]").boundingBox())!; return [x, y, width, height].map(Math.round); };
+    const sent: string[] = [];
+    page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/attempts")) sent.push((request.postDataJSON() as { optionId: string }).optionId); });
+    await expect(options.first()).toBeEnabled();
+    const first = await order();
+    expect(first).toEqual(names.map((_, index) => index));
+    const place = await grid();
+
+    await options.nth(wrong).click();
+    await settled(page);
+    expect(await order(), "nothing moves under the result").toEqual(first);
+    await page.getByTestId("kid-next").click();
+    await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
+    const second = await order();
+    expect([...second].sort()).toEqual(first);
+    expect(second.filter((option, index) => option === index), "every answer has a new place").toEqual([]);
+    expect(await grid(), "the grid stays in its place").toEqual(place);
+
+    // Strzałki i cyfry idą po tym, co widać.
+    await options.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(options.nth(1)).toBeFocused();
+    await page.keyboard.press(String(second.indexOf(right) + 1));
+    await settled(page);
+    expect(sent).toEqual([ids[wrong], ids[right]]);
+    await expect(options.nth(second.indexOf(right))).toHaveAttribute("data-outcome", "correct");
+    expect(await order(), "nothing moves after the second answer").toEqual(second);
+  });
+}
+
+test("the new order of answers survives a lost connection", async ({ page }) => {
+  await open(page, PHONE, reading, [attempt({ kind: "incorrect", correctText: "chomik" }, "choice", { taskState: "issued" }), attempt({ kind: "great" }, "choice", { attemptId: u(11) })]);
+  const options = page.getByTestId("kid-option");
+  await options.nth(2).click();
+  await settled(page);
+  await page.getByTestId("kid-next").click();
+  await expect(options.first()).not.toContainText("chomik");
+  const second = await options.allTextContents();
+  let down = true;
+  await page.route("**/api/v1/kid/tasks/*/attempts", (route) => down ? route.abort("failed") : route.fallback());
+  await options.filter({ hasText: "chomik" }).click();
+  await expect(page.getByTestId("kid-offline")).toBeVisible();
+  down = false;
+  await page.getByTestId("kid-retry").click();
+  await expect(page.locator("#kid-feedback-title")).toHaveText("Dobrze!");
+  await expect(options.filter({ hasText: "chomik" })).toHaveAttribute("data-outcome", "correct");
+  expect((await options.allTextContents()).map((text) => ANIMALS.find((name) => text.includes(name)))).toEqual(second.map((text) => ANIMALS.find((name) => text.includes(name))));
+});
+
+test("an answer that was not assessed comes back in the same order", async ({ page }) => {
+  await open(page, PHONE, reading, [attempt({ kind: "not_assessed" }, "choice", { taskState: "issued" })]);
+  const options = page.getByTestId("kid-option");
+  await options.nth(2).click();
+  await settled(page);
+  await page.getByTestId("kid-next").click();
+  await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
+  for (const [index, name] of ANIMALS.entries()) await expect(options.nth(index)).toContainText(name);
+});
+
 // Nagranie mówi „Świetnie!”, więc dziecko, które słucha zamiast czytać, widzi to samo słowo.
 test("a child who cannot read sees the praise it hears after copying the solution, still without stars", async ({ page }) => {
   await open(page, PHONE, reading, [attempt({ kind: "incorrect", correctText: "chomik" }, "choice", { taskState: "issued" }), attempt({ kind: "great" }, "choice", { attemptId: u(11) })], { canRead: false });
@@ -535,7 +614,7 @@ test("a child who cannot read sees the praise it hears after copying the solutio
   await settled(page);
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
-  await page.getByTestId("kid-option").nth(0).click();
+  await page.getByTestId("kid-option").filter({ hasText: "chomik" }).click();
   await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
   await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0);
 });

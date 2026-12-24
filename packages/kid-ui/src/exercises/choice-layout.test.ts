@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { isShortChoiceSet } from "./choice-layout";
+import { isShortChoiceSet, retryOptionOrder } from "./choice-layout";
+
+describe("retryOptionOrder", () => {
+  it.each([2, 3, 4, 5])("moves every one of %i options and keeps the original list", (count) => {
+    const options = Array.from({ length: count }, (_, index) => index);
+    const retried = retryOptionOrder(options);
+    expect([...retried].sort()).toEqual(options);
+    expect(retried.filter((option, index) => option === index)).toEqual([]);
+    expect(options).toEqual(Array.from({ length: count }, (_, index) => index));
+  });
+});
 
 describe("isShortChoiceSet", () => {
   it("accepts exactly four short labels", () => {

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { messages, type UiAudioAnyKey } from "@learning/contracts";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { messages, type TaskDto, type UiAudioAnyKey } from "@learning/contracts";
 import { ExerciseView } from "../exercises/ExerciseView";
 import { AnswerDraftProvider, type AnswerDraftSlot } from "../exercises/answer-draft";
 import type { ExerciseHandlers } from "../exercises/types";
 import { optionOutcomes, type OptionOutcome } from "../exercises/option-outcome";
+import { retryOptionOrder } from "../exercises/choice-layout";
 import { format } from "../format";
 import { AnswerFeedbackActions, AnswerFeedbackContent, AnswerFeedbackSecondaryActions, feedbackTone } from "./AnswerFeedback";
 import { ExerciseFeedbackDock, type FeedbackDockExplanation, type FeedbackDockSentenceAudio, type FeedbackDockTone } from "./ExerciseFeedbackDock";
@@ -93,6 +94,10 @@ export function LearnScreen({
   controller: LearningSessionController;
 }) {
   const { task, offline, busy } = screen;
+  // Jedno miejsce dla wszystkich widoków wyboru: siatka, cyfry, strzałki i czytnik ekranu biorą kolejność z `options`.
+  const reorderedTask = useMemo(() => task !== null && screen.reorderedTaskId === task.taskId && "options" in task.prompt
+    ? { ...task, prompt: { ...task.prompt, options: retryOptionOrder<unknown>(task.prompt.options) } } as TaskDto
+    : null, [task, screen.reorderedTaskId]);
   // Czekanie na wynik nie zamyka dziecka na ekranie: „Koniec” działa wtedy mimo `busy`.
   const endBlocked = busy && !screen.awaiting;
   // Szkic odpowiedzi jednego zadania. Nowe zadanie dostaje nowy obiekt, więc
@@ -487,7 +492,7 @@ export function LearnScreen({
             ) : (
               <ExerciseView
                 mockTest={screen.session.mode === "mock_test"}
-                task={task}
+                task={reorderedTask ?? task}
                 busy={busy || screen.feedback !== null || screen.reveal !== null}
                 recording={screen.recording}
                 automaticRecording={screen.automaticRecording}

@@ -3710,6 +3710,50 @@ describe("LearningSessionController", () => {
     });
   });
 
+  describe("druga próba wyboru zmienia kolejność odpowiedzi (2026-12-24)", () => {
+    const learning = (harness: Awaited<ReturnType<typeof startAtTask>>) => harness.controller.getScreen() as LearningScreen;
+    const options = [{ id: "88888888-8888-8888-8888-888888888881", text: "kot" }, { id: "88888888-8888-8888-8888-888888888882", text: "pies" }];
+    const reading = () => ({ ...taskDto("t1", { kind: "reading", text: "dog", options }), exerciseType: "reading" as const });
+    const answered = async (feedback: FeedbackDto) => {
+      const state = baseState();
+      state.attempts = [attemptDto({ modality: "choice", feedback, taskState: "issued" })];
+      const harness = await startAtTask(state, reading());
+      await harness.controller.answerChoice(options[0]!.id);
+      return { state, harness };
+    };
+
+    it("dopiero po „Spróbuj jeszcze raz”, bez zmiany wydanego zadania, i tak zostaje po drugiej odpowiedzi", async () => {
+      const { state, harness } = await answered({ kind: "incorrect", correctText: "pies" });
+      expect(learning(harness).reorderedTaskId).toBeUndefined();
+      await harness.controller.continueLearning();
+      expect(learning(harness)).toMatchObject({ reorderedTaskId: "t1", feedback: null });
+      expect(learning(harness).task).toEqual(reading());
+      state.attempts = [attemptDto({ modality: "choice", feedback: { kind: "great" }, taskState: "answered" })];
+      await harness.controller.answerChoice(options[1]!.id);
+      expect(learning(harness)).toMatchObject({ reorderedTaskId: "t1", feedback: { retry: false } });
+    });
+
+    it("utrata sieci w drugiej próbie nie cofa kolejności", async () => {
+      const { state, harness } = await answered({ kind: "incorrect", correctText: "pies" });
+      await harness.controller.continueLearning();
+      state.networkDown = true;
+      await harness.controller.answerChoice(options[1]!.id);
+      expect(learning(harness)).toMatchObject({ offline: true, reorderedTaskId: "t1" });
+      state.networkDown = false;
+      state.attempts = [attemptDto({ modality: "choice", feedback: { kind: "great" }, taskState: "answered" })];
+      await harness.controller.retry();
+      expect(learning(harness)).toMatchObject({ offline: false, reorderedTaskId: "t1", feedback: { dto: { kind: "great" } } });
+    });
+
+    it.each([["nieoceniona odpowiedź", { kind: "not_assessed" }], ["błąd bez pokazanego rozwiązania", { kind: "incorrect" }]] as const)("%s nie zmienia kolejności", async (_name, feedback) => {
+      const { harness } = await answered(feedback);
+      expect(learning(harness).feedback?.retry).toBe(true);
+      await harness.controller.continueLearning();
+      expect(learning(harness).feedback).toBeNull();
+      expect(learning(harness).reorderedTaskId).toBeUndefined();
+    });
+  });
+
   it("feedback próby innej niż wybór nie niesie wybranej opcji", async () => {
     const recall = taskDto("t1", { kind: "recall", prompt: "czwartek" });
     const harness = await startAtTask(baseState(), recall);

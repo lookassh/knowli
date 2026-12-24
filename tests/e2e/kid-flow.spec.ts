@@ -681,9 +681,14 @@ test("odpowiedź obrazkowa pokazuje oba wyniki i czyści je po ponowieniu", asyn
   await page.getByTestId("kid-next").click();
   await expect(feedback).toHaveCount(0);
   for (const option of await options.elementHandles()) expect((await option.getAttribute("class")) ?? "").not.toMatch(/kid-option--/);
-  await correct.click();
+  // Druga próba: te same odpowiedzi, każda w nowym miejscu, a serwer nadal uznaje właściwą.
+  const again = (await options.allTextContents()).map((text) => text.trim());
+  expect([...again].sort()).toEqual([...texts].sort());
+  expect(again.filter((text, index) => text === texts[index])).toEqual([]);
+  const moved = options.nth(again.indexOf(texts[correctIndex]!));
+  await moved.click();
   await expect(feedback).toContainText("Dobrze!");
-  await expect(correct).toHaveClass(/kid-option--correct/);
+  await expect(moved).toHaveClass(/kid-option--correct/);
 });
 
 test("dwa profile mają osobne sesje", async ({ page }) => {

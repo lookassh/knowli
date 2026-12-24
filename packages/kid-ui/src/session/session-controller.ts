@@ -80,6 +80,8 @@ export interface LearningScreen {
   kind: "learning";
   session: SessionDto;
   task: TaskDto | null;
+  /** Wybór ponawiany po pokazanym rozwiązaniu: ekran układa odpowiedzi tego zadania na nowo (`retryOptionOrder`), wydane `task` się nie zmienia. */
+  reorderedTaskId?: string;
   /**
    * Feedback po próbie; retry=true, gdy zadanie ma drugie podejście.
    * `chosenOptionId` różni próbę wyboru od pozostałych i zasila
@@ -1674,8 +1676,10 @@ export class LearningSessionController {
     if (!screen || screen.busy) return;
     this.#stopPlayback();
     if (screen.feedback?.retry) {
+      const { chosenOptionId, dto } = screen.feedback;
+      const solutionSeen = chosenOptionId !== undefined && dto?.correctText !== undefined;
       // Komunikat mikrofonu dotyczył poprzedniej odpowiedzi, nie poprawki.
-      this.#setLearning({ feedback: null, recordingNotice: null });
+      this.#setLearning({ feedback: null, recordingNotice: null, ...(solutionSeen && screen.task ? { reorderedTaskId: screen.task.taskId } : {}) });
       // W zadaniu ze słuchania słowo jest pytaniem: druga próba zaczyna się od niego, tą samą drogą co głośnik.
       void this.playListenStimulus({ auto: true });
       return;
