@@ -570,7 +570,7 @@ test("popup wyniku mieści się w ekranie telefonu bez przewijania", async ({ pa
   });
   await page.getByTestId("kid-input").fill(await answerTarget(taskId));
   await page.getByTestId("kid-input").press("Enter");
-  await expect(feedback).toContainText("Świetnie");
+  await expect(feedback).toContainText("Dobrze!");
   for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 844 },
     { width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
     await page.setViewportSize(viewport);
@@ -685,7 +685,7 @@ test("odpowiedź obrazkowa pokazuje oba wyniki i czyści je po ponowieniu", asyn
   await expect(feedback).toHaveCount(0);
   for (const option of await options.elementHandles()) expect((await option.getAttribute("class")) ?? "").not.toMatch(/kid-option--/);
   await correct.click();
-  await expect(feedback).toContainText("Świetnie");
+  await expect(feedback).toContainText("Dobrze!");
   await expect(correct).toHaveClass(/kid-option--correct/);
 });
 

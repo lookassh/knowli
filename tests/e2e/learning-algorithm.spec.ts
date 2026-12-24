@@ -174,7 +174,7 @@ test(`letter_completion accepts only missing letters after spelling difficulty: 
     await expect(gaps.nth(index)).toHaveValue(sample.letters[index]!);
   }
   await page.getByTestId("kid-submit").click();
-  await expect(page.getByTestId("kid-feedback")).toContainText("Świetnie");
+  await expect(page.getByTestId("kid-feedback")).toContainText("Dobrze!");
   await page.getByTestId("kid-next").click();
   expect(await taskInfo(letterTaskId)).toMatchObject({ exercise_type: "letter_completion", state: "answered" });
   const writtenAttempts = await query<{ answer: { text: string } }>(
