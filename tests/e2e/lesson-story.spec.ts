@@ -416,8 +416,8 @@ test.describe("geometry", () => {
       await wrong.click();
       await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText(STORY_WORST_CASE.options[0]);
       await nextFrames(page);
-      // Jeden głośnik przy wyniku: odsłuch polecenia zostaje, odsłuch historyjki znika.
-      await expect(page.getByTestId("kid-guidance-play")).toHaveCount(1);
+      // Bez głośnika przy wyniku: żadne nagranie nie mówi tego co ekran, a odsłuch historyjki znika.
+      await expect(page.getByTestId("kid-guidance-play")).toHaveCount(0);
       await expect(page.getByTestId("kid-question-audio")).toHaveCount(0);
       expect(await pageOverflows(page), `horizontal overflow with the result at ${label}`).toEqual({ page: false, material: false });
       // Przy 320×480 tekst historyjki leży przed werdyktem pod dolną krawędzią okna
