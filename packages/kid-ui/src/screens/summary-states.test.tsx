@@ -170,6 +170,26 @@ describe("summary screen states", () => {
     expect(legend!.textContent).toBe("Legenda");
   });
 
+  const lesson = (practiced: number[]) => ({
+    assessedTasksIssued: 8, objectives: practiced.map((n, i) => ({ objectiveId: `o${i}`, titlePl: `Temat ${i}`, practiced: n, correct: 0 })),
+  });
+
+  it("ukończonej lekcji mówi, co zostało zrobione", () => {
+    results(lesson([6, 2]));
+    expect(screen.getByTestId("kid-summary-neutral").textContent).toBe("Wszystkie zadania zrobione!");
+    expect(screen.getByRole("main").textContent).not.toContain("Do następnego razu!");
+  });
+
+  it.each([
+    { name: "przerwana", over: lesson([6, 2]), finished: false },
+    { name: "z pominiętym zadaniem", over: lesson([5, 2]), finished: true },
+    { name: "bez ocenionej odpowiedzi", over: { assessedTasksIssued: 0, objectives: [] }, finished: true },
+    { name: "słówka", over: { recognition: { practicedWords: 6, firstTryWords: 0 } }, finished: true },
+  ])("nie mówi „wszystkie”, gdy to nieprawda: $name", ({ over, finished }) => {
+    results(over, finished);
+    expect(screen.getByTestId("kid-summary-neutral").textContent).toBe("Do następnego razu!");
+  });
+
   it("renders practice items and lesson objectives as named lists", () => {
     renderKid(<SummaryScreen
       summary={{

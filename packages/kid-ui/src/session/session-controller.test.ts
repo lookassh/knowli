@@ -7269,6 +7269,25 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     expect(harness.names()).toEqual([played, played]);
   });
 
+  it.each([
+    { name: "ukończona lekcja", practiced: 2, missing: [] as string[], played: "voice:summary_all_done" },
+    { name: "zanim powstanie nagranie", practiced: 2, missing: ["summary_all_done"], played: "voice:summary" },
+    { name: "z pominiętym zadaniem", practiced: 1, missing: [] as string[], played: "voice:summary" },
+  ])("podsumowanie lekcji mówi to, co widać: $name", async ({ practiced, missing, played }) => {
+    const harness = await atTask([{ ...recognition("t1"), remainingAssessed: 1 }], { missing });
+    const end = harness.api.endSession.bind(harness.api);
+    vi.spyOn(harness.api, "endSession").mockImplementation(async (...args) => ({
+      ...(await end(...args)), assessedTasksIssued: 2, objectives: [{ objectiveId: "o", titlePl: "Skala mapy", practiced, correct: 0 }],
+    }));
+    await harness.controller.answerChoice("o1");
+    await flush();
+    harness.plays.length = 0;
+    await harness.controller.continueLearning();
+    await flush();
+    expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: true });
+    expect(harness.names()).toEqual([played]);
+  });
+
   it("bez nowych nagrań nauka idzie dalej bez głośnika i bez błędu", async () => {
     const harness = await atTask([recognition("t1")], { missing: ["recognition", "end_question", "ask_parent_deck"] });
     void harness.controller.presentTask("t1");

@@ -25,6 +25,7 @@ import { createSpeechVad, VAD_SILENCE_LEVEL_THRESHOLD, type SpeechVad } from "..
 import { MIC_DENIED_KEY, type LocalPreferences } from "../storage";
 import { randomUUID } from "./uuid";
 import { createGuidanceAudio } from "./guidance-audio";
+import { lessonAllDone } from "./lesson-all-done";
 import { feedbackGuidanceKey, taskGuidanceKey } from "./guidance-keys";
 import { SessionActivityReporter, type ActivityClock } from "./activity-report";
 import { createMemoryActivityDraftStore, type PendingActivityResult, type SessionActivityDraftStore } from "./activity-draft-store";
@@ -1587,7 +1588,7 @@ export class LearningSessionController {
         // Sesja mogła się skończyć pod otwartym pytaniem: zamykany panel nie może uciszyć podsumowania.
         this.#endConfirmSessionId = null;
         this.#emit();
-        this.#announce("summary");
+        this.#announce(lessonAllDone(summary, finished) ? "summary_all_done" : "summary");
         void this.refreshProfiles();
         return;
       }

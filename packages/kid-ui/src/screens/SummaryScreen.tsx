@@ -10,6 +10,7 @@ import { kidEntranceAnimate, kidEntranceInitial, kidSpringGentle, kidStaggerDela
 import { KidScreen } from "../layout/KidScreen";
 import { SessionActivityResultView } from "./SessionActivityResultView";
 import { ProfileAvatar } from "../illustrations/ProfileAvatar";
+import { lessonAllDone } from "../session/lesson-all-done";
 import { useAutoFocus } from "./useAutoFocus";
 
 /** Ekran końca: odnosi się do faktycznych wyników, nie obiecuje opanowania. */
@@ -69,7 +70,8 @@ export function SummaryScreen({
           {summary.recognition !== undefined && (
             <p className="kid-summary-practiced" data-testid="kid-summary-practiced">{format(messages.kid.summaryPracticed, { n: summary.recognition.practicedWords })}</p>
           )}
-          {neutral && <p className="kid-hint" data-testid="kid-summary-neutral">{timeLimitReached ? messages.kid.summaryTimeLimit : messages.kid.summaryNeutral}</p>}
+          {neutral && <p className="kid-hint" data-testid="kid-summary-neutral">{timeLimitReached ? messages.kid.summaryTimeLimit
+            : lessonAllDone(summary, finished) ? messages.kid.summaryAllDone : messages.kid.summaryNeutral}</p>}
         </div>
       )}
       {summary.activity !== undefined && <SessionActivityResultView activity={summary.activity} />}

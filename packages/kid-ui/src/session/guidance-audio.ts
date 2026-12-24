@@ -11,8 +11,9 @@ export function createGuidanceAudio(
   let queue: Promise<void> = Promise.resolve();
   const assetOf = (key: UiAudioAnyKey): string | undefined => {
     if (!catalog.ready) return undefined;
-    // Zanim worker nagra pytanie o angielskie słowo, gra dotychczasowe „Co to za słowo?”.
-    return catalog.assets[key as UiAudioKey] ?? catalog.extraAssets?.[key] ?? (key === "recall_question" ? catalog.assets.recall : undefined);
+    // Zanim worker nagra nowe zdanie, gra dotychczasowe: „Co to za słowo?” i zwykłe pożegnanie.
+    return catalog.assets[key as UiAudioKey] ?? catalog.extraAssets?.[key]
+      ?? (key === "recall_question" ? catalog.assets.recall : key === "summary_all_done" ? catalog.assets.summary : undefined);
   };
   return {
     has: (key) => assetOf(key) !== undefined,
