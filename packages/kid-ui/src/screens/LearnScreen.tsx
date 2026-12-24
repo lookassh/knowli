@@ -474,6 +474,7 @@ export function LearnScreen({
                 recordingNotice={screen.recordingNotice}
                 technicalRecordingIssue={screen.technicalRecordingIssue}
                 recordingMode={screen.recordingMode}
+                tapToRecord={!canRead}
                 micAvailable={micAvailable}
                 micDenied={micWanted && screen.micDenied}
                 dictation={screen.dictation?.taskId === task.taskId ? screen.dictation : null}

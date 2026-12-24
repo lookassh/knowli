@@ -14,6 +14,8 @@ export interface SpeechRecordButtonProps {
   level: number | null;
   notice?: string | null;
   mode: RecordingModeDto;
+  /** Dziecko nie przeczyta „przytrzymaj”: krótkie dotknięcie zaczyna nagranie, a następne je kończy. Przytrzymanie działa jak zwykle. */
+  tapToRecord?: boolean | undefined;
   /** Dyktowanie odpowiedzi lekcji: teksty mówią o odpowiedzi i o tym, jak skończyć (bez „Nagraj”/„przytrzymaj”). */
   dictation?: boolean;
   /** Dyktowanie zastąpi odpowiedź, która już jest w polu (poprawka): przycisk mówi „od nowa”. */
@@ -23,6 +25,9 @@ export interface SpeechRecordButtonProps {
   onStop(): void;
   onCancel(): void;
 }
+
+/** Krótsze naciśnięcie to dotknięcie, nie przytrzymanie. */
+const TAP_MS = 500;
 
 const initialGesture: GestureState = { owner: null, active: false };
 
@@ -38,13 +43,14 @@ export function MicDeniedNotice({ notice }: { notice: string | null }) {
 }
 
 /** Shared hold-to-speak control with an accessible click/toggle alternative. */
-export function SpeechRecordButton({ phase, ready, disabled, level, notice = null, mode, dictation = false, dictateAgain = false, onPrepare, onStart, onStop, onCancel }: SpeechRecordButtonProps) {
+export function SpeechRecordButton({ phase, ready, disabled, level, notice = null, mode, tapToRecord = false, dictation = false, dictateAgain = false, onPrepare, onStart, onStop, onCancel }: SpeechRecordButtonProps) {
   const [gesture, dispatch] = useReducer(
     (state: GestureState, event: Parameters<typeof reduceRecordingGesture>[1]) => reduceRecordingGesture(state, event).state,
     initialGesture,
   );
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const pressedAtRef = useRef(0);
   const blocked = disabled || (phase !== "idle" && phase !== "recording");
 
   useEffect(() => {
@@ -136,10 +142,14 @@ export function SpeechRecordButton({ phase, ready, disabled, level, notice = nul
             return;
           }
           try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* capture may be unavailable in a test host */ }
+          pressedAtRef.current = Date.now();
           begin({ kind: "pointer", id: event.pointerId });
         }}
         onPointerUp={(event) => {
-          if (mode === "hold") release({ kind: "pointer", id: event.pointerId });
+          if (mode !== "hold") return;
+          // Nagranie zostaje bez właściciela, jak po starcie automatycznym: kończy je następne dotknięcie.
+          if (tapToRecord && gesture.owner?.kind === "pointer" && Date.now() - pressedAtRef.current < TAP_MS) dispatch({ type: "settled" });
+          else release({ kind: "pointer", id: event.pointerId });
         }}
         onPointerCancel={(event) => {
           if (mode === "hold") cancel({ kind: "pointer", id: event.pointerId });

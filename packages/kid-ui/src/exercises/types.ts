@@ -42,6 +42,8 @@ export interface ExerciseProps {
   /** Nagrywanie nie powiodło się technicznie lub nie wykryto mowy. */
   technicalRecordingIssue?: boolean;
   recordingMode: RecordingModeDto;
+  /** Dziecko nie czyta: nagrywanie działa też na dotknięcie (`SpeechRecordButton`). */
+  tapToRecord?: boolean | undefined;
   /** Mikrofon dostępny: sesja włączona i brak odmowy. */
   micAvailable: boolean;
   /** Mikrofon miał działać, ale przeglądarka go odmówiła. Trwa do końca sesji, inaczej niż `recordingNotice`. */

@@ -658,6 +658,11 @@ export class LearningSessionController {
     if (this.#voiceLed()) void this.#speak(key);
   }
 
+  /** Nagranie się nie udało: sam napis nic nie mówi dziecku, które nie czyta. */
+  #announceRecordingRetry(): void {
+    if (this.#endConfirmSessionId === null && this.#learning()?.offline === false) this.#announce("retry");
+  }
+
   /** „Kończymy na dziś?” na głos: samo po otwarciu pytania i z przycisku. */
   async speakEndQuestion(): Promise<void> {
     if (this.#voiceLed()) await this.#speak("end_question");
@@ -1871,10 +1876,8 @@ export class LearningSessionController {
       this.#setLearning({ feedback: null, reveal: null, processing: false, busy: true, answerSaved: true });
       await this.#loadNext(epoch, this.#screen.session.sessionId); return;
     }
-    // Pominięcie zadania z już policzonym błędem nie ma własnego wyniku do pokazania.
-    // Tak samo „Dalej” ze sprawdzania: dziecko już zdecydowało, że nie czeka.
-    if (attempt.modality === "skip" && attempt.taskState !== "issued" &&
-        (this.#correctableTaskId === attempt.taskId || this.#abandonedTaskId === attempt.taskId)) {
+    // Pominięcie nie ma własnego wyniku do pokazania: dziecko już zdecydowało, że idzie dalej.
+    if (attempt.modality === "skip" && attempt.taskState !== "issued") {
       this.#setLearning({ processing: false, busy: true });
       await this.#loadNext(epoch, this.#screen.session.sessionId);
       return;
@@ -2566,6 +2569,7 @@ export class LearningSessionController {
       // nie mogą przetrwać do ręcznej próby po awarii urządzenia (jak WR-01)
       this.#resetAutoCapture();
       this.#setLearning({ recordingPhase: "idle", microphoneReady: false, inputLevel: null, recordingNotice: messages.kid.recordingUnavailable, technicalRecordingIssue: true });
+      if (dictationLimitMs === null) this.#announceRecordingRetry();
     };
     const options: RecorderOptions = {
       // dyktowanie lekcji ma własny limit nagrania (speechInput.maxSeconds)
@@ -2593,6 +2597,7 @@ export class LearningSessionController {
         // wypowiedź (także ręczna) idzie normalną ścieżką stopRecording
         if (this.#autoCaptureActive && this.#vad?.speechDetected === false) {
           this.cancelRecording(messages.kid.autoCaptureNoSpeech[screen.recordingMode], true);
+          this.#announceRecordingRetry();
         } else {
           void this.stopRecording();
         }
@@ -2644,6 +2649,7 @@ export class LearningSessionController {
           recordingNotice: abortedTaskUnchanged ? messages.kid.autoCaptureListenUnavailable : null,
           technicalRecordingIssue: abortedTaskUnchanged,
         });
+        if (abortedTaskUnchanged) this.#announceRecordingRetry();
         return;
       }
       const denied = (error as { name?: unknown } | null)?.name === "NotAllowedError" ||
@@ -2666,6 +2672,8 @@ export class LearningSessionController {
         recordingNotice: taskUnchanged ? denied ? messages.kid.micDenied : messages.kid.recordingUnavailable : null,
         technicalRecordingIssue: taskUnchanged,
       });
+      // Odmowa i wyłączony mikrofon mają własny komunikat przed następnym zadaniem.
+      if (taskUnchanged && !denied && current.session.microphoneEnabled && dictationLimitMs === null) this.#announceRecordingRetry();
     }
   }
 
@@ -2682,6 +2690,7 @@ export class LearningSessionController {
     // także przycisk i klawiatura: sama cisza nigdy nie jest próbą dziecka.
     if (this.#autoCaptureActive && !this.#vad?.speechDetected) {
       this.cancelRecording(messages.kid.autoCaptureNoSpeech[screen.recordingMode], true);
+      this.#announceRecordingRetry();
       return;
     }
     const epoch = this.#epoch;
@@ -2704,6 +2713,7 @@ export class LearningSessionController {
       this.#recorder = null;
       recorder.cancel();
       this.#setLearning({ recordingPhase: "idle", recordingNotice: dictation ? messages.kid.dictationNotHeard : messages.kid.recordingTooShort[screen.recordingMode], technicalRecordingIssue: false });
+      if (!dictation) this.#announceRecordingRetry();
       return;
     }
     try {

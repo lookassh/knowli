@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useState, type ComponentProps } from "react";
 import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
 import { MicDeniedNotice, SpeechRecordButton } from "./SpeechRecordButton";
@@ -89,6 +89,46 @@ describe("SpeechRecordButton", () => {
       expect(fireEvent.keyDown(button, { key })).toBe(false);
       expect(fireEvent.keyUp(button, { key })).toBe(false);
       expect(calls).toEqual(["start", "stop"]);
+    });
+  });
+
+  describe("tryb „przytrzymaj” u dziecka, które nie czyta", () => {
+    function Live({ calls, tapToRecord }: { calls: string[]; tapToRecord: boolean }) {
+      const [phase, setPhase] = useState<"idle" | "recording" | "stopping">("idle");
+      return <SpeechRecordButton phase={phase} ready disabled={false} level={null} mode="hold" tapToRecord={tapToRecord} onPrepare={() => calls.push("prepare")}
+        onStart={() => { calls.push("start"); setPhase("recording"); }} onStop={() => { calls.push("stop"); setPhase("stopping"); }} onCancel={() => calls.push("cancel")} />;
+    }
+    function press(heldMs: number, tapToRecord = true) {
+      const calls: string[] = [];
+      renderKid(<Live calls={calls} tapToRecord={tapToRecord} />);
+      const button = screen.getByTestId("kid-record");
+      const touch = (ms: number) => {
+        fireEvent.pointerDown(button, { pointerId: 3, pointerType: "touch", button: 0 });
+        vi.setSystemTime(Date.now() + ms);
+        fireEvent.pointerUp(button, { pointerId: 3, pointerType: "touch" });
+        fireEvent.lostPointerCapture(button, { pointerId: 3, pointerType: "touch" });
+        fireEvent.click(button, { detail: 1 });
+      };
+      touch(heldMs);
+      return { calls, touch };
+    }
+    beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("krótkie dotknięcie zostawia nagrywanie, napis mówi, jak skończyć, a następne dotknięcie kończy", () => {
+      const { calls, touch } = press(200);
+      expect(calls).toEqual(["start"]);
+      expect(screen.getByTestId("kid-record-status").textContent).toBe("Dotknij, gdy skończysz.");
+      touch(200);
+      expect(calls).toEqual(["start", "stop"]);
+    });
+
+    it("przytrzymanie kończy się puszczeniem, jak dotąd", () => {
+      expect(press(900).calls).toEqual(["start", "stop"]);
+    });
+
+    it("dziecko, które czyta, ma samo przytrzymanie", () => {
+      expect(press(200, false).calls).toEqual(["start", "stop"]);
     });
   });
 
