@@ -252,7 +252,6 @@
   .kid-theme,
   .kid-ui {
     --kid-task-word: 40px;
-    --kid-task-stem: max(var(--kid-type-headline-sm-size), 26px);
     --kid-task-option: max(var(--kid-type-title-md-size), 20px);
   }
 }
@@ -281,7 +280,7 @@
     --kid-task-speaker: 64px;
     --kid-task-instruction: max(var(--kid-type-title-sm-size), 19px);
     --kid-task-word: 46px;
-    --kid-task-option-lines: 2;
+    --kid-task-stem: max(var(--kid-type-headline-sm-size), 26px);
     --kid-task-question: max(var(--kid-type-title-sm-size), 26px);
     --kid-task-tile: 60px;
     --kid-task-short-tile: 100px;
@@ -291,6 +290,10 @@
 
   .kid-exercise-frame[data-prompt-kind="exposure"] {
     --kid-task-word: 40px;
+  }
+
+  .kid-exercise-frame[data-prompt-kind="picture_recognition"] {
+    --kid-task-option-lines: 2;
   }
 
   /* Najwięcej treści pod poleceniem. */
@@ -335,7 +338,10 @@
     --kid-task-speaker: 48px;
     --kid-task-question: var(--kid-task-instruction);
   }
+}
 
+/* Klocki 24px nie mieściły się też w oknie trochę wyższym. */
+@media (min-width: 600px) and (min-height: 735px) and (max-height: 959px) {
   .kid-exercise-frame[data-prompt-kind="lesson_group"] {
     --kid-task-block: max(var(--kid-type-title-md-size), 20px);
   }
@@ -445,6 +451,13 @@
   :root:has(.kid-ui),
   .kid-theme,
   .kid-ui {
+    --kid-compact-frame-offset: 48px;
+  }
+}
+
+/* Pod pytaniem stoi historyjka, więc wynik zabierałby większy odstęp także na monitorze. */
+@media (hover: hover) and (pointer: fine) {
+  .kid-exercise-frame[data-prompt-kind="lesson_story_question"] {
     --kid-compact-frame-offset: 48px;
   }
 }

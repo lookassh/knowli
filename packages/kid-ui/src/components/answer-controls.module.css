@@ -354,7 +354,7 @@
   font-family: var(--kid-font-display);
   font-weight: var(--kid-type-answer-weight);
   /* Większy tekst tylko wtedy, gdy najdłuższe słowo zostaje w jednym wierszu, a cała odpowiedź w `--kid-task-option-lines`. */
-  font-size: max(var(--option-base, var(--kid-type-title-md-size)), min(var(--kid-task-option), calc(var(--option-room, 100cqi - 90px) / max(var(--kid-longest-word, 1) * 0.64, var(--kid-text-length, 1) * 0.55 / var(--kid-task-option-lines)))));
+  font-size: max(var(--option-base, var(--kid-type-title-md-size)), min(var(--kid-task-option), calc(var(--option-room, calc(100cqi - 90px)) / max(var(--kid-longest-word, 1) * 0.64, var(--kid-text-length, 1) * 0.55 / var(--kid-task-option-lines)))));
   text-align: center;
   touch-action: manipulation;
   transition: background-color 150ms, border-color 150ms;
@@ -443,8 +443,8 @@
   background: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--kid-state-hover-opacity) * 100%), var(--md-sys-color-surface-container-high));
 }
 
-/* Zdania w odpowiedziach lekcji: znak wyniku nie wchodzi na ostatnie słowo. */
-@media (min-width: 600px) {
+/* Zdania w odpowiedziach lekcji: znak wyniku nie wchodzi na ostatnie słowo. W niższym oknie margines dokładał wiersz. */
+@media (min-width: 600px) and (min-height: 735px) {
   :global(.kid-exercise-frame[data-prompt-kind^="lesson_"]) .grid:not([data-selection]) .option {
     --option-room: calc(100cqi - 98px);
     padding-inline: 48px;
@@ -517,6 +517,13 @@
 @container (max-width: 13rem) {
   .grid[data-selection="multiple"] {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Niski telefon: szerszy margines dokładał długiej odpowiedzi wiersz, a ostatnia nie była cała. */
+@media (min-width: 360px) and (max-width: 599px) and (max-height: 734px) {
+  :global(.kid-exercise-frame[data-prompt-kind^="lesson_"]) .grid:not([data-selection]) .option {
+    padding-inline: 12px;
   }
 }
 

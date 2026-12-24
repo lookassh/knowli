@@ -12,7 +12,7 @@ import { AssignmentCheckButton, AssignmentPool } from "./AssignmentPool";
 import { matchAssignments, matchComplete, matchPool, matchState, placeRight, rightOf, selectSlot } from "./assignment-state";
 
 /** Dłuższy tekst z lukami dużą czcionką wychodził po wyniku poza okno tabletu. */
-const LONG_CLOZE = 250;
+const LONG_CLOZE = 235;
 
 /**
  * „Uzupełnij tekst” (`lesson_cloze`, design szkoły §13.5; UX: spec

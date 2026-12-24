@@ -58,6 +58,13 @@ const LONG: Record<string, TaskDto["prompt"]> = {
   "story question, 700 characters": { kind: "lesson_story_question", question: STORY_WORST_CASE.question, options: items(100, ...STORY_WORST_CASE.options), story: { sentences: [...STORY_WORST_CASE.sentences] }, contentLocale: "en-GB" },
   "question of 110 characters": { kind: "lesson_short_answer", question: "Dlaczego najstarsza siostra Kuby nie chciała pojechać z nim nowym rowerem nad jezioro w ostatnią sobotę wakacji?", options: items(100, "Bo padał deszcz.", "Bo zepsuł jej się rower.", "Bo była chora.") },
   "answers in sentences": { kind: "lesson_choice", instructionPl: "Wybierz poprawną odpowiedź.", stem: "Ile nóg ma pająk?", options: items(100, "Pająk ma sześć nóg i dwa czułki.", "Pająk ma osiem nóg i nie ma czułków.", "Pająk ma dziesięć nóg."), contentLocale: "pl-PL" },
+  "short question": { kind: "lesson_choice", instructionPl: "Wybierz poprawną odpowiedź.", stem: "Które zdanie jest prawdziwe?", options: items(100, "Woda zamarza zimą w lód.", "Woda zamienia się w parę.", "Ma sześć nóg i skrzydła."), contentLocale: "pl-PL" },
+  "sentence of 53 characters": { kind: "lesson_choice", instructionPl: "Wybierz poprawną odpowiedź.", stem: "Jak nazywa się najdłuższa rzeka płynąca przez Polskę?", options: items(100, "Odra", "Wisła", "Warta", "Bug"), contentLocale: "pl-PL" },
+  "four answers of 40 characters": { kind: "lesson_choice", instructionPl: "Wybierz poprawną odpowiedź.", stem: "Ile nóg ma pająk?", options: items(100, "Pająk ma osiem nóg i nie ma też czułków.", "Pająk ma sześć nóg i jeden długi ogon.", "Pająk ma osiem nóg i ma cztery skrzydła.", "Pająk ma dziesięć nóg i dwa małe czułki."), contentLocale: "pl-PL" },
+  "three answers of 60 characters": { kind: "lesson_choice", instructionPl: "Wybierz.", stem: "Fotosynteza", options: items(100, "Roślina wytwarza pokarm ze światła, wody i dwutlenku węgla.", "Roślina oddycha tylko w nocy, kiedy nie ma światła.", "Zwierzę zjada liście i rośnie."), contentLocale: "pl-PL" },
+  "reading, an answer of 29 characters": { kind: "reading", text: "swimming competition", options: items(100, "pracownia komputerowa", "sala gimnastyczna", "pokój nauczycielski", "najprawdopodobniej biblioteka") },
+  "gaps, 245 characters": { kind: "lesson_cloze", instructionPl: "Uzupełnij tekst. Wybierz słowo do każdej luki.", contentLocale: "pl-PL",
+    segments: [{ text: "Kuba dostał na urodziny nowy czerwony rower z dzwonkiem i koszy" }, { gapId: u(110) }, { text: "kiem na książki. W piątek rano jechał do szkoły przez park i ści" }, { gapId: u(111) }, { text: "gał się z siostrą Olą. Nagle koło wpadło w głęboką dziurę i z " }, { gapId: u(112) }, { text: "głośnym hukiem pękła opona. Tata obiecał, że w niedzielę." }], words: items(100, "osiem", "sześć", "czułki", "sieć") },
   "two words for a picture": { kind: "picture_recognition", visual: image, source: "wóz strażacki", options: items(100, "swimming pool", "fire engine", "polar bear", "ice cream") },
   gaps: { kind: "lesson_cloze", instructionPl: "Uzupełnij tekst. Wybierz słowo do każdej luki.", contentLocale: "pl-PL",
     segments: [{ text: "Pająk nie jest owadem, choć wiele osób tak myśli. Pająk ma " }, { gapId: u(110) }, { text: " nóg, a owad ma ich " }, { gapId: u(111) }, { text: ". Ciało owada składa się z trzech części: głowy, tułowia i odwłoka. Na głowie owad ma dwa " }, { gapId: u(112) }, { text: ", którymi bada zapachy i dotyka roślin. Pająk ich nie ma, za to potrafi zbudować ze swojej nici " }, { gapId: u(113) }, { text: ", w którą łapie muchy i komary." }],
@@ -168,7 +175,7 @@ interface Baseline {
   moves?: number;
 }
 
-/** Zmierzone na 438fc742, przed zwierzakiem i dymkiem; okna od "360x800" i wpisy "long: " tam samo, w fali końcowej. Zadanie bez wpisu: wszystko całe, nic się nie przewija ani nie przesuwa. */
+/** Zmierzone na 438fc742, przed zwierzakiem i dymkiem; okna od "375x667" i wpisy "long: " tam samo, w fali końcowej. Zadanie bez wpisu: wszystko całe, nic się nie przewija ani nie przesuwa. */
 const BASELINE: Record<string, Record<string, Baseline>> = {
   "390x844": {
     sentence: { moves: 2 },
@@ -177,6 +184,8 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: answers in sentences": { covered: ["option 1", "option 2"] },
     "long: gaps": { scroll: [47, 98], cut: ["lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1"] },
     "long: story, 700 characters": { scroll: [91, 0] },
+    "long: four answers of 40 characters": { covered: ["option 1", "option 2"] },
+    "long: three answers of 60 characters": { covered: ["option 1", "option 2"] },
   },
   "390x664": {
     "reading, long answers": { scroll: [0, 25], cutAfter: ["option 4"] },
@@ -196,6 +205,11 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: gaps": { scroll: [219, 257], cut: ["lesson-cloze-gap 4", "lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4", "lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2", "lesson-cloze-gap 3"] },
     "long: groups": { scroll: [52, 134], cut: ["lesson-group-item 7", "lesson-group-item 8"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6"] },
     "long: story, 700 characters": { scroll: [263, 0] },
+    "long: sentence of 53 characters": { scroll: [0, 68], cutAfter: ["option 3", "option 4"] },
+    "long: four answers of 40 characters": { scroll: [0, 121], cutAfter: ["option 3", "option 4"], covered: ["option 1", "option 2"] },
+    "long: three answers of 60 characters": { scroll: [0, 64], cutAfter: ["option 3"], covered: ["option 1", "option 2"] },
+    "long: reading, an answer of 29 characters": { scroll: [0, 80], cutAfter: ["option 3", "option 4"] },
+    "long: gaps, 245 characters": { scroll: [59, 161], cut: ["lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4"], cutAfter: ["lesson-cloze-gap 1"] },
   },
   "360x640": {
     "reading, long answers": { scroll: [0, 45], cutAfter: ["option 4"] },
@@ -218,6 +232,12 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: groups": { scroll: [76, 158], cut: ["lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6", "lesson-group-item 7", "lesson-group-item 8"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6"] },
     "long: story": { scroll: [11, 0] },
     "long: story, 700 characters": { scroll: [315, 0] },
+    "long: short question": { scroll: [0, 20], cutAfter: ["option 3"] },
+    "long: sentence of 53 characters": { scroll: [0, 92], cutAfter: ["option 3", "option 4"] },
+    "long: four answers of 40 characters": { scroll: [0, 165], cutAfter: ["option 3", "option 4"], covered: ["option 1", "option 2"] },
+    "long: three answers of 60 characters": { scroll: [0, 88], cutAfter: ["option 2", "option 3"], covered: ["option 1", "option 2"] },
+    "long: reading, an answer of 29 characters": { scroll: [0, 117], cutAfter: ["option 3", "option 4"] },
+    "long: gaps, 245 characters": { scroll: [189, 227], cut: ["lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
   },
   "360x740": {
     "lesson choice": { scroll: [0, 34], cutAfter: ["option 4"] },
@@ -230,6 +250,10 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: gaps": { scroll: [192, 230], cut: ["lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4", "lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
     "long: groups": { scroll: [0, 98], cutAfter: ["lesson-group-target 1"] },
     "long: story, 700 characters": { scroll: [223, 0] },
+    "long: four answers of 40 characters": { scroll: [0, 73], cutAfter: ["option 4"], covered: ["option 1", "option 2"] },
+    "long: three answers of 60 characters": { covered: ["option 1", "option 2"] },
+    "long: reading, an answer of 29 characters": { scroll: [0, 25], cutAfter: ["option 4"] },
+    "long: gaps, 245 characters": { scroll: [97, 135], cut: ["lesson-cloze-option 4"], cutAfter: ["lesson-cloze-gap 1"] },
   },
   "320x640": {
     "reading, long answers": { scroll: [0, 57], cutAfter: ["option 4"] },
@@ -253,6 +277,12 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: card": { scroll: [38, 0] },
     "long: story": { scroll: [39, 0] },
     "long: story, 700 characters": { scroll: [425, 0] },
+    "long: short question": { scroll: [0, 75], cutAfter: ["option 2", "option 3"], covered: ["option 1", "option 2"] },
+    "long: sentence of 53 characters": { scroll: [0, 147], cutAfter: ["option 2", "option 3", "option 4"] },
+    "long: four answers of 40 characters": { scroll: [0, 214], cutAfter: ["option 2", "option 3", "option 4"], covered: ["option 1", "option 2"] },
+    "long: three answers of 60 characters": { scroll: [0, 133], cutAfter: ["option 2", "option 3"], covered: ["option 1", "option 2"] },
+    "long: reading, an answer of 29 characters": { scroll: [0, 123], cutAfter: ["option 3", "option 4"] },
+    "long: gaps, 245 characters": { scroll: [230, 266], cut: ["lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
   },
   "844x390": {
     reading: { scroll: [72, 230], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
@@ -289,6 +319,12 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: story": { scroll: [147, 0] },
     "long: story, 700 characters": { scroll: [340, 0] },
     "long: new word": { scroll: [211, 0], cut: ["illustration 1", "target 1", "play 1", "source 1"] },
+    "long: short question": { scroll: [0, 159], moves: 12 },
+    "long: sentence of 53 characters": { scroll: [86, 252], cut: ["option 3", "option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    "long: four answers of 40 characters": { scroll: [51, 217], cut: ["option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    "long: three answers of 60 characters": { scroll: [12, 207], cutAfter: ["lesson-stem 1", "option 1"], covered: ["option 1", "option 2"], moves: 12 },
+    "long: reading, an answer of 29 characters": { scroll: [72, 230], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
+    "long: gaps, 245 characters": { scroll: [260, 357], cut: ["lesson-cloze-gap 3", "lesson-check 1"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
   },
   "740x360": {
     reading: { scroll: [102, 260], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
@@ -326,6 +362,12 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: story": { scroll: [177, 0] },
     "long: story, 700 characters": { scroll: [370, 0] },
     "long: new word": { scroll: [241, 0], cut: ["illustration 1", "target 1", "play 1", "source 1"] },
+    "long: short question": { scroll: [23, 189], cut: ["option 3"], cutAfter: ["lesson-stem 1"], moves: 12 },
+    "long: sentence of 53 characters": { scroll: [116, 282], cut: ["option 3", "option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    "long: four answers of 40 characters": { scroll: [81, 247], cut: ["option 3", "option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    "long: three answers of 60 characters": { scroll: [42, 237], cut: ["option 3"], cutAfter: ["lesson-stem 1", "option 1"], covered: ["option 1", "option 2"], moves: 12 },
+    "long: reading, an answer of 29 characters": { scroll: [102, 260], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
+    "long: gaps, 245 characters": { scroll: [290, 387], cut: ["lesson-cloze-gap 2", "lesson-cloze-gap 3", "lesson-check 1"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
   },
   "667x375": {
     reading: { scroll: [87, 245], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
@@ -362,9 +404,16 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: story": { scroll: [162, 0] },
     "long: story, 700 characters": { scroll: [355, 0] },
     "long: new word": { scroll: [226, 0], cut: ["illustration 1", "target 1", "play 1", "source 1"] },
+    "long: short question": { scroll: [8, 174], cutAfter: ["lesson-stem 1"], moves: 12 },
+    "long: sentence of 53 characters": { scroll: [101, 267], cut: ["option 3", "option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    "long: four answers of 40 characters": { scroll: [66, 232], cut: ["option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    "long: three answers of 60 characters": { scroll: [27, 222], cut: ["option 3"], cutAfter: ["lesson-stem 1", "option 1"], covered: ["option 1", "option 2"], moves: 12 },
+    "long: reading, an answer of 29 characters": { scroll: [87, 245], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
+    "long: gaps, 245 characters": { scroll: [275, 372], cut: ["lesson-cloze-gap 2", "lesson-cloze-gap 3", "lesson-check 1"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
   },
   "768x1024": {
     "long: story question, 700 characters": { scroll: [0, 78], covered: ["option 1", "option 2"] },
+    "long: three answers of 60 characters": { covered: ["option 1", "option 2"] },
   },
   "1024x768": {
     "non-reader: listening to pictures": { moves: 10 },
@@ -381,6 +430,37 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: story question": { scroll: [0, 12], moves: 90 },
     "long: story question, 700 characters": { scroll: [109, 302], covered: ["option 1", "option 2"] },
     "long: groups": { scroll: [0, 73], cutAfter: ["lesson-group-target 1", "lesson-group-target 2", "lesson-group-target 3"] },
+    "long: reading, an answer of 29 characters": { moves: 23 },
+  },
+  "375x667": {
+    "reading, long answers": { scroll: [0, 20], cutAfter: ["option 4"] },
+    "the word for a picture": { scroll: [0, 36], cutAfter: ["option 3", "option 4"] },
+    "lesson choice": { scroll: [0, 99], cutAfter: ["option 3", "option 4"] },
+    "story question": { scroll: [0, 81] },
+    sentence: { moves: 2 },
+    groups: { scroll: [0, 98], cutAfter: ["lesson-group-target 1"] },
+    "instruction of 95 characters": { scroll: [0, 48], cutAfter: ["option 4"] },
+    "non-reader: listening to pictures": { moves: 27 },
+    "non-reader: naming a picture": { scroll: [0, 15], cutAfter: ["option 3", "option 4"] },
+    "long: story question": { scroll: [83, 247] },
+    "long: story question, 700 characters": { scroll: [581, 790], cutAfter: ["option 3"], covered: ["option 1", "option 2"] },
+    "long: question of 110 characters": { scroll: [0, 152] },
+    "long: answers in sentences": { covered: ["option 1", "option 2"] },
+    "long: sentence of 53 characters": { scroll: [0, 65], cutAfter: ["option 4"] },
+    "long: four answers of 40 characters": { scroll: [0, 138], cutAfter: ["option 3", "option 4"], covered: ["option 1", "option 2"] },
+    "long: three answers of 60 characters": { scroll: [0, 61], cutAfter: ["option 3"], covered: ["option 1", "option 2"] },
+    "long: reading, an answer of 29 characters": { scroll: [0, 94], cutAfter: ["option 3", "option 4"] },
+    "long: gaps, 245 characters": { scroll: [98, 200], cut: ["lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
+    "long: two words for a picture": { scroll: [0, 36], cutAfter: ["option 3", "option 4"] },
+    "long: gaps": { scroll: [216, 254], cut: ["lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4", "lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2", "lesson-cloze-gap 3"] },
+    "long: groups": { scroll: [49, 131], cut: ["lesson-group-item 7", "lesson-group-item 8"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3"] },
+    "long: story, 700 characters": { scroll: [288, 0] },
+    "microphone: saying a picture": { scroll: [33, 0], cut: ["record-status 1"] },
+  },
+  "1920x940": {
+    "non-reader: listening to pictures": { moves: 11 },
+    "long: story question": { moves: 2 },
+    "long: story question, 700 characters": { scroll: [5, 197], covered: ["option 1", "option 2"] },
   },
   "360x800": {
     sentence: { moves: 2 },
@@ -389,6 +469,9 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: answers in sentences": { covered: ["option 1", "option 2"] },
     "long: gaps": { scroll: [132, 170], cut: ["lesson-cloze-option 1", "lesson-cloze-option 2", "lesson-cloze-option 3", "lesson-cloze-option 4", "lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
     "long: story, 700 characters": { scroll: [163, 0] },
+    "long: four answers of 40 characters": { scroll: [0, 13], cutAfter: ["option 4"], covered: ["option 1", "option 2"] },
+    "long: three answers of 60 characters": { covered: ["option 1", "option 2"] },
+    "long: gaps, 245 characters": { scroll: [37, 98] },
   },
   "375x812": {
     sentence: { moves: 2 },
@@ -397,6 +480,9 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: answers in sentences": { covered: ["option 1", "option 2"] },
     "long: gaps": { scroll: [79, 117], cut: ["lesson-cloze-option 5"], cutAfter: ["lesson-cloze-gap 1", "lesson-cloze-gap 2"] },
     "long: story, 700 characters": { scroll: [151, 0] },
+    "long: four answers of 40 characters": { scroll: [0, 1], covered: ["option 1", "option 2"] },
+    "long: three answers of 60 characters": { covered: ["option 1", "option 2"] },
+    "long: gaps, 245 characters": { scroll: [0, 98] },
   },
   "1024x701": {
     "lesson choice": { scroll: [0, 17], cutAfter: ["option 4"] },
@@ -409,6 +495,7 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: groups": { scroll: [0, 172], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-target 2", "lesson-group-target 3"] },
     "long: story, 700 characters": { scroll: [45, 0] },
     "microphone: saying a picture": { scroll: [23, 0] },
+    "long: gaps, 245 characters": { scroll: [0, 49] },
   },
   "1080x735": {
     groups: { scroll: [0, 10] },
@@ -418,6 +505,7 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: gaps": { scroll: [0, 15] },
     "long: groups": { scroll: [0, 138], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-target 2", "lesson-group-target 3"] },
     "long: story, 700 characters": { scroll: [11, 0] },
+    "long: gaps, 245 characters": { scroll: [0, 15] },
   },
   "1133x744": {
     groups: { scroll: [0, 1] },
@@ -427,6 +515,7 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: gaps": { scroll: [0, 6] },
     "long: groups": { scroll: [0, 129], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-target 2", "lesson-group-target 3"] },
     "long: story, 700 characters": { scroll: [2, 0] },
+    "long: gaps, 245 characters": { scroll: [0, 6] },
   },
   "1280x720": {
     "story question": { scroll: [0, 9] },
@@ -438,18 +527,19 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "long: groups": { scroll: [0, 153], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-target 2", "lesson-group-target 3"] },
     "long: story, 700 characters": { scroll: [22, 0] },
     "microphone: saying a picture": { scroll: [7, 0] },
+    "long: gaps, 245 characters": { scroll: [0, 98] },
   },
 };
 
 /** Co najmniej: rozmiar tekstu polecenia, słowa albo zdania i odpowiedzi oraz wysokość odpowiedzi, w px (spec §2). 0: nie ma takiego elementu. */
 const SIZES: Record<string, Record<string, [instruction: number, word: number, answer: number, height: number]>> = {
-  "390x664": { reading: [16, 40, 22, 56], "lesson listening": [16, 26, 22, 48] },
+  "390x664": { reading: [16, 40, 22, 56], "lesson listening": [16, 24, 22, 48] },
   "390x844": {
     reading: [19, 46, 22, 100], "reading, long answers": [19, 46, 22, 60], listening: [19, 0, 22, 100], "non-reader: naming a picture": [19, 0, 20, 60], "the word for a picture": [19, 0, 16, 60], "long: two words for a picture": [19, 0, 20, 60],
     recall: [19, 40, 26, 60], "lesson choice": [19, 24, 22, 60], "lesson listening": [19, 26, 22, 60], "lesson question": [19, 0, 22, 60], sentence: [19, 24, 22, 100],
     "microphone: speaking": [19, 46, 0, 0], "mock test: reading": [19, 46, 22, 100],
   },
-  "360x800": { reading: [16, 40, 22, 74], "non-reader: naming a picture": [16, 0, 20, 48], "lesson choice": [16, 24, 22, 56], "long: answers in sentences": [16, 26, 18, 56] },
+  "360x800": { reading: [16, 40, 22, 74], "non-reader: naming a picture": [16, 0, 20, 48], "lesson choice": [16, 24, 22, 56], "long: answers in sentences": [16, 24, 18, 56] },
   "1080x735": {
     reading: [24, 56, 28, 112], "the word for a picture": [24, 0, 24, 64], recall: [24, 48, 28, 72], "lesson choice": [24, 28, 24, 56], "story question": [24, 0, 24, 56],
   },
@@ -492,7 +582,7 @@ test("small texts and buttons grow with the answers from a tablet of 768px, not 
 
 for (const [size, baseline] of Object.entries(BASELINE)) test.describe(size, () => {
   const [width, height] = size.split("x").map(Number) as [number, number];
-  const touch = width !== 1280;
+  const touch = width !== 1280 && width !== 1920;
   test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
 
   test(`what was whole in the window stays whole (${size})`, async ({ page }) => {
