@@ -192,13 +192,15 @@ test.describe("calm motion", () => {
       await page.getByTestId("kid-next").click({ trial: true });
       // The exit lasts 120 ms, so everything is read in one frame loop. The panes must not move, nothing inside the
       // next task may enter on its own, and no scroller may get a horizontal range.
-      const sampled = page.evaluate((nextId) => new Promise<{ maxShift: number; leaving: number[]; entering: number[]; movedInside: string[]; overflowFrames: number }>((resolve) => {
+      const sampled = page.evaluate((nextId) => new Promise<{ maxShift: number; leaving: number[]; entering: number[]; movedInside: string[]; overflowFrames: number }>((resolve, reject) => {
         let maxShift = 0;
         let overflowFrames = 0;
         const leaving: number[] = [];
         const entering: number[] = [];
         const movedInside = new Set<string>();
         const started = performance.now();
+        // The window counts from the first frame with the next task, however late the click comes.
+        let seen: number | null = null;
         const frame = () => {
           const current = document.querySelector(`main[data-task-id="${nextId}"]`);
           for (const pane of document.querySelectorAll<HTMLElement>("[data-testid='kid-task-transition']")) {
@@ -207,6 +209,7 @@ test.describe("calm motion", () => {
             maxShift = Math.max(maxShift, Math.abs(matrix.m41), Math.abs(matrix.m42));
             if (pane.hasAttribute("inert")) leaving.push(Number.parseFloat(style.opacity));
             else if (current !== null) {
+              seen ??= performance.now();
               entering.push(Number.parseFloat(style.opacity));
               for (const element of pane.querySelectorAll("*")) {
                 const { transform } = getComputedStyle(element);
@@ -217,7 +220,9 @@ test.describe("calm motion", () => {
           for (const scroller of document.querySelectorAll<HTMLElement>("[data-testid='kid-material'], .kid-page--session")) {
             if (scroller.scrollWidth > scroller.clientWidth + 1) overflowFrames += 1;
           }
-          if (performance.now() - started < 1200) requestAnimationFrame(frame);
+          const now = performance.now();
+          if (seen === null && now - started > 10_000) reject(new Error("the next task never appeared"));
+          else if (seen === null || now - seen < 900) requestAnimationFrame(frame);
           else resolve({ maxShift, leaving, entering, movedInside: [...movedInside], overflowFrames });
         };
         requestAnimationFrame(frame);
@@ -278,23 +283,20 @@ test.describe("calm motion", () => {
     });
   }
 
-  for (const reducedMotion of [false, true]) {
-    const motion = reducedMotion ? "appears at once under reduced motion" : "only fades in";
-    test(`a typed letter ${motion}`, async ({ page }) => {
-      await open(page, { tasks: [task(4, "letter_completion")] }, reducedMotion);
-      const letter = page.getByTestId("kid-letter-input");
-      await expect(letter).toBeFocused();
-      const sampled = sampleFrames(page, "[data-testid='kid-letter-input']", 900);
-      await page.keyboard.type("a");
-      const samples = await sampled;
-      await expect(letter).toHaveValue("a");
-      await expect(letter).toBeFocused();
-      expect(moved(samples), "the letter keeps its size").toEqual([]);
-      if (reducedMotion) expect(Math.min(...samples.map(({ opacity }) => opacity))).toBe(1);
-      else expect(Math.min(...samples.map(({ opacity }) => opacity)), "the letter fades in").toBeLessThan(1);
-      expect(samples.at(-1)!.opacity).toBe(1);
-    });
+  test("a typed letter stays still", async ({ page }) => {
+    await open(page, { tasks: [task(4, "letter_completion")] });
+    const letter = page.getByTestId("kid-letter-input");
+    await expect(letter).toBeFocused();
+    const sampled = sampleFrames(page, "[data-testid='kid-letter-input']", 900);
+    await page.keyboard.type("a");
+    const samples = await sampled;
+    await expect(letter).toHaveValue("a");
+    await expect(letter).toBeFocused();
+    expect(moved(samples), "the field keeps its size").toEqual([]);
+    expect(Math.min(...samples.map(({ opacity }) => opacity)), "the field does not blink").toBe(1);
+  });
 
+  for (const reducedMotion of [false, true]) {
     test(`the result marks and the title ${reducedMotion ? "appear at once under reduced motion" : "only fade in"}`, async ({ page }) => {
       await open(page, { tasks: [task(2, "reading")], attempts: [mistake(2)] }, reducedMotion);
       const [marks, title, shown] = ["[data-testid^='kid-outcome-']", "#kid-feedback-title", "[data-testid='kid-option'][data-outcome='correct']"]

@@ -91,7 +91,7 @@ describe("kid motion tokens", () => {
     expect(kidTapScale).toBe(0.97);
   });
 
-  it("switches tasks and shows marks, titles and letters by opacity alone", () => {
+  it("switches tasks and shows marks and titles by opacity alone", () => {
     expect([kidTaskInitial, kidTaskEnter, kidTaskExitTarget]).toEqual([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }]);
     expect(kidTaskTransition).toEqual({ duration: 0.18, ease: "easeOut" });
     expect(kidTaskExit).toEqual({ duration: 0.12, ease: "easeIn" });
