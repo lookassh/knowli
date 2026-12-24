@@ -1655,6 +1655,8 @@ export class LearningSessionController {
     if (screen.feedback?.retry) {
       // Komunikat mikrofonu dotyczył poprzedniej odpowiedzi, nie poprawki.
       this.#setLearning({ feedback: null, recordingNotice: null });
+      // W zadaniu ze słuchania słowo jest pytaniem: druga próba zaczyna się od niego, tą samą drogą co głośnik.
+      void this.playListenStimulus({ auto: true });
       return;
     }
     this.#activity?.pause("technical_wait");

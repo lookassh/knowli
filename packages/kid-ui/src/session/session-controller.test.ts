@@ -6513,9 +6513,10 @@ describe("LearningSessionController — „Posłuchaj i wybierz” (lesson_liste
       await harness.controller.answerChoice("o1");
       await flush();
       expect(state.submissions).toHaveLength(2);
-      // automatyczny odczyt zdania z feedbacku (bez nowej autoryzacji bodźca)
+      // automatyczny odczyt zdania z feedbacku (bez nowej autoryzacji bodźca); drugą zgodę wziął odsłuch
+      // przy drugiej próbie, który szybka odpowiedź uprzedziła
       expect(harness.plays.map((play) => play.url)).toEqual([STIMULUS_URL, SENTENCE_URL]);
-      expect(state.disclosures).toHaveLength(1);
+      expect(state.disclosures).toHaveLength(2);
       harness.plays[1]!.onStarted?.(2_000);
       expect(stimulusOf(harness)).toEqual({ taskId: "tl", state: "open", playing: true });
       harness.plays[1]!.resolve();
@@ -6523,7 +6524,7 @@ describe("LearningSessionController — „Posłuchaj i wybierz” (lesson_liste
       expect(stimulusOf(harness)).toEqual({ taskId: "tl", state: "open", playing: false });
       // po odpowiedzi przycisk bodźca nie autoryzuje ponownie
       await harness.controller.playListenStimulus();
-      expect(state.disclosures).toHaveLength(1);
+      expect(state.disclosures).toHaveLength(2);
     } finally {
       vi.useRealTimers();
     }
@@ -7773,6 +7774,51 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
       expect(stimulus(harness)?.state).toBe("pending");
       await harness.finish();
       expect(stimulus(harness)?.state).toBe("open");
+    });
+
+    it.each([
+      { name: "słówka, dziecko czyta", canRead: true, task: written("t1"), word: "model", disclosures: 0 },
+      { name: "obrazki, dziecko nie czyta", canRead: false, task: listening("t1"), word: "model", disclosures: 0 },
+      { name: "lekcja, z zapisem ujawnienia jak przy każdym odsłuchu", canRead: true, task: taskDto("t1", { kind: "lesson_listen_choice", stem: "He ___.", options: [{ id: "o1", text: "goes" }, { id: "o2", text: "go" }] }), word: null, disclosures: 1 },
+    ])("po „Spróbuj jeszcze raz” słowo gra ponownie samo, przy otwartych opcjach ($name)", async ({ canRead, task, word, disclosures }) => {
+      const state = baseState();
+      state.profiles = [{ ...PROFILE_A, canRead }];
+      state.tasks = [task];
+      state.attempts = [attemptDto({ taskId: "t1", modality: "choice", taskState: "issued", feedback: { kind: "incorrect" } })];
+      const harness = voiceHarness(state);
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      await harness.controller.startLearning(DECK.deckId);
+      if (!canRead) void harness.controller.presentTask("t1");
+      await flush();
+      if (!canRead) await harness.finish();
+      await harness.finish();
+      expect(stimulus(harness)?.state).toBe("open");
+      await harness.controller.answerChoice("o2");
+      await flush();
+      expect(harness.screen().feedback?.retry).toBe(true);
+      const issued = state.disclosures.length;
+      const played = harness.names();
+      await harness.controller.continueLearning();
+      await flush();
+      const again = harness.names().slice(played.length);
+      expect(again).toEqual([word ?? played.at(-1)]);
+      expect(state.disclosures.length - issued).toBe(disclosures);
+      expect(stimulus(harness)?.state).toBe("open");
+      await harness.controller.answerChoice("o1");
+      expect(state.submissions).toHaveLength(2);
+      expect(harness.plays[played.length]!.settled).toBe(true);
+    });
+
+    it("po „Spróbuj jeszcze raz” w zadaniu bez słuchania nic nie gra", async () => {
+      const state = baseState();
+      state.attempts = [attemptDto({ taskId: "t1", modality: "choice", taskState: "issued", feedback: { kind: "incorrect" } })];
+      const harness = await atTask([recognition("t1")], { state, reader: true });
+      await harness.controller.answerChoice("o2");
+      await harness.controller.continueLearning();
+      await flush();
+      expect(harness.screen().feedback).toBeNull();
+      expect(harness.names()).toEqual([]);
     });
 
     it("nieudane powtórzenie i powrót z tła nie zamykają otwartych opcji", async () => {
