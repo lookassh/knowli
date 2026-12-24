@@ -4,7 +4,7 @@ export type KidIconName =
   | "volume" | "microphone" | "microphone-off" | "book" | "ear" | "pencil"
   | "letters" | "check" | "close" | "calendar" | "chevron-left" | "chevron-right"
   | "arrow-right" | "lock" | "sparkles" | "retry" | "question"
-  | "almost" | "info" | "turtle";
+  | "almost" | "info" | "turtle" | "forgot";
 
 const paths: Record<KidIconName, ReactElement> = {
   // Pełny korpus głośnika z zaokrąglonymi rogami i dwie fale: czytelny także w 48 px.
@@ -26,6 +26,8 @@ const paths: Record<KidIconName, ReactElement> = {
   retry: <><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/></>,
   // Sam znak zapytania bez koła: przycisk pomocy ma już własny obrys.
   question: <><path d="M8 8a4 4 0 1 1 6.1 3.4c-1.25.75-2.1 1.6-2.1 3.1v.5" strokeWidth="2.4"/><circle cx="12" cy="19.5" r="1.5" fill="currentColor" stroke="none"/></>,
+  // „Nie pamiętam”: pusta myśl z wielokropkiem. „?” znaczy wszędzie „posłuchaj polecenia”.
+  forgot: <><path d="M7.5 15.5a4.25 4.25 0 0 1-.9-8.4 5.6 5.6 0 0 1 10.6-.9 4.7 4.7 0 0 1-.7 9.3z" strokeWidth="2"/><path d="M8.5 10.8h.01M12 10.8h.01M15.5 10.8h.01" strokeWidth="2.6"/><circle cx="7.5" cy="18.8" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.6" cy="21.4" r=".9" fill="currentColor" stroke="none"/></>,
   almost: <path d="M4 13c2.5-3 5-3 8 0s5.5 3 8 0"/>,
   info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></>,
   // Żółw z profilu („Posłuchaj wolniej”): wysoka skorupa (y 5→16) z wypełnionym

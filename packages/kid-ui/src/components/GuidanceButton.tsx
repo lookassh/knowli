@@ -10,8 +10,7 @@ import { SoundRing } from "../motion/SoundRing";
  * instrukcji (`placement="instruction"`) przycisk jest obrysowany, ze znakiem
  * zapytania i własną nazwą, żeby nie udawał odsłuchu słowa stojącego obok.
  * `icon="question"` w doku: ten sam obrysowany „?” przy nazwie doku — gdy obok
- * stoi głośnik odczytu zdania, komunikat nie może wyglądać jak drugi głośnik.
- * `icon="speaker"` w wierszu instrukcji: gdy „?” ma już „Nie pamiętam”; obrys zostaje. */
+ * stoi głośnik odczytu zdania, komunikat nie może wyglądać jak drugi głośnik. */
 export function GuidanceButton({
   audioKey,
   onPlay,
@@ -25,10 +24,10 @@ export function GuidanceButton({
   testId: string;
   showError?: boolean;
   placement?: "instruction" | "dock";
-  icon?: "speaker" | "question";
+  icon?: "question";
 }) {
   const inInstruction = placement === "instruction";
-  const question = (icon ?? (inInstruction ? "question" : "speaker")) === "question";
+  const question = inInstruction || icon === "question";
   const label = inInstruction ? messages.kid.listenInstruction : messages.kid.listen;
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -44,10 +43,10 @@ export function GuidanceButton({
     }
   };
   return <>
-    {inInstruction || question ? (
-      <IconActionButton className="kid-icon-button" data-testid={testId} variant="outlined" data-guidance-icon={question ? "question" : "speaker"}
+    {question ? (
+      <IconActionButton className="kid-icon-button" data-testid={testId} variant="outlined" data-guidance-icon="question"
         aria-label={label} data-sound-active={playing || undefined} onClick={() => void play()}>
-        <KidIcon name={question ? "question" : "volume"} />
+        <KidIcon name="question" />
         {playing && <SoundRing />}
       </IconActionButton>
     ) : (

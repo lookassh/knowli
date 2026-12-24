@@ -68,7 +68,7 @@ export function PictureRecognitionView({ task, busy, mediaUrl, optionOutcomes, c
       dock={dock}
       secondaryActions={<div className="kid-secondary-actions">
         <ActionButton priority="secondary" fullWidth={false} size="sm" data-testid="kid-not-remember" disabled={busy} onClick={handlers.onNotRemember}>
-          <KidIcon name="question" />
+          <KidIcon name="forgot" />
           {messages.kid.mockTestNotRemember}
         </ActionButton>
       </div>}

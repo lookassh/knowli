@@ -130,7 +130,8 @@ test("mówione instrukcje prowadzą od profilu przez ćwiczenia i feedback do po
   spoken.push(audioIds.recall!);
   await heard(...spoken);
   await page.getByTestId("kid-technical-next").click();
-  spoken.push(audioIds.skip!);
+  // Panel po „Dalej” mówi „Nie udało się ocenić…”, więc głos nie mówi „Pominiemy to zadanie.”
+  spoken.push(audioIds.unevaluated!);
   await heard(...spoken);
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-summary")).toBeVisible();
@@ -195,7 +196,7 @@ for (const { width, height, margin } of [{ width: 640, height: 360, margin: 0 },
 }
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
-  test(`w nazywaniu obrazka „?” ma tylko „Nie pamiętam”, polecenie powtarza głośnik (${viewport.width}x${viewport.height})`, async ({ page }) => {
+  test(`w nazywaniu obrazka „?” czyta polecenie, a „Nie pamiętam” ma inny znak (${viewport.width}x${viewport.height})`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const fixture = pictureVocabularyFixture();
     fixture.tasks = [{ ...fixture.tasks[0]!, exerciseType: "recall", prompt: { kind: "picture_recall", visual: { kind: "number", count: 4 } } }, null];
@@ -205,10 +206,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await page.goto("/");
     await page.getByTestId("kid-profile").click();
     await page.getByTestId("kid-deck").first().click();
-    await expectIconAction(page, "kid-not-remember", "question");
-    await expectIconAction(page, "kid-guidance-play", "volume");
+    await expectIconAction(page, "kid-not-remember", "forgot");
+    await expectIconAction(page, "kid-guidance-play", "question");
     await expect(page.locator("[data-icon='question']")).toHaveCount(1);
-    // Dwa głośniki: obrysowany powtarza polecenie, wypełniony gra słowo, czyli odpowiedź.
+    // Obrysowany „?” powtarza polecenie, wypełniony głośnik gra słowo, czyli odpowiedź.
     await expect(page.getByTestId("kid-guidance-play")).toHaveAttribute("data-variant", "outlined");
     await expect(page.getByTestId("kid-material").locator(".kid-listen")).toHaveAttribute("data-variant", "tonal");
     // Nadal powtarza polecenie, a nie słowo, które jest odpowiedzią.
@@ -242,10 +243,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     for (const target of [page.locator(".kid-recognition-prompt"), ...await page.getByTestId("kid-option").all(), page.getByTestId("kid-not-remember")]) {
       await expect(target).toBeInViewport({ ratio: 0.99 });
     }
-    // „?” zostaje tylko przy „Nie pamiętam”, które kończy zadanie; polecenie powtarza głośnik.
-    await expect(page.getByTestId("kid-guidance-play")).toHaveAttribute("data-guidance-icon", "speaker");
+    // „?” czyta polecenie jak wszędzie; „Nie pamiętam” kończy zadanie i ma inny znak.
+    await expect(page.getByTestId("kid-guidance-play")).toHaveAttribute("data-guidance-icon", "question");
     await expect(page.getByTestId("kid-guidance-play")).toHaveAttribute("data-variant", "outlined");
-    await expectIconAction(page, "kid-not-remember", "question");
+    await expectIconAction(page, "kid-not-remember", "forgot");
     await assertKidLayout(page);
     await page.getByTestId("kid-not-remember").click();
     await expect(page.getByTestId("kid-option").nth(1).getByTestId("kid-outcome-correct")).toBeVisible();

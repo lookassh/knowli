@@ -57,20 +57,20 @@ describe.each([
 describe("„Nie pamiętam” przy obrazku", () => {
   const recognition = task({ kind: "picture_recognition", visual: red, source: "czerwony", options: [{ id: id(3), text: "red" }, { id: id(4), text: "blue" }] });
 
-  it("ma znak zapytania i zgłasza trudność", () => {
+  it("ma własny znak, bo „?” czyta polecenie, i zgłasza trudność", () => {
     const props = makeExerciseProps(recognition);
     renderKid(<PictureRecognitionView {...props} />);
-    expect(icon("kid-not-remember")).toBe("question");
+    expect(icon("kid-not-remember")).toBe("forgot");
     fireEvent.click(screen.getByTestId("kid-not-remember"));
     expect(props.handlers.onNotRemember).toHaveBeenCalledTimes(1);
     cleanup();
     renderKid(<PictureRecallView {...makeExerciseProps(task({ kind: "picture_recall", visual: red }))} />);
-    expect(icon("kid-not-remember")).toBe("question");
+    expect(icon("kid-not-remember")).toBe("forgot");
   });
 
-  it("polecenie powtarza głośnik, bo „?” kończy zadanie", () => {
-    renderKid(<GuidanceButton audioKey="recognition" onPlay={vi.fn(async () => undefined)} testId="kid-guidance-play" placement="instruction" icon="speaker" />);
-    expect(icon("kid-guidance-play")).toBe("volume");
+  it("polecenie powtarza obrysowany „?”, a nie drugi głośnik", () => {
+    renderKid(<GuidanceButton audioKey="recognition" onPlay={vi.fn(async () => undefined)} testId="kid-guidance-play" placement="instruction" />);
+    expect(icon("kid-guidance-play")).toBe("question");
     expect(screen.getByTestId("kid-guidance-play").getAttribute("aria-label")).toBe("Posłuchaj polecenia");
     // Obrys odróżnia go od wypełnionego głośnika słowa, które stoi obok i jest odpowiedzią.
     expect(screen.getByTestId("kid-guidance-play").getAttribute("data-variant")).toBe("outlined");

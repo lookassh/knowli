@@ -169,11 +169,9 @@ export function LearnScreen({
     ? <GuidanceButton audioKey={instructionAudioKey} onPlay={(key) => controller.playResultGuidance(key)} testId="kid-guidance-play" showError={false}
         {...(sentenceReadback || listenChoice || explanation?.onPlay !== undefined ? { icon: "question" as const } : {})} />
     : null;
-  // W wierszu instrukcji obok odsłuchu słowa: obrysowany „?”, nie drugi głośnik. W zadaniach z „Nie pamiętam”
-  // przy obrazku „?” kończy zadanie, więc polecenie powtarza obrysowany głośnik.
+  // W wierszu instrukcji obok odsłuchu słowa: obrysowany „?”, nie drugi głośnik.
   const instructionGuidanceButton = instructionAudioKey
-    ? <GuidanceButton audioKey={instructionAudioKey} onPlay={(key) => controller.playGuidance(key)} testId="kid-guidance-play" showError={false} placement="instruction"
-        {...(task?.prompt.kind === "picture_recognition" || task?.prompt.kind === "picture_recall" ? { icon: "speaker" as const } : {})} />
+    ? <GuidanceButton audioKey={instructionAudioKey} onPlay={(key) => controller.playGuidance(key)} testId="kid-guidance-play" showError={false} placement="instruction" />
     : null;
   // Komunikaty błędu z akcjami (audio zadania / instrukcji) rozpychają pasek
   // statusu i włączają przewijanie ramy ćwiczenia — styluje to styles.css.
