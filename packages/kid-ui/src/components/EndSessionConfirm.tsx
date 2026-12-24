@@ -32,7 +32,7 @@ export interface EndSessionConfirmProps {
 
 /**
  * Modalny dolny panel potwierdzenia ✕ „Koniec”. Domyślny fokus i główna akcja
- * to „Ćwiczę dalej”; Escape i dotknięcie tła działają tak samo, chyba że jest `onDismiss`. Fokus zostaje
+ * to „Ćwiczę dalej” (w kartkówce „Piszę dalej”); Escape i dotknięcie tła działają tak samo, chyba że jest `onDismiss`. Fokus zostaje
  * w panelu, a skróty klawiszowe ćwiczenia pod spodem nie dostają klawiszy.
  */
 export function EndSessionConfirm(props: EndSessionConfirmProps): ReactElement {
@@ -118,7 +118,7 @@ function EndSessionSheet({ mockTest, fromList = false, busy, onContinue, onEnd, 
         </p>
         <div className={classes.actions}>
           <ActionButton ref={continueRef} variant="filled" data-testid="kid-end-continue" onClick={onContinue}>
-            {messages.kid.endConfirmContinue}
+            {mockTest ? messages.kid.endConfirmMockTestContinue : messages.kid.endConfirmContinue}
             <KidIcon name="arrow-right" />
           </ActionButton>
           <ActionButton variant="outlined" data-testid="kid-end-confirm-end" disabled={busy} onClick={onEnd}>

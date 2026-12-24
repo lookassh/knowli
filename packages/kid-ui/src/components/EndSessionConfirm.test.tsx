@@ -35,6 +35,8 @@ describe("EndSessionConfirm", () => {
     renderConfirm({ mockTest: true });
     expect(screen.getByRole("alertdialog").textContent).toContain("Reszty zadań nie sprawdzimy.");
     expect(screen.getByRole("alertdialog").textContent).not.toContain("zapisane");
+    // Kartkówka sprawdza, a nie ćwiczy.
+    expect(screen.getByTestId("kid-end-continue").textContent).toBe("Piszę dalej");
   });
 
   it.each([

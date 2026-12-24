@@ -718,6 +718,7 @@ export const messages = {
     endConfirmSaved: "Twoje odpowiedzi są już zapisane.",
     endConfirmMockTest: "Reszty zadań nie sprawdzimy.",
     endConfirmContinue: "Ćwiczę dalej",
+    endConfirmMockTestContinue: "Piszę dalej",
     endConfirmEnd: "Zakończ",
     summaryTitle: "Gotowe!",
     summaryTitleEnded: "Na dziś koniec",

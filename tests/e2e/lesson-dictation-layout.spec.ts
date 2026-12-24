@@ -222,7 +222,7 @@ test("open answer: one correction keeps the text and the hint and fits every for
   }
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
-  await expect(page.getByTestId("kid-correction-hint")).toHaveText(hint);
+  await expect(page.getByTestId("kid-correction-hint")).toHaveText(`Wskazówka: ${hint}`);
   await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
   await expect(page.getByTestId("kid-not-remember")).toHaveText("Pokaż odpowiedź");
   for (const viewport of VIEWPORTS) {
@@ -315,7 +315,7 @@ test("open answer: after a reload the correction is back with its hint and the c
   const shown: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000738", openTaskId), modality: "dont_remember", feedback: { kind: "incorrect", correctText: EDITED } };
   await open(page, fixture([resumed], [failed, shown]), []);
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
-  await expect(page.getByTestId("kid-correction-hint")).toHaveText(hint);
+  await expect(page.getByTestId("kid-correction-hint")).toHaveText(`Wskazówka: ${hint}`);
   await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
   await expect(page.getByTestId("kid-not-remember")).toHaveText("Pokaż odpowiedź");
   for (const viewport of VIEWPORTS) {
@@ -342,7 +342,7 @@ test("open answer: a reload while the answer is being checked keeps the text and
   await expect(field).toBeDisabled();
   await page.getByTestId("kid-next").click();
   await expect(field).toHaveValue(HEARD);
-  await expect(page.getByTestId("kid-correction-hint")).toHaveText(hint);
+  await expect(page.getByTestId("kid-correction-hint")).toHaveText(`Wskazówka: ${hint}`);
   // Ten sam tekst nie zużyje jedynej poprawki.
   await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
   await field.fill(EDITED);

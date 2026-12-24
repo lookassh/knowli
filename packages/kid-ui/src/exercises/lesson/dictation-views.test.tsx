@@ -169,7 +169,7 @@ describe("jedna poprawka odpowiedzi otwartej", () => {
   it("zostawia tekst dziecka i podpowiedź, a „Sprawdź” czeka na zmianę", () => {
     const { props } = renderCorrection();
     expect(field().value).toBe("Poziomica to linia");
-    expect(screen.getByTestId("kid-correction-hint").textContent).toBe(correction.hint);
+    expect(screen.getByTestId("kid-correction-hint").textContent).toBe(`Wskazówka: ${correction.hint}`);
     expect(screen.getByTestId("kid-not-remember").textContent).toBe("Pokaż odpowiedź");
     expect(check().disabled).toBe(true);
     fireEvent.submit(field().form!);
@@ -241,7 +241,7 @@ describe("jedna poprawka odpowiedzi otwartej", () => {
   it("po wznowieniu zaczyna od tekstu dziecka i czeka na zmianę; tekst z mikrofonu zostaje mową", () => {
     const { props } = renderSentence({ correction: { ...correction, text: correction.answer, inputMethod: "speech" } });
     expect(field().value).toBe(correction.answer);
-    expect(screen.getByTestId("kid-correction-hint").textContent).toBe(correction.hint);
+    expect(screen.getByTestId("kid-correction-hint").textContent).toBe(`Wskazówka: ${correction.hint}`);
     expect(check().disabled).toBe(true);
     fireEvent.change(field(), { target: { value: "Poziomica to linia i punkty" } });
     fireEvent.click(check());

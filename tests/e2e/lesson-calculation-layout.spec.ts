@@ -123,7 +123,7 @@ test("a wrong result waits for one correction next to the method hint and never 
   // Podwójne dotknięcie tego przycisku sprawdza kid-motion.spec.ts: tu osłona jest wyłączona razem z ruchem.
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue("312,5 m");
-  await expect(page.getByTestId("kid-correction-hint")).toHaveText(HINT);
+  await expect(page.getByTestId("kid-correction-hint")).toHaveText(`Wskazówka: ${HINT}`);
   await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
   await expect(page.getByTestId("kid-not-remember")).toHaveText("Pokaż odpowiedź");
   await page.getByTestId("kid-lesson-input").fill("3125 m");

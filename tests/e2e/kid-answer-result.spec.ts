@@ -150,6 +150,7 @@ test("groups: every placed item is marked and stays reachable with the panel ope
   await expect(members.getByTestId("kid-item-wrong")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "krzyżak, źle" })).toHaveCount(1);
   await expect(solutionRows(page)).toHaveText(["krzyżak: pajęczaki"]);
+  await expect(page.locator(".kid-lesson-group__bin--active, [data-testid='kid-lesson-group-target'][aria-pressed='true']"), "no group looks chosen after the result").toHaveCount(0);
   // Siedem z ośmiu: „Prawie!” na bursztynowo, bez krzyżyka w panelu.
   await expect(page.locator("#kid-feedback-title")).toHaveText("Prawie!");
   await expect(page.getByTestId("kid-feedback")).toContainText("Poprawna odpowiedź");

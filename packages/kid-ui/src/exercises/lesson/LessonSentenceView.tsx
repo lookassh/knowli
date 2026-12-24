@@ -3,6 +3,7 @@ import { MAX_TEXT_ATTEMPT_LENGTH, messages } from "@learning/contracts";
 import { ListenButton } from "../../components/ListenButton";
 import { ActionButton } from "../../components/ActionButton";
 import { AnswerField, AnswerTextArea } from "../../components/AnswerField";
+import { format } from "../../format";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { MicDeniedNotice, SpeechRecordButton } from "../SpeechRecordButton";
 import { useRetryReset } from "../useRetryReset";
@@ -110,7 +111,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
       content={(
         <>
           <p className="kid-lesson-source" data-testid="kid-lesson-source" lang={sourceLang}>{source}</p>
-          {correcting && <p id={hintId} className="kid-lesson-feedback__hint" data-testid="kid-correction-hint">{correction.hint}</p>}
+          {correcting && <p id={hintId} className="kid-lesson-feedback__hint" data-testid="kid-correction-hint">{format(messages.kid.lessonCorrectionHint, { hint: correction.hint })}</p>}
           <form
             id={formId}
             className="kid-written"

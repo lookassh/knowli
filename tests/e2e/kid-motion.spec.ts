@@ -356,7 +356,7 @@ test.describe("a double tap acts once", () => {
           const point = await doubleTap(page, page.getByTestId("kid-next"), gap, { x: 412, y: 50 });
           const solution = (await page.getByTestId("kid-not-remember").boundingBox())!;
           expect(point.x > solution.x && point.x < solution.x + solution.width && point.y > solution.y, "the finger is over „Pokaż odpowiedź”").toBe(true);
-          await expect(page.getByTestId("kid-correction-hint")).toHaveText("Sprawdź mnożenie.");
+          await expect(page.getByTestId("kid-correction-hint")).toHaveText("Wskazówka: Sprawdź mnożenie.");
           await expect(page.getByTestId("kid-lesson-input")).toHaveValue("50");
           expect(sent).toEqual([uid(11)]);
         });

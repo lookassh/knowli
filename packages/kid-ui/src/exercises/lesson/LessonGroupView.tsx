@@ -47,7 +47,8 @@ export function LessonGroupView({ task, busy, dock, handlers, optionOutcomes }: 
         <div ref={containerRef} className="kid-lesson-group" data-testid="kid-lesson-group">
           <div className="kid-lesson-group__bins">
             {prompt.groups.map((group) => {
-              const active = state.active === group.id;
+              // Wynik zamyka układanie: ramka wyboru wyglądałaby jak ocena tej grupy.
+              const active = dock === undefined && state.active === group.id;
               const members = itemsIn(state, group.id);
               return (
                 <section
