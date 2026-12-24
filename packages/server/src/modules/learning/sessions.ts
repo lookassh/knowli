@@ -81,7 +81,7 @@ import {
   closeLessonMockTest,
   isLessonMockPlan,
 } from "./lessons/lesson-mock-tests";
-import { discloseOpenCorrection } from "./lessons/lesson-attempts";
+import { discloseOpenCorrection, pendingLessonAnswer } from "./lessons/lesson-attempts";
 import { issueNextVocabularyPlanTask, skipsPlanSlot } from "./vocabulary-plan-tasks";
 import { issueVocabularyTask, type VocabularyTaskSnapshot } from "./vocabulary-task-issuance";
 
@@ -1119,7 +1119,7 @@ export async function nextTask(services: Services, sessionId: string): Promise<T
         let plan: LessonTrainingSessionPlanSnapshot | null = null;
         try { plan = readLessonTrainingSessionPlan(session.trainingPlan); } catch { plan = null; }
         const correction = await discloseOpenCorrection(tx, issuedTask.id, now);
-        return { ...withStoryCounters(issuedTaskDto(session, issuedTask, assessedBefore, audioAllowed), plan), ...(correction ? { correction } : {}) };
+        return { ...withStoryCounters(issuedTaskDto(session, issuedTask, assessedBefore, audioAllowed), plan), ...await pendingLessonAnswer(tx, issuedTask.id), ...(correction ? { correction } : {}) };
       }
       const activity = await sessionActivityAndCounts(tx, id, session.startedAt, NON_ASSESSED_LESSON_TASK_TYPES);
       if (now.getTime() - activity.lastActivity.getTime() > RESUME_WINDOW_MS) {

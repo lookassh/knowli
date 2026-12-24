@@ -2701,6 +2701,42 @@ describe("LearningSessionController", () => {
         controller.teardown();
       });
 
+      it("cofnięty zegar tabletu nie unieważnia końca po wznowieniu", async () => {
+        const { controller, end, advance } = await learning(baseState());
+        advance(-300);
+        advance(180);
+        await controller.endNow();
+        // nie wcześniej niż ostatnia chwila, którą podał serwer
+        expect(timesOf(end)).toEqual([at(0)]);
+        controller.teardown();
+      });
+
+      it.each([
+        { name: "rezygnacja z kartkówki", mode: "mock_test" as const },
+        { name: "koniec dawnej rundy dnia", mode: "daily_round" as const },
+      ])("$name też niesie chwilę, a wznowienie na innej karcie nie jest awarią", async ({ mode }) => {
+        const state = baseState();
+        const { api, controller } = makeHarness(state, { activityClock: { now: () => 1_000_000 } });
+        const end = vi.spyOn(api, "endSession").mockRejectedValueOnce(staleEnd());
+        await controller.start();
+        await controller.selectProfile(PROFILE_A.childId);
+        if (mode === "mock_test") {
+          state.startSessionResponse = { serverTime: at(0) };
+          await controller.startMockTest(DECK.deckId);
+          await controller.cancelMockTest();
+          expect(controller.getScreen()).toMatchObject({ kind: "deck" });
+        } else {
+          state.decks = [{ ...started(mode), activeSession: { sessionId: SESSION, mode, serverTime: at(0) } }];
+          vi.spyOn(api, "startSession").mockRejectedValueOnce(new KidApiError("conflict", false));
+          await controller.startLearning(OTHER_DECK.deckId);
+          state.tasks = [taskDto("next", { kind: "recall", prompt: "piątek" })];
+          await controller.resumeConflictingSession();
+          expect(controller.getScreen()).toMatchObject({ kind: "learning" });
+        }
+        expect(end.mock.calls).toEqual([[SESSION, undefined, at(0)]]);
+        controller.teardown();
+      });
+
       it("odrzucona wysyłka w tle nie wraca przy następnym wejściu na listę", async () => {
         const state = baseState();
         const { controller, drafts, end } = await learning(state);
@@ -5059,6 +5095,33 @@ describe("LearningSessionController — dyktowanie odpowiedzi lekcji (Etap 3 szk
       expect(declining.controller.getScreen()).toMatchObject({ feedback: { dto: { kind: "not_assessed" } } });
       await declining.controller.skip();
       expect(declining.controller.getScreen()).toMatchObject({ task: { taskId: "dict-2" }, feedback: null, busy: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("po odświeżeniu w trakcie oceny czeka na wynik tej samej odpowiedzi i zostawia dziecku poprawkę", async () => {
+    vi.useFakeTimers();
+    try {
+      const attemptId = "66666666-6666-4666-8666-666666666666";
+      const state = baseState();
+      state.tasks = [{ ...openAnswer(), pendingAttemptId: attemptId, pendingAnswer: { text: "Poziomica." } }];
+      const processing = attemptDto({ attemptId, taskId: "dict-1", state: "processing", taskState: "issued", feedback: null });
+      state.attempts = [processing, { ...processing, state: "completed", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } }];
+      let release!: () => void;
+      state.readAttemptGate = new Promise<void>((resolve) => { release = resolve; });
+      const harness = makeHarness(state);
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      const starting = harness.controller.startLearning(DECK.deckId);
+      await vi.advanceTimersByTimeAsync(600);
+      expect(harness.controller.getScreen()).toMatchObject({ busy: true, processing: true, checkingAnswer: true, feedback: null });
+      release();
+      await vi.advanceTimersByTimeAsync(5_000);
+      await starting;
+      expect(harness.controller.getScreen()).toMatchObject({ busy: false, feedback: { attemptId, retry: true, dto: { kind: "lesson_hint" } } });
+      expect(state.submissions).toEqual([]);
+      harness.controller.teardown();
     } finally {
       vi.useRealTimers();
     }

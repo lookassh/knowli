@@ -331,6 +331,24 @@ test("open answer: after a reload the correction is back with its hint and the c
   await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText(EDITED);
 });
 
+test("open answer: a reload while the answer is being checked keeps the text and its one correction", async ({ page }) => {
+  const hint = "Dobra część odpowiedzi już jest. Dodaj brakującą część.";
+  const pendingAttemptId = "10000000-0000-4000-8000-000000000739";
+  const result: AttemptDto = { ...attempt(pendingAttemptId, openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: hint } };
+  const processing: AttemptDto = { ...result, state: "processing", feedback: null };
+  await open(page, fixture([{ ...openTask, pendingAttemptId, pendingAnswer: { text: HEARD } }], [processing, processing, processing, result]), []);
+  const field = page.getByTestId("kid-lesson-input");
+  await expect(field).toHaveValue(HEARD);
+  await expect(field).toBeDisabled();
+  await page.getByTestId("kid-next").click();
+  await expect(field).toHaveValue(HEARD);
+  await expect(page.getByTestId("kid-correction-hint")).toHaveText(hint);
+  // Ten sam tekst nie zużyje jedynej poprawki.
+  await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
+  await field.fill(EDITED);
+  await expect(page.getByTestId("kid-lesson-check")).toBeEnabled();
+});
+
 test("open answer: a corrected dictation survives a lost connection and is still sent as speech", async ({ page }) => {
   const calls = await open(page, fixture([openTask, openTask], [attempt("10000000-0000-4000-8000-000000000729", openTaskId)]), [{ status: "heard", text: HEARD }]);
   await dictate(page);

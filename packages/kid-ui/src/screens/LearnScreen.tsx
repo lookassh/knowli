@@ -368,7 +368,7 @@ export function LearnScreen({
   }
   if (correction && feedback.dto?.hintPl !== undefined) {
     const submitted = submittedTextRef.current;
-    correctionRef.current = { taskId: task.taskId, hint: feedback.dto.hintPl, answer: submitted?.taskId === task.taskId ? submitted.text : "" };
+    correctionRef.current = { taskId: task.taskId, hint: feedback.dto.hintPl, answer: submitted?.taskId === task.taskId ? submitted.text : task.pendingAnswer?.text ?? "" };
   }
 
   // Także po poprawce, której nie udało się ocenić: błąd jest już policzony, więc zadanie nie kończy się bez rozwiązania.

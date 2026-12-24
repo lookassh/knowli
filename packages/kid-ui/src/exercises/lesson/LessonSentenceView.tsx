@@ -47,7 +47,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
     field?.setSelectionRange(field.value.length, field.value.length);
   };
   const initialText = task.prompt.kind === "lesson_error_fix" ? task.prompt.statement : "";
-  const dictationField = useDictationField(dictation, initialText, focusField, correction);
+  const dictationField = useDictationField(dictation, initialText, focusField, task.pendingAnswer ?? correction);
   const { text } = dictationField;
 
   useEffect(() => {

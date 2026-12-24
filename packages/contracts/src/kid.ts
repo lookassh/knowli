@@ -515,6 +515,11 @@ export const TaskDtoSchema = z.object({
   // Sesja kończy się historyjką — baner „Jeszcze N i historyjka!”.
   closingStory: z.literal(true).optional(),
   pendingAttemptId: UuidSchema.optional(),
+  /** Tekst dziecka z próby `pendingAttemptId` (lekcja): po odświeżeniu w trakcie oceny zostaje w polu. */
+  pendingAnswer: z.object({
+    text: z.string().max(MAX_TEXT_ATTEMPT_LENGTH),
+    inputMethod: z.literal("speech").optional(),
+  }).optional(),
   /**
    * Zadanie wznowione w trakcie jedynej poprawki: pokazana już podpowiedź i własny tekst dziecka.
    * `answer` to oceniona odpowiedź, `text` ostatnia wysłana (inna, gdy poprawki nie udało się ocenić).

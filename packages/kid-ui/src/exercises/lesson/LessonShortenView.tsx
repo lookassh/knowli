@@ -26,7 +26,7 @@ export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAva
   const original = task.prompt.kind === "lesson_shorten" ? task.prompt.originalAnswer : "";
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const focusField = () => inputRef.current?.focus({ preventScroll: true });
-  const dictationField = useDictationField(dictation, original, focusField);
+  const dictationField = useDictationField(dictation, original, focusField, task.pendingAnswer);
   const { text } = dictationField;
   useRetryReset(dock, dictationField.reset, focusField, keepDraftOnRetry);
 

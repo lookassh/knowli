@@ -316,6 +316,8 @@ export class LearningSessionController {
   readonly #activityClock: ActivityClock;
   /** O ile zegar serwera wyprzedza zegar urządzenia; `null` = serwer go nie podaje. */
   #serverClockOffsetMs: number | null = null;
+  /** Najpóźniejsza chwila podana przez serwer; koniec nie bywa wcześniejszy, nawet gdy zegar urządzenia się cofnie. */
+  #lastServerTimeMs = 0;
   /** Chwila końca zamrożona razem z raportem: ponowienia nie udają nowej prośby. */
   #endRequestedAt: string | undefined;
   /** Termin twardego limitu kartkówki na zegarze klienta; null = sesja bez limitu albo starszy serwer. */
@@ -795,7 +797,22 @@ export class LearningSessionController {
   #syncServerClock(serverTime: string | undefined): void {
     if (serverTime === undefined) return;
     // Każda próbka jest zaniżona o czas odpowiedzi, więc najbliższa prawdy jest największa.
-    this.#serverClockOffsetMs = Math.max(this.#serverClockOffsetMs ?? -Infinity, Date.parse(serverTime) - this.#activityClock.now());
+    const serverMs = Date.parse(serverTime);
+    this.#serverClockOffsetMs = Math.max(this.#serverClockOffsetMs ?? -Infinity, serverMs - this.#activityClock.now());
+    this.#lastServerTimeMs = Math.max(this.#lastServerTimeMs, serverMs);
+  }
+
+  /** Bieżąca chwila w czasie serwera; `undefined`, gdy serwer nie podaje swojego zegara. */
+  #serverNow(): string | undefined {
+    if (this.#serverClockOffsetMs === null) return undefined;
+    return new Date(Math.max(this.#activityClock.now() + this.#serverClockOffsetMs, this.#lastServerTimeMs)).toISOString();
+  }
+
+  /** Koniec bez raportu. Sesja wznowiona w międzyczasie na innej karcie trwa dalej i to nie jest awaria. */
+  async #endWithoutReport(sessionId: string): Promise<void> {
+    await this.#api.endSession(sessionId, undefined, this.#serverNow()).catch((error: unknown) => {
+      if (!isSessionResumed(error)) throw error;
+    });
   }
 
   async #listDecks(childId: string, options?: { microphoneEnabled?: boolean }): Promise<KidDeckDto[]> {
@@ -1258,7 +1275,7 @@ export class LearningSessionController {
   async cancelMockTest(): Promise<void> {
     if (this.#screen.kind !== "mockTestReady") return;
     const { sessionId, childId } = this.#screen.session;
-    await this.#api.endSession(sessionId);
+    await this.#endWithoutReport(sessionId);
     await this.#openDeckScreen(childId);
     await this.#resumeMockFromDecks();
   }
@@ -1268,7 +1285,7 @@ export class LearningSessionController {
     const { childId, active } = this.#screen;
     this.#screen = { kind: "deck", childId, profiles: this.#profiles, decks: [active], microphone: false, micDenied: false };
     if (active.activeSession!.mode === "daily_round") {
-      await this.#api.endSession(active.activeSession!.sessionId);
+      await this.#endWithoutReport(active.activeSession!.sessionId);
       await this.startLearning(active.deckId, "training");
       return;
     }
@@ -1415,7 +1432,8 @@ export class LearningSessionController {
         this.#activity?.pause("technical_wait");
         this.#saveActivityDraft();
         this.#setLearning({ processing: true, busy: true, awaiting: "result" });
-        this.#watchSlowResult(task.taskId, SLOW_RECORDING_MS);
+        const typed = task.pendingAnswer !== undefined;
+        this.#watchSlowResult(task.taskId, typed ? SLOW_ANSWER_MS : SLOW_RECORDING_MS, typed);
         await this.#pollAttempt(task.pendingAttemptId, epoch, Date.now() + POLL_DEADLINE_MS, task.taskId);
         return;
       }
@@ -1457,8 +1475,7 @@ export class LearningSessionController {
     // więc serwer zwraca zapisany wynik zamiast konfliktu (macierz „Retry transportu").
     if (this.#frozenActivityReport === undefined) {
       this.#frozenActivityReport = this.#activity !== null && this.#activity.started ? this.#activity.freeze() : null;
-      this.#endRequestedAt = this.#serverClockOffsetMs === null ? undefined
-        : new Date(this.#activityClock.now() + this.#serverClockOffsetMs).toISOString();
+      this.#endRequestedAt = this.#serverNow();
       if (this.#frozenActivityReport) {
         const state = this.#activity!.state;
         if (!this.#activityDrafts.save({
