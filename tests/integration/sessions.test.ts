@@ -1625,6 +1625,76 @@ describe("ćwiczenie zestawu w dowolnym momencie (extra-practice + rekomendacja)
     expect(seenRevisions).toHaveLength(4);
     await endSession(services, second.sessionId);
   });
+
+  it("dodatkowe sesje dają litery kolejnym słowom i nie ruszają postępu", async () => {
+    const { deckId, versionId } = await publishDeckWithAssignment(services, childId, DAY_ITEMS.slice(0, 4));
+
+    /** Cała sesja z poprawnymi odpowiedziami; zwraca wydane zadania z literami. */
+    async function playSession(taskBudget: number) {
+      await updateDeckSettings(services, deckId, { sessionTaskBudget: taskBudget });
+      const session = await startSession(services, { childId, deckId, microphoneEnabled: false });
+      let advanced = false;
+      for (;;) {
+        const task = await nextTask(services, session.sessionId);
+        if (!task) break;
+        if (task.exerciseType === "exposure") {
+          await completePresentation(services, { taskId: task.taskId });
+          continue;
+        }
+        // Po 5 minutach od ujawnienia pisanie bez wsparcia byłoby samodzielne. Limit czasu
+        // (10 min) nie przerywa trzech ostatnich zadań, więc wcześniej przesuwamy zegar raz.
+        const typed = task.exerciseType === "recall" || task.exerciseType === "letter_completion";
+        if (typed && (!advanced || task.remainingAssessed <= 4)) {
+          clock.advanceMs(301_000);
+          advanced = true;
+        }
+        await answerCorrectly(task);
+      }
+      await endSession(services, session.sessionId);
+      return query<{ item_revision_id: string; fragment: string }>(
+        `select item_revision_id, public_prompt->>'fragment' as fragment
+           from learning_app.session_tasks
+          where session_id = $1 and exercise_type = 'letter_completion' and state = 'answered' order by ordinal`,
+        [session.sessionId],
+      );
+    }
+
+    const recalledWords = async () => (
+      await query<{ count: number }>(
+        `select count(distinct st.item_revision_id)::int as count
+           from learning_app.session_tasks st
+           join learning_app.learning_sessions s on s.id = st.session_id
+          where s.child_id = $1 and st.exercise_type = 'recall' and st.state = 'answered'`,
+        [childId],
+      )
+    )[0]!.count;
+    for (let session = 0; session < 12 && (await recalledWords()) < 4; session++) await playSession(4);
+    expect(await recalledWords()).toBe(4);
+
+    const writingProgress = () => query(
+      `select p.skill_version_id, p.status, p.independent_success_streak, p.next_review_at
+         from learning_app.child_skill_progress p
+         join learning_app.item_revision_skills irs on irs.skill_version_id = p.skill_version_id
+         join learning_app.item_revisions ir on ir.id = irs.item_revision_id
+        where p.child_id = $1 and ir.deck_version_id = $2 and irs.skill in ('recall', 'spelling')
+        order by p.skill_version_id`,
+      [childId, versionId],
+    );
+    const before = await writingProgress();
+    expect(before).toHaveLength(8);
+
+    const first = await playSession(4);
+    const second = await playSession(4);
+    expect([first.length, second.length]).toEqual([2, 2]);
+    expect(new Set([...first, ...second].map((task) => task.item_revision_id)).size).toBe(4);
+
+    const third = await playSession(8);
+    expect(third).toHaveLength(4);
+    expect(new Set(third.map((task) => task.item_revision_id)).size).toBe(4);
+    expect(third.map((task) => task.fragment[0])).toEqual(["_", "_", "_", "_"]);
+
+    expect(await writingProgress()).toEqual(before);
+  });
 });
 
 describe("wprowadzanie kolejnych etapów (SPEC §13)", () => {
