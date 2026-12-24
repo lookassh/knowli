@@ -121,7 +121,7 @@ export function PairLines({
     ...state.right.map((item) => ({ side: "right" as const, id: item.id })),
   ];
   const { selected } = state;
-  // Linia i kropki zaznaczonej pary są wyróżnione (spec §5.4): skrzyżowane linie długich opisów da się wtedy prześledzić.
+  // Linia i kropki zaznaczonej pary są wyróżnione (spec §5.4): skrzyżowane linie długich opisów da się wtedy prześledzić. Jej linia jest ostatnia, więc leży na wierzchu.
   const emphasised = (leftId: string, rightId: string) => selected !== null && selected.id === (selected.side === "left" ? leftId : rightId);
 
   return (
@@ -131,7 +131,7 @@ export function PairLines({
       data-testid="kid-lesson-match-lines"
       aria-hidden="true"
     >
-      {[...state.pairs].map(([leftId, rightId]) => {
+      {[...state.pairs].sort((a, b) => Number(emphasised(...a)) - Number(emphasised(...b))).map(([leftId, rightId]) => {
         const outcome = outcomes?.get(leftId);
         return (
           <m.line

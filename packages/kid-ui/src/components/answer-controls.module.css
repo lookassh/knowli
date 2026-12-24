@@ -538,10 +538,10 @@
   opacity: var(--kid-state-dimmed-opacity);
 }
 
-/* Forced colors drop the shadow and the fill, so waiting and chosen answers get a system-colour ring. */
+/* Forced colors drop the shadow and the fill, so waiting and chosen answers get a system-colour ring, thicker than focus. */
 @media (forced-colors: active) {
   .option:is([data-outcome="pending"], [data-selected="true"]) {
-    outline: 2px solid Highlight;
+    outline: 4px solid Highlight;
   }
 }
 

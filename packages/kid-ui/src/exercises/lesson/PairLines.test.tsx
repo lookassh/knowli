@@ -98,7 +98,7 @@ describe("PairLines", () => {
     const pairs: Array<[string, string]> = [["l1", "r2"], ["l3", "r1"]];
     expect(lineClasses(stateWith(pairs))).toEqual([["l1", "kid-lesson-pair__line"], ["l3", "kid-lesson-pair__line"]]);
     expect(lineClasses(stateWith(pairs, { side: "left", id: "l1" }))).toEqual([
-      ["l1", "kid-lesson-pair__line kid-lesson-pair__line--selected"], ["l3", "kid-lesson-pair__line"],
+      ["l3", "kid-lesson-pair__line"], ["l1", "kid-lesson-pair__line kid-lesson-pair__line--selected"],
     ]);
     expect(lineClasses(stateWith(pairs, { side: "right", id: "r1" }))).toEqual([
       ["l1", "kid-lesson-pair__line"], ["l3", "kid-lesson-pair__line kid-lesson-pair__line--selected"],
@@ -110,6 +110,15 @@ describe("PairLines", () => {
     expect(lineClasses(stateWith(pairs, { side: "left", id: "l2" }))).toEqual([
       ["l1", "kid-lesson-pair__line"], ["l3", "kid-lesson-pair__line"],
     ]);
+  });
+
+  it("linia zaznaczonej pary leży na wierzchu i nie montuje się od nowa", () => {
+    const state = stateWith([["l1", "r2"], ["l3", "r1"]]);
+    const view = renderLines(state);
+    const lines = () => [...view.container.querySelectorAll("[data-testid='kid-lesson-match-line']")];
+    const before = lines();
+    view.rerender(<PairLines state={{ ...state, selected: { side: "left", id: "l1" } }} containerRef={createRef()} tileOf={() => null} />);
+    expect(lines().map((line) => before.indexOf(line))).toEqual([1, 0]);
   });
 
   it("działa bez ResizeObserver (jsdom) i przy zerowych offsetach", () => {

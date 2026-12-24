@@ -298,7 +298,7 @@ const highlight = (page: Page) => page.evaluate(() => {
   probe.style.color = "Highlight";
   const { color } = getComputedStyle(probe);
   probe.remove();
-  return { outlineStyle: "solid", outlineWidth: "2px", outlineColor: color, outlineOffset: "0px" };
+  return { outlineStyle: "solid", outlineWidth: "4px", outlineColor: color, outlineOffset: "0px" };
 });
 
 test("without borders the answers stay visible in forced colours", async ({ page }) => {
@@ -593,7 +593,7 @@ const BLOCK_TASKS: { name: string; shown: TaskDto; attempt: AttemptDto; answer: 
       expect(await look(left.nth(0))).toMatchObject(placedSelected);
       expect(await look(right.nth(0)), "only the line points at the other tile").toMatchObject(placed);
       expect((await outline(right.nth(0))).outlineStyle).toBe("none");
-      expect(await pairLines(page)).toEqual([{ stroke: primary, width: "6px", dashed: false }, quiet, quiet]);
+      expect(await pairLines(page), "the selected pair lies on top").toEqual([quiet, quiet, { stroke: primary, width: "6px", dashed: false }]);
       expect(await pairDots(page), "a dot has the colour of its line").toEqual([lit, joined, joined, lit, joined, joined, free]);
       expectSameBoxes(await blockBoxes(page), before, "selected");
     },
@@ -750,4 +750,24 @@ test("a chosen lesson block stays visible in forced colours", async ({ page }) =
     expect([CLEAR, fill], "a visible edge").not.toContain(edge);
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
+});
+
+test("a lesson block chosen from the keyboard shows focus and choice", async ({ page }) => {
+  await openTask(page, PHONE, { tasks: [pairs] });
+  const [chosen, other] = [block(page, "match-left").nth(0), block(page, "match-left").nth(1)];
+  await chosen.press("Enter");
+  expect(await look(chosen)).toMatchObject((await blockStates(page)).selected);
+  const focus = { outlineStyle: "solid", outlineWidth: "2px", outlineColor: await role(page, "primary"), outlineOffset: "3px" };
+  expect(await outline(chosen)).toEqual(focus);
+
+  // Przy wymuszonych kolorach fokus i zaznaczenie mają ten sam kolor, więc różni je grubość i odstęp obrysu.
+  await page.emulateMedia({ forcedColors: "active" });
+  const highlighted = await highlight(page);
+  const both = await outline(chosen);
+  await other.focus();
+  const [selected, focused] = [await outline(chosen), await outline(other)];
+  expect(selected).toEqual(highlighted);
+  expect(both, "chosen and focused").toEqual({ ...highlighted, outlineOffset: "3px" });
+  expect(focused, "focused only").toMatchObject({ outlineStyle: "solid", outlineWidth: "2px", outlineOffset: "3px" });
+  expect((await outline(block(page, "match-left").nth(2))).outlineStyle, "neither").toBe("none");
 });
