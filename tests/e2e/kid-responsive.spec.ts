@@ -644,9 +644,9 @@ async function measureOptions(page: Page) {
   }));
 }
 
-test("short reading options form a 2x2 grid on phones", async ({ page }) => {
+test("short reading options form a 2x2 grid on phones and tablets", async ({ page }) => {
   await openReadingChoices(page, ["noga", "ręka", "głowa", "pomarańcza"]);
-  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }]) {
+  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }, { width: 768, height: 1024 }]) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
     const root = (await measure(page, { root: ".kid-learning" })).root;
@@ -667,7 +667,7 @@ test("short reading options form a 2x2 grid on phones", async ({ page }) => {
 
 test("short reading options keep the outcome badge clear of the label without changing card height", async ({ page }) => {
   await openReadingChoices(page, ["pomarańcza", "przyjaciel", "głowa", "oko"], true);
-  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }]) {
+  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }, { width: 768, height: 1024 }]) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
     const options = page.getByTestId("kid-option");
@@ -683,13 +683,14 @@ test("short reading options keep the outcome badge clear of the label without ch
       const badge = element.querySelector("[data-outcome]:not(button)") as HTMLElement | null;
       const l = label.getBoundingClientRect();
       const b = badge?.getBoundingClientRect();
-      return { outcome: element.getAttribute("data-outcome"),
+      return { outcome: element.getAttribute("data-outcome"), badge: b?.width ?? 0,
         overlap: b ? !(b.right <= l.left || b.left >= l.right || b.bottom <= l.top || b.top >= l.bottom) : null };
     }));
     const withOutcome = outcomes.filter((entry) => entry.outcome === "wrong" || entry.outcome === "correct");
     expect(withOutcome, `cards with an outcome: ${name}`).toHaveLength(2);
     for (const entry of withOutcome) {
       expect(entry.overlap, `${entry.outcome} badge overlaps label: ${name}`).toBe(false);
+      if (viewport.width >= 600) expect(entry.badge, `${entry.outcome} badge size: ${name}`).toBeGreaterThanOrEqual(40);
     }
     const after = await heights();
     for (const [index, height] of after.entries()) {
@@ -705,7 +706,7 @@ test("short reading options keep the outcome badge clear of the label without ch
 test("a wide short label takes a full row instead of being clipped", async ({ page }) => {
   // Ten wide glyphs pass the length check but do not fit half of a phone row.
   await openReadingChoices(page, ["WWWWWWWWWW", "noga", "ręka", "oko"]);
-  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }]) {
+  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }, { width: 768, height: 1024 }]) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
     const root = (await measure(page, { root: ".kid-learning" })).root;
@@ -733,15 +734,15 @@ test("long reading options stay in one column", async ({ page }) => {
   }
 });
 
-test("short reading options keep one column on tablets and desktops", async ({ page }) => {
+test("short reading options keep one column on a phone held sideways", async ({ page }) => {
   await openReadingChoices(page, ["noga", "ręka", "głowa", "oko"]);
-  for (const viewport of [{ width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
+  for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
     const options = await measureOptions(page);
     expect(new Set(options.map((option) => Math.round(option.left))).size, `one column: ${name}`).toBe(1);
     for (const [index, option] of options.entries()) {
-      expect(option.height, `option ${index} height: ${name}`).toBeGreaterThanOrEqual(56);
+      expect(option.height, `option ${index} height: ${name}`).toBeGreaterThanOrEqual(48);
     }
   }
 });

@@ -6,6 +6,7 @@ import { ExerciseFrame } from "../ExerciseFrame";
 import { ListenStatus } from "../listen-stimulus";
 import type { ExerciseProps } from "../types";
 import { useChoiceKeyboard } from "../useChoiceKeyboard";
+import { longText } from "../text-fit";
 
 /**
  * „Posłuchaj i wybierz” (`lesson_listen_choice`): lektor czyta zdanie z luką,
@@ -55,7 +56,7 @@ export function LessonListenChoiceView({ task, busy, optionOutcomes, celebrate =
       }}
       content={(
         <>
-          <p className="kid-lesson-stem" data-testid="kid-lesson-stem" lang={task.prompt.contentLocale}>
+          <p className="kid-lesson-stem" {...longText(task.prompt.stem)} data-testid="kid-lesson-stem" lang={task.prompt.contentLocale}>
             {before}
             {hasGap && (
               <span className="kid-listen-gap" role="img" lang="pl-PL" aria-label={messages.kid.lessonListenGap} data-testid="kid-listen-gap" />

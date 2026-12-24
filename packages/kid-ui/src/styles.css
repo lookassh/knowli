@@ -190,6 +190,27 @@
      jest mało; większe rozmiary w regułach @media pod blokiem. */
   --kid-task-pet: 48px;
   --kid-task-speaker: 48px;
+  /* Piksel ekranu: skala dużego monitora nie powiększa treści zadania drugi raz. */
+  --kid-task-px: calc(1px / var(--kid-zoom, 1));
+  /* Treść zadania (tamże, §2): tu rozmiary okien, w których miejsca jest mało. Większe są w regułach @media jako
+     `max` z rozmiarem w rem, więc powiększony tekst przeglądarki nie rośnie drugi raz. Słowo ma górną granicę:
+     rośnie tylko tyle, żeby najdłuższy wyraz (`--kid-longest-word`) stał w jednym wierszu. */
+  --kid-task-instruction: var(--kid-type-title-sm-size);
+  --kid-task-word: 0px;
+  --kid-task-stem: var(--kid-type-headline-sm-size);
+  --kid-task-long-stem: var(--kid-type-headline-sm-size);
+  --kid-task-question: var(--kid-type-title-sm-size);
+  --kid-task-option: var(--kid-type-title-md-size);
+  --kid-task-picture-option: var(--kid-type-label-size);
+  --kid-task-block: var(--kid-type-title-md-size);
+  --kid-task-text: var(--kid-type-title-md-size);
+  --kid-task-field: var(--kid-type-headline-sm-size);
+  --kid-task-sentence: var(--kid-type-title-lg-size);
+  --kid-task-field-height: 60px;
+  --kid-task-tile: 56px;
+  --kid-task-short-tile: 48px;
+  --kid-task-picture-tile: 48px;
+  --kid-task-picture: clamp(112px, calc(24 * var(--kid-vh)), 220px);
   /* Window units. KidPage scales a large window with CSS zoom (inline
      --kid-zoom), and zoom multiplies vh/dvh/svh/vw by the scale, so every
      window-relative length is written calc(N * var(--kid-dvh)) etc. Each token
@@ -220,12 +241,51 @@
   }
 }
 
+/* Niższy telefon: rosną tylko teksty. */
+@media (min-width: 360px) and (max-width: 599px) and (min-height: 600px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-word: 40px;
+    --kid-task-stem: max(var(--kid-type-headline-sm-size), 26px);
+    --kid-task-option: max(var(--kid-type-title-md-size), 20px);
+  }
+}
+
+@media (min-width: 360px) and (max-width: 599px) and (min-height: 660px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-option: max(var(--kid-type-title-md-size), 22px);
+  }
+}
+
+/* Większe słowo wypychało tu przycisk nagrywania poza okno. */
+@media (min-width: 360px) and (max-width: 599px) and (max-height: 799px) {
+  .kid-exercise-frame[data-prompt-kind="speech"] {
+    --kid-task-word: 0px;
+  }
+}
+
 @media (min-width: 360px) and (max-width: 599px) and (min-height: 800px) {
   :root:has(.kid-ui),
   .kid-theme,
   .kid-ui {
     --kid-task-pet: 64px;
     --kid-task-speaker: 64px;
+    --kid-task-instruction: max(var(--kid-type-title-sm-size), 19px);
+    --kid-task-word: 46px;
+    --kid-task-stem: max(var(--kid-type-headline-sm-size), 26px);
+    --kid-task-question: max(var(--kid-type-title-sm-size), 26px);
+    --kid-task-option: max(var(--kid-type-title-md-size), 22px);
+    --kid-task-tile: 60px;
+    --kid-task-short-tile: 100px;
+    --kid-task-picture-tile: 60px;
+    --kid-task-picture: 220px;
+  }
+
+  .kid-exercise-frame[data-prompt-kind="exposure"] {
+    --kid-task-word: 40px;
   }
 }
 
@@ -235,6 +295,34 @@
   .kid-ui {
     --kid-task-pet: 72px;
     --kid-task-speaker: 72px;
+    --kid-task-instruction: max(var(--kid-type-title-sm-size), 24 * var(--kid-task-px));
+    --kid-task-word: calc(48 * var(--kid-task-px));
+    --kid-task-stem: max(var(--kid-type-headline-sm-size), 28 * var(--kid-task-px));
+    --kid-task-long-stem: max(var(--kid-type-headline-sm-size), 28 * var(--kid-task-px));
+    --kid-task-question: max(var(--kid-type-title-sm-size), 28 * var(--kid-task-px));
+    --kid-task-option: max(var(--kid-type-title-md-size), 24 * var(--kid-task-px));
+    --kid-task-picture-option: max(var(--kid-type-label-size), 24 * var(--kid-task-px));
+    --kid-task-block: max(var(--kid-type-title-md-size), 24 * var(--kid-task-px));
+    --kid-task-text: max(var(--kid-type-title-md-size), 22 * var(--kid-task-px));
+    --kid-task-tile: 60px;
+    --kid-task-short-tile: max(64px, 112 * var(--kid-task-px));
+    --kid-task-picture-tile: max(48px, 64 * var(--kid-task-px));
+    --kid-task-picture: 220px;
+  }
+}
+
+/* Niski tablet i laptop: lekcje mają więcej treści, więc kafelki, grupy i pytanie do historyjki są niższe. */
+@media (min-width: 600px) and (min-height: 701px) and (max-height: 911px) {
+  .kid-exercise-frame[data-prompt-kind^="lesson_"] {
+    --kid-task-tile: 56px;
+  }
+
+  .kid-exercise-frame[data-prompt-kind="lesson_story_question"] {
+    --kid-task-question: var(--kid-task-instruction);
+  }
+
+  .kid-exercise-frame[data-prompt-kind="lesson_group"] {
+    --kid-task-block: max(var(--kid-type-title-md-size), 20px);
   }
 }
 
@@ -243,6 +331,14 @@
   .kid-theme,
   .kid-ui {
     --kid-task-pet: 96px;
+    --kid-task-word: 56px;
+    --kid-task-stem: max(var(--kid-type-headline-sm-size), 34px);
+    --kid-task-question: max(var(--kid-type-title-sm-size), 34px);
+    --kid-task-option: max(var(--kid-type-title-md-size), 28px);
+    --kid-task-picture-option: max(var(--kid-type-label-size), 28px);
+    --kid-task-tile: 72px;
+    --kid-task-picture-tile: 72px;
+    --kid-task-picture: 240px;
   }
 
   /* Kafelki biorą wysokość materiału, więc duży zwierzak by je zmniejszył. */
@@ -254,11 +350,31 @@
 /* Pisanie: rozmiar nie zależy od wysokości okna, bo klawiatura ekranowa ją zmienia. */
 .kid-exercise-frame[data-writing] {
   --kid-task-pet: 48px;
+  --kid-task-instruction: var(--kid-type-title-sm-size);
+  --kid-task-word: 0px;
+  --kid-task-stem: var(--kid-type-headline-sm-size);
+  --kid-task-long-stem: var(--kid-type-headline-sm-size);
+}
+
+@media (min-width: 360px) and (max-width: 479px) {
+  .kid-exercise-frame[data-writing] {
+    --kid-task-instruction: max(var(--kid-type-title-sm-size), 19px);
+    --kid-task-word: 40px;
+    --kid-task-stem: max(var(--kid-type-headline-sm-size), 26px);
+    --kid-task-field: max(var(--kid-type-headline-sm-size), 26px);
+  }
 }
 
 @media (min-width: 600px) and (min-height: 480px), (min-width: 960px) {
   .kid-exercise-frame[data-writing] {
     --kid-task-pet: 72px;
+    --kid-task-instruction: max(var(--kid-type-title-sm-size), 24 * var(--kid-task-px));
+    --kid-task-word: calc(48 * var(--kid-task-px));
+    --kid-task-stem: max(var(--kid-type-headline-sm-size), 28 * var(--kid-task-px));
+    --kid-task-long-stem: max(var(--kid-type-headline-sm-size), 28 * var(--kid-task-px));
+    --kid-task-field: max(var(--kid-type-headline-sm-size), 28 * var(--kid-task-px));
+    --kid-task-sentence: max(var(--kid-type-title-lg-size), 26 * var(--kid-task-px));
+    --kid-task-field-height: max(60px, 72 * var(--kid-task-px));
   }
 }
 
@@ -270,6 +386,8 @@
   .kid-ui {
     --kid-task-pet: 48px;
     --kid-task-speaker: 48px;
+    /* W oknie laptopa większa treść zajmuje część tego odstępu, a wynik odsuwałby ją do góry. */
+    --kid-compact-frame-offset: 48px;
   }
 }
 
@@ -278,6 +396,7 @@
   .kid-theme,
   .kid-ui {
     --kid-task-pet: 56px;
+    --kid-compact-frame-offset: 90px;
   }
 }
 
@@ -491,6 +610,8 @@
 /* The target word keeps the shared stimulus scale of .kid-word (at least
    display-sm on phones), as in every other exercise. */
 .kid-ui .kid-exposure-content .kid-word {
+  /* Kolumna głośnika i odstęp obok słowa. */
+  --word-room: calc(100cqi - 72px);
   min-width: 0;
   line-height: 1.2;
 }
@@ -1039,9 +1160,15 @@
 
 /* Stimulus: at least display-sm (28px) on phones, so the word always reads
    larger than the answer cards (title-md) and the typed answer (headline-sm). */
+.kid-ui .kid-word,
+.kid-source {
+  /* 0.64em to szerokość liter z zapasem na szerokie „m” i „w”; `--word-room` to miejsce na jeden wiersz. */
+  --word-fit: min(var(--kid-task-word), calc(var(--word-room, 100cqi) / (var(--kid-longest-word, 12) * 0.64)));
+}
+
 .kid-ui .kid-word {
   font-family: var(--kid-font-display);
-  font-size: clamp(var(--kid-type-display-sm-size), calc(10 * var(--kid-vw)), var(--kid-type-display-lg-size));
+  font-size: max(clamp(var(--kid-type-display-sm-size), calc(10 * var(--kid-vw)), var(--kid-type-display-lg-size)), var(--word-fit));
   font-weight: var(--kid-type-display-sm-weight);
   color: var(--md-sys-color-on-surface);
   margin: 0;
@@ -1051,7 +1178,7 @@
 
 .kid-source {
   font-family: var(--kid-font-display);
-  font-size: clamp(var(--kid-type-display-sm-size), calc(9 * var(--kid-vw)), var(--kid-type-display-size));
+  font-size: max(clamp(var(--kid-type-display-sm-size), calc(9 * var(--kid-vw)), var(--kid-type-display-size)), var(--word-fit));
   font-weight: var(--kid-type-display-sm-weight);
   color: var(--md-sys-color-on-surface);
   margin: 0;
@@ -1154,11 +1281,13 @@
 /* Obrazek ustępuje nagrywaniu: przycisk i podpis pod nim są całe bez przewijania. `--picture-rest` to reszta ekranu,
    więc rozmiar zależy od okna, a nie od materiału, i nie zmienia się przy wyniku. */
 [data-prompt-kind="speech"] {
-  --picture-rest: calc(442px + var(--kid-task-pet) - 48px);
+  /* O ile większe słowo jest wyższe od dotychczasowego (1.46 to jego interlinia). */
+  --word-growth: calc(max(0px, var(--kid-task-word) - clamp(var(--kid-type-display-sm-size), calc(10 * var(--kid-vw)), var(--kid-type-display-lg-size))) * 1.46);
+  --picture-rest: calc(442px + var(--kid-task-pet) - 48px + var(--word-growth));
 }
 
 [data-prompt-kind="speech"]:has(.kid-record-controls) {
-  --picture-rest: calc(524px + var(--kid-task-pet) - 48px);
+  --picture-rest: calc(524px + var(--kid-task-pet) - 48px + var(--word-growth));
 }
 
 [data-prompt-kind="picture_speech"]:has(.kid-record-controls) {
@@ -1841,7 +1970,7 @@
 
 /* Rozwiązanie zadania lekcji bywa całym zdaniem albo akapitem: wielkość tekstu, nie słówka. */
 .kid-ui .kid-reveal[data-lesson] .kid-word {
-  font-size: var(--kid-type-title-lg-size);
+  font-size: max(var(--kid-type-title-lg-size), var(--kid-task-block));
   line-height: 1.35;
 }
 
@@ -2889,7 +3018,7 @@
 .kid-lesson-card__title {
   margin: 0;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-title-size);
+  font-size: max(var(--kid-type-title-size), var(--kid-task-block));
   font-weight: var(--kid-type-title-weight);
   color: var(--md-sys-color-on-surface);
   text-align: center;
@@ -2929,7 +3058,7 @@
   margin-inline: auto;
   inline-size: 100%;
   max-inline-size: var(--kid-reading-measure);
-  font-size: var(--kid-type-title-md-size);
+  font-size: var(--kid-task-text);
   line-height: 1.5;
 }
 
@@ -2944,7 +3073,7 @@
   flex-direction: column;
   gap: 6px;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-title-md-size);
+  font-size: var(--kid-task-text);
   font-weight: var(--kid-type-answer-weight);
 }
 
@@ -2977,7 +3106,7 @@
   grid-column: 2;
   margin: 0;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-title-size);
+  font-size: max(var(--kid-type-title-size), var(--kid-task-block));
   font-weight: var(--kid-type-title-weight);
   color: var(--md-sys-color-on-surface);
   text-align: center;
@@ -2999,7 +3128,7 @@
   margin-inline: auto;
   inline-size: 100%;
   max-inline-size: var(--kid-reading-measure);
-  font-size: var(--kid-type-title-md-size);
+  font-size: var(--kid-task-text);
   line-height: 1.5;
 }
 
@@ -3053,7 +3182,7 @@
   padding: 6px 32px;
   font: inherit;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-title-md-size);
+  font-size: var(--kid-task-block);
   font-weight: var(--kid-type-answer-weight);
   border: 1px solid var(--md-sys-color-outline);
   border-radius: var(--kid-shape-l);
@@ -3145,10 +3274,14 @@
   }
 }
 
+.kid-exercise-frame :is(.kid-lesson-stem, .kid-lesson-source, .kid-lesson-gap__stem)[data-long] {
+  --kid-task-stem: var(--kid-task-long-stem);
+}
+
 .kid-lesson-stem {
   margin: 0;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-headline-sm-size);
+  font-size: var(--kid-task-stem);
   font-weight: var(--kid-type-headline-sm-weight);
   color: var(--md-sys-color-on-surface);
   text-align: center;
@@ -3193,7 +3326,7 @@
   padding: 8px 16px;
   font: inherit;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-title-md-size);
+  font-size: var(--kid-task-block);
   font-weight: var(--kid-type-answer-weight);
   border: 1px solid var(--md-sys-color-outline);
   border-radius: var(--kid-shape-l);
@@ -3228,6 +3361,7 @@
    pl-PL, lewa kolumna z `lang` materiału), zanim zadziała `break-word`. */
 .kid-ui .kid-lesson-block.kid-lesson-pair__item {
   width: 100%;
+  font-size: var(--kid-task-text);
   overflow-wrap: break-word;
   hyphens: auto;
 }
@@ -3459,6 +3593,11 @@
   .kid-lesson-group__bins {
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   }
+
+  .kid-ui .kid-lesson-group__members .kid-lesson-block {
+    min-height: 48px;
+    padding-inline: 12px;
+  }
 }
 
 /* „Uzupełnij tekst” (design szkoły §13.5; UX: spec 2026-11-02-lesson-cloze-match-ux
@@ -3491,7 +3630,7 @@
   margin-inline: auto;
   inline-size: 100%;
   max-inline-size: var(--kid-reading-measure);
-  font-size: var(--kid-type-title-size);
+  font-size: max(var(--kid-type-title-size), var(--kid-task-block));
   line-height: 2;
   overflow-wrap: anywhere;
 }
@@ -3623,7 +3762,7 @@
   justify-content: center;
   gap: 6px;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-headline-sm-size);
+  font-size: var(--kid-task-stem);
   font-weight: var(--kid-type-headline-sm-weight);
   line-height: 1.5;
   color: var(--md-sys-color-on-surface);
@@ -3651,7 +3790,7 @@
 .kid-lesson-source {
   margin: 0;
   font-family: var(--kid-font-display);
-  font-size: clamp(var(--kid-type-headline-sm-size), calc(6 * var(--kid-vw)), var(--kid-type-display-sm-size));
+  font-size: max(clamp(var(--kid-type-headline-sm-size), calc(6 * var(--kid-vw)), var(--kid-type-display-sm-size)), var(--kid-task-stem));
   font-weight: var(--kid-type-headline-sm-weight);
   color: var(--md-sys-color-on-surface);
   text-align: center;

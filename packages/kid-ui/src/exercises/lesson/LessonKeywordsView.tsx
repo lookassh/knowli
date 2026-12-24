@@ -9,6 +9,7 @@ import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
 import { toggleKeyword } from "./keyword-selection";
+import { longText } from "../text-fit";
 
 const NO_OPTIONS: never[] = [];
 
@@ -43,7 +44,7 @@ export function LessonKeywordsView({ task, busy, dock, handlers, optionOutcomes,
       task={task}
       content={(
         <div className="kid-lesson-keywords" data-testid="kid-lesson-keywords">
-          <p className="kid-lesson-source" data-testid="kid-lesson-source">{prompt.prompt}</p>
+          <p className="kid-lesson-source" {...longText(prompt.prompt)} data-testid="kid-lesson-source">{prompt.prompt}</p>
           <p className="kid-lesson-keywords__count" data-testid="kid-lesson-keywords-count" aria-live="polite">
             {format(messages.kid.lessonKeywordsSelected, { count: String(selected.length), max: String(prompt.maxSelected) })}
           </p>

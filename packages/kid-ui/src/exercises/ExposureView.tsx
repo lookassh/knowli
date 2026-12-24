@@ -8,6 +8,7 @@ import type { ExerciseProps } from "./types";
 import { wordLocale } from "./word-locale";
 import { shouldIgnoreKeyboardShortcut } from "./useChoiceKeyboard";
 import { ActionButton } from "../components/ActionButton";
+import { textFit } from "./text-fit";
 
 /**
  * Poznanie słowa (SPEC §12.1): angielskie słowo, polskie znaczenie i pomoc
@@ -64,7 +65,7 @@ export function ExposureView({ task, busy, mediaUrl, dock, handlers }: ExerciseP
             />
           )}
           <div className="kid-word-row">
-              <p className="kid-word" data-testid="kid-target" lang={wordLocale(task.prompt)}>
+              <p className="kid-word" style={textFit(task.prompt.target)} data-testid="kid-target" lang={wordLocale(task.prompt)}>
               {task.prompt.target}
               </p>
             {task.prompt.audioAssetId !== null && (

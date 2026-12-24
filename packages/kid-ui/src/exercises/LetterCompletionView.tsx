@@ -10,6 +10,7 @@ import { useAnswerDraft } from "./answer-draft";
 import { useRetryReset } from "./useRetryReset";
 import type { ExerciseProps } from "./types";
 import { wordLocale } from "./word-locale";
+import { textFit } from "./text-fit";
 
 /** Luki są jedynymi polami edycji; pełną odpowiedź ocenia istniejące Kid API. */
 export function LetterCompletionView({ task, busy, recording, handlers, dock }: ExerciseProps) {
@@ -108,7 +109,7 @@ export function LetterCompletionView({ task, busy, recording, handlers, dock }: 
       task={task}
       content={(
         <>
-          <p className="kid-source" data-testid="kid-source">{task.prompt.prompt}</p>
+          <p className="kid-source" style={textFit(task.prompt.prompt)} data-testid="kid-source">{task.prompt.prompt}</p>
           <form
             id={formId}
             className="kid-written"

@@ -6,6 +6,7 @@ import { MicDeniedNotice, SpeechRecordButton } from "./SpeechRecordButton";
 import type { ExerciseProps } from "./types";
 import { wordLocale } from "./word-locale";
 import { TechnicalNextButton } from "./TechnicalNextButton";
+import { textFit } from "./text-fit";
 
 /**
  * Ćwiczenie wymowy (SPEC §12.6): dziecko widzi angielskie słowo, może
@@ -41,7 +42,7 @@ export function SpeechView(props: ExerciseProps) {
                 visualData={task.prompt.visualData}
               />
             )}
-            <p className="kid-word" data-testid="kid-target" lang={wordLocale(task.prompt)}>{task.prompt.text}</p>
+            <p className="kid-word" style={textFit(task.prompt.text)} data-testid="kid-target" lang={wordLocale(task.prompt)}>{task.prompt.text}</p>
             {/* Jak w PictureSpeechView: panel wyniku blokuje odsłuch. */}
             {task.prompt.audioAssetId !== null && (
               <ListenButton data-testid="kid-play" aria-label={messages.kid.listen} disabled={captureBlocksActions || dock !== undefined} onClick={handlers.onPlay} />

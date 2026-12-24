@@ -1,6 +1,7 @@
 import { ExerciseFrame } from "../ExerciseFrame";
 import type { ExerciseProps } from "../types";
 import { useChoiceKeyboard } from "../useChoiceKeyboard";
+import { longText } from "../text-fit";
 import { AnswerGrid } from "../../components/AnswerGrid";
 import { messages, type LessonVisualSubject } from "@learning/contracts";
 
@@ -37,7 +38,7 @@ export function LessonChoiceView({ task, busy, optionOutcomes, celebrate = true,
         {task.prompt.visualSubject && (
           <p className="kid-lesson-visual" data-testid="kid-lesson-visual" role="img" aria-label={messages.kid.lessonVisualSubjects[task.prompt.visualSubject]}>{VISUAL_GLYPHS[task.prompt.visualSubject]}</p>
         )}
-        <p className="kid-lesson-stem" data-testid="kid-lesson-stem" lang={task.prompt.contentLocale}>{task.prompt.stem}</p>
+        <p className="kid-lesson-stem" {...longText(task.prompt.stem)} data-testid="kid-lesson-stem" lang={task.prompt.contentLocale}>{task.prompt.stem}</p>
         <AnswerGrid
           options={options.map((option) => ({ id: option.id, label: option.text, content: null }))}
           outcomes={optionOutcomes}

@@ -9,6 +9,7 @@ import { MicDeniedNotice, SpeechRecordButton } from "../SpeechRecordButton";
 import { useRetryReset } from "../useRetryReset";
 import { useDictationField } from "./useDictation";
 import type { ExerciseProps } from "../types";
+import { longText } from "../text-fit";
 
 /**
  * „Skróć odpowiedź” (`lesson_shorten`, technicznie odpowiedź otwarta):
@@ -45,7 +46,7 @@ export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAva
       task={task}
       content={(
         <div className="kid-lesson-shorten" data-testid="kid-lesson-shorten">
-          <p className="kid-lesson-source" data-testid="kid-lesson-source">{task.prompt.prompt}</p>
+          <p className="kid-lesson-source" {...longText(task.prompt.prompt)} data-testid="kid-lesson-source">{task.prompt.prompt}</p>
           <AnswerSegments
             layout="text"
             segments={task.prompt.answerSegments}

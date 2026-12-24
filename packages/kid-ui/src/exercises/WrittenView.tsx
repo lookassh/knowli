@@ -8,6 +8,7 @@ import type { ExerciseProps } from "./types";
 import { wordLocale } from "./word-locale";
 import { AnswerField } from "../components/AnswerField";
 import { ActionButton } from "../components/ActionButton";
+import { textFit } from "./text-fit";
 
 /**
  * Samodzielne przypomnienie i samodzielna pisownia
@@ -37,7 +38,7 @@ export function WrittenView({ task, busy, recording, recordingPhase, microphoneR
       task={task}
       content={(
         <>
-          <p className="kid-source" data-testid="kid-source">{task.prompt.prompt}</p>
+          <p className="kid-source" style={textFit(task.prompt.prompt)} data-testid="kid-source">{task.prompt.prompt}</p>
           <form
             id={formId}
             className="kid-written"

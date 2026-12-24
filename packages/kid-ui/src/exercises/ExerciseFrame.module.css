@@ -293,8 +293,8 @@
 
 /* Rozmiar z okna, nie z materiału: panel wyniku skraca materiał, a obrazek i kafelki pod nim mają stać. */
 .root[data-prompt-kind="picture_recognition"] :global(.kid-recognition-prompt) :is(:global(.kid-illustration), :global(.kid-visual)) {
-  width: min(100cqw, clamp(112px, calc(24 * var(--kid-vh)), 220px));
-  height: clamp(112px, calc(24 * var(--kid-vh)), 220px);
+  width: min(100cqw, var(--kid-task-picture));
+  height: var(--kid-task-picture);
 }
 
 /* A very short page has no material height to query: the smallest picture stays above the result panel. */

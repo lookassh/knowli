@@ -67,6 +67,28 @@ for (const [name, shown, sizes] of [
   }
 });
 
+test("a question in the bubble is as big as a lesson sentence only while it takes two lines", async ({ page }) => {
+  const questions = ["Does Sam ride?", "Does your brother play tennis?", "Dlaczego Kuba nie pojechał w sobotę rowerem?", "Dlaczego najstarsza siostra Kuby nie chciała pojechać z nim rowerem nad jezioro w ostatnią sobotę?"];
+  for (const [index, text] of questions.entries()) {
+    const shown = await page.context().newPage();
+    await open(shown, [task(20, { kind: "lesson_short_answer", question: text, options: items(130, "Tak.", "Nie.") })]);
+    for (const [size, instruction, most] of [["390x844", 19, 26], ["768x1024", 24, 34], ["1024x768", 24, 28]] as const) {
+      await resize(shown, size);
+      const [font, lines] = await shown.getByTestId("kid-instruction-text").evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return [Number.parseFloat(getComputedStyle(node).fontSize), new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size] as const;
+      });
+      const details = `${text} (${size}): ${font} px, ${lines} lines`;
+      expect(font, details).toBeGreaterThanOrEqual(instruction);
+      expect(font, details).toBeLessThanOrEqual(most);
+      if (lines > 2) expect(font, details).toBe(instruction);
+      if (index === 0) expect(font, details).toBe(most);
+    }
+    await shown.close();
+  }
+});
+
 test.describe("mouse", () => {
   test.use({ hasTouch: false, isMobile: false });
 

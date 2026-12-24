@@ -5,6 +5,7 @@ import { AnswerDraftProvider, type AnswerDraftSlot } from "../exercises/answer-d
 import type { ExerciseHandlers } from "../exercises/types";
 import { optionOutcomes, type OptionOutcome } from "../exercises/option-outcome";
 import { retryOptionOrder } from "../exercises/choice-layout";
+import { textFit, longText } from "../exercises/text-fit";
 import { format } from "../format";
 import { AnswerFeedbackActions, AnswerFeedbackContent, AnswerFeedbackSecondaryActions, feedbackTone } from "./AnswerFeedback";
 import { ExerciseFeedbackDock, type FeedbackDockExplanation, type FeedbackDockSentenceAudio, type FeedbackDockTone } from "./ExerciseFeedbackDock";
@@ -484,11 +485,11 @@ export function LearnScreen({
             {screen.reveal !== null ? (
               <ExerciseFrame task={task} content={(
                 <>
-                {revealQuestion !== null && <p className="kid-lesson-source" data-testid="kid-reveal-question" lang={revealQuestion.lang}>{revealQuestion.text}</p>}
+                {revealQuestion !== null && <p className="kid-lesson-source" {...longText(revealQuestion.text)} data-testid="kid-reveal-question" lang={revealQuestion.lang}>{revealQuestion.text}</p>}
                 <section className="kid-card kid-reveal" data-lesson={isLessonTask(task) || undefined} data-testid="kid-reveal">
                   <p>{isLessonTask(task) ? messages.kid.lessonRevealTitle : messages.kid.revealTitle}</p>
                   {screen.reveal.visual && <MeaningVisualView visual={screen.reveal.visual} mediaUrl={(assetId) => controller.mediaUrl(assetId)} />}
-                  <p className="kid-word" lang={solutionLocale(task.prompt)}>{screen.reveal.target}</p>
+                  <p className="kid-word" style={textFit(screen.reveal.target)} lang={solutionLocale(task.prompt)}>{screen.reveal.target}</p>
                   {screen.reveal.audioAssetId && <ListenButton size="lg" data-testid="kid-reveal-audio" onClick={() => void controller.playRevealAudio()} aria-label={messages.kid.listen} />}
                 </section>
                 </>

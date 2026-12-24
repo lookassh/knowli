@@ -274,6 +274,34 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
   },
 };
 
+/** Co najmniej: rozmiar tekstu polecenia, słowa albo zdania i odpowiedzi oraz wysokość odpowiedzi, w px (spec §2). 0: nie ma takiego elementu. */
+const SIZES: Record<string, Record<string, [instruction: number, word: number, answer: number, height: number]>> = {
+  "390x664": { reading: [16, 40, 22, 56], "lesson listening": [16, 26, 22, 48] },
+  "390x844": {
+    reading: [19, 46, 22, 100], "reading, long answers": [19, 46, 22, 60], listening: [19, 0, 22, 100], "the word for a picture": [19, 0, 16, 60],
+    recall: [19, 40, 26, 60], "lesson choice": [19, 24, 22, 60], "lesson listening": [19, 26, 22, 60], "lesson question": [19, 0, 22, 60], sentence: [19, 24, 22, 100],
+    "microphone: speaking": [19, 46, 0, 0], "mock test: reading": [19, 46, 22, 100],
+  },
+  "768x1024": {
+    reading: [24, 56, 28, 112], "reading, long answers": [24, 56, 28, 72], listening: [24, 0, 28, 112], "the word for a picture": [24, 0, 24, 72],
+    recall: [24, 48, 28, 72], "lesson choice": [24, 28, 28, 72], "lesson listening": [24, 34, 28, 72], "lesson question": [24, 0, 28, 72], sentence: [24, 28, 24, 100],
+    notice: [24, 0, 24, 56], order: [24, 0, 24, 56], gaps: [24, 0, 24, 48], groups: [24, 0, 24, 56], pairs: [24, 0, 22, 56], keywords: [24, 28, 24, 64],
+    "microphone: speaking": [24, 56, 0, 0], "mock test: reading": [24, 56, 28, 112],
+  },
+  "1024x768": {
+    reading: [24, 56, 28, 112], "reading, long answers": [24, 48, 24, 60], listening: [24, 0, 28, 112], "the word for a picture": [24, 0, 24, 64],
+    recall: [24, 48, 28, 72], "lesson choice": [24, 28, 24, 56], "lesson listening": [24, 28, 24, 56], "lesson question": [24, 0, 24, 56], sentence: [24, 28, 24, 100],
+    notice: [24, 0, 24, 56], order: [24, 0, 24, 56], gaps: [24, 0, 24, 48], groups: [24, 0, 20, 56], pairs: [24, 0, 22, 56], keywords: [24, 28, 24, 64],
+    "microphone: speaking": [24, 48, 0, 0], "mock test: reading": [24, 56, 28, 112],
+  },
+};
+const sizes = (page: Page) => page.evaluate(() => {
+  const of = (selector: string) => document.querySelector<HTMLElement>(`.kid-exercise-frame ${selector}`);
+  const font = (node: HTMLElement | null) => node === null ? 0 : Number.parseFloat(getComputedStyle(node).fontSize);
+  const answer = of(".kid-material :is([data-testid='kid-option'], [data-testid='kid-lesson-notice-word'], .kid-lesson-block, input, textarea)");
+  return [font(of("[data-testid='kid-instruction-text']")), font(of(":is(.kid-word, .kid-source, .kid-lesson-stem, .kid-lesson-source)")), font(answer), answer?.offsetHeight ?? 0];
+});
+
 for (const [size, baseline] of Object.entries(BASELINE)) test.describe(size, () => {
   const [width, height] = size.split("x").map(Number) as [number, number];
   const touch = width !== 1280;
@@ -293,6 +321,8 @@ for (const [size, baseline] of Object.entries(BASELINE)) test.describe(size, () 
         };
         const before = await measure(page, true);
         check("question", before, was.scroll?.[0], was.cut);
+        const least = SIZES[size]?.[`${prefix}${name}`];
+        if (least) for (const [index, px] of (await sizes(page)).entries()) expect.soft(px, `${prefix}${name}: ${["instruction", "word", "answer", "answer height"][index]}`).toBeGreaterThanOrEqual(least[index]!);
         if (index === Object.keys(prompts).length - 1) return;
         await answer(page, prompt);
         if (session.mode === "mock_test") continue;

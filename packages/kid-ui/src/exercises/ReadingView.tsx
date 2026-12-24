@@ -5,6 +5,7 @@ import { ExerciseFrame } from "./ExerciseFrame";
 import { useChoiceKeyboard } from "./useChoiceKeyboard";
 import { AnswerGrid } from "../components/AnswerGrid";
 import { isShortChoiceSet } from "./choice-layout";
+import { textFit } from "./text-fit";
 
 /**
  * Rozpoznawanie tekstu i odwrotne (SPEC §12.3–12.4): widoczne słowo/prompt
@@ -30,7 +31,7 @@ export function ReadingView({ task, busy, optionOutcomes, celebrate = true, dock
       task={task}
       feedbackLayout="flow"
       content={<>
-        <p className="kid-word" data-testid="kid-word" lang={reading ? locale : undefined}>{visible}</p>
+        <p className="kid-word" style={textFit(visible)} data-testid="kid-word" lang={reading ? locale : undefined}>{visible}</p>
         <AnswerGrid
           className="kid-options"
           choiceList

@@ -105,16 +105,16 @@
   font: inherit;
   font-family: var(--kid-font-display);
   font-weight: var(--kid-type-answer-weight);
-  font-size: var(--kid-type-headline-sm-size);
+  font-size: var(--kid-task-field);
   text-align: center;
-  min-height: 60px;
+  min-height: var(--kid-task-field-height);
   background: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface);
   border-radius: var(--kid-shape-l);
 }
 
 :global(.kid-ui) .input.sentence {
-  font-size: var(--kid-type-title-lg-size);
+  font-size: var(--kid-task-sentence);
   text-align: start;
 }
 
@@ -152,7 +152,7 @@
   field-sizing: content;
   resize: none;
   overflow-y: auto;
-  font-size: var(--kid-type-title-lg-size);
+  font-size: var(--kid-task-sentence);
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -199,13 +199,13 @@
 }
 
 :global(.kid-ui) .choiceList .option {
-  min-height: 64px;
+  min-height: max(64px, var(--kid-task-tile));
   padding-inline: 44px;
 }
 
 @media (max-height: 780px) {
   :global(.kid-ui) .choiceList .option {
-    min-height: 56px;
+    min-height: var(--kid-task-tile);
   }
 }
 
@@ -226,14 +226,14 @@
   top: calc(50% - 20px);
 }
 
-/* Four short text options: 2×2 on compact widths. Medium and expanded keep
-   the single choiceList column. The outcome badge sits in a reserved top band
+/* Four short text options: 2×2 on phones in portrait and on tablets; a phone on its side keeps
+   the single choiceList column. On a phone the outcome badge sits in a reserved top band
    of the card (so it never covers the label and the card height does not change
    when an outcome appears); an equal bottom band keeps the label in the vertical
    centre of the card (≈76px). Labels never break mid-word: cards pair up in a
    wrapping row, and a label too wide for half the row (wide glyphs pass the
    length check) takes the full row instead of being clipped. */
-@media (max-width: 599px) {
+@media (max-width: 599px), (min-height: 701px) {
   .choiceList.shortChoiceGrid {
     flex-direction: row;
     flex-wrap: wrap;
@@ -247,11 +247,35 @@
   }
 
   :global(.kid-ui) .choiceList.shortChoiceGrid .option {
-    padding: 26px 8px;
+    min-height: var(--kid-task-short-tile);
+    /* Za szeroka odpowiedź bierze cały wiersz, więc nie ma czego zmniejszać. */
+    font-size: var(--kid-task-option);
   }
 
   .choiceList.shortChoiceGrid .label {
     overflow-wrap: normal;
+  }
+}
+
+/* Tablet: więcej miejsca, więc większe słowo, a znak wyniku ma pełny rozmiar i stoi po prawej, poza tekstem. */
+@media (min-width: 600px) and (min-height: 701px) {
+  :global(.kid-exercise-frame):has(.shortChoiceGrid) {
+    --kid-task-word: calc(56 * var(--kid-task-px));
+    --kid-task-option: max(var(--kid-type-title-md-size), 28 * var(--kid-task-px));
+  }
+
+  :global(.kid-ui) .choiceList.shortChoiceGrid .option {
+    padding-inline: 48px;
+  }
+
+  .choiceList.shortChoiceGrid .outcome {
+    right: 4px;
+  }
+}
+
+@media (max-width: 599px) {
+  :global(.kid-ui) .choiceList.shortChoiceGrid .option {
+    padding: 26px 8px;
   }
 
   .choiceList.shortChoiceGrid .outcome {
@@ -281,11 +305,14 @@
 }
 
 :global(.kid-ui .kid-options).compactChoiceGrid .option {
+  /* Bez dopełnienia i miejsca na znak wyniku. */
+  --option-room: calc(50cqi - 72px);
+  --option-base: var(--kid-type-label-size);
+  --kid-task-option: var(--kid-task-picture-option);
   flex: 1 1 auto;
-  min-height: 48px;
+  min-height: var(--kid-task-picture-tile);
   padding-inline: 12px;
   font-family: var(--kid-font-body);
-  font-size: var(--kid-type-label-size);
   font-weight: var(--kid-type-label-weight);
 }
 
@@ -312,8 +339,8 @@
 :global(.kid-ui) .option {
   width: 100%;
   min-width: 0;
-  min-height: 56px;
-  padding: 12px;
+  min-height: var(--kid-task-tile);
+  padding: 10px 12px;
   position: relative;
   display: flex;
   align-items: center;
@@ -325,7 +352,8 @@
   color: var(--md-sys-color-on-surface);
   font-family: var(--kid-font-display);
   font-weight: var(--kid-type-answer-weight);
-  font-size: var(--kid-type-title-md-size);
+  /* Większy tekst tylko wtedy, gdy najdłuższe słowo zostaje w jednym wierszu. */
+  font-size: max(var(--option-base, var(--kid-type-title-md-size)), min(var(--kid-task-option), calc(var(--option-room, 100cqi - 90px) / (var(--kid-longest-word, 1) * 0.64))));
   text-align: center;
   touch-action: manipulation;
   transition: background-color 150ms, border-color 150ms;
@@ -464,6 +492,7 @@
 /* Multi-select tiles: the chosen state is a filled check mark and a
    stronger outline, so colour is never the only channel. */
 .grid[data-selection="multiple"] .option {
+  --option-room: calc(50cqi - 100px);
   gap: 10px;
 }
 

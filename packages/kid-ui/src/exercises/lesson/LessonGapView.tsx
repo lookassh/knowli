@@ -8,6 +8,7 @@ import { ExerciseFrame } from "../ExerciseFrame";
 import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
+import { longText } from "../text-fit";
 
 /**
  * Luka (`lesson_gap`): zdanie z polem edycji dokładnie w miejscu luki i
@@ -47,7 +48,7 @@ export function LessonGapView({ task, busy, dock, handlers }: ExerciseProps) {
           data-testid="kid-lesson-gap"
           onSubmit={(event) => { event.preventDefault(); submit(); }}
         >
-          <div className="kid-lesson-gap__stem">
+          <div className="kid-lesson-gap__stem" {...longText(task.prompt.stemWithGap)}>
             <span data-testid="kid-lesson-gap-before" lang={task.prompt.contentLocale}>{before}</span>
             <AnswerField
               ref={inputRef}

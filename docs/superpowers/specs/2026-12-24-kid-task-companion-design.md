@@ -33,19 +33,21 @@ Rozmiary są tokenami `--kid-task-*` w bloku `.kid-theme, .kid-ui`. Okno, które
 | Słowo (`.kid-word`, `.kid-source`) | 46 px | 48 px | 56 px |
 | Zdanie i pytanie lekcji | 26 px | 28 px | 34 px |
 | Tekst odpowiedzi | 22 px | 24 px | 28 px |
-| Kafelek odpowiedzi w kolumnie | 56–60 px | 60 px | 72 px |
+| Kafelek odpowiedzi w kolumnie | 60 px | 60 px, w lekcjach poniżej 912 px wysokości 56 px | 72 px |
 | Cztery krótkie odpowiedzi (słówka) | 2×2, 100 px | 2×2, 112 px; słowo 56, odpowiedź 28 | 2×2, 112 px |
-| „Obrazek → słowo” | obrazek 220, kafelek 60, tekst jak dziś | obrazek 220, kafelek 64 | obrazek 240, kafelek 72 |
-| Klocki, grupy, luki | jak dziś | ≥ 24 px | ≥ 24 px |
+| „Obrazek → słowo” | obrazek 220, kafelek 60, tekst jak dziś | obrazek 220, kafelek 64, tekst 24 | obrazek 240, kafelek 72, tekst 28 |
+| Klocki, grupy, luki | jak dziś | ≥ 24 px, grupy poniżej 912 px wysokości 20 px | ≥ 24 px |
 | Tekst karty, historyjki, par | jak dziś | ≥ 22 px | ≥ 22 px |
 
-- **Niższy telefon (360–599 × 600–799, np. Safari z paskami):** rosną tylko teksty, o ile mieszczą się w §3; wysokości kafelków i obrazek jak dziś.
+- **Niższy telefon (360–599 × 600–799, np. Safari z paskami):** rosną tylko teksty, o ile mieszczą się w §3; wysokości kafelków i obrazek jak dziś. Słowo 40, zdanie lekcji 26, odpowiedź 22 (poniżej 660 px wysokości 20: przy 22 trzecia długa odpowiedź na 360×640 nie była cała). Polecenie jak dziś, bo przy 19 px ekran przewijał się dalej niż w §3; przy mówieniu słowo też jak dziś, bo wypychało przycisk nagrywania.
+- **Odstępstwa zmierzone na 1024×768:** kafelki lekcji 56 zamiast 60 px (czwarta odpowiedź nie była cała po błędzie), grupy 20 zamiast 24 px (już przy 22 grupy nie były całe), pytanie do historyjki w rozmiarze polecenia (ekran po wyniku przewijał się o 21 px dalej niż w §3).
+- Tekst rośnie tylko tyle, żeby najdłuższe słowo zostało w jednym wierszu.
 - **Siatka 2×2 na tablecie dotyczy tylko słówek** (`isShortChoiceSet` w czytaniu i słuchaniu). Wybory w lekcjach zostają kolumną. Od 600 px szerokości znak wyniku na kafelku ma 40 px, stoi z prawej i nie zachodzi na tekst.
-- **Pytanie w dymku** (pytanie do historyjki, krótka odpowiedź lekcji) ma rozmiar zdania lekcji, a gdy zajmuje więcej niż dwa wiersze, rozmiar polecenia. W pytaniu do historyjki tekst do ponownego czytania ma pierwszeństwo przed wielkością kafelków.
+- **Pytanie w dymku** (pytanie do historyjki, krótka odpowiedź lekcji) ma rozmiar zdania lekcji, a dłuższe maleje tak, żeby zmieścić się w dwóch wierszach, najdalej do rozmiaru polecenia. W pytaniu do historyjki tekst do ponownego czytania ma pierwszeństwo przed wielkością kafelków.
 - Pytanie dłuższe niż 60 znaków nie rośnie ponad 28 px na tablecie i 24 px na telefonie. Nowe słowo na telefonie ma najwyżej 40 px. Liter w zadaniu z brakującymi literami nie powiększamy.
 - **Pisanie** ma własny zestaw, niezależny od wysokości okna, żeby klawiatura niczego nie zmieniała. Tablet (`(min-width:600px) and (min-height:480px), (min-width:960px)`): zwierzak 72, słowo 48, pole 28 px tekstu i 72 px wysokości. Telefon (szerokość 360–479 px): zwierzak 48, słowo 40, pole 26 px tekstu.
-- Duży monitor ma skalę okna (`--kid-zoom`) i nie dostaje więcej, niż mieści się w §3; dotychczasowe testy `kid-large-screen` pozostają bez zmian.
-- Komputer z myszą (szerokość ≥ 600 px, wysokość ≥ 701 px): zwierzak 56 px, a w oknie niższym niż 912 px 48 px, bo przy 1280×800 wynik przesuwał odpowiedzi o 7 px dalej niż przedtem; głośnik 48 px. Przy pisaniu 56 px także w niskim oknie (poza oknem niższym niż 480 px i węższym niż 960 px, gdzie zostaje 48). Przy 72 px kafelki z obrazkami na 3440×1440 malały poniżej 290 px, karta wyniku traciła zapas, a głośnik przy 1280×800 przesuwał się po wyniku.
+- Duży monitor ma skalę okna (`--kid-zoom`): rozmiary z tabeli są w pikselach ekranu, więc skala nie powiększa ich drugi raz. Nie dostaje więcej, niż mieści się w §3; dotychczasowe testy `kid-large-screen` pozostają bez zmian.
+- Komputer z myszą (szerokość ≥ 600 px, wysokość ≥ 701 px): zwierzak 56 px, a w oknie niższym niż 912 px 48 px, bo przy 1280×800 wynik przesuwał odpowiedzi o 7 px dalej niż przedtem; głośnik 48 px. W oknie niższym niż 912 px odstęp zwartej ramy od góry ma 48 zamiast 90 px, bo większa treść zajmuje jego część, a wynik odsuwałby odpowiedzi. Przy pisaniu 56 px także w niskim oknie (poza oknem niższym niż 480 px i węższym niż 960 px, gdzie zostaje 48). Przy 72 px kafelki z obrazkami na 3440×1440 malały poniżej 290 px, karta wyniku traciła zapas, a głośnik przy 1280×800 przesuwał się po wyniku.
 
 Wartości są celem; pierwszeństwo mają gwarancje. Odstępstwo zapisuje raport i ta tabela.
 

@@ -9,6 +9,7 @@ import { MicDeniedNotice, SpeechRecordButton } from "../SpeechRecordButton";
 import { useRetryReset } from "../useRetryReset";
 import { useDictationField } from "./useDictation";
 import type { ExerciseProps } from "../types";
+import { longText } from "../text-fit";
 
 /** Tekst bez różnic w samych odstępach. */
 const words = (text: string) => text.trim().replace(/\s+/g, " ");
@@ -110,7 +111,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
       task={task}
       content={(
         <>
-          <p className="kid-lesson-source" data-testid="kid-lesson-source" lang={sourceLang}>{source}</p>
+          <p className="kid-lesson-source" {...longText(source)} data-testid="kid-lesson-source" lang={sourceLang}>{source}</p>
           {correcting && <p id={hintId} className="kid-lesson-feedback__hint" data-testid="kid-correction-hint">{format(messages.kid.lessonCorrectionHint, { hint: correction.hint })}</p>}
           <form
             id={formId}

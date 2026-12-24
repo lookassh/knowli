@@ -330,6 +330,33 @@ test("a new task takes the focus: the instruction in a choice, the field in a wr
   expect(await page.evaluate(() => [window.scrollY, document.querySelector("[data-testid='kid-material']")!.scrollTop])).toEqual([0, 0]);
 });
 
+// Klawiatura ekranowa zmniejsza okno: rozmiary i miejsce pola zostają, a pole i przycisk są całe.
+test.describe("on-screen keyboard", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  for (const [width, height, keyboard] of [[390, 844, 560], [768, 1024, 560], [1366, 1024, 600], [1024, 768, 400]] as const) test(`the keyboard does not resize a written task (${width}x${height})`, async ({ page, context }) => {
+    for (const [shown, content] of [[recall(), "kid-source"], [letters, "kid-source"], [errorFix, "kid-lesson-source"]] as const) {
+      const written = await context.newPage();
+      await open(written, { width, height }, [shown]);
+      for (const field of await written.getByRole("textbox").all()) await field.fill("a");
+      const parts = () => written.evaluate((testId) => {
+        const frame = document.querySelector("[data-testid='kid-exercise']")!.getBoundingClientRect().top;
+        return ["[data-testid='kid-instruction']", `[data-testid='${testId}']`, ".kid-exercise-frame :is(input, textarea)"].flatMap((selector) => {
+          const node = document.querySelector<HTMLElement>(selector)!;
+          const rect = node.getBoundingClientRect();
+          return [rect.top - frame, rect.height, Number.parseFloat(getComputedStyle(node).fontSize)];
+        });
+      }, content);
+      const before = await parts();
+      await written.setViewportSize({ width, height: keyboard });
+      await nextFrames(written);
+      if (keyboard > 479) for (const [index, value] of (await parts()).entries()) expect(Math.abs(value - before[index]!), `${shown.exerciseType}: ${index}, ${before} → ${await parts()}`).toBeLessThanOrEqual(1);
+      await expect(written.getByRole("textbox").last()).toBeInViewport({ ratio: 1 });
+      await expect(written.getByTestId(shown.exerciseType.startsWith("lesson") ? "kid-lesson-check" : "kid-submit")).toBeInViewport({ ratio: 1 });
+      await written.close();
+    }
+  });
+});
+
 for (const viewport of [PHONE, LAPTOP, TABLET]) test(`the content of a written task stands right under the instruction, before and after the answer (${viewport.width}x${viewport.height})`, async ({ page, context }) => {
   const gapUnderInstruction = async (target: Page, content: string) => {
     const [instruction, first] = [(await target.getByTestId("kid-instruction").boundingBox())!, (await target.getByTestId(content).boundingBox())!];

@@ -3,6 +3,7 @@ import { messages } from "@learning/contracts";
 import { ProfileAvatar } from "../illustrations/ProfileAvatar";
 import { ListenButton } from "./ListenButton";
 import { SoundRing } from "../motion/SoundRing";
+import { textFit } from "../exercises/text-fit";
 import classes from "./ExerciseInstruction.module.css";
 
 export interface ExerciseInstructionAudio {
@@ -44,7 +45,7 @@ export function ExerciseInstruction({ instruction, avatarKey, audio, guidance }:
         </ListenButton>
       )}
       {/* Cel fokusu po powrocie do zadania bez pola do pisania (`LearnScreen`). */}
-      <span className={classes.text} data-testid="kid-instruction-text" tabIndex={-1}>{instruction}</span>
+      <span className={classes.text} style={textFit(instruction)} data-testid="kid-instruction-text" tabIndex={-1}>{instruction}</span>
       {guidance}
     </header>
   );
