@@ -34,6 +34,8 @@ const READER: Record<string, TaskDto["prompt"]> = {
   gaps: { kind: "lesson_cloze", instructionPl: "Uzupełnij tekst. Wybierz słowo do każdej luki.", contentLocale: "pl-PL",
     segments: [{ text: "Pająk ma " }, { gapId: u(110) }, { text: " nóg, a owad ma ich " }, { gapId: u(111) }, { text: "." }], words: items(100, "sześć", "osiem", "dwie") },
   groups: { kind: "lesson_group", instructionPl: "Pogrupuj zwierzęta.", contentLocale: "pl-PL", groups: items(110, "owady", "pajęczaki", "ssaki"), items: items(100, "mucha", "krzyżak", "pszczoła", "kleszcz", "nietoperz", "jeż") },
+  // Na telefonie bez zwierzaka: obok niego polecenie miałoby o wiersz więcej.
+  "instruction of 95 characters": { kind: "lesson_choice", instructionPl: "Przeczytaj uważnie całe zdanie i wybierz tę formę czasownika, która pasuje do osoby i do czasu.", stem: "My sister ___ to the pool.", options: items(100, "go", "goes", "is going", "are go"), contentLocale: "en-GB" },
   // Ostatnie: bez odpowiedzi.
   pairs: { kind: "lesson_match", instructionPl: "Połącz w pary.", left: items(100, "dog", "cat", "fox", "owl"), right: items(110, "kot", "pies", "lis", "sowa") },
 };
@@ -76,12 +78,13 @@ async function open(page: Page, prompts: Record<string, TaskDto["prompt"]>, sess
   } else await page.getByTestId("kid-deck").click();
 }
 
-/** Co jest całe w oknie i o ile px da się przewinąć ekran; `places` to miejsca odpowiedzi. */
-async function measure(page: Page) {
+/** Co jest całe w oknie i o ile px da się przewinąć ekran; `places` to miejsca odpowiedzi. Z `fromTop` od początku ekranu. */
+async function measure(page: Page, fromTop = false) {
   await nextFrames(page);
-  return page.evaluate(() => {
+  return page.evaluate((fromTop) => {
     const dock = document.querySelector("[data-testid='kid-feedback-dock']")?.getBoundingClientRect();
     const scrollers = [...document.querySelectorAll<HTMLElement>(".kid-page, .kid-exercise-frame, .kid-material")].filter((node) => getComputedStyle(node).overflowY !== "visible");
+    if (fromTop) for (const node of [document.documentElement, ...scrollers]) node.scrollTop = 0;
     const parts = [...document.querySelectorAll<HTMLElement>(".kid-exercise-frame :is(button, input, textarea, .kid-word, .kid-source, .kid-lesson-stem, .kid-lesson-source, .kid-illustration, .kid-record-status)")]
       .filter((node) => node.closest("[data-testid='kid-instruction'], .kid-visually-hidden") === null && node.getBoundingClientRect().height > 1);
     const scrolled = window.scrollY + scrollers.reduce((sum, node) => sum + node.scrollTop, 0);
@@ -100,7 +103,7 @@ async function measure(page: Page) {
       if (!inDock && node.matches("[data-testid='kid-option'], [data-testid='kid-lesson-notice-word'], input, textarea")) places.push([rect.left, rect.top + scrolled, rect.width, rect.height].map(Math.round));
     }
     return { cut, places, scroll: Math.round(scrollers.reduce((sum, node) => sum + Math.max(0, node.scrollHeight - node.clientHeight), 0)) };
-  });
+  }, fromTop);
 }
 
 /** Błędna (dowolna) odpowiedź na pokazane zadanie. */
@@ -130,23 +133,24 @@ interface Baseline {
   /** Co nie jest całe w oknie: przed odpowiedzią i po błędzie. */
   cut?: string[];
   cutAfter?: string[];
-  /** Wynik przesuwa odpowiedzi. */
-  moves?: true;
+  /** O ile px wynik przesuwa odpowiedzi. */
+  moves?: number;
 }
 
 /** Zmierzone na 438fc742, przed zwierzakiem i dymkiem. Zadanie bez wpisu: wszystko całe, nic się nie przewija ani nie przesuwa. */
 const BASELINE: Record<string, Record<string, Baseline>> = {
   "390x844": {
-    sentence: { moves: true },
+    sentence: { moves: 2 },
   },
   "390x664": {
     "reading, long answers": { scroll: [0, 25], cutAfter: ["option 4"] },
     "the word for a picture": { scroll: [0, 17], cutAfter: ["option 3", "option 4"] },
     "lesson choice": { scroll: [0, 102], cutAfter: ["option 3", "option 4"] },
     "story question": { scroll: [0, 84] },
-    sentence: { moves: true },
+    sentence: { moves: 2 },
     groups: { scroll: [0, 98], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3"] },
-    "non-reader: listening to pictures": { moves: true },
+    "instruction of 95 characters": { scroll: [0, 51], cutAfter: ["option 4"] },
+    "non-reader: listening to pictures": { moves: 35 },
     "non-reader: naming a picture": { scroll: [0, 17], cutAfter: ["option 3", "option 4"] },
     "microphone: saying a picture": { scroll: [35, 0], cut: ["record-status 1"] },
   },
@@ -156,16 +160,17 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "lesson choice": { scroll: [0, 126], cutAfter: ["option 3", "option 4"] },
     "lesson question": { scroll: [0, 152] },
     "story question": { scroll: [0, 136] },
-    sentence: { moves: true },
+    sentence: { moves: 2 },
     groups: { scroll: [12, 102], cut: ["lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3"] },
-    "non-reader: listening to pictures": { moves: true },
+    "instruction of 95 characters": { scroll: [0, 75], cutAfter: ["option 3", "option 4"] },
+    "non-reader: listening to pictures": { moves: 32 },
     "non-reader: naming a picture": { scroll: [0, 35], cutAfter: ["option 3", "option 4"] },
     "microphone: saying a picture": { scroll: [50, 0], cut: ["record-status 1"] },
   },
   "360x740": {
     "lesson choice": { scroll: [0, 34], cutAfter: ["option 4"] },
     "story question": { scroll: [0, 44] },
-    sentence: { moves: true },
+    sentence: { moves: 2 },
   },
   "320x640": {
     "reading, long answers": { scroll: [0, 57], cutAfter: ["option 4"] },
@@ -173,55 +178,58 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "lesson choice": { scroll: [0, 182], cutAfter: ["option 2", "option 3", "option 4"] },
     "lesson question": { scroll: [0, 150] },
     "story question": { scroll: [0, 179] },
-    sentence: { moves: true },
+    sentence: { moves: 2 },
     groups: { scroll: [76, 156], cut: ["lesson-group-item 3", "lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4"] },
-    "non-reader: listening to pictures": { moves: true },
+    "instruction of 95 characters": { scroll: [0, 117], cutAfter: ["option 3", "option 4"] },
+    "non-reader: listening to pictures": { moves: 23 },
     "non-reader: naming a picture": { scroll: [0, 56], cutAfter: ["option 1", "option 2", "option 3", "option 4"] },
     "microphone: saying a picture": { scroll: [50, 0], cut: ["record-status 1"] },
   },
   "844x390": {
-    reading: { scroll: [72, 230], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: true },
-    "reading, long answers": { scroll: [72, 230], cutAfter: ["word 1", "option 1"], moves: true },
-    listening: { scroll: [4, 171], cutAfter: ["option 1"], moves: true },
+    reading: { scroll: [72, 230], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
+    "reading, long answers": { scroll: [72, 230], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
+    listening: { scroll: [4, 171], cutAfter: ["option 1"], moves: 4 },
     "the word for a picture": { scroll: [0, 15] },
     recall: { scroll: [0, 75] },
     letters: { scroll: [0, 75] },
-    "lesson choice": { scroll: [86, 252], cut: ["option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: true },
-    "lesson listening": { scroll: [0, 128], moves: true },
+    "lesson choice": { scroll: [86, 252], cut: ["option 3", "option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    "lesson listening": { scroll: [0, 128], moves: 12 },
     "lesson question": { scroll: [0, 110] },
-    "story question": { scroll: [135, 270], cutAfter: ["option 1", "option 2"], moves: true },
+    "story question": { scroll: [135, 270], cutAfter: ["option 1", "option 2"], moves: 4 },
     notice: { scroll: [0, 48] },
-    sentence: { scroll: [0, 66], moves: true },
-    order: { scroll: [62, 104] },
-    keywords: { scroll: [35, 132] },
-    gaps: { scroll: [5, 54] },
-    groups: { scroll: [191, 361], cut: ["lesson-group-item 5", "lesson-group-item 6", "lesson-check 1"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-target 2"] },
-    pairs: { scroll: [141, 0] },
-    "non-reader: listening to pictures": { scroll: [0, 12], moves: true },
+    sentence: { scroll: [0, 66], moves: 32 },
+    order: { scroll: [62, 104], cut: ["lesson-check 1"] },
+    keywords: { scroll: [35, 132], cut: ["lesson-check 1"] },
+    gaps: { scroll: [5, 54], cut: ["lesson-check 1"] },
+    groups: { scroll: [191, 361], cut: ["lesson-group-item 1", "lesson-group-item 2", "lesson-group-item 3", "lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6", "lesson-check 1"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-target 2"] },
+    "instruction of 95 characters": { scroll: [51, 217], cut: ["option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    pairs: { scroll: [141, 0], cut: ["lesson-match-left 4", "lesson-match-right 4", "lesson-check 1"] },
+    "non-reader: listening to pictures": { scroll: [0, 12], moves: 4 },
     "non-reader: naming a picture": { scroll: [0, 15] },
     "mock test: reading": { scroll: [92, 0], cut: ["option 3", "option 4"] },
     "mock test: lesson choice": { scroll: [106, 0], cut: ["option 3", "option 4"] },
     "microphone: speaking": { scroll: [64, 0] },
   },
   "740x360": {
-    reading: { scroll: [102, 260], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: true },
-    "reading, long answers": { scroll: [102, 260], cutAfter: ["word 1", "option 1"], moves: true },
-    listening: { scroll: [34, 201], cutAfter: ["option 1"], moves: true },
+    reading: { scroll: [102, 260], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
+    "reading, long answers": { scroll: [102, 260], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
+    listening: { scroll: [34, 201], cut: ["option 4"], cutAfter: ["option 1"], moves: 4 },
     "the word for a picture": { scroll: [0, 45] },
     recall: { scroll: [0, 105] },
     letters: { scroll: [0, 105] },
-    "lesson choice": { scroll: [116, 282], cut: ["option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: true },
-    "lesson listening": { scroll: [23, 158], moves: true },
+    "lesson choice": { scroll: [116, 282], cut: ["option 3", "option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    "lesson listening": { scroll: [23, 158], cut: ["option 3"], moves: 12 },
     "lesson question": { scroll: [0, 140] },
-    "story question": { scroll: [165, 300], cutAfter: ["option 1", "option 2", "option 3"], moves: true },
+    "story question": { scroll: [165, 300], cutAfter: ["option 1", "option 2", "option 3"], moves: 4 },
     notice: { scroll: [0, 78] },
-    sentence: { scroll: [30, 96], moves: true },
-    order: { scroll: [92, 134] },
-    keywords: { scroll: [65, 162] },
-    gaps: { scroll: [35, 84] },
-    groups: { scroll: [221, 391], cut: ["lesson-group-item 5", "lesson-group-item 6", "lesson-check 1"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6", "lesson-group-target 2"] },
-    pairs: { scroll: [171, 0], cut: ["lesson-match-left 1", "lesson-match-right 1"] },
-    "non-reader: listening to pictures": { scroll: [0, 42], moves: true },
+    sentence: { scroll: [30, 96], cut: ["lesson-check 1", "not-remember 1"], moves: 32 },
+    order: { scroll: [92, 134], cut: ["lesson-order-block 7", "lesson-order-block 8", "lesson-order-block 9", "lesson-check 1"] },
+    keywords: { scroll: [65, 162], cut: ["lesson-check 1"] },
+    gaps: { scroll: [35, 84], cut: ["lesson-check 1"] },
+    groups: { scroll: [221, 391], cut: ["lesson-group-item 1", "lesson-group-item 2", "lesson-group-item 3", "lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6", "lesson-check 1"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6", "lesson-group-target 2"] },
+    "instruction of 95 characters": { scroll: [81, 247], cut: ["option 3", "option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    pairs: { scroll: [171, 0], cut: ["lesson-match-left 4", "lesson-match-right 4", "lesson-check 1"] },
+    "non-reader: listening to pictures": { scroll: [0, 42], moves: 4 },
     "non-reader: naming a picture": { scroll: [0, 45] },
     "mock test: reading": { scroll: [122, 0], cut: ["option 3", "option 4"] },
     "mock test: recall": { scroll: [4, 0] },
@@ -229,24 +237,25 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
     "microphone: speaking": { scroll: [88, 0] },
   },
   "667x375": {
-    reading: { scroll: [87, 245], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: true },
-    "reading, long answers": { scroll: [87, 245], cutAfter: ["word 1", "option 1"], moves: true },
-    listening: { scroll: [19, 186], cutAfter: ["option 1"], moves: true },
+    reading: { scroll: [87, 245], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
+    "reading, long answers": { scroll: [87, 245], cut: ["option 3", "option 4"], cutAfter: ["word 1", "option 1"], moves: 12 },
+    listening: { scroll: [19, 186], cut: ["option 4"], cutAfter: ["option 1"], moves: 4 },
     "the word for a picture": { scroll: [0, 30] },
     recall: { scroll: [0, 90] },
     letters: { scroll: [0, 90] },
-    "lesson choice": { scroll: [101, 267], cut: ["option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: true },
-    "lesson listening": { scroll: [8, 143], moves: true },
+    "lesson choice": { scroll: [101, 267], cut: ["option 3", "option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    "lesson listening": { scroll: [8, 143], moves: 12 },
     "lesson question": { scroll: [0, 125] },
-    "story question": { scroll: [150, 285], cutAfter: ["option 1", "option 2", "option 3"], moves: true },
+    "story question": { scroll: [150, 285], cutAfter: ["option 1", "option 2", "option 3"], moves: 4 },
     notice: { scroll: [0, 63] },
-    sentence: { scroll: [15, 81], moves: true },
-    order: { scroll: [77, 119] },
-    keywords: { scroll: [50, 147] },
-    gaps: { scroll: [20, 69] },
-    groups: { scroll: [206, 376], cut: ["lesson-group-item 5", "lesson-group-item 6", "lesson-check 1"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6", "lesson-group-target 2"] },
-    pairs: { scroll: [156, 0] },
-    "non-reader: listening to pictures": { scroll: [0, 27], moves: true },
+    sentence: { scroll: [15, 81], cut: ["lesson-check 1", "not-remember 1"], moves: 32 },
+    order: { scroll: [77, 119], cut: ["lesson-check 1"] },
+    keywords: { scroll: [50, 147], cut: ["lesson-check 1"] },
+    gaps: { scroll: [20, 69], cut: ["lesson-check 1"] },
+    groups: { scroll: [206, 376], cut: ["lesson-group-item 1", "lesson-group-item 2", "lesson-group-item 3", "lesson-group-item 4", "lesson-group-item 5", "lesson-group-item 6", "lesson-check 1"], cutAfter: ["lesson-group-target 1", "lesson-group-member 1", "lesson-group-member 2", "lesson-group-member 3", "lesson-group-member 4", "lesson-group-member 5", "lesson-group-member 6", "lesson-group-target 2"] },
+    "instruction of 95 characters": { scroll: [66, 232], cut: ["option 4"], cutAfter: ["lesson-stem 1", "option 1"], moves: 12 },
+    pairs: { scroll: [156, 0], cut: ["lesson-match-left 4", "lesson-match-right 4", "lesson-check 1"] },
+    "non-reader: listening to pictures": { scroll: [0, 27], moves: 4 },
     "non-reader: naming a picture": { scroll: [0, 30] },
     "mock test: reading": { scroll: [107, 0], cut: ["option 3", "option 4"] },
     "mock test: lesson choice": { scroll: [121, 0], cut: ["option 3", "option 4"] },
@@ -254,14 +263,14 @@ const BASELINE: Record<string, Record<string, Baseline>> = {
   },
   "768x1024": {},
   "1024x768": {
-    "non-reader: listening to pictures": { moves: true },
+    "non-reader: listening to pictures": { moves: 10 },
   },
   "1280x800": {
-    reading: { moves: true },
-    "reading, long answers": { moves: true },
-    "lesson choice": { moves: true },
-    "story question": { moves: true },
-    "non-reader: listening to pictures": { moves: true },
+    reading: { moves: 23 },
+    "reading, long answers": { moves: 23 },
+    "lesson choice": { moves: 12 },
+    "story question": { moves: 22 },
+    "non-reader: listening to pictures": { moves: 10 },
   },
 };
 
@@ -282,7 +291,7 @@ for (const [size, baseline] of Object.entries(BASELINE)) test.describe(size, () 
           expect.soft(now.cut.filter((part) => !cut.includes(part)), `${prefix}${name}, ${state}: no longer whole`).toEqual([]);
           expect.soft(now.scroll, `${prefix}${name}, ${state}: scrolls further`).toBeLessThanOrEqual(scroll + 8);
         };
-        const before = await measure(page);
+        const before = await measure(page, true);
         check("question", before, was.scroll?.[0], was.cut);
         if (index === Object.keys(prompts).length - 1) return;
         await answer(page, prompt);
@@ -291,7 +300,7 @@ for (const [size, baseline] of Object.entries(BASELINE)) test.describe(size, () 
         const after = await measure(page);
         check("wrong answer", after, was.scroll?.[1], was.cutAfter);
         const shift = Math.max(0, ...after.places.flatMap((place, option) => place.map((edge, side) => Math.abs(edge - before.places[option]![side]!))));
-        if (!was.moves) expect.soft(shift, `${prefix}${name}: the result moves the answers`).toBeLessThanOrEqual(1);
+        expect.soft(shift, `${prefix}${name}: the result moves the answers`).toBeLessThanOrEqual((was.moves ?? 0) + 1);
         await page.getByTestId("kid-next").click();
       }
     };

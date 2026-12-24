@@ -243,6 +243,7 @@ test("session conflict resumes the already active task", async ({ page }) => {
   await resume.click();
   await expect(page.getByTestId("kid-input")).toBeVisible();
   await expect(page.getByTestId("kid-source")).toHaveText("kot");
+  await expect(page.getByTestId("kid-instruction").locator("svg[data-avatar]")).toHaveAttribute("data-avatar", "cat");
 });
 
 test("ending the conflicting session returns to the deck list", async ({ page }) => {
@@ -801,6 +802,7 @@ test("mock-test exits fit side by side, with another profile as the weakest one"
   await page.getByTestId("kid-mock-start").click();
   await expect(page.getByTestId("kid-mock-info")).toHaveText("Masz na to około 10 minut. Odpowiedzi omówimy na końcu.");
   await page.getByTestId("kid-mock-confirm").click();
+  await expect(page.getByTestId("kid-instruction").locator("svg[data-avatar]")).toHaveAttribute("data-avatar", "cat");
   await page.getByTestId("kid-end").click();
   await page.getByTestId("kid-end-confirm").getByRole("button", { name: "Zakończ" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Kartkówka przerwana" })).toBeFocused();

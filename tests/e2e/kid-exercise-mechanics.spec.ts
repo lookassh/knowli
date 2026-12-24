@@ -149,7 +149,7 @@ for (const { name, shown, box, moves } of [
     const top = async () => { await nextFrames(page); return (await page.getByTestId(box).first().boundingBox())!.y; };
     const instruction = (await page.getByTestId("kid-instruction").boundingBox())!;
     const start = await top();
-    expect(start - instruction.y - instruction.height).toBeLessThanOrEqual(32);
+    expect(start - instruction.y - instruction.height).toBeLessThanOrEqual(20);
     for (const testId of moves) {
       await page.getByTestId(testId).first().click();
       expect(await top(), testId).toBe(start);

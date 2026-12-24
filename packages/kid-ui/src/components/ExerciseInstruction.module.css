@@ -82,6 +82,12 @@
   margin-block: clamp(0px, calc(var(--kid-task-pet) - 48px), 4px);
 }
 
+/* Ikona rośnie razem z przyciskiem 64 i 72px, a w 48px ma zwykły rozmiar. */
+.root > .speaker :global(.kid-icon) {
+  width: max(24px, calc(var(--kid-task-speaker) * 0.45));
+  height: max(24px, calc(var(--kid-task-speaker) * 0.45));
+}
+
 .root > :global(.kid-guidance-slot) {
   width: 48px;
   height: 48px;
@@ -110,7 +116,7 @@
   }
 }
 
-/* Długi tekst zamiast krótkiego polecenia (np. tekst z lukami po polsku) na telefonie. */
+/* Długie polecenie na telefonie. */
 @media (max-width: 599px) {
   .root[data-long] {
     --kid-task-pet: 48px;

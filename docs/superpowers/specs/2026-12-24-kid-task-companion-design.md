@@ -16,11 +16,11 @@ Hierarchia ekranu: 1. słowo, obrazek albo głośnik, 2. odpowiedzi, 3. poleceni
 - Zwierzak zastępuje ozdobną ikonę polecenia. Jest ozdobą: ukryty dla czytnika, bez fokusu i dotyku. Tekst polecenia i cel fokusu (`kid-instruction-text`) bez zmian.
 - Tekst w dymku: wyśrodkowany na telefonie, gdy ma jeden wiersz; od 600 px szerokości i przy kilku wierszach zaczyna się od strony zwierzaka.
 - **Głośnik** stoi pierwszy od strony zwierzaka. W spoczynku ma ikonę i obrys `primary` bez wypełnienia; pełne wypełnienie `primary` zostaje sygnałem „naciśnij mnie” (`data-attention`), jak dziś. W zadaniach słuchania ma 64 px na telefonie i 72 px na tablecie, w pozostałych i w niskim oknie rozmiar jak dziś.
-- **„?”** ma na dymku obrys `on-secondary-container`. Po wyniku znika, ale jego miejsce (48 px) zostaje puste, żeby polecenie nie zawinęło się inaczej i odpowiedzi nie skoczyły.
+- **„?”** ma na dymku obrys `on-secondary-container`. Po wyniku znika, ale jego miejsce (48 px) zostaje puste, żeby polecenie nie zawinęło się inaczej i odpowiedzi nie skoczyły. To samo dotyczy głośnika pytania.
 - Długie sprawdzanie (`data-slow-result`) zwija polecenie razem ze zwierzakiem i tłem, bez resztki wysokości. Bardzo niskie okno z komunikatem: tło, zwierzak i przyciski ukryte, tekst widoczny.
 - Tryb wymuszonych kolorów: dymek ma widoczną granicę.
 - Zwierzaka nie ma przy szerokości okna poniżej 360 px ani przy powiększonym tekście (kontener poniżej 17 rem); dymek bierze wtedy całą szerokość.
-- Na telefonie zwierzaka nie ma też przy poleceniu dłuższym niż 100 znaków (tekst zamiast polecenia, np. przy lukach): obok zwierzaka miałoby osiem wierszy i panel wyniku zasłaniał pierwszą lukę.
+- Na telefonie zwierzaka nie ma też przy poleceniu dłuższym niż 50 znaków: obok zwierzaka ma ono wiersz lub dwa więcej (od 21 px), więc ekran po wyniku przewijał się dalej niż w §3. Próg nie zależy od wysokości okna, bo zmienia ją klawiatura.
 
 ## 2. Większa treść
 
@@ -45,7 +45,7 @@ Rozmiary są tokenami `--kid-task-*` w bloku `.kid-theme, .kid-ui`. Okno, które
 - Pytanie dłuższe niż 60 znaków nie rośnie ponad 28 px na tablecie i 24 px na telefonie. Nowe słowo na telefonie ma najwyżej 40 px. Liter w zadaniu z brakującymi literami nie powiększamy.
 - **Pisanie** ma własny zestaw, niezależny od wysokości okna, żeby klawiatura niczego nie zmieniała. Tablet (`(min-width:600px) and (min-height:480px), (min-width:960px)`): zwierzak 72, słowo 48, pole 28 px tekstu i 72 px wysokości. Telefon (szerokość 360–479 px): zwierzak 48, słowo 40, pole 26 px tekstu.
 - Duży monitor ma skalę okna (`--kid-zoom`) i nie dostaje więcej, niż mieści się w §3; dotychczasowe testy `kid-large-screen` pozostają bez zmian.
-- Komputer z myszą (szerokość ≥ 840 px, wysokość ≥ 701 px): zwierzak 56 px, głośnik 48 px, także przy pisaniu. Przy 72 px kafelki z obrazkami na 3440×1440 malały poniżej 290 px, karta wyniku traciła zapas, a głośnik przy 1280×800 przesuwał się po wyniku.
+- Komputer z myszą (szerokość ≥ 840 px, wysokość ≥ 701 px): zwierzak 56 px, a w oknie niższym niż 912 px 48 px, bo przy 1280×800 wynik przesuwał odpowiedzi o 7 px dalej niż przedtem; głośnik 48 px. Przy pisaniu 56 px także w niskim oknie (poza oknem niższym niż 480 px i węższym niż 960 px, gdzie zostaje 48). Przy 72 px kafelki z obrazkami na 3440×1440 malały poniżej 290 px, karta wyniku traciła zapas, a głośnik przy 1280×800 przesuwał się po wyniku.
 
 Wartości są celem; pierwszeństwo mają gwarancje. Odstępstwo zapisuje raport i ta tabela.
 

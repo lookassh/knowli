@@ -4,6 +4,11 @@ export interface ExercisePresentation {
   instruction: string;
 }
 
+/** Zadania z polem do pisania. Rozmiary ekranu zależą od typu, nie od obecności pola, bo ekran rozwiązania go nie ma. */
+export const WRITTEN_PROMPTS: ReadonlySet<TaskDto["prompt"]["kind"]> = new Set<TaskDto["prompt"]["kind"]>([
+  "recall", "spelling", "letter_completion", "lesson_gap", "lesson_error_fix", "lesson_transform", "lesson_open_answer", "lesson_calculation", "lesson_shorten",
+]);
+
 export function getExercisePresentation(task: TaskDto): ExercisePresentation {
   switch (task.prompt.kind) {
     case "exposure":

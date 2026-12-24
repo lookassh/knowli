@@ -8,7 +8,7 @@ import { KID_FINE_POINTER_QUERY } from "../layout/viewport";
 import { useIsomorphicLayoutEffect } from "../layout/isomorphic-layout-effect";
 import classes from "./ExerciseFrame.module.css";
 import { ExerciseAvatarContext, useExerciseGuidance } from "./exercise-guidance";
-import { getExercisePresentation } from "./exercise-presentation";
+import { getExercisePresentation, WRITTEN_PROMPTS } from "./exercise-presentation";
 import { feedbackCardMax, type FeedbackCardGeometry } from "./feedback-card-space";
 import {
   scheduleFeedbackDockReveal,
@@ -289,7 +289,7 @@ export function ExerciseFrame({
     : undefined;
 
   return (
-    <div className={`kid-exercise-frame ${classes.root}`} data-testid="kid-exercise" data-prompt-kind={task.prompt.kind} data-feedback-layout={feedbackLayout} data-action-layout={actionLayout}>
+    <div className={`kid-exercise-frame ${classes.root}`} data-testid="kid-exercise" data-prompt-kind={task.prompt.kind} data-writing={WRITTEN_PROMPTS.has(task.prompt.kind) || undefined} data-feedback-layout={feedbackLayout} data-action-layout={actionLayout}>
       <ExerciseInstruction instruction={presentation.instruction} avatarKey={avatarKey} audio={instructionAudio} guidance={guidance} />
       <div ref={materialRef} className={`kid-material ${classes.material}`} data-testid="kid-material">
         <div className={`kid-material-content ${classes.materialContent}`} style={reserveStyle} data-dock-reserve={reserveActive || undefined}>{content}</div>
