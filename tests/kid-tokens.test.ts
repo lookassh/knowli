@@ -149,6 +149,8 @@ describe("kid Material 3 tokens", () => {
     ["on-surface", "surface-container-highest"],
     // Polecenie w dymku.
     ["on-secondary-container", "secondary-container"],
+    // Główna akcja i dobra odpowiedź.
+    ["inverse-on-surface", "inverse-surface"], ["kid-color-on-success", "kid-color-success"],
   ])("text %s on %s reaches 4.5:1", (fg, bg) => {
     expect(contrast(role(fg), role(bg))).toBeGreaterThanOrEqual(4.5);
   });
@@ -157,6 +159,7 @@ describe("kid Material 3 tokens", () => {
     ["outline", "surface"], ["outline", "surface-container"],
     ["primary", "surface-container"], ["kid-color-warm", "surface-container"],
     ["primary", "surface"],
+    ["inverse-surface", "surface"], ["inverse-surface", "surface-container"],
     // Głośnik i obrys „?” w dymku polecenia.
     ["primary", "secondary-container"], ["on-secondary-container", "secondary-container"],
   ])("graphic %s on %s reaches 3:1", (fg, bg) => {

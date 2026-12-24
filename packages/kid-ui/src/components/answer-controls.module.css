@@ -29,9 +29,9 @@
    container at the M3 hover (8%) and pressed (10%) opacities. */
 /* :where() keeps variant defaults below global .kid-* overrides in styles.css. */
 :global(.kid-ui) .action:where([data-variant="filled"]) {
-  --action-bg: var(--md-sys-color-primary);
-  --action-fg: var(--md-sys-color-on-primary);
-  --action-border: var(--md-sys-color-primary);
+  --action-bg: var(--md-sys-color-inverse-surface);
+  --action-fg: var(--md-sys-color-inverse-on-surface);
+  --action-border: var(--md-sys-color-inverse-surface);
 }
 
 :global(.kid-ui) .action:where([data-variant="tonal"]) {

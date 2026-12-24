@@ -247,7 +247,7 @@ export function AnswerFeedbackSecondaryActions({ dto, retry, correction = false,
   const lesson = lessonFeedbackView(dto);
   if ((lesson?.technical !== true && !correction) || !retry || onSkip === undefined) return null;
   return (
-    <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" className="kid-flow-secondary" data-testid="kid-technical-next" disabled={busy} onClick={onSkip}>
+    <ActionButton variant={correction ? "text" : "tonal"} fullWidth={false} size="sm" type="button" className="kid-flow-secondary" data-testid="kid-technical-next" disabled={busy} onClick={onSkip}>
       {correction ? messages.kid.lessonShowAnswer : messages.kid.feedbackNext}
       {!correction && <KidIcon name="arrow-right" />}
     </ActionButton>

@@ -9,6 +9,10 @@ import { LearnScreen } from "./LearnScreen";
 
 afterEach(cleanup);
 
+// jsdom prints an error whenever the style of a pseudo-element is asked for.
+const styleOf = window.getComputedStyle.bind(window);
+window.getComputedStyle = (element) => styleOf(element);
+
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const task = (exerciseType: TaskDto["exerciseType"], prompt: TaskDto["prompt"]): TaskDto =>
   ({ taskId: id(4), sessionId: id(3), ordinal: 0, exerciseType, direction: "source_to_target", state: "issued", prompt, remainingAssessed: 3 });
@@ -36,6 +40,8 @@ it.each<[string, TaskDto, LearningScreen["feedback"], string[]]>([
   ["a spoken answer", task("speech", { kind: "speech", text: "cat", audioAssetId: null, imageAssetId: null, visualType: "none" }),
     { ...great!, modality: "audio", dto: { kind: "great", speech: { recognition: "matched", pronunciation: "good", referenceText: "cat" } } }, ["kid-feedback-tone-icon"]],
   ["a chosen answer", task("reading", { kind: "reading", text: "cat", options: words }), { ...great!, modality: "choice", chosenOptionId: words[0]!.id }, ["kid-outcome-correct"]],
+  ["an ordered answer", task("lesson_order", { kind: "lesson_order", instructionPl: "Ułóż.", items: words }), { ...great!, modality: "choice" }, ["kid-feedback-tone-icon"]],
+  ["a choice of many", task("lesson_keywords", { kind: "lesson_keywords", instructionPl: "Wybierz.", prompt: "Co?", options: words, minSelected: 1, maxSelected: 2 }), { ...great!, modality: "choice" }, ["kid-feedback-tone-icon"]],
   ["almost right", recall, { ...great!, dto: { kind: "almost" } }, []],
   ["a mistake", recall, { ...great!, dto: { kind: "incorrect", correctText: "cat" } }, []],
 ])("one element pulses at most: %s", (_name, shown, feedback, expected) => {

@@ -342,7 +342,7 @@ export function LearnScreen({
   // never contradicts the dock (e.g. pronunciation to practise).
   const shownTone: FeedbackDockTone | null = !hasFeedback || feedback === null ? null
     : speechFeedback ? speechDockTone
-      // Rozwiązanie na życzenie („Pokaż odpowiedź”, „Nie pamiętam”) to nie pomyłka: bez czerwieni i krzyżyka.
+      // Rozwiązanie na życzenie („Pokaż odpowiedź”, „Nie pamiętam”) to nie pomyłka: bez krzyżyka.
       : feedback.modality === "dont_remember" ? "neutral"
         : feedback.dto?.kind === "incorrect" && task !== null && mostlyRight(task.prompt, feedback.itemResults) ? "partial" : answerDockTone(feedback.dto);
   // A right choice pulses in its grid; written and spoken answers pulse on the badge of the dock.

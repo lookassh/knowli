@@ -1224,7 +1224,7 @@
 
 .kid-card {
   background: var(--kid-surface);
-  border: 2px solid var(--kid-line);
+  border: 2px solid transparent;
   border-radius: var(--kid-shape-xxl);
   padding: 20px 16px;
   display: flex;
@@ -1425,9 +1425,9 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  --action-bg: var(--kid-accent);
-  --action-border: var(--kid-accent);
-  --action-fg: var(--kid-on-accent);
+  --action-bg: var(--md-sys-color-inverse-surface);
+  --action-border: var(--md-sys-color-inverse-surface);
+  --action-fg: var(--md-sys-color-inverse-on-surface);
   font-weight: var(--kid-type-label-weight);
 }
 
@@ -1598,23 +1598,6 @@
   justify-content: center;
 }
 
-.kid-secondary-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 8px 14px;
-  border: 1px solid var(--md-sys-color-outline);
-  border-radius: var(--kid-shape-m);
-  background: var(--kid-soft);
-  color: var(--kid-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-
 .kid-record-controls {
   box-sizing: border-box;
   display: grid;
@@ -1646,6 +1629,9 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
+  --action-bg: var(--kid-accent);
+  --action-border: var(--kid-accent);
+  --action-fg: var(--kid-on-accent);
   border: 2px solid var(--action-border);
   border-radius: var(--kid-shape-l);
   background: var(--action-bg);
@@ -1945,7 +1931,7 @@
   justify-content: center;
   width: 48px;
   height: 48px;
-  border: 1px solid var(--md-sys-color-outline);
+  border: 1px solid transparent;
   border-radius: var(--kid-shape-l);
   background: var(--kid-surface);
   list-style: none;
@@ -3032,6 +3018,13 @@
   cursor: pointer;
 }
 
+/* „Pokaż odpowiedź” w panelu wyniku: to samo miejsce, wygląd przycisku tekstowego. */
+.kid-ui .kid-flow-secondary[data-variant="text"] {
+  border-color: transparent;
+  --action-bg: transparent;
+  --action-fg: var(--md-sys-color-primary);
+}
+
 /* Konflikt nie ma pasa, więc zachowuje zwężone marginesy roota na wąskich ekranach;
    ekrany z pasem (kartkówki) zostawiają padding roota, bo pas sięga krawędzi. */
 @media (max-width: 420px) {
@@ -3046,9 +3039,9 @@
 .kid-ui .kid-lesson-card {
   box-sizing: border-box;
   padding: 16px;
-  border: 1px solid var(--md-sys-color-outline);
+  border: 1px solid transparent;
   border-radius: var(--kid-shape-l);
-  background: var(--md-sys-color-surface-container-high);
+  background: var(--md-sys-color-surface-container);
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -3118,14 +3111,13 @@
   font-weight: var(--kid-type-answer-weight);
 }
 
-/* Historyjka na koniec sesji: ten sam kontener co karta, ale ramka dekoracyjna
-   (`--kid-line`, outline-variant) — historyjka nie jest kontrolką. */
+/* Historyjka na koniec sesji: ten sam kontener co karta. */
 .kid-ui .kid-lesson-story {
   box-sizing: border-box;
   padding: 16px;
-  border: 1px solid var(--kid-line);
+  border: 1px solid transparent;
   border-radius: var(--kid-shape-l);
-  background: var(--md-sys-color-surface-container-high);
+  background: var(--md-sys-color-surface-container);
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -3183,14 +3175,10 @@
 }
 
 /* Historyjka pod pytaniem o treść: do ponownego przeczytania, z mniejszym
-   naciskiem niż ekran historyjki (niższa powierzchnia i tytuł jak etykieta),
-   żeby pierwszeństwo miały pytanie i opcje. Kolumna tekstu i stała kolumna
-   odsłuchu bez zmian. */
-.kid-ui .kid-lesson-story--reread {
-  background: var(--md-sys-color-surface-container);
-}
+   naciskiem niż ekran historyjki (tytuł jak etykieta), żeby pierwszeństwo
+   miały pytanie i opcje. Kolumna tekstu i stała kolumna odsłuchu bez zmian.
 
-/* Tablet i niższe okno ucinały po wyniku dół karty; na monitorze wynik zająłby oszczędzone miejsce i przesunął tekst. */
+   Tablet i niższe okno ucinały po wyniku dół karty; na monitorze wynik zająłby oszczędzone miejsce i przesunął tekst. */
 @media (max-height: 911px), (pointer: coarse) {
   .kid-ui .kid-lesson-story--reread {
     padding: 8px 16px 12px;
@@ -4202,7 +4190,7 @@
   --action-border: var(--md-sys-color-on-secondary-container);
 }
 
-/* Głośnik polecenia wyróżniony wypełnieniem (wariant filled, nie obrys jak fokus), gdy przeglądarka
+/* Głośnik polecenia wyróżniony wypełnieniem (nie obrysem jak fokus), gdy przeglądarka
    zablokowała autoodtwarzanie; warstwy hover/pressed przycisku liczą się od tych zmiennych. */
 .kid-ui .kid-exercise-instruction [data-attention="true"] {
   --action-bg: var(--md-sys-color-primary);
