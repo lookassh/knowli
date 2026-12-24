@@ -253,6 +253,58 @@ function groupThousands(digits: string): string {
   return groups.join(" ");
 }
 
+/**
+ * Działanie z danymi zadania, np. „5 cm × 1000 = 5000 cm = 50 m”. Kończy się wynikiem,
+ * więc wolno je pokazać tylko razem z ujawnionym rozwiązaniem.
+ */
+export function calculationWorking(input: CalculationSpec): string {
+  const { spec, result } = validatedCalculation(input);
+  const shownNumber = (value: Fraction) => {
+    const [integer, decimal] = formatFraction(value).split(",");
+    // Jak w treści zadania: „25 000”, ale „1000” zostaje razem.
+    const grouped = integer.length > 4 ? groupThousands(integer) : integer;
+    return decimal ? `${grouped},${decimal}` : grouped;
+  };
+  const amount = (value: Fraction, unit: LengthUnit) => `${shownNumber(value)} ${unit}`;
+  /** Wynik w jednostce działania i, gdy trzeba, zamieniony na jednostkę zadania. */
+  const results = (unit: LengthUnit) => [
+    amount(convert(result, spec.unit, unit), unit),
+    ...(unit === spec.unit ? [] : [amount(result, spec.unit)]),
+  ];
+  // Wiersz łamie się tylko przed „=”, nigdy w środku liczby ani działania.
+  const equation = (...parts: string[]) => parts.map((part) => part.replaceAll(" ", "\u00a0")).join(" =\u00a0");
+  switch (spec.kind) {
+    case "scale_distance":
+      return equation(
+        `${amount(fromNumber(spec.params.mapDistanceCm), "cm")} × ${shownNumber(fromNumber(spec.params.scaleDenominator))}`,
+        ...results("cm"),
+      );
+    case "height_difference": {
+      const lower = amount(fromNumber(spec.params.lowerHeightM), "m");
+      return equation(
+        `${amount(fromNumber(spec.params.upperHeightM), "m")} − ${spec.params.lowerHeightM < 0 ? `(${lower})` : lower}`,
+        ...results("m"),
+      );
+    }
+    case "unit_conversion": {
+      const value = fromNumber(spec.params.value);
+      const [from, to] = [CENTIMETERS[spec.params.fromUnit], CENTIMETERS[spec.unit]];
+      const step = from >= to ? `× ${from / to}` : `: ${to / from}`;
+      return equation(
+        amount(value, spec.params.fromUnit),
+        `${shownNumber(value)} ${step} ${spec.unit}`,
+        amount(result, spec.unit),
+      );
+    }
+  }
+}
+
+/** Przykład zapisu w jednostce zadania; nigdy nie jest jego wynikiem. */
+export function calculationAnswerExample(spec: CalculationSpec): string {
+  const example = `750 ${spec.unit}`;
+  return evaluateCalculationAnswer(example, spec) === "correct" ? `120 ${spec.unit}` : example;
+}
+
 export function renderCalculationPrompt(input: CalculationSpec): string {
   const { spec } = validatedCalculation(input);
   const format = (value: number) => formatFraction(fromNumber(value));

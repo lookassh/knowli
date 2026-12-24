@@ -18,6 +18,7 @@ const LONG_PROMPT = "Na mapie w skali 1:25 000 odcinek między szkołą a rzeką
 
 const VIEWPORTS = [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }];
 const HINT = "Pomnóż odległość na mapie przez drugą liczbę skali. Jeśli trzeba, zamień jednostkę.";
+const WORKING = "12,5\u00a0cm\u00a0×\u00a025\u00a0000 =\u00a0312\u00a0500\u00a0cm =\u00a03125\u00a0m";
 
 const attempt = (n: number, overrides: Partial<AttemptDto>): AttemptDto => ({
   attemptId: `10000000-0000-4000-8000-00000000051${n}`, taskId, state: "completed", modality: "text", feedback: { kind: "great" }, taskState: "answered",
@@ -143,7 +144,7 @@ test("a wrong result waits for one correction next to the method hint and never 
 
 for (const from of ["result", "correcting"] as const) {
   test(`„Pokaż odpowiedź” (${from}) shows the solution calmly, in one step`, async ({ page }, testInfo) => {
-    await openCalculation(page, [firstError, attempt(3, { modality: "dont_remember", feedback: { kind: "incorrect", correctText: "3125 m" } })]);
+    await openCalculation(page, [firstError, attempt(3, { modality: "dont_remember", feedback: { kind: "incorrect", hintPl: WORKING, correctText: "3125 m" } })]);
     const sent: { modality: string }[] = [];
     page.on("request", (request) => { if (/\/attempts$/.test(new URL(request.url()).pathname) && request.method() === "POST") sent.push(request.postDataJSON()); });
     await page.getByTestId("kid-lesson-input").fill("312,5 m");
@@ -151,6 +152,7 @@ for (const from of ["result", "correcting"] as const) {
     if (from === "correcting") await page.getByTestId("kid-next").click();
     await page.getByTestId(from === "correcting" ? "kid-not-remember" : "kid-technical-next").click();
     await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText("3125 m");
+    await expect(page.getByTestId("kid-feedback-dock")).toContainText(WORKING);
     await expect(page.getByTestId("kid-feedback-dock")).toHaveAttribute("data-tone", "neutral");
     await expect(page.getByTestId("kid-reveal")).toHaveCount(0);
     await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
@@ -190,8 +192,24 @@ test("a typed answer says it is being checked after half a second, without movin
   await expect(page.getByTestId("kid-processing")).toHaveCount(0);
 });
 
-test("a second wrong result ends the task with the method and the solution", async ({ page }, testInfo) => {
-  await openCalculation(page, [firstError, attempt(5, { feedback: { kind: "lesson_hint", hintPl: HINT, correctText: "3125 m" } })]);
+test("an unreadable result says how to write it and keeps the typed text", async ({ page }, testInfo) => {
+  const example = "Wpisz liczbę i jednostkę, np. 750 m.";
+  await openCalculation(page, [attempt(7, { taskState: "issued", feedback: { kind: "not_assessed", hintPl: example } })]);
+  await expect(page.getByTestId("kid-not-remember")).toHaveText("Nie wiem");
+  await page.getByTestId("kid-lesson-input").fill("dużo");
+  await page.getByTestId("kid-lesson-check").click();
+  await expect(page.locator("#kid-feedback-title")).toHaveText(example);
+  await expectDockSettled(page);
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await page.screenshot({ path: testInfo.outputPath(`calculation-unreadable-${viewport.width}x${viewport.height}.png`) });
+  }
+  await page.getByTestId("kid-next").click();
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue("dużo");
+});
+
+test("a second wrong result ends the task with the working and the solution", async ({ page }, testInfo) => {
+  await openCalculation(page, [firstError, attempt(5, { feedback: { kind: "lesson_hint", hintPl: WORKING, correctText: "3125 m" } })]);
   await page.getByTestId("kid-lesson-input").fill("312,5 m");
   await page.getByTestId("kid-lesson-check").click();
   await page.getByTestId("kid-next").click();
@@ -209,7 +227,7 @@ test("a second wrong result ends the task with the method and the solution", asy
 });
 
 test("a second wrong result starts the solution inside the visible card, before any scrolling", async ({ page }, testInfo) => {
-  await openCalculation(page, [firstError, attempt(6, { feedback: { kind: "lesson_hint", hintPl: HINT, correctText: "3125 m" } })]);
+  await openCalculation(page, [firstError, attempt(6, { feedback: { kind: "lesson_hint", hintPl: WORKING, correctText: "3125 m" } })]);
   await page.setViewportSize({ width: 844, height: 390 });
   await page.getByTestId("kid-lesson-input").fill("312,5 m");
   await page.getByTestId("kid-lesson-check").click();

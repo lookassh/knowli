@@ -24,7 +24,7 @@ import {
   lessonVerdicts,
   sessionTasks,
 } from "../../../db/schema";
-import { computeCalculationAnswer, evaluateCalculationAnswer } from "../../../domain/lessons/calculation";
+import { calculationAnswerExample, calculationWorking, evaluateCalculationAnswer } from "../../../domain/lessons/calculation";
 import { AppError } from "../../../errors";
 import type { AssistanceKind, Policy, SkillOutcome } from "../../../domain/types";
 import { sessionTimeLimitMs } from "../../../domain/session-limits";
@@ -292,17 +292,18 @@ function gradeLessonAnswer(
   }
 
   if (input.modality === "dont_remember") {
+    let working: string | undefined;
     if (key.exerciseType === "lesson_calculation") {
       try {
         if (!key.calculation) throw new Error("missing calculation");
-        computeCalculationAnswer(key.calculation);
+        working = calculationWorking(key.calculation);
       } catch {
         throw new AppError("internal", { message: "invalid private calculation payload" });
       }
     }
     return {
       grade: { outcome: "incorrect", reason: "dont_remember", verdict: "closed_incorrect" },
-      feedback: { kind: "incorrect", correctText },
+      feedback: { kind: "incorrect", correctText, ...(working === undefined ? {} : { hintPl: working }) },
       exposures: [key.targetKey],
       details: { objectiveId, verdict: "dont_remember" },
     };
@@ -360,7 +361,8 @@ function gradeLessonAnswer(
       throw new AppError("internal", { message: "invalid private calculation payload" });
     }
     if (outcome === "unevaluated") {
-      return { grade: { outcome, reason: "technical", verdict: "unavailable" }, feedback: { kind: "not_assessed" }, exposures: [], details: { objectiveId, verdict: "unavailable" } };
+      const hintPl = messages.kid.lessonCalculationFormat.replace("{example}", calculationAnswerExample(key.calculation!));
+      return { grade: { outcome, reason: "technical", verdict: "unavailable" }, feedback: { kind: "not_assessed", hintPl }, exposures: [], details: { objectiveId, verdict: "unavailable" } };
     }
     const verdict = outcome === "correct" ? "closed_correct" : "closed_incorrect";
     // Błędny wynik: podpowiedź metody bez wyniku, więc bez ekspozycji odpowiedzi.
@@ -1121,7 +1123,8 @@ export function repairedLessonFeedback(feedback: FeedbackDto | null): FeedbackDt
  * Zadanie skończone błędem pokazuje rozwiązanie: podpowiedź bez `correctText` dostaje
  * je tutaj, więc `discloseLessonFeedback` zapisze ekspozycję przed odpowiedzią HTTP.
  * Odpowiedź szkolna traci wtedy podpowiedź „dodaj, sprawdź jeszcze raz” (poprawki już nie
- * ma) i powtórzenie tekstu dziecka (stoi w polu); metoda rachunku zostaje, bo tłumaczy wynik.
+ * ma) i powtórzenie tekstu dziecka (stoi w polu); rachunek zamiast znanej już metody
+ * pokazuje działanie z danymi zadania.
  * Poza „Skróć odpowiedź” — tam dziecko porównuje dwie własne wersje.
  */
 function withClosingSolution(
@@ -1132,6 +1135,7 @@ function withClosingSolution(
 ): FeedbackDto | null {
   if (!taskEnds || outcome !== "incorrect" || key.revisionOf || feedback?.kind !== "lesson_hint" || feedback.correctText !== undefined) return feedback;
   const correctText = correctTextFor(key);
+  if (key.calculation) return { ...feedback, hintPl: calculationWorking(key.calculation), correctText };
   return key.schoolCriteria ? { kind: "lesson_hint", hintPl: messages.kid.lessonCompareAnswer, correctText } : { ...feedback, correctText };
 }
 

@@ -763,7 +763,8 @@ export const FeedbackDtoSchema = z.object({
    * Tekst podpowiedzi po polsku: szablon kategorii celu albo zatwierdzone przez
    * rodzica wyjaśnienie ćwiczenia (spec 2026-11-01). Wymagany dla `lesson_hint`
    * i `lesson_precision_hint`; przy `incorrect` opcjonalny (wyjaśnienie ćwiczenia
-   * lekcji; słówka go nie ustawiają); przy pozostałych rodzajach zabroniony.
+   * lekcji albo działanie rachunku; słówka go nie ustawiają), przy `not_assessed` też
+   * (nieczytelny wynik rachunku: jak go zapisać); przy pozostałych rodzajach zabroniony.
    */
   hintPl: z.string().min(1).optional(),
   /** Wskazówka prezentacji; endpoint odsłuchu zawsze ponownie sprawdza uprawnienie. */
@@ -817,8 +818,8 @@ export const FeedbackDtoSchema = z.object({
     ctx.addIssue({ code: "custom", path: ["hintPl"], message: `${feedback.kind} requires hintPl` });
   }
   // `incorrect` może nieść wyjaśnienie ćwiczenia lekcji (spec 2026-11-01 §4.5).
-  if (feedback.hintPl !== undefined && !HINT_KINDS.includes(feedback.kind) && feedback.kind !== "incorrect") {
-    ctx.addIssue({ code: "custom", path: ["hintPl"], message: "hintPl is only allowed with lesson_hint, lesson_precision_hint or incorrect" });
+  if (feedback.hintPl !== undefined && ![...HINT_KINDS, "incorrect", "not_assessed"].includes(feedback.kind)) {
+    ctx.addIssue({ code: "custom", path: ["hintPl"], message: "hintPl is only allowed with lesson_hint, lesson_precision_hint, incorrect or not_assessed" });
   }
   if (feedback.explanationAudioAssetId !== undefined) {
     if (feedback.hintPl === undefined) {

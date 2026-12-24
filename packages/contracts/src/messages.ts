@@ -862,9 +862,12 @@ export const messages = {
     lessonAnswerPlaceholder: "Wpisz odpowiedź",
     // Zadanie rachunkowe (lesson_calculation): pole wyniku z jednostką.
     lessonCalculationInput: "Twój wynik",
-    lessonCalculationPlaceholder: "Wpisz wynik, np. 750 m",
+    lessonCalculationPlaceholder: "Liczba i jednostka",
+    lessonCalculationDontKnow: "Nie wiem",
+    // Nieczytelny zapis wyniku; przykład dobiera serwer.
+    lessonCalculationFormat: "Wpisz liczbę i jednostkę, np. {example}.",
     lessonCalculationInstruction: "Oblicz i wpisz wynik z jednostką.",
-    // Podpowiedź po błędnym wyniku: metoda, nigdy sam wynik.
+    // Podpowiedź przed poprawką: metoda, nigdy sam wynik.
     lessonCalculationHints: {
       scale_distance: "Pomnóż odległość na mapie przez drugą liczbę skali. Jeśli trzeba, zamień jednostkę.",
       height_difference: "Od wysokości wyższego punktu odejmij wysokość niższego punktu.",

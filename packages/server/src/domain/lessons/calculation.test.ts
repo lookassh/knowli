@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CalculationSpec, LengthUnit } from "@learning/contracts";
-import { computeCalculationAnswer, renderCalculationPrompt, evaluateCalculationAnswer } from "./calculation";
+import { calculationAnswerExample, calculationWorking, computeCalculationAnswer, renderCalculationPrompt, evaluateCalculationAnswer } from "./calculation";
 
 const scale: CalculationSpec = {
   kind: "scale_distance", params: { scaleDenominator: 25000, mapDistanceCm: 3 },
@@ -45,6 +45,32 @@ describe("exact calculation answers and prompts", () => {
     expect(evaluateCalculationAnswer("9999999980000 m", large)).toBe("incorrect");
     expect(evaluateCalculationAnswer("9999999980000,000010001 m", large)).toBe("incorrect");
     expect(computeCalculationAnswer({ ...conversion, params: { value: 0.001, fromUnit: "cm" }, unit: "km" }).answer).toBe("0,00000001 km");
+  });
+});
+
+describe("działanie z danymi zadania i przykład zapisu", () => {
+  it.each<[string, CalculationSpec, string]>([
+    ["skala z zamianą jednostki", { ...scale, params: { scaleDenominator: 1000, mapDistanceCm: 5 } }, "5 cm × 1000 = 5000 cm = 50 m"],
+    ["skala z dużą liczbą", scale, "3 cm × 25 000 = 75 000 cm = 750 m"],
+    ["skala bez zamiany", { ...scale, params: { scaleDenominator: 100, mapDistanceCm: 2.5 }, unit: "cm" }, "2,5 cm × 100 = 250 cm"],
+    ["różnica wysokości", height, "400 m − 150 m = 250 m"],
+    ["różnica z punktem pod poziomem morza", { ...height, params: { upperHeightM: 400, lowerHeightM: -50 } }, "400 m − (-50 m) = 450 m"],
+    ["różnica w innej jednostce", { ...height, unit: "km" }, "400 m − 150 m = 250 m = 0,25 km"],
+    ["na mniejszą jednostkę", conversion, "0,75 km = 0,75 × 1000 m = 750 m"],
+    ["na większą jednostkę", { ...conversion, params: { value: 250, fromUnit: "cm" } }, "250 cm = 250 : 100 m = 2,5 m"],
+  ])("%s", (_name, spec, working) => {
+    const shown = calculationWorking(spec);
+    // Zwykła spacja stoi tylko przed „=”: tam wolno złamać wiersz.
+    expect(shown.replaceAll("\u00a0", " ")).toBe(working);
+    expect(shown.split(" ").slice(1).every((part) => part.startsWith("="))).toBe(true);
+    // Ostatnia liczba działania to zawsze zapisany wynik zadania.
+    expect(evaluateCalculationAnswer(shown.split(" =\u00a0").at(-1)!, spec)).toBe("correct");
+  });
+
+  it("przykład ma jednostkę zadania i nigdy nie jest jego wynikiem", () => {
+    expect(calculationAnswerExample(height)).toBe("750 m");
+    expect(calculationAnswerExample({ ...height, unit: "km" })).toBe("750 km");
+    expect(evaluateCalculationAnswer(calculationAnswerExample(scale), scale)).toBe("incorrect");
   });
 });
 

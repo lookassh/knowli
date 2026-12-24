@@ -42,7 +42,7 @@ function feedbackText(feedback: FeedbackDto | null, closed: boolean): string {
       }
       return messages.kid.feedbackSpelling;
     case "content_matched": return messages.kid.feedbackContentMatched;
-    case "not_assessed": return messages.kid.feedbackNotAssessed;
+    case "not_assessed": return dto.hintPl ?? messages.kid.feedbackNotAssessed;
     // Lekcje: tytuł bez odwołania do odsłuchu (lekcje są tekstowe).
     case "lesson_almost": return messages.kid.lessonAlmostTitle;
     case "lesson_hint": return closed && dto.correctText !== undefined ? messages.kid.lessonSolutionTitle : messages.kid.lessonHintTitle;
