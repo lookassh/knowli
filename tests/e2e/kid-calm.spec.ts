@@ -1,10 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { AttemptDto, FeedbackDto, TaskDto } from "@learning/contracts";
 import { kidTokenColor, paintedContrast } from "./helpers/contrast";
+import { giveWrongAnswer } from "./helpers/kid-answer";
 import { nextFrames, waitForSettledPicture } from "./helpers/kid-frame";
 import { recallFixture, taskFor } from "./helpers/kid-fixtures";
 import { installFakeMicrophone } from "./helpers/fake-microphone";
 import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
+import { stubListenAudio } from "./helpers/lesson-audio";
 
 /** Ekran zadania „Spokojny” (spec `spec-spokojny-kid-ui`): układ i wygląd przy wyłączonym ruchu. API zaślepione w przeglądarce. */
 
@@ -771,3 +773,101 @@ test("a lesson block chosen from the keyboard shows focus and choice", async ({ 
   expect(focused, "focused only").toMatchObject({ outlineStyle: "solid", outlineWidth: "2px", outlineOffset: "3px" });
   expect((await outline(block(page, "match-left").nth(2))).outlineStyle, "neither").toBe("none");
 });
+
+/** Rodzaje zadań z sekcji 5 `visual-rules.md`. */
+const KINDS: TaskDto[] = [
+  reading, longChoice, pictures, naming, notice, keywords, calculation, lessonCard, pairs, groups, gaps, sentence,
+  ...(["reverse_recognition", "listening", "recall", "spelling", "letter_completion", "exposure", "picture_exposure", "speech", "picture_speech", "picture_recall"] as const).map(taskFor),
+  taskWith({ kind: "lesson_listen_choice", stem: "She ___ milk every morning.", options: words("drink", "drinks", "drinking") }, "lesson_listen_choice"),
+  taskWith({ kind: "lesson_story", story }, "lesson_story"),
+  taskWith({ kind: "lesson_story_question", question: "What colour is the bike?", story, options: words("red", "blue", "green") }, "lesson_story_question"),
+  taskWith({ kind: "lesson_short_answer", question: "Does your sister play football?", options: words("Yes, she does.", "Yes, she do.", "Yes, she is.") }, "lesson_short_answer"),
+  taskWith({ kind: "lesson_gap", instructionPl: "Uzupełnij lukę.", stemWithGap: "He ___ football.", hint: "(play)" }, "lesson_gap"),
+  taskWith({ kind: "lesson_error_fix", instructionPl: "Popraw błąd w zdaniu.", statement: "My brother play football every day." }, "lesson_error_fix"),
+  taskWith({ kind: "lesson_transform", instructionPl: "Zapisz pytanie.", statement: "She plays football every day." }, "lesson_transform"),
+  taskWith({ kind: "lesson_open_answer", instructionPl: "Odpowiedz pełnym zdaniem.", prompt: "Dlaczego pająk nie jest owadem?", promptLocale: "pl-PL", speechInput: { maxSeconds: 30 } }, "lesson_open_answer"),
+  taskWith({ kind: "lesson_shorten", instructionPl: "Skróć odpowiedź.", prompt: "Dlaczego pająk nie jest owadem?", originalAnswer: "Pająk ma osiem nóg i mieszka w ogrodzie.",
+    answerSegments: [{ text: "Pająk ma osiem nóg", state: "plain" }, { text: " i mieszka w ogrodzie.", state: "pill" }] }, "lesson_open_answer"),
+];
+/** Okna kontrolne ze specu. Tablety i telefony są dotykowe, komputer ma mysz. */
+const TOUCH_WINDOWS = [[390, 844], [360, 688], [320, 568], [844, 390], [1180, 820], [768, 1024], [360, 800]] as const;
+const MOUSE_WINDOWS = [[1366, 768]] as const;
+/**
+ * Okna, w których pierwszy błąd nie rusza obrazków, gdy przy poleceniu stoi „?” (AC-43). Po ostatnim błędzie panel ma
+ * wiersz więcej i w 360×688 i 1180×820 kafelki maleją o ok. 10 px, tak samo jak przed kierunkiem „Spokojny”.
+ */
+const STILL_WINDOWS = ["390x844", "360x800", "360x688", "1180x820"];
+const MAIN_ACTION = ["kid-submit", "kid-lesson-check", "kid-record", "kid-done", "kid-lesson-next", "kid-option", "kid-lesson-notice-word"].map((testId) => `[data-testid='${testId}']`).join(", ");
+
+for (const [device, windows] of [["touch", TOUCH_WINDOWS], ["mouse", MOUSE_WINDOWS]] as const) test.describe(device, () => {
+  test.use({ hasTouch: device === "touch", isMobile: device === "touch" });
+
+  // `kid-task-size.spec.ts` pilnuje, co jest całe w oknie, dla większości tych rodzajów i okien; szerokości strony, celów 48 px ani dojścia do głównej akcji nie sprawdza.
+  for (const shown of KINDS) test(`every task kind fits the control windows: ${shown.prompt.kind}, ${device}`, async ({ page }) => {
+    const { kind } = shown.prompt;
+    const spoken = ["speech", "picture_speech", "picture_recall"].includes(kind);
+    const checkWindow = async (state: string, [width, height]: readonly [number, number], main: Locator) => {
+      const at = `${state}, ${width}x${height}`;
+      await page.setViewportSize({ width, height });
+      await waitForSettledPicture(page);
+      const found = await page.evaluate((width) => ({
+        page: Math.max(0, document.documentElement.scrollWidth - width),
+        material: [...document.querySelectorAll(".kid-material")].filter((element) => element.scrollWidth > element.clientWidth + 1).length,
+        targets: [...document.querySelectorAll<HTMLElement>("button, input, textarea, summary, a[href]")].filter((element) => element.checkVisibility()).flatMap((element) => {
+          const { left, right, width: wide, height: high } = element.getBoundingClientRect();
+          return left >= -1 && right <= width + 1 && wide > 47.9 && high > 47.9 ? [] : [`${element.dataset.testid ?? element.className}: ${left}-${right}, ${wide}x${high}`];
+        }),
+      }), width);
+      expect.soft(found, at).toEqual({ page: 0, material: 0, targets: [] });
+      if (kind === "picture_listening" && state === "question") await expect(page.getByTestId("kid-guidance-play"), at).toBeInViewport({ ratio: 1 });
+      const boxes = await answers(page).evaluateAll((options) => options.map((option) => { const { x, y, width, height } = option.getBoundingClientRect(); return [x, y, width, height]; }));
+      await main.scrollIntoViewIfNeeded();
+      expect.soft(await main.evaluate((button) => {
+        const { left, right, top, bottom } = button.getBoundingClientRect();
+        const whole = left >= -1 && top >= -1 && right <= innerWidth + 1 && bottom <= innerHeight + 1;
+        return whole && button.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+      }), `${at}: the main action can be reached`).toBe(true);
+      return boxes;
+    };
+
+    if (spoken || kind === "lesson_open_answer") await installFakeMicrophone(page, { permission: "prompt" });
+    const fixture = recallFixture("toggle");
+    const feedback: FeedbackDto = spoken ? { kind: "incorrect", heardText: "dog", correctText: "cat", speech: { recognition: "different", pronunciation: "not_applicable", referenceText: "cat" } }
+      : { kind: "incorrect", correctText: "options" in shown.prompt && "text" in shown.prompt.options[1]! ? shown.prompt.options[1].text : "kot", ...(kind === "lesson_choice" ? { hintPl: "Przy jednej osobie czasownik ma końcówkę -s." } : {}) };
+    await openTask(page, { width: windows[0][0], height: windows[0][1] }, { profiles: fixture.profiles, session: { ...fixture.session, microphoneEnabled: spoken || kind === "lesson_open_answer" }, uiAudio: { ready: true, assets: {} },
+      tasks: [shown], attempts: [attemptWith(feedback, { taskId: shown.taskId, modality: spoken ? "audio" : "options" in shown.prompt ? "choice" : "text", ...(kind === "picture_listening" ? { taskState: "issued" } : {}) })],
+      disclosure: { taskId: shown.taskId, stepId: "s0", kind: "audio", reveal: null, audioAssetId: uid(900) } });
+    if (kind.includes("listen")) await expect(answers(page).first()).toBeEnabled();
+    const before = new Map<readonly number[], number[][]>();
+    for (const size of windows) before.set(size, await checkWindow("question", size, page.getByTestId("kid-exercise").locator(MAIN_ACTION).last()));
+    if (["exposure", "picture_exposure", "lesson_card", "lesson_story"].includes(kind)) return;
+
+    if (spoken) {
+      const record = page.getByTestId("kid-record");
+      await record.click();
+      await expect(record).toHaveAttribute("data-ready", "true");
+      await record.click();
+      await expect(record).toHaveAttribute("data-phase", "recording");
+      await page.waitForTimeout(700); // krótsze nagranie nie jest wysyłane
+      await record.click();
+    } else await giveWrongAnswer(page, shown.prompt);
+    await expect(page.getByTestId("kid-feedback-dock")).toBeVisible();
+    for (const size of [...windows].reverse()) {
+      const after = await checkWindow("result", size, page.getByTestId("kid-next"));
+      if (kind === "picture_listening" && STILL_WINDOWS.includes(size.join("x"))) expectSameBoxes(after, before.get(size)!, `the result moves no tile in ${size.join("x")}`);
+    }
+  });
+});
+
+for (const { name, shown } of [{ name: "words", shown: taskFor("listening") }, { name: "pictures", shown: pictures }]) {
+  test(`when the browser blocks the recording, only the speaker is filled: ${name}`, async ({ page }) => {
+    await stubListenAudio(page, "reject");
+    await openTask(page, PHONE, { tasks: [shown], uiAudio: { ready: true, assets: {} } });
+    await expect(page.getByTestId("kid-play")).toHaveAttribute("data-attention", "true");
+    await waitForSettledPicture(page);
+    const primary = await role(page, "primary");
+    expect(await page.locator("body *").evaluateAll((elements, fill) => elements
+      .filter((element) => getComputedStyle(element).backgroundColor === fill && element.getBoundingClientRect().width > 0)
+      .map((element) => (element as HTMLElement).dataset.testid ?? element.className), primary)).toEqual(["kid-play"]);
+  });
+}
