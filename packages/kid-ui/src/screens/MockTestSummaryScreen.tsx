@@ -30,7 +30,7 @@ export function MockTestReadyScreen({ session, onStart, onCancel }: { session: S
   const taskUnit = pluralForm(session.taskBudget, [messages.kid.mockTestTaskOne, messages.kid.mockTestTaskFew, messages.kid.mockTestTaskMany]);
   const minutes = session.timeRemainingSeconds ? Math.max(1, Math.round(session.timeRemainingSeconds / 60)) : null;
 
-  return <KidScreen className="kid-screen kid-screen--mock-ready">
+  return <KidScreen role="main" className="kid-screen kid-screen--mock-ready">
     <KidScreen.Header variant="band"><h1>{messages.kid.mockTest}</h1></KidScreen.Header>
     <KidScreen.Content>
       <div className="kid-stat kid-mock-budget" data-testid="kid-mock-budget">
@@ -86,7 +86,7 @@ export function MockTestSummaryScreen({ summary, timedOut = false, activity, det
   const [error, setError] = useState<string | null>(null);
   // Stary komunikat znika dopiero po udanej akcji: wcześniej przesunąłby przyciski pod palcem.
   const run = (promise: Promise<void>) => void promise.then(() => setError(null), (failure: unknown) => setError(messageForError(failure)));
-  return <KidScreen className="kid-screen kid-screen--mock-summary" data-testid="kid-mock-summary">
+  return <KidScreen role="main" className="kid-screen kid-screen--mock-summary" data-testid="kid-mock-summary">
     <MockTestHeader testId="kid-mock-score" summary={summary} timedOut={timedOut} activity={activity} score={computeMockTestScore(summary.solutions)}
       statuses={summary.solutions.map(({ results }) => mockTestWordStatus(results))} finishedText={{ one: messages.kid.mockTestScoreWordOne, many: messages.kid.mockTestScoreWordMany }} />
     <KidScreen.Content>
@@ -128,7 +128,7 @@ export function SessionConflictScreen({ title, mockTest, cover, onResume, onClos
   useSystemBack(busy ? "hold" : () => run(onBack));
   // „Wróć do niego” samo nic nie znaczy: czytnik ekranu zaczyna od zdania z nazwą zestawu.
   const infoRef = useAutoFocus<HTMLParagraphElement>(true);
-  return <KidScreen className="kid-screen kid-screen--conflict">
+  return <KidScreen role="main" className="kid-screen kid-screen--conflict">
     <KidScreen.Content>
       {cover ? <div className="kid-conflict-cover">{cover}</div> : <EmptyScene className="kid-conflict-scene" />}
       <p ref={infoRef} tabIndex={-1} className="kid-conflict-info" data-testid="kid-conflict-info">

@@ -228,7 +228,7 @@ describe("system Back in the child's app", () => {
     expect((await screen.findByTestId("kid-init-error")).textContent).toBe("Coś nie zadziałało. Wróć i spróbuj jeszcze raz.");
     expect(screen.queryByTestId("kid-retry")).toBeNull();
     // ✕ oznacza gdzie indziej „Zakończ”, a tu się wraca.
-    expect(screen.getByRole("button", { name: "Wróć do nauki" }).querySelector("svg")?.getAttribute("data-icon")).toBe("chevron-left");
+    expect(screen.getByRole("button", { name: "Wróć do zestawów" }).querySelector("svg")?.getAttribute("data-icon")).toBe("chevron-left");
   });
 
   it("keeps the retry message where a retry button stands, also without voice recordings", async () => {
@@ -276,7 +276,7 @@ describe("system Back in the child's app", () => {
     const app = await openDecks({ startSession: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) });
     await tap("kid-deck");
     await screen.findByTestId("kid-init-error");
-    fireEvent.click(screen.getByRole("button", { name: "Wróć do nauki" }));
+    fireEvent.click(screen.getByRole("button", { name: "Wróć do zestawów" }));
     await screen.findByTestId("kid-deck-screen");
     await tap("kid-deck");
     await screen.findByTestId("kid-init-error");

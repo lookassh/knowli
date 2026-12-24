@@ -71,10 +71,10 @@ it("lesson dictation: a denied microphone is explained next to the answer field"
   expect(screen.getByTestId("kid-lesson-input")).toBeTruthy();
 });
 
-it.each([true, false])("says „Powiedz na głos” once (microphone: %s)", (micAvailable) => {
+it.each([true, false])("says „Powiedz na głos.” once (microphone: %s)", (micAvailable) => {
   for (const [kind, spoken] of spokenTasks.slice(0, 2)) {
     renderKid(<ExerciseView {...makeExerciseProps(spoken, { micAvailable })} />);
-    expect(screen.getAllByText("Powiedz na głos"), kind).toHaveLength(1);
+    expect(screen.getAllByText("Powiedz na głos."), kind).toHaveLength(1);
     cleanup();
   }
 });

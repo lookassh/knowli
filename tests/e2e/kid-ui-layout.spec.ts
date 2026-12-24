@@ -218,14 +218,14 @@ test("pinch zoom fallback preserves input and reachable actions", async ({ page 
 });
 
 for (const [kind, instruction] of [
-  ["exposure", "Poznaj nowe słowo"],
-  ["listening", "Posłuchaj i wybierz"],
-  ["reading", "Wybierz znaczenie słowa"],
-  ["reverse_recognition", "Wybierz angielskie słowo"],
+  ["exposure", "Poznaj nowe słowo."],
+  ["listening", "Posłuchaj i wybierz."],
+  ["reading", "Wybierz znaczenie słowa."],
+  ["reverse_recognition", "Wybierz angielskie słowo."],
   ["recall", "Jak jest po angielsku?"],
-  ["spelling", "Napisz po angielsku"],
-  ["letter_completion", "Uzupełnij litery"],
-  ["speech", "Powiedz na głos"],
+  ["spelling", "Napisz po angielsku."],
+  ["letter_completion", "Uzupełnij litery."],
+  ["speech", "Powiedz na głos."],
 ] as const) {
   test(`instruction is separated from material for every prompt: ${kind}`, async ({ page }) => {
     await openTask(page, taskFor(kind));
@@ -754,7 +754,7 @@ for (const kind of ["speech", "picture_speech", "picture_recall"] as const) {
           await expect(page.getByTestId("kid-mic-denied-notice")).toBeEmpty();
         }
         await expect(page.getByTestId("kid-record")).toHaveCount(0);
-        await expect(page.getByText(kind === "picture_recall" ? "Jak jest po angielsku?" : "Powiedz na głos")).toHaveCount(1);
+        await expect(page.getByText(kind === "picture_recall" ? "Jak jest po angielsku?" : "Powiedz na głos.")).toHaveCount(1);
         const next = page.getByTestId("kid-technical-next");
         await expect(next).toHaveAttribute("data-variant", "filled");
         await expect(next).toBeInViewport({ ratio: 0.99 }); // bez przewijania

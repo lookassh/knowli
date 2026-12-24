@@ -182,9 +182,10 @@
      zapas pod 65 także przy innym silniku tekstu. Samo 60ch dawało ok. 80 znaków
      i w kolumnie 720 px nie ograniczało wiersza. */
   --kid-reading-measure: 44ch;
-  /* Pas na linie między kolumnami „Połącz w pary” (spec 2026-11-02 §5.3): 48 px
-     w compact, od 600 px szerokości 72 px (reguła @media pod blokiem). */
-  --kid-pair-gutter: 48px;
+  /* Pas na linie między kolumnami „Połącz w pary” (spec 2026-11-02 §5.3): 40 px
+     w compact (kafelki mają tam przy kropce szerszy margines), od 600 px
+     szerokości 72 px (reguła @media pod blokiem). */
+  --kid-pair-gutter: 40px;
   /* Window units. KidPage scales a large window with CSS zoom (inline
      --kid-zoom), and zoom multiplies vh/dvh/svh/vw by the scale, so every
      window-relative length is written calc(N * var(--kid-dvh)) etc. Each token
@@ -455,13 +456,13 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  gap: 8px;
   padding: 4px 0;
   width: 100%;
 }
 
 .kid-deck-screen .kid-top-bar {
   justify-content: space-between;
-  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -3120,6 +3121,15 @@
   .kid-ui .kid-lesson-block.kid-lesson-pair__item {
     padding: 8px 10px;
     font-size: var(--kid-type-title-sm-size);
+  }
+
+  /* Kropka łączenia wchodzi na kafelek do 9 px; litery zaczynają się za nią. */
+  .kid-ui .kid-lesson-pair__column--left .kid-lesson-block.kid-lesson-pair__item {
+    padding-inline-end: 14px;
+  }
+
+  .kid-ui .kid-lesson-pair__column--right .kid-lesson-block.kid-lesson-pair__item {
+    padding-inline-start: 14px;
   }
 }
 

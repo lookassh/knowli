@@ -27,14 +27,14 @@ const task = (kind: TaskDto["prompt"]["kind"]): TaskDto => ({
 
 describe("getExercisePresentation", () => {
   it.each([
-    ["exposure", "Poznaj nowe słowo", "sparkles"],
-    ["listening", "Posłuchaj i wybierz", "volume"],
-    ["reading", "Wybierz znaczenie słowa", "book"],
-    ["reverse_recognition", "Wybierz angielskie słowo", "book"],
+    ["exposure", "Poznaj nowe słowo.", "sparkles"],
+    ["listening", "Posłuchaj i wybierz.", "volume"],
+    ["reading", "Wybierz znaczenie słowa.", "book"],
+    ["reverse_recognition", "Wybierz angielskie słowo.", "book"],
     ["recall", "Jak jest po angielsku?", "book"],
-    ["spelling", "Napisz po angielsku", "pencil"],
-    ["letter_completion", "Uzupełnij litery", "letters"],
-    ["speech", "Powiedz na głos", "microphone"],
+    ["spelling", "Napisz po angielsku.", "pencil"],
+    ["letter_completion", "Uzupełnij litery.", "letters"],
+    ["speech", "Powiedz na głos.", "microphone"],
   ] as const)("maps %s to a fixed instruction without revealing the target", (kind, instruction, icon) => {
     const result = getExercisePresentation(task(kind));
     expect(result).toEqual({ instruction, icon });

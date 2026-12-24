@@ -136,7 +136,7 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
     await page.getByTestId("kid-submit").click();
     await sent;
     await page.clock.fastForward(30_000);
-    await expect(page.getByTestId("kid-offline").getByRole("alert")).toHaveText("To trwa za długo. Spróbuj ponownie. Twoja odpowiedź czeka.");
+    await expect(page.getByTestId("kid-offline").getByRole("alert")).toHaveText("To trwa za długo. Spróbuj jeszcze raz. Twoja odpowiedź czeka.");
     await page.getByTestId("kid-retry").click();
     await expect(page.getByTestId("kid-input")).toHaveValue("rabbit");
   });
@@ -271,7 +271,7 @@ test("brak internetu przy starcie aplikacji: właściwy komunikat, ponowienie i 
   const alert = page.getByTestId("kid-init-error");
   await expect(alert).toHaveText("Nie ma internetu. Zaczekaj chwilę.");
   await expect(alert).toHaveAttribute("role", "alert");
-  await expect(page.getByTestId("kid-retry")).toHaveText("Spróbuj ponownie");
+  await expect(page.getByTestId("kid-retry")).toHaveText("Spróbuj jeszcze raz");
   const before = reads;
   await page.getByTestId("kid-retry").click();
   await expect.poll(() => reads).toBe(before + 1);
@@ -319,7 +319,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await expect(page.getByTestId("kid-deck")).toBeVisible();
     offline = true;
     await page.getByTestId("kid-deck").click();
-    await expectActions("kid-back-decks", "Wróć do nauki");
+    await expectActions("kid-back-decks", "Wróć do zestawów");
     offline = false;
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(page.getByTestId("kid-deck")).toBeVisible();
@@ -327,7 +327,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     expect(starts).toBe(1);
     offline = true;
     await page.getByTestId("kid-deck").click();
-    await expectActions("kid-back-decks", "Wróć do nauki");
+    await expectActions("kid-back-decks", "Wróć do zestawów");
     offline = false;
     await page.getByTestId("kid-back-decks").click();
     await expect(page.getByTestId("kid-deck")).toBeVisible();
@@ -364,7 +364,7 @@ for (const reducedMotion of [false, true]) {
     const pane = page.getByTestId("kid-screen-transition");
     await expect(pane.getByRole("status")).toContainText("Chwilka…");
     await expect(pane).toHaveCSS("opacity", "1");
-    const retry = page.getByRole("link", { name: "Spróbuj ponownie" });
+    const retry = page.getByRole("link", { name: "Spróbuj jeszcze raz" });
     const notice = page.getByRole("alert").filter({ hasText: "Coś długo się wczytuje." });
     await expect(retry).toBeHidden();
     await expect(notice).toHaveCount(0);

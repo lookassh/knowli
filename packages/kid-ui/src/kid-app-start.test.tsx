@@ -10,6 +10,6 @@ describe("KidApp as the server sends it", () => {
     const html = renderToString(<KidApp api={{} as KidApi} media={{} as PlatformMedia} storage={createMemoryPreferences()} />);
     expect(html).toContain("Chwilka…");
     expect(html).not.toMatch(/opacity:\s*0[;"]/);
-    expect(html).toMatch(/data-testid="kid-start-stalled".*role="alert"[^>]*>Coś długo się wczytuje\..*<a[^>]*href="".*Spróbuj ponownie.*<\/a>/s);
+    expect(html).toMatch(/data-testid="kid-start-stalled".*role="alert"[^>]*>Coś długo się wczytuje\..*<a[^>]*href="".*Spróbuj jeszcze raz.*<\/a>/s);
   });
 });

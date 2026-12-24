@@ -188,7 +188,7 @@ function KidAppContent({
       const back = exit && (
         <ActionButton type="button" {...(canRetry ? { variant: "outlined" as const } : { className: "kid-primary" })} data-testid={exit === "decks" ? "kid-back-decks" : "kid-switch-profile"} onClick={() => leaveInitError(exit, controller)}>
           <KidIcon name={exit === "decks" ? "chevron-left" : "arrow-right"} />
-          {exit === "decks" ? messages.kid.backToLearning : messages.kid.switchProfile}
+          {exit === "decks" ? messages.kid.backToDecks : messages.kid.switchProfile}
         </ActionButton>
       );
       return (

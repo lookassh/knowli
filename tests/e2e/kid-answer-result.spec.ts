@@ -724,3 +724,20 @@ for (const viewport of [PHONE, NARROW]) {
     expect(new Set(Object.values(free)).size, JSON.stringify(free)).toBe(1);
   });
 }
+
+for (const viewport of [NARROW, PHONE]) test(`the joining dots of pairs stand clear of the letters at ${viewport.width} px`, async ({ page }) => {
+  await open(page, viewport, match, []);
+  for (const selected of [null, "kid-lesson-match-left", "kid-lesson-match-right"]) {
+    if (selected) await page.getByTestId(selected).nth(1).click();
+    if (selected === "kid-lesson-match-right") await page.getByTestId(selected).nth(3).click();
+    const touching = await page.getByTestId("kid-lesson-match").evaluate((pair) => {
+      const dots = [...pair.querySelectorAll("circle[data-side]")].map((dot) => dot.getBoundingClientRect());
+      return [...pair.querySelectorAll("button > span:not(.kid-visually-hidden)")].flatMap((text) => {
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return [...range.getClientRects()].filter((line) => dots.some((dot) => line.left < dot.right + 4 && line.right > dot.left - 4 && line.top < dot.bottom && line.bottom > dot.top)).map(() => text.textContent);
+      });
+    });
+    expect(touching, `selected: ${selected}`).toEqual([]);
+  }
+});

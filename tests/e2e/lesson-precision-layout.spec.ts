@@ -183,7 +183,7 @@ test("keywords: selection is bounded by min/max and sent as an unordered selecti
   const check = page.getByTestId("kid-lesson-check");
   const count = page.getByTestId("kid-lesson-keywords-count");
 
-  await expect(count).toHaveText("Wybrane: 0 z 3");
+  await expect(count).toHaveText("Wybrane: 0 (najwyżej 3)");
   await expect(check).toBeDisabled();
   await tiles.nth(3).click();
   await expect(tiles.nth(3)).toHaveAttribute("aria-pressed", "true");
@@ -191,7 +191,7 @@ test("keywords: selection is bounded by min/max and sent as an unordered selecti
   await tiles.nth(0).click();
   await expect(check).toBeEnabled();
   await tiles.nth(1).click();
-  await expect(count).toHaveText("Wybrane: 3 z 3");
+  await expect(count).toHaveText("Wybrane: 3 (najwyżej 3)");
   await expect(tiles.nth(2)).toBeDisabled();
   await expect(tiles.nth(5)).toBeDisabled();
   // Odznaczenie zwalnia miejsce.

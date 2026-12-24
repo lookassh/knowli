@@ -30,6 +30,7 @@ describe("mock test screens", () => {
   it("shows the API task budget and starts or cancels through existing callbacks", () => {
     const props: ComponentProps<typeof MockTestReadyScreen> = { session, onStart: vi.fn(async () => {}), onCancel: vi.fn(async () => {}) };
     renderKid(<MockTestReadyScreen {...props} />);
+    expect(screen.getByRole("main").getAttribute("data-kid-screen")).toBe("true");
     expect(screen.getByTestId("kid-mock-budget").textContent).toContain("3");
     expect(screen.getByTestId("kid-mock-budget").querySelector(".kid-stat__value")?.textContent).toBe("3");
     expect(screen.getByTestId("kid-mock-budget").textContent).toBe("W tej kartkówce 3 zadania");
@@ -87,6 +88,11 @@ describe("mock test screens", () => {
         activity={null} detailsLoading={false} detailsError={false} onRetryDetails={vi.fn(async () => {})} onPractice={vi.fn(async () => {})} onChooseDeck={vi.fn(async () => {})} {...extra} />) },
   ])("$kind mock test review", ({ unit, render }) => {
     const outcomes = (correct: number, total: number) => Array.from({ length: total }, (_, index) => index < correct ? "correct" as const : "incorrect" as const);
+
+    it("the review is the main region of the page", () => {
+      renderKid(render(outcomes(1, 2)));
+      expect(screen.getByRole("main").getAttribute("data-kid-screen")).toBe("true");
+    });
 
     it("counts correct answers in words, without a percent", () => {
       for (const [correct, total] of [[1, 1], [0, 2], [1, 4], [1, 8], [5, 12], [21, 22]] as const) {
@@ -170,7 +176,7 @@ describe("mock test screens", () => {
     const onSwitchProfile = vi.fn(async () => {});
     renderKid(<MockTestSummaryScreen summary={summary} activity={null} detailsLoading={false} detailsError onRetryDetails={onRetryDetails} onPlay={onPlay} onPractice={onPractice} onChooseDeck={onChooseDeck} onSwitchProfile={onSwitchProfile} />);
     expect(screen.getAllByTestId("kid-mock-solution").map((row) => row.getAttribute("data-status"))).toEqual(["correct", "incorrect", "notAssessed"]);
-    const retry = screen.getByRole("button", { name: "Spróbuj ponownie" });
+    const retry = screen.getByRole("button", { name: "Spróbuj jeszcze raz" });
     expect(retry.style.minHeight).toBe("48px");
     fireEvent.click(retry);
     expect(onRetryDetails).toHaveBeenCalledOnce();
@@ -277,7 +283,7 @@ describe("mock test screens", () => {
 
   it.each([
     ["no connection", new TypeError("fetch failed"), "Nie ma internetu. Zaczekaj chwilę."],
-    ["timeout", new KidTimeoutError(), "To trwa za długo. Spróbuj ponownie."],
+    ["timeout", new KidTimeoutError(), "To trwa za długo. Spróbuj jeszcze raz."],
     ["server error", new KidApiError("internal", true), "Coś nie zadziałało. Spróbuj ponownie."],
   ] as const)("says what really happened: %s", async (_name, error, text) => {
     const reject = vi.fn(async () => { throw error; });
@@ -330,7 +336,7 @@ describe("mock test screens", () => {
     fireEvent.click(screen.getByTestId("kid-lesson-mock-practice"));
     expect(props.onPractice).toHaveBeenCalledOnce();
     view.rerender(<LessonMockTestSummaryScreen {...props} detailsLoading={false} detailsError />);
-    expect(screen.getByRole("button", { name: "Spróbuj ponownie" }).style.minHeight).toBe("48px");
+    expect(screen.getByRole("button", { name: "Spróbuj jeszcze raz" }).style.minHeight).toBe("48px");
   });
 
   it("tells a failed practice in the action area, above the buttons", async () => {

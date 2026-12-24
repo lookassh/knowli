@@ -838,3 +838,11 @@ test("an answer sent after the mock test ran out of time leads to the review, no
   await expect(page.getByText("Czas się skończył. Wcześniejsze odpowiedzi są zapisane.")).toBeVisible();
   await expect(page.getByTestId("kid-error")).toHaveCount(0);
 });
+
+test("on the profile screen the parent link stands clear of the speaker", async ({ page }) => {
+  await setup(page, {});
+  await expect(page.getByTestId("kid-parent-link")).toBeVisible();
+  await resizeAndSettle(page, { width: 320, height: 640 });
+  const { link, voice } = await measure(page, { link: "[data-testid='kid-parent-link']", voice: "[data-testid='kid-profile-guidance']" });
+  expect(voice.left - link.right).toBeGreaterThanOrEqual(8);
+});

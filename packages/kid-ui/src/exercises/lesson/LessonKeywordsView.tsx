@@ -16,7 +16,7 @@ const NO_OPTIONS: never[] = [];
  * Słowa kluczowe (`lesson_keywords`, trener precyzji): pytanie odpowiedzi
  * otwartej, która przyjdzie zaraz potem, i 4–6 pojęć do zaznaczenia.
  * Dotknięcie kafelka przełącza wybór (bez wysyłania); licznik pokazuje
- * „Wybrane: n z max”, a po `maxSelected` pozostałe kafelki są wyłączone.
+ * „Wybrane: n (najwyżej max)”, a po `maxSelected` pozostałe kafelki są wyłączone.
  * „Sprawdź” aktywne od `minSelected` i wysyła zbiór `selection` — kolejność
  * nie ma znaczenia. Które pojęcia są kluczowe, wie wyłącznie serwer.
  */

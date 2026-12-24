@@ -182,9 +182,9 @@
    do 0 i wtedy długa treść przewija się w materiale.
    Warunek: wysokie okno od 600 px szerokości (próg 781 px wyłącza regułę na laptopach
    z regułami niskiego okna; na tablecie w pionie klawiatura wraca do zwykłej ramy, ale
-   treść stoi w obu pod poleceniem, więc pole zostaje, a zjeżdża tylko przycisk) albo dotykowy tablet w poziomie od 960 × 480 — klawiatura
-   ekranowa (interactiveWidget: resizes-content) obniża jego okno poniżej 781 px,
-   a pole odpowiedzi nie może przeskoczyć w trakcie pisania. Telefony w poziomie
+   treść stoi w obu pod poleceniem, więc pole zostaje, a zjeżdża tylko przycisk)
+   albo dotykowy tablet w poziomie od 960 × 480 — klawiatura ekranowa
+   (interactiveWidget: resizes-content) obniża jego okno poniżej 781 px, a pole odpowiedzi nie może przeskoczyć w trakcie pisania. Telefony w poziomie
    (≤ 932 px) gałęzi dotykowej nie spełniają, a próg 480 trzyma ją z dala od
    bardzo niskiego okna (przewijana strona). Ten sam warunek ma zaokrąglony panel
    wyniku (ExerciseFeedbackDock.module.css). Wybór obrazków bez zmian: kafelki
