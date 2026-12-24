@@ -189,15 +189,16 @@
    flex równoważną siatce `auto minmax(0, max-content) auto`: instrukcja i stopka
    mają wysokość własną, a materiał podstawę równą wysokości treści; kurczy się
    do 0 i wtedy długa treść przewija się w materiale.
-   Warunek: wysokie okno (próg 781 px wyłącza regułę na laptopach z regułami
-   niskiego okna) albo dotykowy tablet w poziomie od 960 × 480 — klawiatura
+   Warunek: wysokie okno od 600 px szerokości (próg 781 px wyłącza regułę na laptopach
+   z regułami niskiego okna; na tablecie w pionie klawiatura wraca do zwykłej ramy, ale
+   treść stoi w obu pod poleceniem, więc pole zostaje, a zjeżdża tylko przycisk) albo dotykowy tablet w poziomie od 960 × 480 — klawiatura
    ekranowa (interactiveWidget: resizes-content) obniża jego okno poniżej 781 px,
    a pole odpowiedzi nie może przeskoczyć w trakcie pisania. Telefony w poziomie
    (≤ 932 px) gałęzi dotykowej nie spełniają, a próg 480 trzyma ją z dala od
    bardzo niskiego okna (przewijana strona). Ten sam warunek ma zaokrąglony panel
    wyniku (ExerciseFeedbackDock.module.css). Wybór obrazków bez zmian: kafelki
    i tak wypełniają materiał (cqh). */
-@media (min-width: 840px) and (min-height: 781px), (min-width: 960px) and (min-height: 480px) and (pointer: coarse) {
+@media (min-width: 600px) and (min-height: 781px), (min-width: 960px) and (min-height: 480px) and (pointer: coarse) {
   .root:not([data-prompt-kind="picture_listening"]):not([data-prompt-kind="picture_recognition"]) {
     display: flex;
     flex-direction: column;
@@ -225,14 +226,15 @@
     margin-block-end: -8px;
   }
 
-  /* Odstęp dostaje tylko mysz lub touchpad (duży monitor ze skalą), poza
+  /* Odstęp dostaje tylko mysz lub touchpad od 840 px (duży monitor ze skalą;
+     w węższym oknie długa historyjka traciłaby go przy werdykcie), poza
      powiększeniem gestem i zadaniami z dużą ilustracją, kartą lub historyjką
      (pytanie historyjki odstęp zachowuje): zajmują one większość wysokości,
      więc odstęp byłby częściowy i znikałby przy werdykcie
      (wyższy panel mowy), przesuwając słowo i przycisk nagrywania. Tablet
      dotykowy ma 0: otwarta klawiatura nie może go zmienić, a na krótszym oknie
      odstęp kosztowałby 16–25% ramy. */
-  @media (hover: hover) and (pointer: fine) {
+  @media (min-width: 840px) and (hover: hover) and (pointer: fine) {
     :global(.kid-page:not([data-zoomed="true"])) .root:not([data-prompt-kind="exposure"]):not([data-prompt-kind="picture_exposure"]):not([data-prompt-kind="picture_recall"]):not([data-prompt-kind="picture_speech"]):not([data-prompt-kind="lesson_card"]):not([data-prompt-kind="lesson_story"]) {
       --frame-offset: var(--kid-compact-frame-offset);
     }

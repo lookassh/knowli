@@ -7,7 +7,7 @@ import {
 import {
   boxes, dockRevealCalls, emulatePinchZoom, expectFrameFillsViewport, expectInteractiveTargets, expectRectsUnchanged, installDockOverlapProbe,
   installDockRevealSpy, lineLengths, nextFrames, pictureTileLimit, pictureTiles, readDockOverlapProbe, settledDockReserve, VISUAL_CHOICE_MAX,
-  waitForKidScale,
+  waitForKidScale, waitForSettledPicture,
 } from "./helpers/kid-frame";
 import { measure, resizeAndSettle, type Viewport } from "./helpers/kid-layout";
 import { lessonAudioFixture } from "./helpers/lesson-audio";
@@ -1179,7 +1179,9 @@ const MOUSE_CARD_SPACE_CASES: CardSpaceCase[] = [
   { name: "medium hint", viewport: { width: 3440, height: 1300 }, scale: 1.44, frame: "compact", fits: "whole", firstFrame: true,
     open: shortPromptHint(mediumSpellingHintFeedback) },
   { name: "long hint", viewport: ULTRAWIDE, scale: 1.6, frame: "compact", fits: "space", open: shortPromptHint(longSpellingHintFeedback) },
-  { name: "long hint", viewport: { width: 820, height: 1180 }, scale: 1, frame: "regular", fits: "space",
+  { name: "long hint", viewport: { width: 820, height: 1180 }, scale: 1, frame: "compact", fits: "space",
+    open: shortPromptHint(longSpellingHintFeedback) },
+  { name: "long hint", viewport: { width: 590, height: 1180 }, scale: 1, frame: "regular", fits: "space",
     open: shortPromptHint(longSpellingHintFeedback) },
 ];
 
@@ -1714,33 +1716,6 @@ const SCREENSHOT_WINDOWS = [
   { width: 1536, height: 730, scale: 1 },
   { width: 3440, height: 1440, scale: 1.6 },
 ] as const;
-
-/**
- * Waits for a settled picture: fonts loaded, no running finite CSS/WAAPI animation, and the computed opacity of every
- * element of the page unchanged for ten frames. reducedMotion drops Motion's transforms but keeps its opacity fades, and those
- * are driven from JS (inline style per frame), so `getAnimations()` alone does not see them.
- */
-async function waitForSettledPicture(page: Page) {
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    const frame = () => new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });
-    const opacities = () => [...document.querySelectorAll(".kid-page *")]
-      .map((element) => getComputedStyle(element).opacity).join(",");
-    let previous = "";
-    let stableFrames = 0;
-    for (let attempt = 0; attempt < 300 && stableFrames < 10; attempt += 1) {
-      await frame();
-      const next = opacities();
-      // Endless CSS/WAAPI animations (if any) never finish, so only finite ones count here. This exemption covers
-      // getAnimations() only: an endless JS-driven opacity loop would still change the opacities and hit the throw below.
-      const running = document.getAnimations().some((animation) =>
-        animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity);
-      stableFrames = next === previous && !running ? stableFrames + 1 : 0;
-      previous = next;
-    }
-    if (stableFrames < 10) throw new Error("the page did not settle: opacity or animations kept changing for 300 frames");
-  });
-}
 
 async function attachScreenshot(page: Page, testInfo: TestInfo, name: string) {
   // The click that opened the screen leaves the pointer over a control (e.g. "Dalej" in the written answer), which

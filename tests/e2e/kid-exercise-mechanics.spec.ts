@@ -344,7 +344,22 @@ for (const viewport of [PHONE, LAPTOP, TABLET]) test(`the content of a written t
     const top = async () => (await written.getByTestId(content).boundingBox())!.y;
     const before = await top();
     for (const field of await written.getByRole("textbox").all()) await field.fill("a");
-    await written.getByTestId(shown.exerciseType.startsWith("lesson") ? "kid-lesson-check" : "kid-submit").click();
+    const check = written.getByTestId(shown.exerciseType.startsWith("lesson") ? "kid-lesson-check" : "kid-submit");
+    if (viewport === TABLET) {
+      const field = async () => (await written.getByRole("textbox").last().boundingBox())!;
+      const underField = async () => { const { y, height } = await field(); return (await check.boundingBox())!.y - y - height; };
+      expect(await underField(), `${shown.exerciseType}: the button is right under the answer`).toBeLessThanOrEqual(80);
+      // Klawiatura ekranowa obniża okno: pole stoi tam, gdzie stało, a przycisk zostaje w oknie.
+      const gap = await gapUnderInstruction(written, content);
+      await written.setViewportSize({ width: TABLET.width, height: 560 });
+      await nextFrames(written);
+      expect(Math.abs(await gapUnderInstruction(written, content) - gap), `${shown.exerciseType}: the keyboard moves the field`).toBeLessThanOrEqual(1);
+      await expect(check).toBeInViewport({ ratio: 1 });
+      expect(await underField(), `${shown.exerciseType}: the button does not cover the answer`).toBeGreaterThanOrEqual(0);
+      await written.setViewportSize(TABLET);
+      await nextFrames(written);
+    }
+    await check.click();
     await expect(written.getByTestId("kid-next")).toBeVisible();
     await nextFrames(written);
     expect(await top(), `${shown.exerciseType} after the answer`).toBe(before);

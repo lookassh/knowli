@@ -52,6 +52,33 @@ export async function dockRevealCalls(page: Page): Promise<number | undefined> {
   return page.evaluate(() => (window as typeof window & { dockRevealCalls?: number }).dockRevealCalls);
 }
 
+/**
+ * Waits for a settled picture: fonts loaded, no running finite CSS/WAAPI animation, and the computed opacity of every
+ * element of the page unchanged for ten frames. reducedMotion drops Motion's transforms but keeps its opacity fades, and those
+ * are driven from JS (inline style per frame), so `getAnimations()` alone does not see them.
+ */
+export async function waitForSettledPicture(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const frame = () => new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });
+    const opacities = () => [...document.querySelectorAll(".kid-page *")]
+      .map((element) => getComputedStyle(element).opacity).join(",");
+    let previous = "";
+    let stableFrames = 0;
+    for (let attempt = 0; attempt < 300 && stableFrames < 10; attempt += 1) {
+      await frame();
+      const next = opacities();
+      // Endless CSS/WAAPI animations (if any) never finish, so only finite ones count here. This exemption covers
+      // getAnimations() only: an endless JS-driven opacity loop would still change the opacities and hit the throw below.
+      const running = document.getAnimations().some((animation) =>
+        animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity);
+      stableFrames = next === previous && !running ? stableFrames + 1 : 0;
+      previous = next;
+    }
+    if (stableFrames < 10) throw new Error("the page did not settle: opacity or animations kept changing for 300 frames");
+  });
+}
+
 /** The session frame covers the whole window (± 1 px) on screen, whatever the scale. */
 export async function expectFrameFillsViewport(page: Page, viewport: Viewport): Promise<void> {
   const frame = page.getByTestId("kid-session-frame");
