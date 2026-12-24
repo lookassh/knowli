@@ -343,6 +343,8 @@ Zapisujemy oddzielnie:
 
 Dla dni tygodnia wielka litera jest częścią poprawnej pisowni. Odpowiedź „monday” na „poniedziałek” potwierdza właściwe słowo i kolejność liter, ale nie zalicza pełnej poprawności pisowni. Dziecko otrzymuje komunikat „To właściwe słowo! Monday piszemy wielką literą”. Ta próba może potwierdzić przypomnienie, jeśli spełnia warunki samodzielności z sekcji 18.
 
+Nadmiarowa wielka litera nie jest błędem: „Spring” albo „SPRING” dla „spring” zalicza pełną pisownię, bo klawiatura telefonu często sama zaczyna od wielkiej litery. Sprawdzamy wyłącznie, czy nie brakuje wielkiej litery wymaganej przez wariant.
+
 Po błędnej próbie pisemnej, której zapis jest bliski zatwierdzonemu wariantowi (co najwyżej dwie operacje liter: brakująca, nadmiarowa, zamieniona lub przestawiona para; jedna dla słów do czterech znaków), karta wyniku pokazuje obok siebie zapis dziecka i właściwy zapis z wyróżnionym miejscem różnicy. Wyróżnienie ma formę obwódki, więc jest czytelne także bez rozróżniania kolorów, a wielkość liter pozostaje objęta osobnym komunikatem. Diagnoza liter jest komunikatem, nie podstawą oceny: podobieństwo tekstu nie zalicza przypomnienia ani pisowni, nie zwiększa liczby prób i nie wpływa na budżet sesji. Pokazanie właściwego zapisu pozostaje ujawnieniem zapisanym przed doręczeniem feedbacku. Pusta odpowiedź, pominięcie, „Nie pamiętam” i problemy techniczne nie otrzymują diagnozy liter.
 
 Pełny sukces w samodzielnej pisowni wymaga poprawnego zapisu jednego z zatwierdzonych wariantów, włącznie z wymaganą kapitalizacją. Błąd szczegółowy jest zapisywany, aby można było udzielić odpowiedniego wsparcia.

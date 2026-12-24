@@ -1168,8 +1168,8 @@ test("szczegółowe podsumowanie pokazuje samodzielne wyniki i słowa do ćwicze
   const child = await createChild(parent, "Podsumowanie", "fox");
   try {
     const { deckId, publishedVersionId } = await createAssignedDeck(parent, child.id, "Podsumowanie słów", `summary-${randomUUID()}`);
-    await seedDue(child.id, publishedVersionId, 0, "recall");
-    await seedDue(child.id, publishedVersionId, 0, "spelling");
+    await seedDue(child.id, publishedVersionId, 4, "recall");
+    await seedDue(child.id, publishedVersionId, 4, "spelling");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/kids/${child.id}/learn`);
     await expect(page.getByTestId("kid-deck")).toBeVisible();
@@ -1179,8 +1179,8 @@ test("szczegółowe podsumowanie pokazuje samodzielne wyniki i słowa do ćwicze
     await page.getByTestId("kid-deck").filter({ hasText: "Podsumowanie słów" }).click();
     await expect(page.getByTestId("kid-input")).toBeVisible();
     const target = await answerTarget(await currentTaskId(page));
-    // Fake materiał akceptuje monday i Monday; MONDAY zalicza treść, ale nie pisownię.
-    await page.getByTestId("kid-input").fill(target.toUpperCase());
+    // Fake materiał akceptuje „friday” i „Fri.”; „fri.” zalicza treść, ale nie pisownię.
+    await page.getByTestId("kid-input").fill("fri.");
     await page.getByTestId("kid-submit").click();
     await expect(page.getByTestId("kid-feedback")).toBeVisible();
     await page.getByTestId("kid-next").click();
