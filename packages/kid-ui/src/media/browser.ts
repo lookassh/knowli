@@ -242,7 +242,7 @@ export class BrowserRecorder implements SpeechRecorder {
       stream = await this.#getUserMedia({ audio: true });
     } catch (error) {
       // DOMException przechodzi nieopakowana — controller rozpoznaje po name
-      // świadomą odmowę uprawnienia (NotAllowedError) i tylko ją zapamiętuje
+      // świadomą odmowę uprawnienia (NotAllowedError) i brak urządzenia (NotFoundError) i tylko je zapamiętuje
       if (error instanceof DOMException) {
         throw error;
       }

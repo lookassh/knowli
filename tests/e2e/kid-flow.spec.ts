@@ -854,7 +854,7 @@ test("odmowa mikrofonu przełącza na tryb bez nagrywania", async ({ page }) => 
 
   // headless-shell odrzuca getUserMedia błędem NotSupportedError (brak
   // wsparcia mediów), więc świadomą odmowę uprawnienia (A12) symulujemy
-  // jawnie — tylko NotAllowedError jest zapamiętywana między sesjami
+  // jawnie — między sesjami zapamiętywane są tylko NotAllowedError i brak urządzenia (NotFoundError)
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,

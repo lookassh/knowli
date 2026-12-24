@@ -1284,16 +1284,17 @@ export class LearningSessionController {
         this.#screen = { kind: "mockTestReady", session }; this.#emit(); return;
       }
       // Sesję z mikrofonem mogło zacząć inne urządzenie albo dziecko przed jego wyłączeniem: przełącznik wygrywa.
-      const micDenied = this.#micDenied || (session.resumed && session.microphoneEnabled && !microphone);
+      // Ekran pokazuje wtedy „Nagrywanie wyłączone”, bo mikrofon działa; odmowa i brak urządzenia to osobny stan.
+      const switchedOff = session.resumed && session.microphoneEnabled && !microphone && !this.#micDenied;
       this.#screen = {
         kind: "learning",
-        session,
+        session: switchedOff ? { ...session, microphoneEnabled: false } : session,
         task: null,
         feedback: null,
         reveal: null,
         offline: false,
         busy: true,
-        micDenied,
+        micDenied: this.#micDenied,
         recordingMode: this.#recordingMode,
         microphoneReady: false,
         recordingPhase: "idle",
@@ -1305,7 +1306,7 @@ export class LearningSessionController {
         guidanceError: false,
       };
       this.#emit();
-      if (session.resumed && session.microphoneEnabled && micDenied && !session.canRead && session.vocabularyFormat === "picture") {
+      if (session.resumed && session.microphoneEnabled && (this.#micDenied || switchedOff) && !session.canRead && session.vocabularyFormat === "picture") {
         await this.#disableSessionMicrophone(session, true);
         return;
       }
@@ -2999,8 +3000,9 @@ export class LearningSessionController {
       const current = this.#learning();
       if (current?.session.sessionId !== session.sessionId) return;
       const closedVoiceTask = current.task?.prompt.kind === "picture_recall" || current.task?.prompt.kind === "picture_speech";
+      // Ekran już bez mikrofonu: dziecko samo go wyłączyło, więc „Nie ma mikrofonu” byłoby nieprawdą.
+      if (current.session.microphoneEnabled) this.#pendingNotice = "mic_unavailable";
       this.#setLearning({ session: updated, error: null });
-      this.#pendingNotice = "mic_unavailable";
       if (closedVoiceTask || continueAfterDisable) await this.#loadNext(this.#epoch, session.sessionId);
     } catch {
       const current = this.#learning();

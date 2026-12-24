@@ -1720,7 +1720,7 @@ describe("LearningSessionController", () => {
       expect(state.startedSessions.at(-1)).toMatchObject({ microphoneEnabled: on });
     });
 
-    it("sesja zaczęta z mikrofonem i wznowiona po jego wyłączeniu nie nagrywa", async () => {
+    it("sesja zaczęta z mikrofonem i wznowiona po jego wyłączeniu nie nagrywa i nie udaje awarii", async () => {
       const state = baseState();
       const { controller } = await open(state, createMemoryPreferences());
       await controller.setMicrophone(true);
@@ -1728,7 +1728,9 @@ describe("LearningSessionController", () => {
       state.startSessionResponse = { microphoneEnabled: true, resumed: true };
       state.tasks = [recall()];
       await controller.startLearning(DECK.deckId);
-      expect(controller.getScreen()).toMatchObject({ kind: "learning", micDenied: true });
+      expect(controller.getScreen()).toMatchObject({ kind: "learning", session: { microphoneEnabled: false }, micDenied: false, recordingNotice: null });
+      // Zestaw standardowy: serwer nie wyłącza mikrofonu sesji, blokada jest na ekranie.
+      expect(state.disabledSessions).toEqual([]);
     });
 
     it("kartkówka zostaje bez mikrofonu", async () => {
@@ -7539,6 +7541,21 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     await harness.finish();
     await harness.finish();
     expect(harness.names()).toEqual(["voice:mic_unavailable", "voice:listening", "model"]);
+  });
+
+  it.each([
+    ["wyłączony przełącznik mówi od razu następne zadanie, bez słowa o awarii", null, ["voice:listening", "model"]],
+    ["zapamiętana odmowa nadal mówi, co się stało", "1", ["voice:mic_unavailable", "voice:listening", "model"]],
+  ] as const)("sesja obrazkowa wznowiona bez mikrofonu: %s", async (_name, denied, names) => {
+    const state = baseState();
+    state.startSessionResponse = { microphoneEnabled: true, resumed: true };
+    const harness = await atTask([listening("t1")], { state, storage: createMemoryPreferences(denied ? { [MIC_DENIED_KEY]: denied } : {}) });
+    expect(state.disabledSessions).toEqual(["55555555-5555-5555-5555-555555555555"]);
+    expect(harness.screen()).toMatchObject({ session: { microphoneEnabled: false }, micDenied: denied === "1", recordingNotice: null, error: null, task: { taskId: "t1" } });
+    void harness.controller.presentTask("t1");
+    await flush();
+    for (let left = names.length; left > 1; left -= 1) await harness.finish();
+    expect(harness.names()).toEqual([...names]);
   });
 
   describe("nieudane nagranie", () => {
