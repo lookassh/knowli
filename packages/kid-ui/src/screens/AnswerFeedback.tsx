@@ -85,13 +85,15 @@ function SolutionRows({ rows }: { rows: readonly SolutionRow[] }): ReactElement 
   );
 }
 
-export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemResults, placedIds, practiceLater = false, afterSolution = false }: Pick<AnswerFeedbackProps, "dto" | "busy"> & {
+export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemResults, placedIds, answerFormatHint, practiceLater = false, afterSolution = false }: Pick<AnswerFeedbackProps, "dto" | "busy"> & {
   /** Zadanie bez kolejnej próby: rozwiązanie nie nazywa się wtedy wskazówką. */
   closed?: boolean;
   prompt?: TaskDto["prompt"];
   itemResults?: AttemptDto["itemResults"];
   /** Klocki w kolejności dziecka (`lesson_order`). */
   placedIds?: readonly string[] | undefined;
+  /** Nieczytelny wynik rachunku: zamiast „Nie udało się ocenić” tytuł mówi, jak go zapisać. */
+  answerFormatHint?: AttemptDto["answerFormatHint"];
   /** Słówka po ostatniej nieudanej próbie: „Jeszcze to poćwiczymy.” */
   practiceLater?: boolean;
   /** Wcześniejsza próba pokazała już rozwiązanie: spokojne „Dobrze!” zamiast „Świetnie!”. */
@@ -112,7 +114,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
   );
   // Rozwiązanie stoi przed podpowiedzią: w niskim panelu długa podpowiedź spychała je pod krawędź.
   const solutionFirst = lesson !== null && lesson.correctText !== null;
-  const title = afterSolution && feedback.kind === "great" ? messages.kid.feedbackGood : feedbackText(dto, closed);
+  const title = answerFormatHint ?? (afterSolution && feedback.kind === "great" ? messages.kid.feedbackGood : feedbackText(dto, closed));
   const moved = prompt ? movedBlocks(prompt, placedIds, feedback.correctText) : null;
   const rows = !prompt ? null
     : moved && feedback.kind === "incorrect" ? [{ id: "order", to: moved.map(({ text, state }) => ({ text, lang: solutionLocale(prompt), fix: state === "pill" })) }]

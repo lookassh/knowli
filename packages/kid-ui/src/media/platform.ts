@@ -77,6 +77,8 @@ export class LevelMonitorUnavailableError extends Error {
 export interface AudioPlaybackOptions {
   /** Tempo odtwarzania (1 = normalne); wysokość głosu pozostaje zachowana. */
   rate?: number;
+  /** Tylko kopia, którą przeglądarka już ma: bez żądania do sieci; bez kopii odtworzenie rzuca. */
+  cachedOnly?: boolean;
 }
 
 /** Tempo wolnego odsłuchu zdania. */

@@ -126,7 +126,9 @@ export function AnswerGrid({
               aria-label={accessibleName}
               aria-pressed={selection ? selected : outcome === "pending" ? true : undefined}
               data-selected={selection && outcome === undefined ? selected : undefined}
-              disabled={optionDisabled}
+              // Wybrany kafelek czeka na wynik z fokusem: `disabled` zrzuciłoby go na `body`.
+              disabled={optionDisabled && outcome !== "pending"}
+              aria-disabled={optionDisabled || undefined}
               animate={outcome === "correct" ? (visualOnly ? kidOutcomePop : kidOutcomeHop) : { scale: 1, x: 0, y: 0 }}
               whileTap={optionDisabled ? undefined : { scale: visualOnly ? kidTileTapScale : kidTapScale }}
               transition={outcome === "correct" ? kidOutcomePopTransition : kidSpringSnappy}

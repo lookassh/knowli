@@ -33,8 +33,18 @@ describe("EndSessionConfirm", () => {
 
   it("tells a mock test that unanswered tasks stay unchecked", () => {
     renderConfirm({ mockTest: true });
-    expect(screen.getByRole("alertdialog").textContent).toContain("Niezrobione zadania zostaną niesprawdzone.");
+    expect(screen.getByRole("alertdialog").textContent).toContain("Reszty zadań nie sprawdzimy.");
     expect(screen.getByRole("alertdialog").textContent).not.toContain("zapisane");
+  });
+
+  it.each([
+    { name: "w nauce", mockTest: false, fromList: false, title: "Kończymy na dziś?" },
+    { name: "z listy zestawów", mockTest: false, fromList: true, title: "Kończymy ten zestaw?" },
+    { name: "w kartkówce", mockTest: true, fromList: false, title: "Kończymy kartkówkę?" },
+    { name: "kartkówka z listy", mockTest: true, fromList: true, title: "Kończymy kartkówkę?" },
+  ])("pyta o to, co się naprawdę kończy: $name", ({ mockTest, fromList, title }) => {
+    renderConfirm({ mockTest, fromList });
+    expect(screen.getByRole("alertdialog", { name: title })).toBeTruthy();
   });
 
   it("ends only from the end button, which waits while the session is busy", () => {

@@ -192,7 +192,7 @@ describe("ocena szkolna dwuwymiarowa (integracja)", () => {
     expect(result.feedback!.kind).toBe("lesson_hint");
     // K2: feedback nie niesie odpowiedzi wzorcowej ani jej fragmentów.
     expect(result.feedback!.correctText).toBeUndefined();
-    expect(result.feedback!.hintPl).toContain("Dobra część odpowiedzi");
+    expect(result.feedback!.hintPl).toContain("Część już masz.");
     expect(result.feedback!.hintPl).not.toContain("dwutlenku");
     // Typowe błędy zatwierdzone przez rodzica dochodzą do modelu (prywatny klucz zadania).
     expect(grader.requests.at(-1)?.school?.commonErrors).toEqual(["Fotosynteza to oddychanie rośliny."]);

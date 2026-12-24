@@ -338,7 +338,6 @@ async function driveUntil(page: Page, stop: () => Promise<boolean>): Promise<voi
       await expect(currentFeedback(page)).toBeVisible();
       if (await page.getByTestId("kid-technical-next").count()) {
         await page.getByTestId("kid-technical-next").click();
-        await page.getByTestId("kid-next").click();
       } else {
         await page.getByTestId("kid-next").click();
       }
@@ -347,8 +346,6 @@ async function driveUntil(page: Page, stop: () => Promise<boolean>): Promise<voi
     if ((await page.getByTestId("kid-input").count()) === 0 && (await page.getByTestId("kid-technical-next").count()) > 0) {
       // wymowa bez mikrofonu — pominięcie bez oceny
       await page.getByTestId("kid-technical-next").click();
-      await expect(currentFeedback(page)).toBeVisible();
-      await page.getByTestId("kid-next").click();
       continue;
     }
     throw new Error(`Nieobsłużony stabilny stan zadania: taskId=${await currentTaskId(page)}`);
@@ -483,11 +480,11 @@ test("wybór profilu prowadzi sesję do obiecanego końca", async ({ page }) => 
     } else {
       // wymowa bez działającego mikrofonu — świadome pominięcie bez oceny
       await page.getByTestId("kid-technical-next").click();
+      continue;
     }
     await expect(currentFeedback(page)).toBeVisible();
     if (await page.getByTestId("kid-technical-next").count()) {
       await page.getByTestId("kid-technical-next").click();
-      await page.getByTestId("kid-next").click();
     } else {
       await page.getByTestId("kid-next").click();
     }

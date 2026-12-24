@@ -343,8 +343,8 @@ const HINT_TEXT: Readonly<Record<MockPrecisionHint, string>> = {
 /**
  * Omówienie kartkówki lekcji dla dziecka po zamknięciu (req 9.4, SPEC §19.1).
  * Pieczętuje ekspozycje (`feedback_issued` z `target_key`) PRZED zwróceniem, tak
- * jak słówka. Odpowiedź dziecka i poprawna odpowiedź jako tekst, prosty wynik;
- * przedmiot szkolny dokłada wskazówki precyzji i „Warto powtórzyć” (design §8).
+ * jak słówka. Odpowiedź dziecka i poprawna odpowiedź jako tekst, prosty wynik
+ * i „Warto powtórzyć”; przedmiot szkolny dokłada wskazówki precyzji (design §8).
  */
 export async function readLessonMockTestSummary(services: Services, sessionId: string): Promise<LessonMockTestSummaryDto> {
   return services.db.transaction(async (tx) => {
@@ -357,7 +357,7 @@ export async function readLessonMockTestSummary(services: Services, sessionId: s
     const context = lessonContextOf(version);
     const { subject, topic } = requireTopic(services, context);
     const titleOf = (objectiveId: string): string => topic.objectives.find((o) => o.id === objectiveId)?.titlePl ?? objectiveId;
-    // Wskazówki i „Warto powtórzyć” dotyczą przedmiotów szkolnych (payload v3); gramatyka bez zmian.
+    // Wskazówki precyzji dotyczą przedmiotów szkolnych (payload v3).
     const schoolSubject = subject.usesV3Payload === true;
 
     const solutions: LessonMockTestSummaryDto["solutions"] = [];
@@ -402,7 +402,7 @@ export async function readLessonMockTestSummary(services: Services, sessionId: s
     // Stan jak utrwalony przez `closeLessonMockTest`: komplet → `completed`,
     // niepełna → `ended`; sesja już zamknięta zachowuje swój stan.
     const state: "completed" | "ended" = session.state === "active" ? (report.complete ? "completed" : "ended") : (session.state as "completed" | "ended");
-    const review = schoolSubject ? objectivesWorthReviewing(reviewInputs, topic.objectives.map((objective) => objective.id)) : [];
+    const review = objectivesWorthReviewing(reviewInputs, topic.objectives.map((objective) => objective.id));
     return LessonMockTestSummaryDtoSchema.parse({
       sessionId: session.id,
       deckId: session.deckId,
@@ -492,6 +492,8 @@ function correctAnswerText(key: { exerciseType?: string; answer?: string; correc
 function assignmentTextOptions(key: { exerciseType?: string; itemIds?: string[]; targetIds?: string[] }) {
   return {
     grouped: key.exerciseType === "lesson_group",
+    // Każda para i grupa w osobnym wierszu omówienia.
+    separator: "\n",
     ...(key.targetIds ? { targetOrder: key.targetIds } : {}),
     ...(key.itemIds ? { itemOrder: key.itemIds } : {}),
   };

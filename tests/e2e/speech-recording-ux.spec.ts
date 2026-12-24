@@ -197,8 +197,9 @@ async function completeSpokenRecall(page: Page): Promise<void> {
   }
   if (await page.getByTestId("kid-technical-next").count()) {
     await page.getByTestId("kid-technical-next").click({ timeout: 15_000 });
+  } else {
+    await page.getByTestId("kid-next").click({ timeout: 15_000 });
   }
-  await page.getByTestId("kid-next").click({ timeout: 15_000 });
   await expect(currentFeedback(page)).toHaveCount(0);
 }
 

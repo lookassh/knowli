@@ -889,8 +889,11 @@ describe("lesson exercise views", () => {
     fireEvent.change(input, { target: { value: "1 250 m" } });
     fireEvent.submit(input.closest("form")!);
     expect(props.handlers.onSubmitText).toHaveBeenLastCalledWith("1 250 m");
-    // Uproszczone akcje sesji (#145): w zadaniu zostaje tylko „Nie pamiętam”.
+    // Przykład w pustym polu mógłby być wynikiem albo mieć inną jednostkę niż zadanie.
+    expect(input.placeholder).not.toMatch(/\d/);
+    // Uproszczone akcje sesji (#145): zostaje jedna; wyniku się nie pamięta, tylko liczy.
     expect(screen.queryByTestId("kid-skip")).toBeNull();
+    expect(screen.getByTestId("kid-not-remember").textContent).toBe("Nie wiem");
     fireEvent.click(screen.getByTestId("kid-not-remember"));
     expect(props.handlers.onNotRemember).toHaveBeenCalledOnce();
     unmount();

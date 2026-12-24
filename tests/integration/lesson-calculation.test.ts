@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   completePresentation, createChild, createLessonDraftFromPublished, createServices,
-  editLessonDraft, endSession, readLessonMockTestSummary, fakeSessionActivityDeps, FakeSessionActivityReviewer, reviewSessionActivity, loginParent, nextTask, publishLessonDraft, readLessonDeck, setupParent, startSession, submitAttempt,
+  editLessonDraft, endSession, readLessonMockTestSummary, fakeSessionActivityDeps, FakeSessionActivityReviewer, reviewSessionActivity, loginParent, nextTask, publishLessonDraft, readAttempt, readLessonDeck, setupParent, startSession, submitAttempt,
 } from "@learning/server/testing";
 import { LessonExerciseInputSchema, type CalculationSpec, type LessonExerciseInput } from "@learning/contracts";
 import { writeSealedEvent } from "../../packages/server/src/modules/learning/events";
 import { renderCalculationPrompt } from "../../packages/server/src/domain/lessons/calculation";
 import { handleParentApi, ManualClock, testDatabase, truncateCoreTables } from "./helpers";
 
+const WORKING = "3\u00a0cm\u00a0×\u00a025\u00a0000 =\u00a075\u00a0000\u00a0cm =\u00a0750\u00a0m";
 const { db, pool } = testDatabase();
 const services = createServices({ db, clock: new ManualClock() });
 const OBJECTIVE = "school.ddeck000.scale";
@@ -224,7 +225,12 @@ describe("calculation grading on PostgreSQL", () => {
     const exposed = (await pool.query(`select count(*)::int as count from learning_app.event_exposures x
       join learning_app.learning_events e on e.id = x.event_id where e.task_id = $1 and e.kind = 'feedback_issued'`, [task.taskId])).rows[0]!.count;
     expect(exposed).toBe(outcome === "correct" ? 1 : 0);
+    if (outcome !== "unevaluated") expect(result).not.toHaveProperty("answerFormatHint");
     if (outcome === "unevaluated") {
+      // Karta sprzed wdrożenia waliduje feedback ściśle: wskazówka jedzie obok niego, nie w nim.
+      expect(result.feedback).toEqual({ kind: "not_assessed" });
+      expect(result.answerFormatHint).toBe("Wpisz liczbę i jednostkę, np. 7,5 m.");
+      expect(await readAttempt(activeServices, result.attemptId)).toMatchObject({ feedback: { kind: "not_assessed" }, answerFormatHint: result.answerFormatHint });
       expect(await progressOf(child.id)).toEqual(before);
       expect(result.taskState).toBe("issued");
     }
@@ -327,7 +333,7 @@ describe("calculation grading on PostgreSQL", () => {
     it("druga błędna odpowiedź zamyka zadanie z rozwiązaniem i zapisaną ekspozycją", async () => {
       const { activeServices, task, child, knowledge } = await afterFirstError();
       const second = await send(activeServices, task.taskId, "740 m");
-      expect(second).toMatchObject({ taskState: "answered", feedback: { kind: "lesson_hint", correctText: "750 m" } });
+      expect(second).toMatchObject({ taskState: "answered", feedback: { kind: "lesson_hint", correctText: "750 m", hintPl: WORKING } });
       expect(await exposuresOf(task.taskId)).toHaveLength(1);
       expect(await knowledgeOf(child.id)).toEqual(knowledge);
       expect((await rowsInOrder(task.taskId))[1]).toMatchObject({ outcome: "incorrect", independent: false });
@@ -337,7 +343,7 @@ describe("calculation grading on PostgreSQL", () => {
       const { activeServices, task, first, child, knowledge } = await afterFirstError();
       const input = { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "dont_remember" as const };
       const { stepId: _a, ...shown } = await submitAttempt(activeServices, input);
-      expect(shown).toMatchObject({ taskState: "answered", feedback: { kind: "incorrect", correctText: "750 m" } });
+      expect(shown).toMatchObject({ taskState: "answered", feedback: { kind: "incorrect", correctText: "750 m", hintPl: WORKING } });
       const { stepId: _b, ...replayed } = await submitAttempt(activeServices, input);
       expect(replayed).toEqual(shown);
       const rows = await rowsInOrder(task.taskId);

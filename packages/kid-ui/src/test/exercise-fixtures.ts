@@ -20,6 +20,7 @@ export function makeExerciseHandlers(): ExerciseHandlers {
     onStopRecording: vi.fn(),
     onCancelRecording: vi.fn(),
     onPrepareRecording: vi.fn(),
+    onHandsFreeRecording: vi.fn(),
   };
 }
 

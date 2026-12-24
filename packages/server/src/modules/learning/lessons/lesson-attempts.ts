@@ -24,7 +24,7 @@ import {
   lessonVerdicts,
   sessionTasks,
 } from "../../../db/schema";
-import { computeCalculationAnswer, evaluateCalculationAnswer } from "../../../domain/lessons/calculation";
+import { calculationAnswerExample, calculationWorking, evaluateCalculationAnswer } from "../../../domain/lessons/calculation";
 import { AppError } from "../../../errors";
 import type { AssistanceKind, Policy, SkillOutcome } from "../../../domain/types";
 import { sessionTimeLimitMs } from "../../../domain/session-limits";
@@ -292,17 +292,18 @@ function gradeLessonAnswer(
   }
 
   if (input.modality === "dont_remember") {
+    let working: string | undefined;
     if (key.exerciseType === "lesson_calculation") {
       try {
         if (!key.calculation) throw new Error("missing calculation");
-        computeCalculationAnswer(key.calculation);
+        working = calculationWorking(key.calculation);
       } catch {
         throw new AppError("internal", { message: "invalid private calculation payload" });
       }
     }
     return {
       grade: { outcome: "incorrect", reason: "dont_remember", verdict: "closed_incorrect" },
-      feedback: { kind: "incorrect", correctText },
+      feedback: { kind: "incorrect", correctText, ...(working === undefined ? {} : { hintPl: working }) },
       exposures: [key.targetKey],
       details: { objectiveId, verdict: "dont_remember" },
     };
@@ -710,7 +711,7 @@ function resultFromSchoolVerdict(
   // Brakujący element nazywamy kategorią z modułu przedmiotu, nigdy treścią wzorca.
   const category = grade.errorCategory ?? "incomplete";
   const hint = hintTemplateFor(services, key, category) ?? "Pomyśl jeszcze raz i uzupełnij odpowiedź.";
-  const praise = verdict.matchedElementIds.length > 0 ? "Dobra część odpowiedzi już jest. " : "";
+  const praise = verdict.matchedElementIds.length > 0 ? "Część już masz. " : "";
   return {
     grade,
     feedback: { kind: "lesson_hint", hintPl: `${praise}${hint}`, ...(segments ? { answerSegments: segments } : {}) },
@@ -935,7 +936,7 @@ async function startLessonAttempt(
     // Kartkówka: idempotentny odczyt NIE ujawnia feedbacku (omówienie po końcu).
     if (session.mode !== "mock_test" && fresh.state === "completed" && fresh.feedback) {
       const stepId = await discloseLessonFeedback(tx, task, itemId, fresh.feedback as FeedbackDto, now);
-      return { kind: "dto", dto: { ...dtoOf(fresh, state, stepId), ...itemResultsOf(fresh.answer, task, state, fresh.feedback as FeedbackDto) } };
+      return { kind: "dto", dto: { ...dtoOf(fresh, state, stepId), ...resultDetailsOf(fresh.answer, task, state, fresh.feedback as FeedbackDto) } };
     }
     return { kind: "dto", dto: dtoOf(fresh, state) };
   }
@@ -1051,9 +1052,13 @@ function dtoOf(attempt: AttemptRow, taskState: string, stepId: string | null = n
  * ✓/✕ przy elementach odpowiedzi, liczone przy każdym wydaniu próby z zapisanej odpowiedzi
  * i klucza. Tylko zamknięte zadanie i błąd, którego feedback pokazał już dokładnie rozwiązanie
  * z klucza — pole nie ujawnia niczego ponad ten feedback. Kartkówka ma feedback `null`.
+ * Nieczytelny wynik rachunku dostaje zamiast tego wskazówkę, jak go zapisać (nigdy wynik).
  */
-function itemResultsOf(answer: unknown, task: TaskRow, taskState: string, feedback: FeedbackDto | null): Pick<AttemptDto, "itemResults"> {
+function resultDetailsOf(answer: unknown, task: TaskRow, taskState: string, feedback: FeedbackDto | null): Pick<AttemptDto, "itemResults" | "answerFormatHint"> {
   const key = keyOf(task);
+  if (key.calculation && taskState === "issued" && feedback?.kind === "not_assessed") {
+    return { answerFormatHint: messages.kid.lessonCalculationFormat.replace("{example}", calculationAnswerExample(key.calculation)) };
+  }
   if (taskState === "issued" || feedback?.kind !== "incorrect" || feedback.correctText !== correctTextFor(key)) return {};
   const itemResults = itemResultsFor(answer, key);
   return itemResults ? { itemResults } : {};
@@ -1121,7 +1126,8 @@ export function repairedLessonFeedback(feedback: FeedbackDto | null): FeedbackDt
  * Zadanie skończone błędem pokazuje rozwiązanie: podpowiedź bez `correctText` dostaje
  * je tutaj, więc `discloseLessonFeedback` zapisze ekspozycję przed odpowiedzią HTTP.
  * Odpowiedź szkolna traci wtedy podpowiedź „dodaj, sprawdź jeszcze raz” (poprawki już nie
- * ma) i powtórzenie tekstu dziecka (stoi w polu); metoda rachunku zostaje, bo tłumaczy wynik.
+ * ma) i powtórzenie tekstu dziecka (stoi w polu); rachunek zamiast znanej już metody
+ * pokazuje działanie z danymi zadania.
  * Poza „Skróć odpowiedź” — tam dziecko porównuje dwie własne wersje.
  */
 function withClosingSolution(
@@ -1132,6 +1138,7 @@ function withClosingSolution(
 ): FeedbackDto | null {
   if (!taskEnds || outcome !== "incorrect" || key.revisionOf || feedback?.kind !== "lesson_hint" || feedback.correctText !== undefined) return feedback;
   const correctText = correctTextFor(key);
+  if (key.calculation) return { ...feedback, hintPl: calculationWorking(key.calculation), correctText };
   return key.schoolCriteria ? { kind: "lesson_hint", hintPl: messages.kid.lessonCompareAnswer, correctText } : { ...feedback, correctText };
 }
 
@@ -1317,7 +1324,7 @@ async function finalizeLessonAttempt(
     stepId,
     receivedAt: receivedAt.toISOString(),
     completedAt: receivedAt.toISOString(),
-    ...itemResultsOf(valid, task, finalTaskState, feedback),
+    ...resultDetailsOf(valid, task, finalTaskState, feedback),
   };
 }
 
@@ -1882,7 +1889,7 @@ export async function readLessonAttempt(services: Services, attempt: AttemptRow)
     const freshTask = (await tx.select().from(sessionTasks).where(eq(sessionTasks.id, task.id)))[0]!;
     if (session.mode !== "mock_test" && fresh.state === "completed" && fresh.feedback) {
       const stepId = await discloseLessonFeedback(tx, freshTask, itemId, fresh.feedback as FeedbackDto, now);
-      return { ...dtoOf(fresh, freshTask.state, stepId), ...itemResultsOf(fresh.answer, freshTask, freshTask.state, fresh.feedback as FeedbackDto) };
+      return { ...dtoOf(fresh, freshTask.state, stepId), ...resultDetailsOf(fresh.answer, freshTask, freshTask.state, fresh.feedback as FeedbackDto) };
     }
     return dtoOf(fresh, freshTask.state);
   });

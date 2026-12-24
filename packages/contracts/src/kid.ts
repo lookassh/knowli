@@ -617,7 +617,7 @@ export const SessionSummaryDtoSchema = SessionSummaryResultsSchema.extend({
   activity: SessionActivityResultDtoSchema.optional(),
   /**
    * Wariant lekcji (design „Kwalifikacja i projekcja celów”, req 7.7): podsumowanie
-   * per cel — ile ćwiczeń celu wykonano i ile poprawnie. BEZ procentów, bez statusów
+   * per cel — ile ćwiczeń celu wykonano i ile poprawnie za pierwszą ocenioną odpowiedzią. BEZ procentów, bez statusów
    * technicznych i bez kategorii błędów (prywatność: `.strict()` broni przed wyciekiem
    * takiego pola). Opcjonalne — podsumowanie słówek go nie niesie (zgodność wsteczna).
    */
@@ -763,7 +763,7 @@ export const FeedbackDtoSchema = z.object({
    * Tekst podpowiedzi po polsku: szablon kategorii celu albo zatwierdzone przez
    * rodzica wyjaśnienie ćwiczenia (spec 2026-11-01). Wymagany dla `lesson_hint`
    * i `lesson_precision_hint`; przy `incorrect` opcjonalny (wyjaśnienie ćwiczenia
-   * lekcji; słówka go nie ustawiają); przy pozostałych rodzajach zabroniony.
+   * lekcji albo działanie rachunku; słówka go nie ustawiają); przy pozostałych rodzajach zabroniony.
    */
   hintPl: z.string().min(1).optional(),
   /** Wskazówka prezentacji; endpoint odsłuchu zawsze ponownie sprawdza uprawnienie. */
@@ -954,5 +954,7 @@ export const AttemptDtoSchema = z.object({
   completedAt: InstantSchema.nullable(),
   /** Tylko trening, zamknięte zadanie i feedback, który już ujawnił rozwiązanie; liczone przy odczycie, nie zapisywane. */
   itemResults: z.array(AttemptItemResultSchema).optional(),
+  /** Nieczytelny wynik rachunku: jak go zapisać. Poza `feedback`, bo karta sprzed wdrożenia waliduje go ściśle. */
+  answerFormatHint: z.string().min(1).optional(),
 });
 export type AttemptDto = z.infer<typeof AttemptDtoSchema>;

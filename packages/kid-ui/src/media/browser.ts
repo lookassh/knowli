@@ -603,7 +603,7 @@ export class BrowserAudioPlayer implements AudioPlayer {
       throw new Error("audio playback is unavailable");
     }
     try {
-      const response = await fetch(url, { signal: abort.signal });
+      const response = await fetch(url, { signal: abort.signal, ...(options?.cachedOnly ? { cache: "only-if-cached", mode: "same-origin" } : {}) });
       if (generation !== this.#generation) return;
       if (!response.ok) throw new Error(`media request failed: ${response.status}`);
       const blob = await response.blob();

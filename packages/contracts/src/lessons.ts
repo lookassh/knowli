@@ -881,7 +881,7 @@ export const LessonMockTestSummaryDtoSchema = z.object({
     exerciseType: LessonExerciseTypeSchema,
     /** Treść promptu pokazywana dziecku (bez klucza odpowiedzi). */
     prompt: z.string(),
-    /** Odpowiedź dziecka jako tekst (puste dla pominiętego slotu). */
+    /** Odpowiedź dziecka jako tekst (puste dla pominiętego slotu); pary i grupy po jednej w wierszu (`\n`), tak samo `correctAnswer`. */
     childAnswer: z.string(),
     correctAnswer: z.string(),
     outcome: z.enum(["correct", "incorrect", "skipped", "unassessed"]),

@@ -158,6 +158,18 @@ describe("summary screen states", () => {
     expect(screen.getByRole("main").firstElementChild?.getAttribute("data-kid-header")).toBe("band");
   });
 
+  it("przy temacie mówi, ile poszło dobrze za pierwszym razem, a zera nie pokazuje", () => {
+    renderKid(<SummaryScreen
+      summary={{ ...summary, practiceItems: [], objectives: [
+        { objectiveId: "a", titlePl: "Skala mapy", practiced: 6, correct: 4 },
+        { objectiveId: "b", titlePl: "Legenda", practiced: 2, correct: 0 },
+      ] }}
+      profiles={[profile]} onChooseDeck={vi.fn()} onSwitchProfile={vi.fn()} />);
+    const [scale, legend] = screen.getAllByTestId("kid-summary-objective");
+    expect(scale!.textContent).toBe("Skala mapyDobrze za pierwszym razem: 4");
+    expect(legend!.textContent).toBe("Legenda");
+  });
+
   it("renders practice items and lesson objectives as named lists", () => {
     renderKid(<SummaryScreen
       summary={{

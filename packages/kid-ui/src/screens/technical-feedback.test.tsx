@@ -13,6 +13,11 @@ it("offers neutral continuation for an unassessed lesson", () => {
   expect(skip).toHaveBeenCalledTimes(1);
 });
 
+it("nieczytelny wynik rachunku: tytułem jest wskazówka, jak go zapisać", () => {
+  renderKid(<AnswerFeedbackContent dto={{ kind: "not_assessed" }} busy={false} answerFormatHint="Wpisz liczbę i jednostkę, np. 7,5 m." />);
+  expect(screen.getByRole("heading").textContent).toBe("Wpisz liczbę i jednostkę, np. 7,5 m.");
+});
+
 it("Enter goes on from anywhere on the screen, but not from a control that has its own Enter", () => {
   vi.useFakeTimers();
   try {

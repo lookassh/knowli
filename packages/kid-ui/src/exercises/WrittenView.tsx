@@ -17,7 +17,7 @@ import { ActionButton } from "../components/ActionButton";
  * Recall; wsparcie pisowni pozostaje zadaniem tekstowym. Dostępne są też
  * „Nie pamiętam”.
  */
-export function WrittenView({ task, busy, recording, recordingPhase, microphoneReady, inputLevel, recordingNotice, recordingMode, micAvailable, dock, handlers, mockTest }: ExerciseProps) {
+export function WrittenView({ task, busy, recording, recordingPhase, microphoneReady, inputLevel, recordingNotice, recordingMode, tapToRecord, micAvailable, dock, handlers, mockTest }: ExerciseProps) {
   const [text, setText] = useAnswerDraft("", (value) => value.trim() !== "");
   const inputRef = useRef<HTMLInputElement>(null);
   const formId = `kid-written-${task.taskId}`;
@@ -71,8 +71,10 @@ export function WrittenView({ task, busy, recording, recordingPhase, microphoneR
               level={inputLevel}
               notice={recordingNotice}
               mode={recordingMode}
+              tapToRecord={tapToRecord}
               onPrepare={handlers.onPrepareRecording}
               onStart={handlers.onRecord}
+              onHandsFree={handlers.onHandsFreeRecording}
               onStop={handlers.onStopRecording}
               onCancel={handlers.onCancelRecording}
             />

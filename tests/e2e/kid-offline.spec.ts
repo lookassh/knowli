@@ -104,6 +104,7 @@ async function loseConnection(page: Page, waits: boolean): Promise<void> {
   await page.context().setOffline(true);
   await expect(page.getByTestId("kid-offline").getByRole("alert")).toHaveText(`Nie ma internetu. Zaczekaj chwilę.${waits ? " Twoja odpowiedź czeka." : ""}`);
   await expect(page.getByTestId("kid-exercise")).toHaveCount(0);
+  if (!await page.getByTestId("kid-end-continue").isVisible()) await expect(page.getByTestId("kid-retry")).toBeFocused();
   await page.waitForTimeout(1_200);
   await page.context().setOffline(false);
   await expect(page.getByTestId("kid-exercise")).toBeVisible();
@@ -206,6 +207,50 @@ test.describe("szkic odpowiedzi po utracie internetu", () => {
     await expect(page.getByTestId("kid-end-continue")).toBeFocused();
   });
 });
+
+for (const [mode, width, height] of [["training", 390, 844], ["mock_test", 390, 844], ["mock_test", 320, 640]] as const) {
+  test(`wolny serwer po wyborze (${mode}, ${width}x${height}): komunikat bez przesuwania ekranu, a fokus zostaje na wybranej odpowiedzi`, async ({ page }) => {
+    const mock = mode === "mock_test";
+    await page.clock.install();
+    await open(page, [reading, recall(812)], {
+      session: { ...session, mode },
+      decks: [{ deckId, title: "Zwierzęta", itemCount: 6, independentlyRecalledCount: 0, testDate: null, recommended: true, mockTestAvailable: mock, activeSession: null }],
+      attempts: [attempt(891, 811, { modality: "choice", ...(mock ? { feedback: null, stepId: null } : {}) })],
+    });
+    await page.setViewportSize({ width, height });
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    let sent = 0;
+    await page.route("**/api/v1/kid/tasks/*/attempts", async (route) => { sent += 1; await answered; await route.fallback(); });
+    if (mock) {
+      await page.getByTestId("kid-profile").click();
+      await page.getByTestId("kid-mock-start").click();
+      await page.getByTestId("kid-mock-confirm").click();
+      await expect(page.getByTestId("kid-exercise")).toBeVisible();
+    } else await enter(page);
+    const rects = () => page.locator("[data-testid='kid-exercise'], [data-testid='kid-option']").evaluateAll((elements) => elements.map((element) => JSON.stringify(element.getBoundingClientRect())));
+    const chosen = page.getByTestId("kid-option").first();
+    await chosen.focus();
+    // Od tej chwili zegar strony rusza tylko z testem: wolna maszyna nie dobije sama do 2 s.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1_000);
+    await page.keyboard.press("Enter");
+    await expect(chosen).toHaveAttribute("data-outcome", "pending");
+    await page.clock.runFor(1_900);
+    await expect(page.getByTestId("kid-processing")).toHaveCount(0);
+    const before = await rects();
+    await page.clock.runFor(200);
+    await expect(page.getByTestId("kid-session-status").getByTestId("kid-processing")).toHaveText("Sprawdzam odpowiedź…");
+    expect(await rects()).toEqual(before);
+    await expect(chosen).toBeFocused();
+    // Druga odpowiedź nie wychodzi, choć przycisk ma fokus.
+    await page.keyboard.press("Enter");
+    await page.clock.resume();
+    answer();
+    await expect(mock ? page.getByTestId("kid-input") : page.getByTestId("kid-feedback")).toBeVisible();
+    await expect(page.getByTestId("kid-processing")).toHaveCount(0);
+    expect(sent).toBe(1);
+  });
+}
 
 test("karta braku internetu nie wygląda jak błędna odpowiedź i mówi o odpowiedzi tylko wtedy, gdy ona czeka", async ({ page }) => {
   await open(page, [reading, recall(812)], { attempts: [attempt(891, 811, { modality: "choice" })] });

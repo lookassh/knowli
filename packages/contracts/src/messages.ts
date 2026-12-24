@@ -588,8 +588,8 @@ export const messages = {
     mockTestScoreUnfinishedWrong: "Dobrze: {correct}. Źle: {wrong}. Niesprawdzone: {unchecked}.",
     mockTestStarsLabel: "{n} z 6 gwiazdek",
     mockTestSkill: { recall: "Tłumaczenie", spelling: "Pisownia", listening: "Słuchanie" } as Record<TestGoal, string>,
-    mockTestObjectiveLabel: "Cel: {title}",
     mockTestYourAnswer: "Twoja odpowiedź",
+    mockTestDontRemember: "Wybrane: „Nie pamiętam”",
     mockTestCorrectAnswer: "Poprawna odpowiedź",
     mockTestNoAnswer: "Brak odpowiedzi",
     sessionConflict: "Masz zaczęty zestaw: {title}.",
@@ -713,8 +713,10 @@ export const messages = {
     end: "Koniec",
     // Potwierdzenie ✕ „Koniec” w nagłówku sesji.
     endConfirmTitle: "Kończymy na dziś?",
+    endConfirmSetTitle: "Kończymy ten zestaw?",
+    endConfirmMockTestTitle: "Kończymy kartkówkę?",
     endConfirmSaved: "Twoje odpowiedzi są już zapisane.",
-    endConfirmMockTest: "Niezrobione zadania zostaną niesprawdzone.",
+    endConfirmMockTest: "Reszty zadań nie sprawdzimy.",
     endConfirmContinue: "Ćwiczę dalej",
     endConfirmEnd: "Zakończ",
     summaryTitle: "Gotowe!",
@@ -862,9 +864,12 @@ export const messages = {
     lessonAnswerPlaceholder: "Wpisz odpowiedź",
     // Zadanie rachunkowe (lesson_calculation): pole wyniku z jednostką.
     lessonCalculationInput: "Twój wynik",
-    lessonCalculationPlaceholder: "Wpisz wynik, np. 750 m",
+    lessonCalculationPlaceholder: "Liczba i jednostka",
+    lessonCalculationDontKnow: "Nie wiem",
+    // Nieczytelny zapis wyniku; przykład dobiera serwer.
+    lessonCalculationFormat: "Wpisz liczbę i jednostkę, np. {example}.",
     lessonCalculationInstruction: "Oblicz i wpisz wynik z jednostką.",
-    // Podpowiedź po błędnym wyniku: metoda, nigdy sam wynik.
+    // Podpowiedź przed poprawką: metoda, nigdy sam wynik.
     lessonCalculationHints: {
       scale_distance: "Pomnóż odległość na mapie przez drugą liczbę skali. Jeśli trzeba, zamień jednostkę.",
       height_difference: "Od wysokości wyższego punktu odejmij wysokość niższego punktu.",
@@ -904,6 +909,7 @@ export const messages = {
     dictationCountdown: "Zostało {seconds} s",
     // Podsumowanie lekcji (per cel), bez procentów.
     lessonSummaryTitle: "Dziś ćwiczyliśmy",
+    lessonSummaryCorrect: "Dobrze za pierwszym razem: {n}",
     // Lista zestawów: etykieta przedmiotu lekcji.
     lessonSubjectLabel: "Lekcja: {subject}",
     lessonCardInstruction: "Poznaj regułę.",

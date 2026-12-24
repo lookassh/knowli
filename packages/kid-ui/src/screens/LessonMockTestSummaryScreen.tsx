@@ -1,13 +1,18 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { messages, type LessonMockTestSummaryDto, type SessionActivityResultDto } from "@learning/contracts";
 import { ActionButton } from "../components/ActionButton";
 import { RowList, RowListItem } from "../components/RowList";
 import { KidScreen } from "../layout/KidScreen";
-import { format } from "../format";
 import { MockTestDetailsState, MockTestExits, MockTestHeader } from "./MockTestSummaryScreen";
 import { MockTestStatusChip, MockTestStatusTile } from "./MockTestStatusChip";
 import { computeLessonMockScore, lessonMockOutcomeStatus } from "./lesson-mock-score";
 import { messageForError } from "../session/session-controller";
+
+/** Pary i grupy serwer rozdziela znakiem nowego wiersza; jeden wiersz zostaje przy etykiecie. */
+function answerRows(answer: string): ReactNode {
+  const rows = answer.split("\n");
+  return rows.length === 1 ? answer : rows.map((row, index) => <span key={index} style={{ display: "block" }}>{row}</span>);
+}
 
 /**
  * Omówienie próbnej kartkówki lekcji dla dziecka po zamknięciu (requirements
@@ -46,11 +51,10 @@ export function LessonMockTestSummaryScreen({ summary, timedOut = false, activit
           data-status={status}
           leading={<MockTestStatusTile status={status} />}
           title={<span className="kid-mock-row__words">{solution.prompt}</span>}
-          description={format(messages.kid.mockTestObjectiveLabel, { title: solution.titlePl })}
           below={<>
             <p className="kid-mock-row__detail kid-mock-row__detail--answers">
-              <span className="kid-mock-answer kid-mock-answer--child">{messages.kid.mockTestYourAnswer}: {solution.childAnswer.trim() === "" ? messages.kid.mockTestNoAnswer : solution.childAnswer}</span>
-              {solution.childAnswer.trim() !== solution.correctAnswer.trim() && <span className="kid-mock-answer kid-mock-answer--correct">{messages.kid.mockTestCorrectAnswer}: {solution.correctAnswer}</span>}
+              <span className="kid-mock-answer kid-mock-answer--child">{messages.kid.mockTestYourAnswer}: {solution.childAnswer.trim() === "" ? messages.kid.mockTestNoAnswer : answerRows(solution.childAnswer)}</span>
+              {solution.childAnswer.trim() !== solution.correctAnswer.trim() && <span className="kid-mock-answer kid-mock-answer--correct">{messages.kid.mockTestCorrectAnswer}: {answerRows(solution.correctAnswer)}</span>}
             </p>
             {solution.hintPl && <p className="kid-mock-row__hint" data-testid="kid-lesson-mock-hint">{solution.hintPl}</p>}
             <span className="kid-mock-row__badges">

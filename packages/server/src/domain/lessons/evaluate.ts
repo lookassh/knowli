@@ -268,14 +268,15 @@ export function itemResultsFor(
 /**
  * Tekst przypisań do feedbacku, omówienia i raportów (design szkoły §10.3).
  * Pary: `element → cel` w kolejności `itemOrder` (domyślnie kolejność wejścia),
- * złączone „; ”. Grupy (`grouped`): `cel: elementy` w kolejności `targetOrder`.
+ * złączone `separator` („; ”; omówienie kartkówki daje wiersze). Grupy (`grouped`): `cel: elementy` w kolejności `targetOrder`.
  * Przypisania z nieznanym tekstem są pomijane.
  */
 export function assignmentText(
   assignments: readonly { readonly itemId: string; readonly targetId: string }[],
   values: ReadonlyMap<string, string> | Readonly<Record<string, string>>,
-  options: { readonly grouped?: boolean; readonly targetOrder?: readonly string[]; readonly itemOrder?: readonly string[] } = {},
+  options: { readonly grouped?: boolean; readonly targetOrder?: readonly string[]; readonly itemOrder?: readonly string[]; readonly separator?: string } = {},
 ): string {
+  const separator = options.separator ?? "; ";
   const valueOf = (id: string): string | undefined => (values instanceof Map ? values.get(id) : (values as Readonly<Record<string, string>>)[id]);
   const position = new Map((options.itemOrder ?? []).map((id, index) => [id, index] as const));
   const ordered = [...assignments].sort((a, b) => (position.get(a.itemId) ?? 0) - (position.get(b.itemId) ?? 0));
@@ -285,13 +286,13 @@ export function assignmentText(
       const label = valueOf(targetId);
       const items = ordered.filter((entry) => entry.targetId === targetId).map((entry) => valueOf(entry.itemId)).filter((text): text is string => Boolean(text));
       return label && items.length > 0 ? [`${label}: ${items.join(", ")}`] : [];
-    }).join("; ");
+    }).join(separator);
   }
   return ordered.flatMap((entry) => {
     const item = valueOf(entry.itemId);
     const target = valueOf(entry.targetId);
     return item && target ? [`${item} → ${target}`] : [];
-  }).join("; ");
+  }).join(separator);
 }
 
 /**

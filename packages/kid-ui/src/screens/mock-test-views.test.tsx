@@ -186,7 +186,7 @@ describe("mock test screens", () => {
     fireEvent.click(screen.getByTestId("kid-mock-practice"));
     fireEvent.click(screen.getByRole("button", { name: "Wybierz zestaw" }));
     fireEvent.click(screen.getByRole("button", { name: "Zmień profil" }));
-    expect(onPlay).toHaveBeenCalledWith(id(5));
+    expect(onPlay).toHaveBeenCalledWith(id(5), expect.any(Function));
     expect(onPractice).toHaveBeenCalledOnce();
     expect(onChooseDeck).toHaveBeenCalledOnce();
     expect(onSwitchProfile).toHaveBeenCalledOnce();
@@ -232,6 +232,26 @@ describe("mock test screens", () => {
     expect(row.querySelector('[data-testid="kid-mock-status"]')?.textContent).toBe("Do poprawy");
     expect(row.textContent).toContain("Tłumaczenie ✓");
     expect(row.textContent).toContain("Pisownia ✗");
+  });
+
+  it("przy błędzie pokazuje odpowiedź dziecka, a „Nie pamiętam” nie udaje błędnej odpowiedzi", () => {
+    const wrong = { source: "kot", target: "cat", audioAssetId: null, results: [{ skill: "recall" as const, outcome: "incorrect" as const }] };
+    renderKid(<MockTestSummaryScreen summary={{ ...summary, solutions: [
+      { ...wrong, taskId: id(5), childAnswer: "kat" }, { ...wrong, taskId: id(6), dontRemember: true }, { ...wrong, taskId: id(7) },
+    ] }} activity={null} detailsLoading={false} detailsError={false} onRetryDetails={vi.fn(async () => {})} onPlay={vi.fn(async () => {})} onPractice={vi.fn(async () => {})} onChooseDeck={vi.fn(async () => {})} />);
+    expect(screen.getAllByTestId("kid-mock-solution").map((row) => row.querySelector(".kid-mock-answer")?.textContent))
+      .toEqual(["Twoja odpowiedź: kat", "Wybrane: „Nie pamiętam”", undefined]);
+  });
+
+  it("błąd odsłuchu znika, gdy ponowione nagranie zaczyna grać, a nie dopiero po jego końcu", async () => {
+    const onPlay = vi.fn<ComponentProps<typeof MockTestSummaryScreen>["onPlay"]>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockImplementationOnce((_taskId, onStarted) => { onStarted?.(); return new Promise(() => {}); });
+    renderKid(<MockTestSummaryScreen summary={summary} activity={null} detailsLoading={false} detailsError={false} onRetryDetails={vi.fn(async () => {})} onPlay={onPlay} onPractice={vi.fn(async () => {})} onChooseDeck={vi.fn(async () => {})} />);
+    fireEvent.click(screen.getByRole("button", { name: "Posłuchaj" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Posłuchaj" }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("uses the shared alert class instead of inline colour", async () => {
@@ -348,6 +368,19 @@ describe("mock test screens", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.parentElement).toBe(document.querySelector(".kid-sticky-actions"));
     expect(alert.compareDocumentPosition(screen.getByTestId("kid-lesson-mock-practice")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("nie powtarza celu przy każdym pytaniu, a pary pokazuje w osobnych wierszach", () => {
+    renderKid(<LessonMockTestSummaryScreen activity={null} detailsLoading={false} detailsError={false}
+      summary={{ sessionId: id(1), deckId: id(3), state: "completed", complete: true, taskBudget: 1, answeredCount: 1, solutions: [
+        { taskId: id(5), objectiveId: "o1", titlePl: "Fotosynteza", exerciseType: "lesson_match", prompt: "Połącz w pary.", outcome: "incorrect",
+          childAnswer: "woda → liść\nświatło → korzeń", correctAnswer: "woda → korzeń\nświatło → liść" },
+      ] }}
+      onRetryDetails={vi.fn(async () => {})} onPractice={vi.fn(async () => {})} onChooseDeck={vi.fn(async () => {})} />);
+    const row = screen.getByTestId("kid-lesson-mock-solution");
+    expect(row.textContent).not.toContain("Fotosynteza");
+    expect([...row.querySelectorAll(".kid-mock-answer--child > span")].map((line) => line.textContent)).toEqual(["woda → liść", "światło → korzeń"]);
+    expect([...row.querySelectorAll(".kid-mock-answer--correct > span")].map((line) => line.textContent)).toEqual(["woda → korzeń", "światło → liść"]);
   });
 
   it("repeats the right answer only when the child wrote something else", () => {

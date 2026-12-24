@@ -11,6 +11,7 @@ import type {
   PresentationCompletionDto,
   SessionDto,
   SessionSummaryDto,
+  MockTestSummaryDto,
   TaskDto,
 } from "@learning/contracts";
 import type { KidApi } from "../api/KidApi";
@@ -251,6 +252,7 @@ interface ApiState {
   mockSummaryGate?: Promise<void>;
   lessonMockSummaryGate?: Promise<void>;
   mockSummaryError?: unknown;
+  mockSolutions?: MockTestSummaryDto["solutions"];
   lessonMockSummaryError?: unknown;
   disclosureError?: unknown;
   feedbackAudioGate?: Promise<void>;
@@ -365,7 +367,7 @@ function makeApi(state: ApiState): KidApi {
       await state.mockSummaryGate;
       if (state.mockSummaryError !== undefined) throw state.mockSummaryError;
       if (state.networkDown) throw new TypeError("fetch failed");
-      return { sessionId, deckId: DECK.deckId, state: "completed", complete: true, taskBudget: 2, answeredCount: 2, solutions: [] };
+      return { sessionId, deckId: DECK.deckId, state: "completed", complete: true, taskBudget: 2, answeredCount: 2, solutions: state.mockSolutions ?? [] };
     },
     async readLessonMockTestSummary(sessionId) {
       await state.lessonMockSummaryGate;
@@ -1024,6 +1026,21 @@ describe("LearningSessionController", () => {
     state.networkDown = false; state.attempts = [attemptDto({ feedback: null, taskState: "answered" })];
     await controller.retry();
     expect(controller.getScreen()).toMatchObject({ kind: "mockTestSummary" });
+  });
+  it("odsłuch w omówieniu kartkówki zgłasza start nagrania, zanim się ono skończy", async () => {
+    const state = baseState(); state.tasks = [taskDto("mock-1", { kind: "recall", prompt: "poniedziałek" })];
+    state.mockSolutions = [{ taskId: "mock-1", source: "poniedziałek", target: "Monday", audioAssetId: "monday", results: [] }];
+    const { controller, media } = makeHarness(state);
+    await controller.start(); await controller.selectProfile(PROFILE_A.childId); await controller.startMockTest(DECK.deckId); await controller.beginMockTest();
+    await controller.endNow();
+    media.deferStart = true;
+    const onStarted = vi.fn();
+    const played = controller.playMockTestSolution("mock-1", onStarted);
+    await vi.waitFor(() => expect(media.pendingStarts).toHaveLength(1));
+    expect(onStarted).not.toHaveBeenCalled();
+    media.pendingStarts.shift()!(1_000);
+    expect(onStarted).toHaveBeenCalledOnce();
+    await played;
   });
   it("mock notRemember submits difficulty without opening a hint", async () => {
     const state = baseState(); state.tasks = [taskDto("mock-1", { kind: "recall", prompt: "poniedziałek" }), taskDto("mock-2", { kind: "recall", prompt: "wtorek" })];
@@ -4060,11 +4077,11 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
       expect(harness.controller.getScreen().kind).toBe("summary");
     });
 
-    it("zwykłe „Pomiń” nie pokazuje wczytywania", async () => {
+    it("„Dalej” bez wysłanej odpowiedzi też mówi, że wczytuje następne zadanie, a nie że sprawdza", async () => {
       const harness = await startAtTask(baseState(), speechTask());
       vi.spyOn(harness.api, "submitAnswer").mockImplementationOnce(() => new Promise(() => undefined));
       void harness.controller.skip();
-      expect(learning(harness)).toMatchObject({ busy: true, awaiting: "result" });
+      expect(learning(harness)).toMatchObject({ busy: true, awaiting: "next" });
     });
 
     it("„Koniec” działa w trakcie sprawdzania; spóźniony wynik nie zasłania podsumowania", async () => {
@@ -4763,7 +4780,6 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
       recorderOpts.startGate = gateB;
       state.tasks.push(taskB);
       await harness.controller.skip();
-      await harness.controller.continueLearning();
       expect(taskIdOf()).toBe(taskB.taskId);
       // B: własna auto-próba wisi w starting (start B na drugiej bramce)
       const autoB = harness.controller.autoCaptureSpeech();
@@ -4821,7 +4837,6 @@ describe("LearningSessionController — automatyczna próba mowy z VAD (quick 26
       recorderOpts.startGate = gateB;
       state.tasks.push(taskB);
       await harness.controller.skip();
-      await harness.controller.continueLearning();
       const autoB = harness.controller.autoCaptureSpeech();
       for (let index = 0; index < 10 && phaseOf() !== "starting"; index += 1) {
         await vi.advanceTimersByTimeAsync(0);
@@ -5134,6 +5149,37 @@ describe("LearningSessionController — dyktowanie odpowiedzi lekcji (Etap 3 szk
     expect(harness.state.disclosures).toEqual([]);
     expect(harness.answers).toEqual([expect.objectContaining({ modality: "dont_remember" })]);
     expect(harness.controller.getScreen()).toMatchObject({ reveal: null, feedback: { dto: { correctText: "Linia na mapie." } } });
+  });
+
+  it.each(["training", "mock_test"] as const)("wolny serwer po wyborze kafelka (%s): „Sprawdzam odpowiedź” dopiero po 2 s i znika z wynikiem", async (mode) => {
+    vi.useFakeTimers();
+    try {
+      const checking = (harness: { controller: LearningSessionController }) => (harness.controller.getScreen() as LearningScreen).checkingAnswer === true;
+      for (const [kind, expected] of [["choice", true], ["skip", false], ["dont_remember", false]] as const) {
+        const state = baseState();
+        state.tasks = [taskDto("slow", { kind: "reading", text: "hamster", options: [{ id: "o1", text: "chomik" }, { id: "o2", text: "królik" }] })];
+        const harness = makeHarness(state);
+        await harness.controller.start();
+        await harness.controller.selectProfile(PROFILE_A.childId);
+        if (mode === "training") await harness.controller.startLearning(DECK.deckId);
+        else { await harness.controller.startMockTest(DECK.deckId); await harness.controller.beginMockTest(); }
+        let answer!: (attempt: AttemptDto) => void;
+        vi.spyOn(harness.api, "submitAnswer").mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+        const sending = kind === "choice" ? harness.controller.answerChoice("o1") : kind === "skip" ? harness.controller.skip() : harness.controller.confirmReveal();
+        await vi.advanceTimersByTimeAsync(1_999);
+        expect(checking(harness), kind).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(checking(harness), kind).toBe(expected);
+        answer(attemptDto({ taskId: "slow", modality: kind, taskState: "answered", feedback: { kind: "great" } }));
+        await sending;
+        await vi.advanceTimersByTimeAsync(3_000);
+        const shown = harness.controller.getScreen();
+        expect(shown.kind === "learning" && shown.checkingAnswer === true, kind).toBe(false);
+        harness.controller.teardown();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("„Pokaż odpowiedź” przy poprawce pokazuje rozwiązanie od razu, bez karty podpowiedzi, także po utracie sieci", async () => {
@@ -6303,7 +6349,7 @@ describe("LearningSessionController — „Posłuchaj i wybierz” (lesson_liste
       await harness.controller.continueLearning();
       await flush();
       expect(state.nextTaskCalls).toBe(nextTaskCalls);
-      expect(screenOf(harness)).toMatchObject({ task: { taskId: "tl2" }, listenStimulus: { taskId: "tl2", state: "pending" } });
+      expect(screenOf(harness)).toMatchObject({ task: { taskId: "tl2" }, listenStimulus: { taskId: "tl2", state: "pending", playing: false } });
       expect(state.disclosures).toEqual([{ taskId: "tl", kind: "audio" }, { taskId: "tl2", kind: "audio" }]);
       expect(harness.plays).toHaveLength(2);
     } finally {
@@ -6357,7 +6403,6 @@ describe("LearningSessionController — „Posłuchaj i wybierz” (lesson_liste
       state.tasks = [choice()];
       await harness.controller.skip();
       expect(state.submissions).toMatchObject([{ taskId: "tl", modality: "skip" }]);
-      await harness.controller.continueLearning();
       expect(screenOf(harness)).toMatchObject({ task: { taskId: "tc" }, listenStimulus: null });
       release();
       await vi.advanceTimersByTimeAsync(10_000);
@@ -6377,8 +6422,6 @@ describe("LearningSessionController — „Posłuchaj i wybierz” (lesson_liste
       harness.plays[0]!.onStarted?.(3_000);
       state.tasks = [listen("tl2")];
       await harness.controller.skip();
-      expect(stimulusOf(harness)).toMatchObject({ taskId: "tl", playing: false });
-      await harness.controller.continueLearning();
       await flush();
       expect(screenOf(harness)).toMatchObject({ task: { taskId: "tl2" }, listenStimulus: { taskId: "tl2", state: "pending" } });
       expect(state.disclosures).toEqual([{ taskId: "tl", kind: "audio" }, { taskId: "tl2", kind: "audio" }]);
@@ -6964,6 +7007,22 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     expect(harness.names()).toHaveLength(1);
   });
 
+  it("na liście zestawów pytanie brzmi jak na ekranie; bez jego nagrania zostaje cisza, nie inne zdanie", async () => {
+    for (const missing of [[], ["end_set_question"]]) {
+      const state = baseState();
+      state.profiles = [NON_READER];
+      state.decks = [PICTURE_DECK];
+      const harness = voiceHarness(state, {}, missing);
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      await flush();
+      harness.plays.length = 0;
+      void harness.controller.speakEndQuestion();
+      await flush();
+      expect(harness.names()).toEqual(missing.length === 0 ? ["voice:end_set_question"] : []);
+    }
+  });
+
   it.each([
     { missing: [] as string[], played: "voice:recall_question" },
     { missing: ["recall_question"], played: "voice:recall" },
@@ -7001,6 +7060,272 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     await harness.finish();
     await harness.finish();
     expect(harness.names()).toEqual(["voice:mic_unavailable", "voice:listening", "model"]);
+  });
+
+  describe("nieudane nagranie", () => {
+    /** Trzy sposoby, w jakie nagranie kończy się samym napisem. */
+    const problems = {
+      cisza: async (harness: Awaited<ReturnType<typeof atTask>>) => { harness.media.lastRecorderOptions!.onLimitReached!(); },
+      "zbyt krótkie": async (harness: Awaited<ReturnType<typeof atTask>>) => { await harness.controller.stopRecording(); },
+      "awaria urządzenia": async (harness: Awaited<ReturnType<typeof atTask>>) => { harness.recorder.fail(); },
+    };
+    /** Cisza dotyczy tylko nagrania, które ruszyło samo; pozostałe zaczyna dziecko. */
+    async function recording(problem: keyof typeof problems, reader = false) {
+      const harness = await atTask([speech("t1")], { mic: true, reader });
+      await harness.controller.prepareMicrophone();
+      if (problem === "cisza") await harness.controller.autoCaptureSpeech();
+      else await harness.controller.startRecording();
+      expect(harness.screen().recordingPhase).toBe("recording");
+      harness.plays.length = 0;
+      return harness;
+    }
+
+    it.each(Object.keys(problems) as (keyof typeof problems)[])("%s: dziecko raz słyszy, żeby spróbować jeszcze raz, już po nagraniu", async (problem) => {
+      const harness = await recording(problem);
+      const phases: string[] = [];
+      const play = harness.media.player.play;
+      harness.media.player.play = (...args) => { phases.push(harness.screen().recordingPhase); return play(...args); };
+      await problems[problem](harness);
+      await flush();
+      expect(harness.names()).toEqual(["voice:retry"]);
+      expect(phases).toEqual(["idle"]);
+      expect(harness.screen().recordingNotice).not.toBeNull();
+      // Nowe nagranie ucisza głos, więc mikrofon go nie słyszy.
+      if (!harness.screen().microphoneReady) await harness.controller.prepareMicrophone();
+      await harness.controller.startRecording();
+      expect(harness.plays.every((entry) => entry.settled)).toBe(true);
+    });
+
+    it.each(Object.keys(problems) as (keyof typeof problems)[])("%s: dziecko, które czyta, ma sam napis", async (problem) => {
+      const harness = await recording(problem, true);
+      await problems[problem](harness);
+      await flush();
+      expect(harness.names()).toEqual([]);
+      expect(harness.screen().recordingNotice).not.toBeNull();
+    });
+
+    it.each([[false, ["voice:retry"]], [true, []]] as const)("mikrofonu nie dało się włączyć (czyta: %s)", async (reader, heard) => {
+      const harness = await atTask([taskDto("t1", { kind: "speech", text: "red", visualType: "none", imageAssetId: null, audioAssetId: null })], { mic: true, reader });
+      harness.media.prepareMicrophone = async () => { throw new Error("busy"); };
+      await harness.controller.prepareMicrophone({ automatic: true });
+      await flush();
+      expect(harness.names()).toEqual(heard);
+      expect(harness.screen().recordingNotice).not.toBeNull();
+    });
+
+    it.each([
+      { name: "dziecko, które nie czyta, dotknęło", reader: false, automatic: false, heard: ["voice:retry"] },
+      { name: "dziecko, które czyta", reader: true, automatic: false, heard: [] },
+      { name: "automat, który zaraz nagrywa", reader: false, automatic: true, heard: [] },
+    ])("mikrofon gotowy: $name", async ({ reader, automatic, heard }) => {
+      const harness = await atTask([speech("t1")], { mic: true, reader });
+      await harness.controller.prepareMicrophone({ automatic });
+      await flush();
+      expect(harness.screen().microphoneReady).toBe(true);
+      expect(harness.names()).toEqual(heard);
+      // Nagranie zaczęte od razu ucisza zachętę.
+      await harness.controller.startRecording();
+      expect(harness.plays.every((entry) => entry.settled)).toBe(true);
+    });
+
+    it("nagrania nie dało się zapisać: karta błędu też się odzywa", async () => {
+      const harness = await recording("awaria urządzenia");
+      harness.recorder.stop = async () => { throw new Error("encode failed"); };
+      await vi.advanceTimersByTimeAsync(1_000);
+      await harness.controller.stopRecording();
+      await flush();
+      expect(harness.screen().error).not.toBeNull();
+      expect(harness.names()).toEqual(["voice:retry"]);
+    });
+
+    it("puszczenie przycisku, zanim mikrofon się włączy, nie kończy się samym napisem", async () => {
+      const harness = await atTask([speech("t1")], { mic: true, startGate: new Promise(() => undefined) });
+      await harness.controller.prepareMicrophone();
+      harness.plays.length = 0;
+      void harness.controller.startRecording();
+      expect(harness.screen().recordingPhase).toBe("starting");
+      await harness.controller.stopRecording();
+      await flush();
+      expect(harness.names()).toEqual(["voice:retry"]);
+    });
+
+    describe("nagranie zaczęte dotknięciem", () => {
+      const say = (harness: Awaited<ReturnType<typeof atTask>>, level: number, samples: number) => { for (let index = 0; index < samples; index += 1) harness.recorder.pushLevel(level); };
+      async function tapped(handsFree = true, reader = false) {
+        const harness = await recording("awaria urządzenia", reader);
+        if (handsFree) harness.controller.finishRecordingOnSilence();
+        await vi.advanceTimersByTimeAsync(1_000);
+        return harness;
+      }
+
+      it("kończy się samo po słowie i ciszy", async () => {
+        const harness = await tapped();
+        say(harness, 0.4, 3);
+        say(harness, 0, 11);
+        expect(harness.screen().recordingPhase).toBe("recording");
+        say(harness, 0, 1);
+        await flush();
+        expect(harness.recorder.stopped).toBe(1);
+        expect(harness.state.speechSubmissions).toHaveLength(1);
+      });
+
+      it.each([["przytrzymane", false, false], ["dziecko czyta", true, true]] as const)("cisza go nie kończy: %s", async (_name, handsFree, reader) => {
+        const harness = await tapped(handsFree, reader);
+        say(harness, 0.4, 3);
+        say(harness, 0, 30);
+        await flush();
+        expect(harness.recorder.stopped).toBe(0);
+      });
+
+      it("nieudany start po dotknięciu nie skraca następnego, przytrzymanego nagrania", async () => {
+        let fail!: () => void;
+        const gate = new Promise<void>((_resolve, reject) => { fail = () => reject(new Error("busy")); });
+        const state = baseState();
+        const harness = await atTask([speech("t1")], { state, mic: true });
+        await harness.controller.prepareMicrophone();
+        const start = harness.recorder.start;
+        harness.recorder.start = () => gate;
+        // Wyłączenie mikrofonu sesji się nie udaje, więc dziecko może spróbować ponownie.
+        vi.spyOn(harness.api, "disableMicrophone").mockRejectedValue(new Error("down"));
+        const starting = harness.controller.startRecording();
+        harness.controller.finishRecordingOnSilence();
+        fail();
+        await starting;
+        harness.recorder.start = start;
+        await harness.controller.prepareMicrophone();
+        await harness.controller.startRecording();
+        expect(harness.screen().recordingPhase).toBe("recording");
+        await vi.advanceTimersByTimeAsync(1_000);
+        say(harness, 0.4, 3);
+        say(harness, 0, 30);
+        await flush();
+        expect(harness.recorder.stopped).toBe(0);
+      });
+
+      it("gdy głośności nie da się zmierzyć, następne dotknięcie wysyła nagranie jak dotąd", async () => {
+        const harness = await tapped();
+        await harness.controller.stopRecording();
+        await flush();
+        expect(harness.state.speechSubmissions).toHaveLength(1);
+      });
+    });
+
+    it("pod otwartym pytaniem o koniec głos nie wchodzi w słowo", async () => {
+      const harness = await recording("awaria urządzenia");
+      harness.controller.holdForEndConfirm();
+      await problems["awaria urządzenia"](harness);
+      await flush();
+      expect(harness.names()).toEqual(["voice:end_question"]);
+    });
+  });
+
+  describe("brak sieci w trakcie zadania", () => {
+    const outage = {
+      "nieudana wysyłka": async (harness: Awaited<ReturnType<typeof atTask>>) => { harness.state.networkDown = true; await harness.controller.answerChoice("o1"); },
+      "zdarzenie przeglądarki": async (harness: Awaited<ReturnType<typeof atTask>>) => { harness.controller.pauseActivity("offline"); harness.controller.markOffline(); },
+    };
+
+    it.each(Object.keys(outage) as (keyof typeof outage)[])("%s: dziecko słyszy „spróbuj jeszcze raz” z pamięci, bez pobierania", async (kind) => {
+      const harness = await atTask([recognition("t1")]);
+      await outage[kind](harness);
+      await flush();
+      expect(harness.screen().offline).toBe(true);
+      expect(harness.names()).toEqual(["voice:retry"]);
+      expect(vi.mocked(harness.media.player.play).mock.calls.at(-1)![2]).toEqual({ cachedOnly: true });
+    });
+
+    it("jedna awaria zgłoszona dwiema drogami odzywa się raz i nie urywa w pół słowa", async () => {
+      const [send, browser] = Object.values(outage);
+      for (const order of [[send, browser], [browser, send]] as const) {
+        const harness = await atTask([recognition("t1")]);
+        const sending = order[0] === browser ? (() => {
+          // Wysyłka już trwa, gdy przeglądarka zgłasza brak sieci; dopiero potem pada.
+          let fail!: () => void;
+          vi.spyOn(harness.api, "submitAnswer").mockImplementation(() => new Promise((_resolve, reject) => { fail = () => reject(new TypeError("fetch failed")); }));
+          const pending = harness.controller.answerChoice("o1");
+          return { pending, fail: () => fail() };
+        })() : null;
+        await order[0](harness);
+        await flush();
+        harness.last().start();
+        if (sending) { sending.fail(); await sending.pending; } else await browser(harness);
+        await flush();
+        expect(harness.names()).toEqual(["voice:retry"]);
+        expect(harness.last().settled).toBe(false);
+      }
+    });
+
+    it("sieć wraca i znika bez dziecka: cisza; po dotknięciu ta sama awaria znów się odzywa", async () => {
+      const harness = await atTask([recognition("t1")]);
+      await outage["nieudana wysyłka"](harness);
+      await flush();
+      await harness.controller.reconnect();
+      await flush();
+      expect(harness.screen().offline).toBe(true);
+      expect(harness.names()).toEqual(["voice:retry"]);
+      await harness.controller.retry();
+      await flush();
+      expect(harness.names()).toEqual(["voice:retry", "voice:retry"]);
+    });
+
+    it("nowa awaria po udanym powrocie sieci znów się odzywa", async () => {
+      const harness = await atTask([recognition("t1")]);
+      await outage["zdarzenie przeglądarki"](harness);
+      harness.state.tasks = [recognition("t1")];
+      await harness.controller.reconnect();
+      await flush();
+      expect(harness.screen().offline).toBe(false);
+      await outage["zdarzenie przeglądarki"](harness);
+      await flush();
+      expect(harness.names().filter((name) => name === "voice:retry")).toHaveLength(2);
+    });
+
+    it("karta innego błędu też prosi, żeby spróbować jeszcze raz", async () => {
+      const harness = await atTask([recognition("t1")]);
+      harness.state.submitError = new KidApiError("internal", false);
+      await harness.controller.answerChoice("o1");
+      await flush();
+      expect(harness.screen()).toMatchObject({ offline: false, error: expect.any(String) });
+      expect(harness.names()).toEqual(["voice:retry"]);
+    });
+
+    it("po powrocie sieci zadanie i odpowiedź idą dalej jak dotąd", async () => {
+      const harness = await atTask([recognition("t1")]);
+      await outage["nieudana wysyłka"](harness);
+      harness.state.networkDown = false;
+      await harness.controller.retry();
+      await flush();
+      expect(harness.state.submissions).toMatchObject([{ taskId: "t1", modality: "choice" }]);
+      expect(harness.names()).toEqual(["voice:retry", "voice:correct"]);
+      expect(harness.screen()).toMatchObject({ offline: false, feedback: { dto: { kind: "great" } } });
+    });
+
+    it.each(["dziecko czyta", "pytanie o koniec", "brak katalogu nagrań"] as const)("milczy: %s", async (reason) => {
+      const harness = await atTask([recognition("t1")], { reader: reason === "dziecko czyta", missing: reason === "brak katalogu nagrań" ? ["retry"] : [] });
+      if (reason === "pytanie o koniec") harness.controller.holdForEndConfirm();
+      const before = harness.names();
+      const reads = vi.mocked(harness.api.readUiAudio).mock.calls.length;
+      await outage["zdarzenie przeglądarki"](harness);
+      await flush();
+      expect(harness.names().slice(before.length).filter((name) => name === "voice:retry")).toEqual([]);
+      expect(harness.api.readUiAudio).toHaveBeenCalledTimes(reads);
+    });
+  });
+
+  it.each([
+    { name: "mówienie bez mikrofonu", task: speech("t1"), next: exposure("t2") },
+    { name: "awaria techniczna w lekcji", task: taskDto("t1", { kind: "lesson_choice", instructionPl: "Wybierz", stem: "He ___.", options: [{ id: "o1", text: "goes" }] }), next: exposure("t2") },
+  ])("„Dalej” idzie od razu do następnego zadania, bez panelu wyniku: $name", async ({ task, next }) => {
+    const state = baseState();
+    const harness = await atTask([task, next], { state });
+    state.attempts = [attemptDto({ taskId: "t1", modality: "skip", taskState: "answered", feedback: { kind: "not_assessed" } })];
+    const shown: unknown[] = [];
+    harness.controller.subscribe(() => shown.push(harness.screen().feedback));
+    await harness.controller.skip();
+    await flush();
+    expect(harness.screen()).toMatchObject({ task: { taskId: "t2" }, feedback: null, busy: false });
+    expect(shown.every((feedback) => feedback === null)).toBe(true);
+    expect(state.submissions).toMatchObject([{ taskId: "t1", modality: "skip" }]);
   });
 
   it("błąd startu: dziecko bez czytania może ponowić i wyjść, czytające ma jedną drogę jak dotąd", async () => {

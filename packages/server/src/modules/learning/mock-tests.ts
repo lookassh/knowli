@@ -4,7 +4,7 @@ import { MockTestReportDtoSchema, MockTestSummaryDtoSchema, SkillStatusSchema, U
   type TestGoal, type TaskDto, type MockTestReportDto, type MockTestSummaryDto, type MockTestReportRow } from "@learning/contracts";
 import type { Services } from "../../config";
 import type { Tx } from "../../db/client";
-import { itemRevisions, learningSessions, sessionTasks, deckVersions } from "../../db/schema";
+import { attempts, itemRevisions, learningSessions, sessionTasks, deckVersions } from "../../db/schema";
 import { buildMockTestPlan } from "../../domain/mock-test-plan";
 import type { MockTestCandidate, MockTestPlanSnapshot } from "../../domain/mock-test-types";
 import { computeTargetKey } from "../../domain/target-key";
@@ -74,19 +74,33 @@ export async function getMockTestReport(services: Services, sessionId: string): 
   return services.db.transaction(async tx => (await terminalSession(tx, services, sessionId)).report);
 }
 
+/** Tylko tekst wpisany lub wybrany; próba głosowa ma w `answer` transkrypcję, której tu nie wydajemy. */
+function childAnswerOf(attempt: { modality: string; answer: unknown } | undefined): Pick<MockTestSummaryDto["solutions"][number], "childAnswer" | "dontRemember"> {
+  if (attempt?.modality === "dont_remember") return { dontRemember: true };
+  const answer = attempt?.answer as { text?: string; optionText?: string } | null | undefined;
+  const text = attempt?.modality === "text" ? answer?.text : attempt?.modality === "choice" ? answer?.optionText : undefined;
+  return text ? { childAnswer: text } : {};
+}
+
 export async function readMockTestSummary(services: Services, sessionId: string): Promise<MockTestSummaryDto> {
   return services.db.transaction(async tx => {
     const { session, report } = await terminalSession(tx, services, sessionId);
     const vocabPlan = session.mockTestPlan as MockTestPlanSnapshot;
     const tasks = await tx.select().from(sessionTasks).where(eq(sessionTasks.sessionId, session.id)).orderBy(asc(sessionTasks.ordinal));
+    const answers = await tx.select({ taskId: attempts.taskId, modality: attempts.modality, answer: attempts.answer }).from(attempts)
+      .innerJoin(sessionTasks, eq(sessionTasks.id, attempts.taskId))
+      .where(and(eq(sessionTasks.sessionId, session.id), eq(attempts.state, "completed")));
+    // Kartkówka przyjmuje jedną odpowiedź na zadanie.
+    const answerByTask = new Map(answers.map(answer => [answer.taskId, answer]));
     const solutions: MockTestSummaryDto["solutions"] = [];
     for (const task of tasks) {
       const slot = vocabPlan.slots[task.ordinal]!;
       const item = vocabPlan.scope.find(i => i.itemId === slot.itemId)!;
       await writeSealedEvent(tx, { childId: session.childId, taskId: task.id, itemId: item.itemId, kind: "feedback_issued",
         stepId: `${session.id}:review:${task.ordinal}`, occurredAt: services.clock.now(), exposures: [slot.targetKey] });
-      solutions.push({ taskId: task.id, source: item.source, target: item.target, audioAssetId: slot.audioAssetId,
-        results: slot.goals.map(skill => ({ skill, outcome: report.rows.find(r => r.itemId === slot.itemId && r.skill === skill)!.outcome })) });
+      const results = slot.goals.map(skill => ({ skill, outcome: report.rows.find(r => r.itemId === slot.itemId && r.skill === skill)!.outcome }));
+      solutions.push({ taskId: task.id, source: item.source, target: item.target, audioAssetId: slot.audioAssetId, results,
+        ...(results.some(r => r.outcome === "incorrect") ? childAnswerOf(answerByTask.get(task.id)) : {}) });
     }
     return MockTestSummaryDtoSchema.parse({ sessionId: session.id, deckId: session.deckId, state: report.state, complete: report.complete,
       taskBudget: session.taskBudget, answeredCount: tasks.filter(t => t.state !== "issued").length, solutions });

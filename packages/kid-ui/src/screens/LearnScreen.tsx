@@ -30,6 +30,7 @@ import { ActionButton } from "../components/ActionButton";
 import { IconActionButton } from "../components/IconActionButton";
 import { EndSessionConfirm } from "../components/EndSessionConfirm";
 import { useSystemBack } from "../system-back";
+import { useAutoFocus } from "./useAutoFocus";
 import { useTaskFocus } from "./useTaskFocus";
 
 /** Brak podświetleń poza feedbackem próby wyboru. */
@@ -251,9 +252,12 @@ export function LearnScreen({
     onRecord: () => void controller.startRecording(),
     onStopRecording: () => void controller.stopRecording(),
     onCancelRecording: () => controller.cancelRecording(),
+    onHandsFreeRecording: () => controller.finishRecordingOnSilence(),
     onPrepareRecording: () => void controller.prepareMicrophone(),
   };
 
+  // Karta zastępuje zadanie razem z jego fokusem; otwarte pytanie o koniec zachowuje swój.
+  const retryRef = useAutoFocus<HTMLButtonElement>((offline || screen.error !== null) && !endConfirmOpen);
   const { taskRef, focusMountedTask } = useTaskFocus({ task, feedback, interrupted: offline || screen.error !== null, busy });
 
   // Auto-nagrywanie mowy (quick 261021-lsw, D-01): na świeżo wyświetlonym
@@ -391,7 +395,7 @@ export function LearnScreen({
         ) : undefined}
       >
         <AnswerFeedbackContent dto={feedback.dto} busy={busy} closed={!feedback.retry} afterSolution={afterSolution}
-          {...(task !== null ? { prompt: task.prompt } : {})} itemResults={feedback.itemResults}
+          {...(task !== null ? { prompt: task.prompt } : {})} itemResults={feedback.itemResults} answerFormatHint={feedback.answerFormatHint}
           placedIds={placedRef.current?.taskId === task?.taskId ? placedRef.current?.ids : undefined}
           practiceLater={!feedback.retry && !isLessonTask(task) && (shownTone === "incorrect" || shownTone === "partial")} />
       </ExerciseFeedbackDock>
@@ -438,7 +442,7 @@ export function LearnScreen({
       {offline ? (
         <section className="kid-card kid-offline" data-testid="kid-offline">
           <p role="alert">{screen.timedOut ? messages.kid.requestTimedOut : messages.kid.offlineMessage}{answerWaits({ waitingFor: screen.waitingFor ?? null, feedbackShown: feedback !== null, revealShown: screen.reveal !== null, drafted: draftRef.current.filled === true }) && <>{" "}<span>{messages.kid.offlineAnswerWaits}</span></>}</p>
-          <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
+          <ActionButton ref={retryRef} type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
             <KidIcon name="retry" />
             {messages.kid.offlineRetry}
           </ActionButton>
@@ -446,7 +450,7 @@ export function LearnScreen({
       ) : screen.error !== null ? (
         <section className="kid-card kid-error" data-testid="kid-error">
           <p role="alert">{screen.error}</p>
-          <ActionButton type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
+          <ActionButton ref={retryRef} type="button" className="kid-primary" data-testid="kid-retry" onClick={() => void controller.retry()}>
             <KidIcon name="retry" />
             {messages.kid.offlineRetry}
           </ActionButton>
@@ -484,6 +488,7 @@ export function LearnScreen({
                 recordingNotice={screen.recordingNotice}
                 technicalRecordingIssue={screen.technicalRecordingIssue}
                 recordingMode={screen.recordingMode}
+                tapToRecord={!canRead}
                 micAvailable={micAvailable}
                 micDenied={micWanted && screen.micDenied}
                 dictation={screen.dictation?.taskId === task.taskId ? screen.dictation : null}
@@ -521,7 +526,7 @@ export function LearnScreen({
         busy={endBlocked}
         onContinue={closeEndConfirm}
         onEnd={confirmEnd}
-        {...(!canRead && controller.hasGuidance("end_question") ? { onSpeak: () => controller.speakEndQuestion() } : {})}
+        {...(!canRead && screen.session.mode !== "mock_test" && controller.hasGuidance("end_question") ? { onSpeak: () => controller.speakEndQuestion() } : {})}
       />
     </main>
   );

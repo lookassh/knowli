@@ -14,7 +14,7 @@ import { TechnicalNextButton } from "./TechnicalNextButton";
  * (SPEC §15.3); bez mikrofonu jest główną akcją. Odsłuch zawsze stoi przy słowie.
  */
 export function SpeechView(props: ExerciseProps) {
-  const { task, busy, recordingPhase, automaticRecording, microphoneReady, inputLevel, recordingNotice, technicalRecordingIssue, recordingMode, micAvailable, micDenied, mediaUrl, dock, handlers } = props;
+  const { task, busy, recordingPhase, automaticRecording, microphoneReady, inputLevel, recordingNotice, technicalRecordingIssue, recordingMode, tapToRecord, micAvailable, micDenied, mediaUrl, dock, handlers } = props;
   if (task.prompt.kind !== "speech") {
     return null;
   }
@@ -55,8 +55,10 @@ export function SpeechView(props: ExerciseProps) {
               level={inputLevel}
               notice={recordingNotice}
               mode={recordingMode}
+              tapToRecord={tapToRecord}
               onPrepare={handlers.onPrepareRecording}
               onStart={handlers.onRecord}
+              onHandsFree={handlers.onHandsFreeRecording}
               onStop={handlers.onStopRecording}
               onCancel={handlers.onCancelRecording}
             />

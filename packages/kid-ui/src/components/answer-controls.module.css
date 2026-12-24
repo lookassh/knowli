@@ -409,7 +409,7 @@
 }
 
 /* M3 state layer: on-surface at the hover opacity over the container. */
-.option:hover:not(:disabled) {
+.option:hover:not(:disabled, [aria-disabled="true"]) {
   border-color: var(--md-sys-color-primary);
   background: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--kid-state-hover-opacity) * 100%), var(--md-sys-color-surface-container-high));
 }
@@ -420,7 +420,7 @@
   outline-offset: 3px;
 }
 
-.option:active:not(:disabled) {
+.option:active:not(:disabled, [aria-disabled="true"]) {
   background: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--kid-state-pressed-opacity) * 100%), var(--md-sys-color-surface-container-high));
 }
 

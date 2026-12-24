@@ -245,7 +245,7 @@ function KidAppContent({
               headerActions={actions}
               onGuidance={(key: UiAudioAnyKey) => controller.playGuidance(key)}
               hasGuidance={(key) => controller.hasGuidance(key)}
-              {...(profile?.canRead === false && controller.hasGuidance("end_question")
+              {...(profile?.canRead === false && controller.hasGuidance("end_set_question")
                 ? { endVoice: { onPlay: () => controller.speakEndQuestion(), onStop: () => controller.stopGuidance() } } : {})}
             />
           </ScreenTransition>
@@ -257,7 +257,7 @@ function KidAppContent({
     case "mockTestReady":
       return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><MockTestReadyScreen session={screen.session} onStart={() => controller.beginMockTest()} onCancel={() => controller.cancelMockTest()} /></ScreenTransition></KidPage>;
     case "mockTestSummary":
-      return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><MockTestSummaryScreen summary={screen.summary} activity={controller.getActivityResult()} detailsLoading={screen.detailsLoading ?? false} detailsError={screen.detailsError ?? false} onRetryDetails={() => controller.retryMockTestSummaryDetails()} onPlay={taskId => controller.playMockTestSolution(taskId)} timedOut={screen.timedOut} onPractice={() => controller.learnAgain()} onChooseDeck={() => controller.backToDecks()} onSwitchProfile={controller.hasManyProfiles() ? () => controller.switchProfile() : undefined} /></ScreenTransition></KidPage>;
+      return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><MockTestSummaryScreen summary={screen.summary} activity={controller.getActivityResult()} detailsLoading={screen.detailsLoading ?? false} detailsError={screen.detailsError ?? false} onRetryDetails={() => controller.retryMockTestSummaryDetails()} onPlay={(taskId, onStarted) => controller.playMockTestSolution(taskId, onStarted)} timedOut={screen.timedOut} onPractice={() => controller.learnAgain()} onChooseDeck={() => controller.backToDecks()} onSwitchProfile={controller.hasManyProfiles() ? () => controller.switchProfile() : undefined} /></ScreenTransition></KidPage>;
     case "lessonMockTestSummary":
       return <KidPage mode="flow"><ScreenTransition screenId={screen.kind}><LessonMockTestSummaryScreen summary={screen.summary} activity={controller.getActivityResult()} detailsLoading={screen.detailsLoading ?? false} detailsError={screen.detailsError ?? false} onRetryDetails={() => controller.retryMockTestSummaryDetails()} timedOut={screen.timedOut} onPractice={() => controller.learnAgain()} onChooseDeck={() => controller.backToDecks()} onSwitchProfile={controller.hasManyProfiles() ? () => controller.switchProfile() : undefined} /></ScreenTransition></KidPage>;
     case "sessionConflict":

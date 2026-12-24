@@ -90,6 +90,7 @@ export function SummaryScreen({
                 data-testid="kid-summary-objective"
                 leading={<KidIcon name="book" className="kid-summary-row-icon" />}
                 title={objective.titlePl}
+                description={objective.correct > 0 && format(messages.kid.lessonSummaryCorrect, { n: objective.correct })}
               />
             ))}
           </RowList>

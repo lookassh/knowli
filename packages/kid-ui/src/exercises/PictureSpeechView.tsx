@@ -7,7 +7,7 @@ import type { ExerciseProps } from "./types";
 import { TechnicalNextButton } from "./TechnicalNextButton";
 
 export function PictureSpeechView(props: ExerciseProps) {
-  const { task, busy, mediaUrl, micAvailable, micDenied, recordingPhase, automaticRecording, microphoneReady, inputLevel, recordingNotice, technicalRecordingIssue, recordingMode, dock, handlers } = props;
+  const { task, busy, mediaUrl, micAvailable, micDenied, recordingPhase, automaticRecording, microphoneReady, inputLevel, recordingNotice, technicalRecordingIssue, recordingMode, tapToRecord, dock, handlers } = props;
   if (task.prompt.kind !== "picture_speech") return null;
   const captureBlocksActions = busy || (recordingPhase !== "idle" && !automaticRecording);
   return <ExerciseFrame
@@ -19,7 +19,7 @@ export function PictureSpeechView(props: ExerciseProps) {
         {/* Odsłuch przy obrazku, jak w PictureRecallView; panel wyniku go blokuje. */}
         {task.prompt.audioAssetId && <ListenButton size="lg" data-testid="kid-play" disabled={captureBlocksActions || dock !== undefined} onClick={handlers.onPlay} aria-label={messages.kid.listen} />}
       </div>
-      {micAvailable && <SpeechRecordButton phase={recordingPhase} ready={microphoneReady} disabled={busy} level={inputLevel} notice={recordingNotice} mode={recordingMode} onPrepare={handlers.onPrepareRecording} onStart={handlers.onRecord} onStop={handlers.onStopRecording} onCancel={handlers.onCancelRecording} />}
+      {micAvailable && <SpeechRecordButton phase={recordingPhase} ready={microphoneReady} disabled={busy} level={inputLevel} notice={recordingNotice} mode={recordingMode} tapToRecord={tapToRecord} onPrepare={handlers.onPrepareRecording} onStart={handlers.onRecord} onHandsFree={handlers.onHandsFreeRecording} onStop={handlers.onStopRecording} onCancel={handlers.onCancelRecording} />}
       <MicDeniedNotice notice={!micAvailable && micDenied ? messages.kid.micDenied : null} />
     </>}
     actions={!micAvailable && <TechnicalNextButton disabled={captureBlocksActions} onSkip={handlers.onSkip} />}

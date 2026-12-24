@@ -113,8 +113,18 @@ describe("pytanie o koniec i pusta lista", () => {
     fireEvent.click(screen.getByTestId("kid-end-active-session"));
     expect(endVoice.onPlay).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("kid-end-voice")).toBeTruthy();
+    expect(screen.getByRole("alertdialog", { name: "Kończymy ten zestaw?" })).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(endVoice.onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it("kartkówka z listy nie ma swojego nagrania, więc milczy zamiast pytać o zestaw", () => {
+    const endVoice = { onPlay: vi.fn(async () => undefined), onStop: vi.fn() };
+    renderKid(<DeckScreen {...list} decks={[{ ...deck, resumeOnly: true, activeSession: { sessionId: id(11), mode: "mock_test" } }]} endVoice={endVoice} />);
+    fireEvent.click(screen.getByTestId("kid-end-active-session"));
+    expect(screen.getByRole("alertdialog", { name: "Kończymy kartkówkę?" })).toBeTruthy();
+    expect(endVoice.onPlay).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("kid-end-voice")).toBeNull();
   });
 
   it("pusta lista mówi, co zrobić; głośnik jest tylko z nagraniem", () => {

@@ -713,6 +713,8 @@ describe("assignmentText", () => {
   it("pary w kolejności lewej kolumny", () => {
     expect(assignmentText([{ itemId: "l2", targetId: "r2" }, { itemId: "l1", targetId: "r1" }], values, { itemOrder: ["l1", "l2"] }))
       .toBe("woda → korzenie; światło → energia");
+    expect(assignmentText([{ itemId: "l1", targetId: "r1" }, { itemId: "l2", targetId: "r2" }], values, { separator: "\n" }))
+      .toBe("woda → korzenie\nświatło → energia");
   });
   it("grupy w kolejności grup, z pominięciem pustych", () => {
     expect(assignmentText([{ itemId: "l1", targetId: "g2" }, { itemId: "l2", targetId: "g2" }], values, { grouped: true, targetOrder: ["g1", "g2"], itemOrder: ["l2", "l1"] }))

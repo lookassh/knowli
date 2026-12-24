@@ -797,7 +797,6 @@ test("a denied microphone stays explained after losing focus and in the next spo
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await expect(notice).toHaveText("Nie udało się włączyć mikrofonu. Możesz uczyć się bez nagrywania.");
   await page.getByTestId("kid-technical-next").click();
-  await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-exercise")).toHaveAttribute("data-prompt-kind", "picture_speech");
   await expect(notice).toHaveText("Nie udało się włączyć mikrofonu. Możesz uczyć się bez nagrywania.");
 });

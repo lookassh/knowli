@@ -18,13 +18,15 @@ import classes from "./EndSessionConfirm.module.css";
 export interface EndSessionConfirmProps {
   open: boolean;
   mockTest: boolean;
+  /** Pytanie z listy zestawów: kończy się jeden zaczęty zestaw, nie nauka na dziś. */
+  fromList?: boolean;
   /** The session is busy: ending waits, continuing is always possible. */
   busy: boolean;
   onContinue: () => void;
   onEnd: () => void;
   /** Escape i dotknięcie tła; domyślnie `onContinue`. Na liście zestawów tylko zamykają pytanie. */
   onDismiss?: () => void;
-  /** „Kończymy na dziś?” na głos; podany tylko dziecku, które nie czyta, i tylko z nagraniem. */
+  /** Pytanie na głos; podany tylko dziecku, które nie czyta, i tylko z nagraniem. */
   onSpeak?: () => Promise<void>;
 }
 
@@ -37,7 +39,7 @@ export function EndSessionConfirm(props: EndSessionConfirmProps): ReactElement {
   return <AnimatePresence>{props.open && <EndSessionSheet key="end-confirm" {...props} />}</AnimatePresence>;
 }
 
-function EndSessionSheet({ mockTest, busy, onContinue, onEnd, onDismiss = onContinue, onSpeak }: EndSessionConfirmProps): ReactElement {
+function EndSessionSheet({ mockTest, fromList = false, busy, onContinue, onEnd, onDismiss = onContinue, onSpeak }: EndSessionConfirmProps): ReactElement {
   const titleId = useId();
   const bodyId = useId();
   const sheetRef = useRef<HTMLElement>(null);
@@ -108,7 +110,7 @@ function EndSessionSheet({ mockTest, busy, onContinue, onEnd, onDismiss = onCont
         transition={kidSheetTransition}
       >
         <div className={classes.heading}>
-          <h2 id={titleId} className={classes.title}>{messages.kid.endConfirmTitle}</h2>
+          <h2 id={titleId} className={classes.title}>{mockTest ? messages.kid.endConfirmMockTestTitle : fromList ? messages.kid.endConfirmSetTitle : messages.kid.endConfirmTitle}</h2>
           {onSpeak && <ListenButton data-testid="kid-end-voice" aria-label={messages.kid.listen} onClick={() => void onSpeak()} />}
         </div>
         <p id={bodyId} className={classes.body}>

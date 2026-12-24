@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useState, type ComponentProps } from "react";
 import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
 import { MicDeniedNotice, SpeechRecordButton } from "./SpeechRecordButton";
@@ -89,6 +89,148 @@ describe("SpeechRecordButton", () => {
       expect(fireEvent.keyDown(button, { key })).toBe(false);
       expect(fireEvent.keyUp(button, { key })).toBe(false);
       expect(calls).toEqual(["start", "stop"]);
+    });
+  });
+
+  describe("tryb „przytrzymaj” u dziecka, które nie czyta", () => {
+    /** Faza jak w kontrolerze: mikrofon włącza się chwilę po starcie (`opened`). */
+    function Live({ calls, tapToRecord, mode = "hold" }: { calls: string[]; tapToRecord: boolean; mode?: "hold" | "toggle" }) {
+      const [phase, setPhase] = useState<"idle" | "starting" | "recording" | "stopping">("idle");
+      return <>
+        <SpeechRecordButton phase={phase} ready disabled={false} level={null} mode={mode} tapToRecord={tapToRecord} onPrepare={() => calls.push("prepare")}
+          onStart={() => { calls.push("start"); setPhase("starting"); }} onHandsFree={() => calls.push("hands-free")}
+          onStop={() => { calls.push("stop"); setPhase("stopping"); }} onCancel={() => { calls.push("cancel"); setPhase("idle"); }} />
+        <i data-testid="opened" onClick={() => setPhase("recording")} />
+      </>;
+    }
+    function live(tapToRecord = true, mode?: "toggle") {
+      const calls: string[] = [];
+      renderKid(<Live calls={calls} tapToRecord={tapToRecord} {...(mode ? { mode } : {})} />);
+      const button = screen.getByTestId("kid-record");
+      const down = (pointerId = 3) => fireEvent.pointerDown(button, { pointerId, pointerType: "touch", button: 0 });
+      const wait = (ms: number) => vi.setSystemTime(Date.now() + ms);
+      const up = (pointerId = 3) => {
+        fireEvent.pointerUp(button, { pointerId, pointerType: "touch" });
+        fireEvent.lostPointerCapture(button, { pointerId, pointerType: "touch" });
+        fireEvent.click(button, { detail: 1 });
+      };
+      const touch = (ms: number) => { down(); wait(ms); up(); };
+      return { calls, button, down, up, wait, touch, opened: () => fireEvent.click(screen.getByTestId("opened")),
+        heard: () => calls.filter((call) => call !== "hands-free") };
+    }
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      // jsdom nie ma PointerEvent, więc bez tego każdy palec miałby ten sam (pusty) numer.
+      vi.stubGlobal("PointerEvent", class extends MouseEvent {
+        readonly pointerId: number;
+        readonly pointerType: string;
+        constructor(type: string, init: PointerEventInit = {}) {
+          super(type, init);
+          this.pointerId = init.pointerId ?? 0;
+          this.pointerType = init.pointerType ?? "";
+        }
+      });
+    });
+    afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+    it("krótkie dotknięcie zostawia nagrywanie, napis mówi, jak skończyć, a następne dotknięcie kończy", () => {
+      const { calls, touch, opened, heard } = live();
+      touch(200);
+      opened();
+      // Kontroler wie, że nikt nie trzyma przycisku, więc może skończyć po ciszy.
+      expect(calls).toEqual(["start", "hands-free"]);
+      expect(screen.getByTestId("kid-record-status").textContent).toBe("Dotknij, gdy skończysz.");
+      vi.setSystemTime(Date.now() + 1_000);
+      touch(200);
+      expect(heard()).toEqual(["start", "stop"]);
+    });
+
+    it.each([["mikrofon już włączony", true], ["mikrofon się jeszcze włącza", false]] as const)("podwójne dotknięcie to jedno: %s", (_name, open) => {
+      const { touch, opened, wait, heard } = live();
+      touch(100);
+      if (open) opened();
+      wait(100);
+      touch(100);
+      expect(heard()).toEqual(["start"]);
+      if (!open) opened();
+      wait(1_000);
+      touch(100);
+      expect(heard()).toEqual(["start", "stop"]);
+    });
+
+    it("dłuższe przytrzymanie puszczone, zanim włączy się mikrofon, zostawia nagrywanie", () => {
+      const { calls, touch, opened, heard, wait } = live();
+      touch(900);
+      expect(calls).toEqual(["start", "hands-free"]);
+      opened();
+      wait(1_000);
+      touch(100);
+      expect(heard()).toEqual(["start", "stop"]);
+    });
+
+    it("drugi palec nie zabiera przytrzymania pierwszemu", () => {
+      const { calls, down, up, wait, opened } = live();
+      down(3);
+      opened();
+      wait(100);
+      down(4);
+      up(4);
+      expect(calls).toEqual(["start"]);
+      expect(screen.getByTestId("kid-record-status").textContent).toBe("Puść, gdy skończysz.");
+      wait(900);
+      up(3);
+      expect(calls).toEqual(["start", "stop"]);
+    });
+
+    it("dotyk zabrany przez system nie ucisza nagrania", () => {
+      const { calls, button, down, opened } = live();
+      down();
+      opened();
+      fireEvent.pointerCancel(button, { pointerId: 3, pointerType: "touch" });
+      fireEvent.lostPointerCapture(button, { pointerId: 3, pointerType: "touch" });
+      expect(calls).toEqual(["start", "hands-free"]);
+    });
+
+    it("przytrzymanie kończy się puszczeniem, jak dotąd", () => {
+      const { calls, down, up, wait, opened } = live();
+      down();
+      opened();
+      wait(900);
+      up();
+      expect(calls).toEqual(["start", "stop"]);
+    });
+
+    it("dziecko, które czyta, ma samo przytrzymanie", () => {
+      const { calls, down, up, wait, opened } = live(false);
+      down();
+      opened();
+      wait(200);
+      up();
+      expect(calls).toEqual(["start", "stop"]);
+    });
+
+    it("tryb dotykania: drugie z dwóch szybkich dotknięć nie kończy nagrania, późniejsze kończy; dziecko, które czyta, kończy od razu", () => {
+      for (const [tapToRecord, afterDouble, afterLater] of [[true, ["start"], ["start", "stop"]], [false, ["start", "stop"], ["start", "stop"]]] as const) {
+        const { button, opened, wait, heard } = live(tapToRecord, "toggle");
+        fireEvent.click(button, { detail: 1 });
+        opened();
+        wait(200);
+        fireEvent.click(button, { detail: 2 });
+        expect(heard()).toEqual(afterDouble);
+        wait(1_000);
+        fireEvent.click(button, { detail: 1 });
+        expect(heard()).toEqual(afterLater);
+        cleanup();
+      }
+    });
+
+    it("tryb dotykania też nie wymaga trzymania; dziecko, które czyta, kończy samo", () => {
+      for (const [tapToRecord, expected] of [[true, ["start", "hands-free"]], [false, ["start"]]] as const) {
+        const { calls, button } = live(tapToRecord, "toggle");
+        fireEvent.click(button, { detail: 1 });
+        expect(calls).toEqual(expected);
+        cleanup();
+      }
     });
   });
 

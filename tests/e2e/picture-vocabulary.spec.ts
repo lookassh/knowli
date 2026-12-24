@@ -129,11 +129,8 @@ test("mówione instrukcje prowadzą od profilu przez ćwiczenia i feedback do po
   await page.getByTestId("kid-next").click();
   spoken.push(audioIds.recall!);
   await heard(...spoken);
+  // „Dalej” bez mikrofonu nie ma wyniku do pokazania ani powiedzenia.
   await page.getByTestId("kid-technical-next").click();
-  // Panel po „Dalej” mówi „Nie udało się ocenić…”, więc głos nie mówi „Pominiemy to zadanie.”
-  spoken.push(audioIds.unevaluated!);
-  await heard(...spoken);
-  await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-summary")).toBeVisible();
   spoken.push(audioIds.summary!);
   await heard(...spoken);

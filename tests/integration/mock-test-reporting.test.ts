@@ -59,6 +59,31 @@ it("finish racing answer freezes one result and profile deletion preserves share
   expect((await pool.query(`select id from learning_app.decks where id=$1`, [deckId])).rows).toHaveLength(1);
 });
 
+it("omówienie mówi, co dziecko wpisało lub wybrało, tylko przy błędzie i odróżnia „Nie pamiętam”", async () => {
+  const { services, s } = await world(5, 5);
+  const answers = [{ modality: "text", text: "Mondey" }, { modality: "dont_remember" }, { modality: "skip" }, { modality: "text", text: "" }] as const;
+  const taskIds: string[] = [];
+  for (const answer of answers) {
+    const t = (await nextTask(services, s.sessionId))!;
+    taskIds.push(t.taskId);
+    // Do końca kartkówki odpowiedź nie wraca nawet do dziecka.
+    expect((await submitAttempt(services, { taskId: t.taskId, clientAttemptId: randomUUID(), ...answer })).feedback).toBeNull();
+  }
+  const last = (await nextTask(services, s.sessionId))!;
+  await expect(readMockTestSummary(services, s.sessionId)).rejects.toMatchObject({ code: "conflict" });
+  const target = (await pool.query(`select answer_key->>'target' as target from learning_app.session_tasks where id=$1`, [last.taskId])).rows[0].target;
+  await submitAttempt(services, { taskId: last.taskId, clientAttemptId: randomUUID(), modality: "text", text: target });
+  await endSession(services, s.sessionId);
+  const { solutions } = await readMockTestSummary(services, s.sessionId);
+  expect(solutions.map(({ taskId, childAnswer, dontRemember }) => ({ taskId, childAnswer, dontRemember }))).toEqual([
+    { taskId: taskIds[0], childAnswer: "Mondey", dontRemember: undefined },
+    { taskId: taskIds[1], childAnswer: undefined, dontRemember: true },
+    { taskId: taskIds[2], childAnswer: undefined, dontRemember: undefined },
+    { taskId: taskIds[3], childAnswer: undefined, dontRemember: undefined },
+    { taskId: last.taskId, childAnswer: undefined, dontRemember: undefined },
+  ]);
+});
+
 it("lists and closes an expired partial test without another child request", async () => {
   const { services, clock, s, childId, deckId } = await world(); const t = (await nextTask(services, s.sessionId))!;
   await submitAttempt(services, { taskId: t.taskId, clientAttemptId: randomUUID(), modality: "skip" });
