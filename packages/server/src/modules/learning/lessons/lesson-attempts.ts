@@ -712,7 +712,7 @@ function resultFromSchoolVerdict(
   // Brakujący element nazywamy kategorią z modułu przedmiotu, nigdy treścią wzorca.
   const category = grade.errorCategory ?? "incomplete";
   const hint = hintTemplateFor(services, key, category) ?? "Pomyśl jeszcze raz i uzupełnij odpowiedź.";
-  const praise = verdict.matchedElementIds.length > 0 ? "Dobra część odpowiedzi już jest. " : "";
+  const praise = verdict.matchedElementIds.length > 0 ? "Część już masz. " : "";
   return {
     grade,
     feedback: { kind: "lesson_hint", hintPl: `${praise}${hint}`, ...(segments ? { answerSegments: segments } : {}) },

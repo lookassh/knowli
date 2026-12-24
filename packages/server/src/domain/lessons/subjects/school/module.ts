@@ -47,11 +47,12 @@ const OBJECTIVE_CATEGORIES: readonly ErrorCategoryCode[] = [
   "incomplete",
 ];
 
+/** Tylko to, co wynika z kategorii: karty nie da się otworzyć z zadania, a szablon nie zna treści ani liczby braków. */
 const OBJECTIVE_HINTS: Readonly<Record<ErrorCategoryCode, string>> = {
-  missing_element: "Brakuje jednej ważnej informacji. Przypomnij sobie kartę zagadnienia.",
-  wrong_fact: "Coś tu nie zgadza się z materiałem. Sprawdź jeszcze raz na karcie zagadnienia.",
-  confused_concept: "Uwaga — to chyba inne pojęcie. Porównaj oba na kartach zagadnień.",
-  incomplete: "Odpowiedź jest niepełna. Dodaj brakującą część.",
+  missing_element: "Brakuje jeszcze czegoś ważnego.",
+  wrong_fact: "Coś się tu nie zgadza. Sprawdź swoją odpowiedź.",
+  confused_concept: "To chyba opis czegoś innego. Przeczytaj jeszcze raz pytanie.",
+  incomplete: "Pomyśl jeszcze raz, o co jest pytanie.",
 };
 
 export const schoolSubject: SubjectModule = {

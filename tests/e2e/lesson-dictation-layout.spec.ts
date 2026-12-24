@@ -207,7 +207,7 @@ test("open answer: heard text lands in the field, can be corrected and is sent a
 });
 
 test("open answer: one correction keeps the text and the hint and fits every form factor", async ({ page }, testInfo) => {
-  const hint = "Dobra część odpowiedzi już jest. Dodaj brakującą część.";
+  const hint = "Część już masz. Brakuje jeszcze czegoś ważnego.";
   const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000724", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: hint } };
   await open(page, fixture([openTask], [first, attempt("10000000-0000-4000-8000-000000000725", openTaskId)]), [{ status: "heard", text: EDITED }]);
   await page.getByTestId("kid-lesson-input").fill(HEARD);
@@ -270,7 +270,7 @@ test("open answer: the correction survives a lost connection and „Pokaż odpow
 });
 
 test("open answer: the result panel does not cut the question while empty microphone space is left above it", async ({ page }, testInfo) => {
-  const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000735", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dobra część odpowiedzi już jest. Dodaj brakującą część." } };
+  const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000735", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Część już masz. Brakuje jeszcze czegoś ważnego." } };
   const shown: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000736", openTaskId), modality: "dont_remember", feedback: { kind: "incorrect", correctText: EDITED } };
   await open(page, fixture([openTask], [first, shown]), [{ status: "heard", text: HEARD }]);
   await dictate(page);
@@ -309,7 +309,7 @@ test("open answer: a correction that could not be assessed still offers the solu
 });
 
 test("open answer: after a reload the correction is back with its hint and the child's text", async ({ page }, testInfo) => {
-  const hint = "Dobra część odpowiedzi już jest. Dodaj brakującą część.";
+  const hint = "Część już masz. Brakuje jeszcze czegoś ważnego.";
   const resumed: TaskDto = { ...openTask, correction: { hintPl: hint, answer: HEARD, text: HEARD } };
   const failed: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000737", openTaskId), taskState: "issued", feedback: { kind: "not_assessed" } };
   const shown: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000738", openTaskId), modality: "dont_remember", feedback: { kind: "incorrect", correctText: EDITED } };
@@ -332,7 +332,7 @@ test("open answer: after a reload the correction is back with its hint and the c
 });
 
 test("open answer: a reload while the answer is being checked keeps the text and its one correction", async ({ page }) => {
-  const hint = "Dobra część odpowiedzi już jest. Dodaj brakującą część.";
+  const hint = "Część już masz. Brakuje jeszcze czegoś ważnego.";
   const pendingAttemptId = "10000000-0000-4000-8000-000000000739";
   const result: AttemptDto = { ...attempt(pendingAttemptId, openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: hint } };
   const processing: AttemptDto = { ...result, state: "processing", feedback: null };
