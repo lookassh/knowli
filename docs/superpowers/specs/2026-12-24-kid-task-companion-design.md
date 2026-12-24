@@ -1,52 +1,65 @@
 # Ekrany zadań: zwierzak dziecka przy poleceniu i większa treść
 
-Data: 2026-12-24. Decyzja właściciela po obejrzeniu porównania „Dziś / A / B” na prawdziwych ekranach: „wdróż wersję ze zwierzakiem, na tablecie większa treść”. Powód: krytycy UX ocenili ekrany zadań jako czytelne, ale puste i mało dziecięce.
+Data: 2026-12-24. Decyzja właściciela po obejrzeniu porównania „Dziś / A / B” na prawdziwych ekranach: „wdróż wersję ze zwierzakiem, na tablecie większa treść”. Powód: krytycy UX ocenili ekrany zadań jako czytelne, ale puste i mało dziecięce. Wartości poniżej są po przeglądzie trzech krytyków; rozmiary dla 1024×768 i 390×844 pochodzą z pomiaru kodu z próbnym CSS.
 
 ## Zakres
 
-Każdy ekran zadania dziecka z poleceniem (`ExerciseFrame`): słówka, lekcje, kartkówka. Bez zmian: lista zestawów, profile, podsumowanie, panel wyniku (jego treść i kolory), serwer, API, DTO, baza, nagrania, MCP.
+Każdy ekran zadania dziecka z poleceniem (`ExerciseFrame`): słówka, lekcje, kartkówka. Bez zmian: lista zestawów, profile, podsumowanie, treść i kolory panelu wyniku, serwer, API, DTO, baza, nagrania, MCP.
 
 Obowiązuje kierunek „Spokojny”: podczas pytania nic się nie rusza, zwierzak nie reaguje, nie mówi własnych tekstów i nie zmienia miny.
 
+Hierarchia ekranu: 1. słowo, obrazek albo głośnik, 2. odpowiedzi, 3. polecenie, 4. zwierzak. Gdy brakuje miejsca, ustępują od końca.
+
 ## 1. Zwierzak i dymek
 
-- Polecenie stoi w spokojnym dymku (`secondary-container`), a po jego lewej stronie nieruchomy zwierzak z profilu dziecka (`ProfileAvatar`, ten sam co na liście zestawów). Brak lub nieznany klucz daje istniejącą neutralną buźkę.
-- Zwierzak zastępuje ozdobną ikonę polecenia. Głośnik i „?” zostają, stoją w dymku i zachowują cel ≥ 48 px, etykiety, pierścień dźwięku i wyróżnienie (`data-attention`). Głośnik na dymku ma kolor `primary`, żeby się od niego odcinał.
-- Zwierzak jest ozdobą: ukryty dla czytnika ekranu, nie jest przyciskiem, nie przyjmuje fokusu ani dotyku. Tekst polecenia i cel fokusu (`kid-instruction-text`) bez zmian.
-- Gdy polecenie jest zwinięte przez komunikat o długim sprawdzaniu (`data-slow-result`), znika cały dymek ze zwierzakiem, bez śladu tła, a pytanie nie skacze bardziej niż dziś.
-- Rozmiar zwierzaka: 76 px na telefonie w pionie, 96 px na tablecie, 48 px w niskim oknie i w zadaniach z pisaniem na telefonie. Przy powiększonym tekście (`@container (max-width: 13rem)`) zwierzaka nie ma, a dymek ma całą szerokość.
+- Polecenie stoi w spokojnym dymku (`secondary-container`) z ogonkiem w stronę nieruchomego zwierzaka z profilu dziecka (`ProfileAvatar`), po lewej. Brak lub nieznany klucz daje istniejącą neutralną buźkę. Dymek nie ma stanów hover ani wciśnięcia, żeby nie udawał przycisku.
+- Zwierzak zastępuje ozdobną ikonę polecenia. Jest ozdobą: ukryty dla czytnika, bez fokusu i dotyku. Tekst polecenia i cel fokusu (`kid-instruction-text`) bez zmian.
+- Tekst w dymku: wyśrodkowany na telefonie, gdy ma jeden wiersz; od 600 px szerokości i przy kilku wierszach zaczyna się od strony zwierzaka.
+- **Głośnik** stoi pierwszy od strony zwierzaka. W spoczynku ma ikonę i obrys `primary` bez wypełnienia; pełne wypełnienie `primary` zostaje sygnałem „naciśnij mnie” (`data-attention`), jak dziś. W zadaniach słuchania ma 64 px na telefonie i 72 px na tablecie, w pozostałych i w niskim oknie rozmiar jak dziś.
+- **„?”** ma na dymku obrys `on-secondary-container`. Po wyniku znika, ale jego miejsce (48 px) zostaje puste, żeby polecenie nie zawinęło się inaczej i odpowiedzi nie skoczyły.
+- Długie sprawdzanie (`data-slow-result`) zwija polecenie razem ze zwierzakiem i tłem, bez resztki wysokości. Bardzo niskie okno z komunikatem: tło, zwierzak i przyciski ukryte, tekst widoczny.
 - Tryb wymuszonych kolorów: dymek ma widoczną granicę.
+- Zwierzaka nie ma przy szerokości okna poniżej 360 px ani przy powiększonym tekście (kontener poniżej 17 rem); dymek bierze wtedy całą szerokość.
 
 ## 2. Większa treść
 
-Rozmiary są tokenami w bloku `.kid-theme, .kid-ui` (`--kid-task-*`), a widoki tylko z nich korzystają. Trzy poziomy:
+Rozmiary są tokenami `--kid-task-*` w bloku `.kid-theme, .kid-ui`. Okno, którego tabela nie obejmuje (320 px, telefon w poziomie, niskie okno), zostaje jak dziś, ze zwierzakiem 48 px.
 
-| Element | Niskie okno, 320 px, telefon w poziomie | Telefon w pionie (390×844) | Tablet i większe okno (od 600 × 701) |
+| Element | Telefon: 360–599 × ≥ 800 | Tablet: ≥ 600 × ≥ 701 | Wysoki tablet: ≥ 600 × ≥ 912, dotyk |
 | --- | --- | --- | --- |
-| Polecenie | jak dziś | ok. 19–21 px | ≥ 24 px |
-| Słowo lub pytanie | jak dziś | ok. 46 px | ≥ 56 px |
-| Zdanie lekcji | jak dziś | ok. 28 px | ≥ 34 px |
-| Tekst odpowiedzi | jak dziś | ok. 23 px | ≥ 28 px |
-| Kafelek krótkiej odpowiedzi | jak dziś | ≥ 100 px w siatce 2×2 | ≥ 112 px w siatce 2×2 |
-| Kafelek długiej odpowiedzi | jak dziś | ≥ 72 px | ≥ 72 px |
-| Obrazek w „obrazek → słowo” | jak dziś | ok. 240 px | ≥ 240 px |
-| Pole pisania | jak dziś | ok. 26 px tekstu | ≥ 32 px tekstu, ≥ 80 px wysokości |
+| Zwierzak | 64 px | 72 px | 96 px (słuchanie z obrazkami 72) |
+| Polecenie | 19 px | 24 px | 24 px |
+| Słowo (`.kid-word`, `.kid-source`) | 46 px | 48 px | 56 px |
+| Zdanie i pytanie lekcji | 26 px | 28 px | 34 px |
+| Tekst odpowiedzi | 22 px | 24 px | 28 px |
+| Kafelek odpowiedzi w kolumnie | 56–60 px | 60 px | 72 px |
+| Cztery krótkie odpowiedzi (słówka) | 2×2, 100 px | 2×2, 112 px; słowo 56, odpowiedź 28 | 2×2, 112 px |
+| „Obrazek → słowo” | obrazek 220, kafelek 60, tekst jak dziś | obrazek 220, kafelek 64 | obrazek 240, kafelek 72 |
+| Klocki, grupy, luki | jak dziś | ≥ 24 px | ≥ 24 px |
+| Tekst karty, historyjki, par | jak dziś | ≥ 22 px | ≥ 22 px |
 
-- Na tablecie cztery krótkie odpowiedzi (`isShortChoiceSet`) stoją w siatce 2×2, jak dziś na telefonie. To główne źródło miejsca na większą treść. Dłuższe zostają w jednej kolumnie.
-- Pozostałe typy zadań (kolejność, pary, grupy, luki, wybór pojęć, rachunek, odpowiedź otwarta, mówienie) i karty (nowe słowo, karta lekcji, historyjka) dostają większe polecenie ze zwierzakiem, a treść na tablecie o co najmniej jeden stopień skali większą tam, gdzie mieści się bez nowego przewijania.
-- Wartości z tabeli to cel. Pierwszeństwo mają gwarancje z §3; odstępstwo opisuje raport.
+- **Niższy telefon (360–599 × 600–799, np. Safari z paskami):** rosną tylko teksty, o ile mieszczą się w §3; wysokości kafelków i obrazek jak dziś.
+- **Siatka 2×2 na tablecie dotyczy tylko słówek** (`isShortChoiceSet` w czytaniu i słuchaniu). Wybory w lekcjach zostają kolumną. Od 600 px szerokości znak wyniku na kafelku ma 40 px, stoi z prawej i nie zachodzi na tekst.
+- **Pytanie w dymku** (pytanie do historyjki, krótka odpowiedź lekcji) ma rozmiar zdania lekcji, a gdy zajmuje więcej niż dwa wiersze, rozmiar polecenia. W pytaniu do historyjki tekst do ponownego czytania ma pierwszeństwo przed wielkością kafelków.
+- Pytanie dłuższe niż 60 znaków nie rośnie ponad 28 px na tablecie i 24 px na telefonie. Nowe słowo na telefonie ma najwyżej 40 px. Liter w zadaniu z brakującymi literami nie powiększamy.
+- **Pisanie** ma własny zestaw, niezależny od wysokości okna, żeby klawiatura niczego nie zmieniała. Tablet (`(min-width:600px) and (min-height:480px), (min-width:960px)`): zwierzak 72, słowo 48, pole 28 px tekstu i 72 px wysokości. Telefon (szerokość 360–479 px): zwierzak 48, słowo 40, pole 26 px tekstu.
+- Duży monitor ma skalę okna (`--kid-zoom`) i nie dostaje więcej, niż mieści się w §3; dotychczasowe testy `kid-large-screen` pozostają bez zmian.
 
-## 3. Gwarancje (pierwszeństwo przed rozmiarami)
+Wartości są celem; pierwszeństwo mają gwarancje. Odstępstwo zapisuje raport i ta tabela.
 
-1. Główny przycisk i wszystkie odpowiedzi, które dziś są całe w oknie bez przewijania, nadal są całe: 390×844, 320×640, 844×390, 740×360, 667×375, 768×1024, 1024×768, 1280×800. Tam, gdzie dziś ekran się przewija, nie przewija się więcej o ponad 8 px.
-2. Po wyniku odpowiedzi nie zmieniają miejsca ani rozmiaru tam, gdzie dziś stoją; panel wyniku nie zasłania odpowiedzi.
-3. Otwarcie i zamknięcie klawiatury nie zmienia wielkości tekstu, pola ani zwierzaka i nie przesuwa pola. Dlatego w zadaniach z pisaniem rozmiar zależy od szerokości, a nie od wysokości okna; wyjątkiem jest telefon w poziomie.
-4. Żadne słowo nie łamie się w środku. Odpowiedź, która nie mieści się w połowie wiersza, bierze cały wiersz („hippopotamus”, „Konstantynopolitańczykowianeczka”).
-5. Mówienie: słowo, obrazek, mikrofon, komunikat i „Nie pamiętam” są całe jak dziś; `--picture-rest` zmierzone od nowa.
-6. Tekst 150–200 % oraz skala dużego monitora (`--kid-zoom`) działają jak dziś.
-7. Cele dotykowe ≥ 48 px, kontrast tekstu na dymku ≥ 4,5:1, granicy głośnika ≥ 3:1.
+## 3. Gwarancje
+
+1. Odpowiedzi i główny przycisk, które dziś są całe w oknie bez przewijania, nadal są całe, przed odpowiedzią i po błędzie: 390×844, 390×664, 360×640, 360×740, 320×640, 844×390, 740×360, 667×375, 768×1024, 1024×768, 1280×800. Tam, gdzie dziś ekran się przewija, nie przewija się więcej o ponad 8 px.
+2. Po wyniku odpowiedzi nie zmieniają miejsca ani rozmiaru tam, gdzie dziś stoją; panel ich nie zasłania.
+3. Klawiatura nie zmienia rozmiarów, a pole i polecenie stoją względem ramy zadania (±1 px): 390×844 → 390×560, 768×1024 → 768×560, 1366×1024 → 1366×600. Przy wysokości do 479 px pole i „Sprawdź” są całe w oknie, także 1024×400.
+4. Słowo, które dziś jest całe, jest całe po zmianie, także w dymku przy tekście 130 % i 150 %. Za szeroka krótka odpowiedź bierze cały wiersz.
+5. Mówienie: słowo, obrazek, mikrofon, komunikat i „Nie pamiętam” są całe jak dziś; `--picture-rest` rośnie o tyle, o ile rosną polecenie i słowo (`calc` z tokenów).
+6. Tekst 150–200 % i skala dużego monitora działają jak dziś.
+7. Cele dotykowe ≥ 48 px. Na dymku: tekst ≥ 4,5:1, ikony i obrysy głośnika i „?” ≥ 3:1.
 
 ## 4. Ryzyka przyjęte
 
-- Zwierzak przy słówkach o zwierzętach może wyglądać jak podpowiedź. Stoi zawsze w tym samym miejscu, więc przyjmujemy, że dziecko się przyzwyczai; bez badania z dziećmi.
+- Zwierzak przy słówkach o zwierzętach może wyglądać jak podpowiedź. Stoi zawsze przy lewej krawędzi, u góry; bez badania z dziećmi.
 - Pusty dół ekranu zmaleje, ale zostanie: tam pojawia się wynik.
+- W słuchaniu z obrazkami na niskim tablecie kafelki maleją o ok. 12 px, bo biorą wysokość materiału.
+- Na iOS klawiatura zmienia tylko `visualViewport`; symulacja zmniejszeniem okna tego nie odtwarza. Do sprawdzenia na urządzeniu.
