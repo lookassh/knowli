@@ -70,17 +70,20 @@
 
 /* Jeden wiersz stoi na środku, a zawinięty tekst zajmuje całą szerokość i zaczyna się od strony zwierzaka. */
 .text {
+  --bubble-room: calc(100cqi - var(--bubble-start) - 28px - var(--bubble-button, 0px));
+  /* Rozmiar, przy którym tekst zająłby jeden wiersz: 0.55em to średnia szerokość litery, a najdłuższe słowo to strata na łamaniu. */
+  --one-line: calc(var(--bubble-room) / ((var(--kid-text-length) + var(--kid-longest-word)) * 0.55));
+  /* Większe polecenie ma najwyżej ok. czterech wierszy; dłuższe maleje do dotychczasowego rozmiaru, żeby nie wypychało odpowiedzi. */
+  font-size: max(var(--kid-type-title-sm-size), min(var(--kid-task-instruction), 4 * var(--one-line)));
   min-width: 0;
   /* Od 2px przy zwierzaku 48px (dwa wiersze mieszczą się w jego wysokości) do 8px przy 72px. */
   margin: calc((var(--kid-task-pet) - 40px) / 4) auto;
   overflow-wrap: anywhere;
 }
 
-/* Pytanie zamiast polecenia ma rozmiar zdania lekcji, a dłuższe maleje, żeby zmieścić się w dwóch wierszach (0.55em to
-   średnia szerokość litery, a najdłuższe słowo to strata na łamaniu), najdalej do rozmiaru polecenia. */
+/* Pytanie zamiast polecenia ma rozmiar zdania lekcji, a dłuższe maleje, żeby zmieścić się w dwóch wierszach, najdalej do rozmiaru polecenia. */
 :global(:is([data-prompt-kind="lesson_story_question"], [data-prompt-kind="lesson_short_answer"])) .text {
-  --bubble-room: calc(100cqi - var(--bubble-start) - 28px - var(--bubble-button, 0px));
-  font-size: clamp(var(--kid-task-instruction), calc(2 * var(--bubble-room) / ((var(--kid-text-length) + var(--kid-longest-word)) * 0.55)), max(var(--kid-task-instruction), var(--kid-task-question)));
+  font-size: clamp(var(--kid-task-instruction), 2 * var(--one-line), max(var(--kid-task-instruction), var(--kid-task-question)));
 }
 
 .root:has(> :is(button, :global(.kid-guidance-slot))) {
