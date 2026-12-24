@@ -1,6 +1,6 @@
 # Pisanie w dodatkowych sesjach słówek
 
-Data: 2026-12-24. Zlecenie właściciela: „przygotuj projekt pisania w dodatkowych sesjach”. Status: po przeglądzie trzech krytyków, do akceptacji właściciela.
+Data: 2026-12-24. Zlecenie właściciela: „przygotuj projekt pisania w dodatkowych sesjach”. Status: zaakceptowany przez właściciela 2026-12-24 po przeglądzie trzech krytyków.
 
 ## Po co
 
