@@ -1,19 +1,11 @@
 import type { ReactNode } from "react";
 import { messages, type FeedbackDto, type TaskDto } from "@learning/contracts";
-import { countsTowardStreak, type progressAttempt } from "../components/session-progress-state";
 
 /**
  * Czyste decyzje ekranu nauki (`LearnScreen`) wyjęte do testów jednostkowych:
  * w Vitest nie ma harnessu renderującego cały ekran, a całość potwierdza
  * mocked E2E. Ekran woła te funkcje dokładnie tak, jak robią to testy.
  */
-
-type StreakAttempt = ReturnType<typeof progressAttempt>;
-
-/** Próba widziana przez serię: historyjka, jej pytania i trafienie po pokazanym rozwiązaniu nie ruszają serii ani gwiazdki. */
-export function streakAttemptFor(task: TaskDto | null, attempt: StreakAttempt, afterSolution = false): StreakAttempt {
-  return countsTowardStreak(task) && !afterSolution ? attempt : null;
-}
 
 /** Czy wynik próby pokazał rozwiązanie. Ćwiczenie wymowy pokazuje słowo od początku, więc tam niczego nie zdradza. */
 export function solutionShown(task: Pick<TaskDto, "exerciseType">, dto: FeedbackDto | null): boolean {

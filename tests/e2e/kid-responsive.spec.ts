@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { kidTokenColor } from "./helpers/contrast";
 import { endSessionFromHeader } from "./helpers/kid-session";
 import { expectFrameFillsViewport, expectInteractiveTargets, waitForKidScale } from "./helpers/kid-frame";
 import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
@@ -39,8 +40,8 @@ function recallLayoutFixture(): KidUiFixture {
   };
 }
 
-/** ✕, pebble row and microphone status share one row; vertical centres line up. */
-async function expectSessionHeaderRow(page: Page, expectedPebbles: number, pillShown: boolean) {
+/** ✕, the progress line and microphone status share one row; vertical centres line up. */
+async function expectSessionHeaderRow(page: Page, labelShown: boolean) {
   for (const viewport of SESSION_HEADER_VIEWPORTS) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
@@ -48,13 +49,15 @@ async function expectSessionHeaderRow(page: Page, expectedPebbles: number, pillS
       root: ".kid-learning",
       header: ".kid-header",
       end: "[data-testid='kid-end']",
-      pebbles: "[data-testid='kid-progress-pebbles']",
+      column: ".kid-session-progress",
+      line: "[data-testid='kid-progress-bar']",
       mic: "[data-testid='kid-microphone-status']",
     });
     const centreY = (rect: { top: number; height: number }) => rect.top + rect.height / 2;
-    expect(Math.abs(centreY(layout.end) - centreY(layout.pebbles)), `close vs pebbles centre: ${name}`).toBeLessThanOrEqual(4);
-    expect(Math.abs(centreY(layout.mic) - centreY(layout.pebbles)), `microphone vs pebbles centre: ${name}`).toBeLessThanOrEqual(4);
-    for (const [label, rect] of Object.entries({ end: layout.end, pebbles: layout.pebbles, mic: layout.mic })) {
+    expect(Math.abs(centreY(layout.end) - centreY(layout.line)), `close vs line centre: ${name}`).toBeLessThanOrEqual(4);
+    expect(Math.abs(centreY(layout.mic) - centreY(layout.line)), `microphone vs line centre: ${name}`).toBeLessThanOrEqual(4);
+    expect(layout.line.height, `line height: ${name}`).toBeCloseTo(4, 1);
+    for (const [label, rect] of Object.entries({ end: layout.end, line: layout.line, mic: layout.mic })) {
       expectInsideRoot(rect, layout.root, `${label}: ${name}`);
       expect(rect.left, `${label} left in viewport: ${name}`).toBeGreaterThanOrEqual(0);
       expect(rect.right, `${label} right in viewport: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
@@ -62,28 +65,18 @@ async function expectSessionHeaderRow(page: Page, expectedPebbles: number, pillS
     expect(layout.scrollWidth, `horizontal overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.end.width, `close width: ${name}`).toBeGreaterThanOrEqual(48);
     expect(layout.end.height, `close height: ${name}`).toBeGreaterThanOrEqual(48);
-    const pebbles = await page.getByTestId("kid-progress-pebble").evaluateAll((elements) => elements.map((element) => {
-      const { left, right, width } = element.getBoundingClientRect();
-      return { left, right, width };
-    }));
-    expect(pebbles, `pebble count: ${name}`).toHaveLength(expectedPebbles);
-    for (const [index, pebble] of pebbles.entries()) {
-      expect(pebble.width, `pebble ${index} width: ${name}`).toBeGreaterThanOrEqual(5);
-      // The current pebble is scaled 1.25x, so it may poke out of the row by up to 2px.
-      expect(pebble.left, `pebble ${index} inside row: ${name}`).toBeGreaterThanOrEqual(layout.pebbles.left - 2);
-      expect(pebble.right, `pebble ${index} inside row: ${name}`).toBeLessThanOrEqual(layout.pebbles.right + 2);
-    }
-    if (pillShown) {
-      const pill = await measure(page, { pill: "[data-testid='kid-remaining']" });
-      expectInsideRoot(pill.pill, layout.root, `pill: ${name}`);
-      expect(pill.pill.right, `pill right in viewport: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
-      expect(pill.pill.bottom, `pill inside header: ${name}`).toBeLessThanOrEqual(layout.header.bottom + 1);
+    expect(Math.abs(layout.line.width - Math.min(240, layout.column.width)), `line fills the column up to 240 px: ${name}`).toBeLessThanOrEqual(1);
+    if (labelShown) {
+      const { label } = await measure(page, { label: "[data-testid='kid-remaining']" });
+      expectInsideRoot(label, layout.root, `label: ${name}`);
+      expect(label.right, `label right in viewport: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+      expect(label.bottom, `label inside header: ${name}`).toBeLessThanOrEqual(layout.header.bottom + 1);
       if (viewport.height < 480) {
-        // Very short: the pill sits beside the pebbles, not under them.
-        expect(Math.abs(centreY(pill.pill) - centreY(layout.pebbles)), `pill beside pebbles: ${name}`).toBeLessThanOrEqual(4);
-        expect(pill.pill.left, `pill after pebbles: ${name}`).toBeGreaterThanOrEqual(layout.pebbles.left);
+        // Very short and wide: the label sits beside the line, not under it.
+        expect(Math.abs(centreY(label) - centreY(layout.line)), `label beside the line: ${name}`).toBeLessThanOrEqual(4);
+        expect(label.left, `label after the line: ${name}`).toBeGreaterThanOrEqual(layout.line.right);
       } else {
-        expect(pill.pill.top, `pill under pebbles: ${name}`).toBeGreaterThanOrEqual(layout.pebbles.bottom - 1);
+        expect(label.top, `label under the line: ${name}`).toBeGreaterThanOrEqual(layout.line.bottom - 1);
       }
     }
   }
@@ -95,17 +88,17 @@ function openHeaderFixture(remainingAssessed: number): KidUiFixture {
   return fixture;
 }
 
-test("session header keeps close, pebbles and microphone in one row", async ({ page }) => {
+test("session header keeps close, the progress line and microphone in one row", async ({ page }) => {
   await installKidUiFixture(page, openHeaderFixture(20));
   await page.goto("/");
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").click();
   await expect(page.getByTestId("kid-input")).toBeVisible();
   await expect(page.getByTestId("kid-remaining")).toHaveCount(0);
-  await expectSessionHeaderRow(page, 20, false);
+  await expectSessionHeaderRow(page, false);
 });
 
-test("session header keeps the same height with and without the Jeszcze pill", async ({ page, context }) => {
+test("session header keeps the same height with and without the Jeszcze label", async ({ page, context }) => {
   const heights = async (target: Page, remainingAssessed: number) => {
     await installKidUiFixture(target, openHeaderFixture(remainingAssessed));
     await target.goto("/");
@@ -121,19 +114,23 @@ test("session header keeps the same height with and without the Jeszcze pill", a
     return result;
   };
   const without = await heights(page, 20);
-  const withPill = await heights(await context.newPage(), 3);
+  const withLabel = await heights(await context.newPage(), 3);
   for (const [index, name] of ["360x800", "360x500"].entries()) {
-    expect(Math.abs(withPill[index]! - without[index]!), `header height with vs without pill: ${name}`).toBeLessThanOrEqual(1);
+    expect(Math.abs(withLabel[index]! - without[index]!), `header height with vs without label: ${name}`).toBeLessThanOrEqual(1);
   }
 });
 
-test("session header keeps the Jeszcze pill beside or under the pebbles", async ({ page }) => {
+test("session header keeps the Jeszcze label as plain text beside or under the progress line", async ({ page }) => {
   await installKidUiFixture(page, openHeaderFixture(3));
   await page.goto("/");
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").click();
-  await expect(page.getByTestId("kid-remaining")).toBeVisible();
-  await expectSessionHeaderRow(page, 3, true);
+  const label = page.getByTestId("kid-remaining");
+  await expect(label).toHaveText("Jeszcze 3 i koniec!");
+  await expect(label).toHaveAttribute("role", "status");
+  await expect(label).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(label).toHaveCSS("color", await kidTokenColor(page, "--md-sys-color-on-surface-variant"));
+  await expectSessionHeaderRow(page, true);
 });
 
 test("exposure keeps the complete word card above its action without scrolling on phones", async ({ page }, testInfo) => {
@@ -748,7 +745,7 @@ test("short reading options keep one column on a phone held sideways", async ({ 
 });
 
 /** Two recall tasks: the client first sees 20 assessed tasks left, then 3, so the
- * header shows 20 pebbles together with the "Jeszcze 3" pill. */
+ * header shows 17 of 20 tasks done together with the "Jeszcze 3" label. */
 function longSessionEndFixture(): KidUiFixture {
   const fixture = recallLayoutFixture();
   const first = fixture.tasks[0]!;
@@ -762,7 +759,7 @@ function longSessionEndFixture(): KidUiFixture {
   return fixture;
 }
 
-test("portrait keyboard height keeps 20 pebbles and the Jeszcze pill inside the header centre column", async ({ page }) => {
+test("portrait keyboard height keeps the progress line and the Jeszcze label inside the header centre column", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await installKidUiFixture(page, longSessionEndFixture());
   await page.goto("/");
@@ -772,7 +769,6 @@ test("portrait keyboard height keeps 20 pebbles and the Jeszcze pill inside the 
   await page.getByTestId("kid-submit").click();
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-remaining")).toBeVisible();
-  await expect(page.getByTestId("kid-progress-pebble")).toHaveCount(20);
   // 360x420 / 320x420: a phone in portrait with the on-screen keyboard open.
   for (const viewport of [{ width: 360, height: 420 }, { width: 320, height: 420 }]) {
     const name = `${viewport.width}x${viewport.height}`;
@@ -784,15 +780,16 @@ test("portrait keyboard height keeps 20 pebbles and the Jeszcze pill inside the 
       column: ".kid-session-progress",
       end: "[data-testid='kid-end']",
       mic: "[data-testid='kid-microphone-status']",
-      pebbles: "[data-testid='kid-progress-pebbles']",
-      pill: "[data-testid='kid-remaining']",
+      line: "[data-testid='kid-progress-bar']",
+      fill: "[data-testid='kid-progress-fill']",
+      label: "[data-testid='kid-remaining']",
     });
     const centreY = (rect: { top: number; height: number }) => rect.top + rect.height / 2;
-    // The progress block (pebbles over the pill) is centred on the header row.
-    const blockCentre = (Math.min(layout.pebbles.top, layout.pill.top) + Math.max(layout.pebbles.bottom, layout.pill.bottom)) / 2;
+    // The progress block (the line over the label) is centred on the header row.
+    const blockCentre = (Math.min(layout.line.top, layout.label.top) + Math.max(layout.line.bottom, layout.label.bottom)) / 2;
     expect(Math.abs(blockCentre - centreY(layout.end)), `progress block centred on the row: ${name}`).toBeLessThanOrEqual(4);
-    expect(layout.pill.top, `pill under the pebbles: ${name}`).toBeGreaterThanOrEqual(layout.pebbles.bottom - 1);
-    for (const [label, rect] of Object.entries({ pebbles: layout.pebbles, pill: layout.pill })) {
+    expect(layout.label.top, `label under the line: ${name}`).toBeGreaterThanOrEqual(layout.line.bottom - 1);
+    for (const [label, rect] of Object.entries({ line: layout.line, label: layout.label })) {
       expect(rect.left, `${label} inside centre column: ${name}`).toBeGreaterThanOrEqual(layout.column.left - 1);
       expect(rect.right, `${label} inside centre column: ${name}`).toBeLessThanOrEqual(layout.column.right + 1);
       expect(rect.left, `${label} clear of close: ${name}`).toBeGreaterThanOrEqual(layout.end.right);
@@ -803,15 +800,9 @@ test("portrait keyboard height keeps 20 pebbles and the Jeszcze pill inside the 
       expect(rect.left, `${label} left in viewport: ${name}`).toBeGreaterThanOrEqual(0);
       expect(rect.right, `${label} right in viewport: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
     }
-    const pebbles = await page.getByTestId("kid-progress-pebble").evaluateAll((elements) => elements.map((element) => {
-      const { left, right, width } = element.getBoundingClientRect();
-      return { left, right, width };
-    }));
-    for (const [index, pebble] of pebbles.entries()) {
-      expect(pebble.width, `pebble ${index} width: ${name}`).toBeGreaterThanOrEqual(5);
-      expect(pebble.left, `pebble ${index} inside row: ${name}`).toBeGreaterThanOrEqual(layout.pebbles.left - 2);
-      expect(pebble.right, `pebble ${index} inside row: ${name}`).toBeLessThanOrEqual(layout.pebbles.right + 2);
-    }
+    expect(layout.line.height, `line height: ${name}`).toBeCloseTo(4, 1);
+    expect(layout.fill.left, `fill starts with the line: ${name}`).toBeCloseTo(layout.line.left, 0);
+    expect(Math.abs(layout.fill.width - layout.line.width * 17 / 20), `fill shows 17 of 20 tasks: ${name}`).toBeLessThanOrEqual(1);
     expect(layout.scrollWidth, `horizontal overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
   }
 });

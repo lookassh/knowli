@@ -186,6 +186,8 @@
      w compact (kafelki mają tam przy kropce szerszy margines), od 600 px
      szerokości 72 px (reguła @media pod blokiem). */
   --kid-pair-gutter: 40px;
+  /* Linia postępu w nagłówku zadania. */
+  --kid-progress-height: 4px;
   /* Zwierzak przy poleceniu i głośnik zadania słuchania (spec 2026-12-24 §1–2). Tu okna, w których miejsca
      jest mało; większe rozmiary w regułach @media pod blokiem. */
   --kid-task-pet: 48px;
@@ -1757,9 +1759,9 @@
   }
 }
 
-/* Session header: ✕ | progress pebbles | microphone status. Buttons sit at
-   the top so their centres line up with the pebble row; the compact "Jeszcze N"
-   pill under the pebbles fits inside the same 56px, so the header never grows. */
+/* Session header: ✕ | progress line | microphone status. Buttons sit at
+   the top so their centres line up with the line; the compact "Jeszcze N"
+   text under it fits inside the same 56px, so the header never grows. */
 .kid-header {
   box-sizing: border-box;
   display: grid;

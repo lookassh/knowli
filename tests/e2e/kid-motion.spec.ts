@@ -66,10 +66,8 @@ test("animated task switch and feedback dock keep the session flow working", asy
   await expect(page.getByTestId("kid-outcome-wrong")).toHaveCount(0);
   expect(answer.burstAriaHidden, "the right choice bursts, hidden from assistive tech").toEqual(["true"]);
   await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0, { timeout: 3000 });
-  // The session header shows progress as pebbles: one per assessed task, one of them current.
-  await expect(page.getByTestId("kid-progress-pebbles")).toHaveCount(1);
-  await expect(page.getByTestId("kid-progress-pebble").first()).toBeVisible();
-  await expect(page.locator("[data-testid='kid-progress-pebble'][data-state='current']")).toHaveCount(1);
+  // One of the two assessed tasks is done: the progress line in the header is half full.
+  await expect(page.getByTestId("kid-progress-fill")).toHaveCSS("transform", "matrix(0.5, 0, 0, 1, 0, 0)");
 
   await page.getByTestId("kid-next").click();
   // The summary mounts a fresh ScreenTransition after the session screen;
@@ -237,6 +235,19 @@ test.describe("calm motion", () => {
       expect(entering.at(-1), "the next pane ends opaque").toBe(1);
       expect(overflowFrames, "no horizontal scroll range during the switch").toBe(0);
     }
+  });
+
+  test("the progress line grows without a bounce", async ({ page }) => {
+    await open(page, { tasks: [task(2, "reading"), { ...task(3, "reading"), remainingAssessed: 2 }], attempts: [mistake(2)] });
+    await page.getByTestId("kid-option").nth(1).click();
+    await page.getByTestId("kid-next").click({ trial: true });
+    const sampled = sampleFrames(page, "[data-testid='kid-progress-fill']", 2000);
+    await page.getByTestId("kid-next").click();
+    const widths = (await sampled).map(({ transform }) => transform === "none" ? 1 : Number.parseFloat(transform.slice("matrix(".length)));
+    // Three of the five tasks are done.
+    await expect(page.getByTestId("kid-progress-fill")).toHaveCSS("transform", "matrix(0.6, 0, 0, 1, 0, 0)");
+    expect(widths.some((width) => width > 0 && width < 0.6), "the line grows frame by frame").toBe(true);
+    expect(Math.max(...widths), "the line never passes its value").toBeLessThanOrEqual(0.6);
   });
 
   const recall = task(5, "recall");

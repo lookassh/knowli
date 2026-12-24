@@ -23,10 +23,9 @@ import { describeSpeechFeedback } from "./speech-feedback-view";
 import { resultSpeakerKey, taskGuidanceKey } from "../session/guidance-keys";
 import { isLessonTask, questionAudioOf, type FeedbackRecording, type LearningSessionController, type LearningScreen as LearningScreenState, type SentenceRate } from "../session/session-controller";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
-import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, solutionShown, streakAttemptFor } from "./learn-screen-state";
+import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, solutionShown } from "./learn-screen-state";
 import { SessionProgress } from "../components/SessionProgress";
-import { advanceSessionProgress, initialSessionProgress, progressAttempt, progressDone, resultOutcome } from "../components/session-progress-state";
-import { kidStreakLength } from "../motion/kid-motion";
+import { advanceSessionProgress, initialSessionProgress, progressDone, resultOutcome } from "../components/session-progress-state";
 import { TaskTransition } from "../motion/TaskTransition";
 import { ActionButton } from "../components/ActionButton";
 import { IconActionButton } from "../components/IconActionButton";
@@ -129,7 +128,7 @@ export function LearnScreen({
   const feedback = screen.feedback;
   // Dziecko, które nie czyta: głos gra sam (`presentTask`), a przyciski mówią to samo.
   const canRead = screen.session.canRead !== false;
-  // Błąd z drugą próbą pokazał już rozwiązanie: trafienie po nim to przepisanie, więc bez gwiazdek i serii.
+  // Błąd z drugą próbą pokazał już rozwiązanie: trafienie po nim to przepisanie, więc bez gwiazdek.
   const solutionShownRef = useRef<string | null>(null);
   if (task !== null && feedback?.retry && solutionShown(task, feedback.dto)) solutionShownRef.current = task.taskId;
   const afterSolution = task !== null && feedback !== null && !feedback.retry && solutionShownRef.current === task.taskId;
@@ -331,8 +330,8 @@ export function LearnScreen({
     : speechTone === "practice" ? "partial"
       : speechTone === "technical" ? "technical" : "neutral";
 
-  // The tone of the result actually shown drives every reward, so a burst or
-  // a streak never contradicts the dock (e.g. pronunciation to practise).
+  // The tone of the result actually shown drives every reward, so a burst
+  // never contradicts the dock (e.g. pronunciation to practise).
   const shownTone: FeedbackDockTone | null = !hasFeedback || feedback === null ? null
     : speechFeedback ? speechDockTone
       // Rozwiązanie na życzenie („Pokaż odpowiedź”, „Nie pamiętam”) to nie pomyłka: bez czerwieni i krzyżyka.
@@ -342,20 +341,12 @@ export function LearnScreen({
   const celebrateInDock = feedback !== null && !afterSolution && shownTone !== null && feedback.chosenOptionId === undefined
     && resultOutcome(shownTone, feedback.modality) === "correct";
 
-  // Decorative progress fill and correct-answer streak; advancing is
-  // idempotent per attempt, so re-renders (and StrictMode) never double count.
+  // Decorative progress line; advancing is idempotent, so re-renders (and StrictMode) change nothing.
   const progressRef = useRef(initialSessionProgress);
   progressRef.current = advanceSessionProgress(progressRef.current, {
     sessionId: screen.session.sessionId,
     remainingAssessed: task?.remainingAssessed ?? null,
-    // Pytania historyjki (i sama historyjka) nie ruszają serii ani gwiazdki.
-    attempt: streakAttemptFor(task, progressAttempt({
-      taskId: task?.taskId ?? null,
-      feedback,
-      feedbackTone: shownTone,
-      revealShown: screen.reveal !== null,
-    }), afterSolution),
-  }, kidStreakLength);
+  });
   const progress = progressRef.current;
 
   // Jedna poprawka odpowiedzi otwartej albo rachunku: podpowiedź zostaje przy zadaniu także po
@@ -427,7 +418,7 @@ export function LearnScreen({
         <IconActionButton ref={endButtonRef} variant="text" data-testid="kid-end" aria-label={messages.kid.end} title={messages.kid.end} aria-haspopup="dialog" aria-expanded={endConfirmOpen} disabled={endBlocked} onClick={openEndConfirm}>
           <KidIcon name="close" />
         </IconActionButton>
-        <SessionProgress remaining={remaining} total={progress.total} done={progressDone(progress.total, task?.remainingAssessed ?? null)} milestone={progress.milestone} closingStory={task?.closingStory === true} />
+        <SessionProgress remaining={remaining} total={progress.total} done={progressDone(progress.total, task?.remainingAssessed ?? null)} closingStory={task?.closingStory === true} />
         <details className="kid-microphone-status" data-microphone-state={micState}>
           <summary aria-label={micLabel} data-testid="kid-microphone-status">
             <KidIcon name={micState === "off" || micState === "unavailable" ? "microphone-off" : "microphone"} />

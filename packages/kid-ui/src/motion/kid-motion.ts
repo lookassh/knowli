@@ -46,17 +46,8 @@ export const kidOutcomeIconAnimate = { opacity: 1, scale: 1, rotate: 0 } as cons
 export const kidListenFailWobble = { rotate: [0, -16, 12, -6, 0] };
 export const kidListenFailWobbleTransition: Transition = { duration: 0.55, ease: "easeOut", times: [0, 0.35, 0.6, 0.8, 1] };
 
-/** Remaining-tasks pill pops whenever the count changes. */
-export const kidProgressPopInitial = { opacity: 0, scale: 0.6 } as const;
-export const kidProgressPopAnimate = { opacity: 1, scale: 1 } as const;
-/** Session progress fill follows the count with a soft spring. */
-export const kidProgressFillTransition: Transition = { type: "spring", stiffness: 160, damping: 20 };
-/** A streak of correct answers makes the progress pill jump once. */
-export const kidStreakLength = 3;
-export const kidStreakJump = { scale: [1, 1.18, 0.95, 1], y: [0, -4, 0, 0] };
-/** Pebble row hops (no scaling: the row spans the header column). */
-export const kidStreakHop = { y: [0, -4, 0, 0] };
-export const kidStreakJumpTransition: Transition = { duration: 0.6, ease: "easeOut", times: [0, 0.35, 0.7, 1] };
+/** Session progress line follows the count and never passes its value. */
+export const kidProgressFillTransition: Transition = { duration: 0.3, ease: "easeOut" };
 
 /** Flow-screen switch (profile -> decks -> summary); the session screen keeps TaskTransition. */
 export const kidScreenInitial = { opacity: 0, y: 20, scale: 0.98 } as const;

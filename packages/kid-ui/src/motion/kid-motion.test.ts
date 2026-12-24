@@ -13,8 +13,6 @@ import {
   kidSpringBouncy,
   kidSpringGentle,
   kidSpringSnappy,
-  kidStreakHop,
-  kidStreakJump,
   kidTapScale,
   kidTaskEnter,
   kidTaskExit,
@@ -33,8 +31,7 @@ import {
   kidLoadingDotTransition,
   kidOutcomeIconAnimate,
   kidOutcomeIconInitial,
-  kidProgressPopAnimate,
-  kidProgressPopInitial,
+  kidProgressFillTransition,
   kidStaggerDelay,
   kidStaggerMaxIndex,
   kidStaggerSeconds,
@@ -46,13 +43,9 @@ const ANIMATED_VALUES = [
   kidCorrectPulse,
   kidOutcomeIconInitial,
   kidOutcomeIconAnimate,
-  kidProgressPopInitial,
-  kidProgressPopAnimate,
   kidDockExit,
   kidLoadingDotAnimate,
   kidListenFailWobble,
-  kidStreakJump,
-  kidStreakHop,
   kidTaskInitial,
   kidTaskEnter,
   kidTaskExitTarget,
@@ -102,6 +95,10 @@ describe("kid motion tokens", () => {
   it("pulses a correct answer once and returns it to its size", () => {
     expect(kidCorrectPulse).toEqual({ scale: [0.96, 1.04, 1] });
     expect(kidCorrectPulseTransition).toEqual({ duration: 0.42, ease: "easeOut", times: [0, 0.5, 1] });
+  });
+
+  it("moves the progress line without a bounce", () => {
+    expect(kidProgressFillTransition).toEqual({ duration: 0.3, ease: "easeOut" });
   });
 
   it("keeps the answer burst smaller than the summary burst", () => {
