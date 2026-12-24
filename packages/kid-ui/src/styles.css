@@ -1065,8 +1065,15 @@
   --picture-rest: 472px;
 }
 
+.kid-picture-listen {
+  --picture-size: clamp(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - var(--picture-rest, 0px) - var(--kid-safe-top) - var(--kid-safe-bottom)), min(calc(36 * var(--kid-svh)), 260px));
+}
+
+.kid-picture-listen > .kid-visual-number {
+  max-height: var(--picture-size);
+}
+
 .kid-picture-listen > .kid-illustration {
-  --picture-size: clamp(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - var(--picture-rest, 0px)), min(calc(36 * var(--kid-svh)), 260px));
   width: min(calc(60 * var(--kid-vw)), var(--picture-size));
   height: var(--picture-size);
 }
@@ -1082,10 +1089,15 @@
   height: calc(20 * var(--kid-svh));
 }
 
-/* Nowe słowo: bez komunikatu o nagraniu obrazek bierze całą wysokość ponad „Rozumiem” (256px to reszta ekranu). */
+/* Pasek dni jest trzy razy szerszy niż wysoki: w kwadracie napisy byłyby nieczytelne. */
+.kid-page[data-viewport-very-short="true"] .kid-picture-listen > .kid-visual-sequence:first-child:not(.kid-word) {
+  width: auto;
+}
+
+/* Nowe słowo: bez komunikatu o nagraniu obrazek bierze całą wysokość ponad „Rozumiem” (16rem to reszta ekranu). */
 .kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"] [data-prompt-kind="picture_exposure"] .kid-exposure-content > :first-child {
-  width: max(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - 256px));
-  height: max(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - 256px));
+  width: max(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - 16rem));
+  height: max(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - 16rem));
 }
 
 .kid-options {
@@ -1499,19 +1511,25 @@
   gap: 8px;
 }
 
-/* Dwa komunikaty kartkówki obok siebie: dłuższa informacja dostaje więcej miejsca, więc oba mają po dwa wiersze także przy 320 px. */
+/* Dwa komunikaty kartkówki obok siebie: dłuższa informacja dostaje więcej miejsca, więc oba mają po dwa wiersze także przy 320 px.
+   Podstawy w rem mają te same proporcje co wzrost i razem 286px, więc pod sobą stają dopiero przy powiększonym tekście. */
 .kid-session-status[data-mode="mock_test"] {
-  column-gap: 6px;
+  height: auto;
+  min-height: 52px;
+  flex-wrap: wrap;
+  gap: 2px 6px;
 }
 
 .kid-session-status[data-mode="mock_test"] > p.kid-notice {
   width: auto;
   padding-inline: 6px;
-  flex: 2 1 0;
+  flex: 2 1 7rem;
+  /* Dwa wiersze tekstu mają ułamek piksela ponad 52px: bez tego pytanie drgałoby na początku sprawdzania. */
+  margin-block: -1px;
 }
 
 .kid-session-status[data-mode="mock_test"] > p.kid-notice:first-child {
-  flex-grow: 3;
+  flex: 3 1 10.5rem;
 }
 
 .kid-session-status > .kid-notice > p {
@@ -2316,6 +2334,11 @@
 .kid-ui .kid-mock-row--incorrect .kid-mock-row__icon {
   background: var(--md-sys-color-error);
   color: var(--md-sys-color-on-error);
+}
+
+/* Włącza układ wąskiej listy z RowList (powiększony tekst). */
+.kid-mock-list {
+  container-type: inline-size;
 }
 
 .kid-mock-row__words {

@@ -639,6 +639,7 @@ for (const { kind, action, options } of LONG_SUMMARIES.slice(1)) for (const root
       await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
       const wide = await page.locator(".kid-screen").evaluate((screen) => {
         const outside: string[] = [];
+        const broken: string[] = [];
         const texts = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);
         while (texts.nextNode()) {
           const parent = texts.currentNode.parentElement!;
@@ -647,10 +648,15 @@ for (const { kind, action, options } of LONG_SUMMARIES.slice(1)) for (const root
           range.selectNodeContents(texts.currentNode);
           const [text, box] = [range.getBoundingClientRect(), (parent.closest("button, li, .kid-mock-score") ?? screen).getBoundingClientRect()];
           if (text.left < box.left - 1 || text.right > box.right + 1) outside.push(texts.currentNode.textContent!);
+          for (const word of texts.currentNode.textContent!.matchAll(/\p{L}+/gu)) {
+            range.setStart(texts.currentNode, word.index);
+            range.setEnd(texts.currentNode, word.index + word[0].length);
+            if (new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size > 1) broken.push(word[0]);
+          }
         }
-        return { scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, outside };
+        return { scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, outside, broken };
       });
-      expect(wide, name).toEqual({ scroll: 0, outside: [] });
+      expect(wide, name).toEqual({ scroll: 0, outside: [], broken: [] });
       for (const id of [action, "kid-mock-choose-deck", "kid-switch-profile"]) await expect(page.getByTestId(id), `${id}: ${name}`).toBeInViewport({ ratio: 0.99 });
     }
   });

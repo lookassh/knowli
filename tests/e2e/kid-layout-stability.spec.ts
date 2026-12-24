@@ -253,6 +253,19 @@ for (const mode of ["training", "mock_test"] as const) for (const rootFontSize o
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }, { width: 844, height: 390 }]) {
     test(`a slow check with enlarged text covers nothing and „Dalej” is in view (${mode}, ${rootFontSize}, ${viewport.width}x${viewport.height})`, async ({ page }, testInfo) => {
       await openStuckAnswer(page, mode, viewport, rootFontSize);
+      await nextFrames(page);
+      await page.screenshot({ path: testInfo.outputPath("checking.png") });
+      const status = await page.evaluate(() => {
+        const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const headerBottom = Math.max(...[...document.querySelectorAll(".kid-header, [data-testid='kid-remaining']")].map((element) => element.getBoundingClientRect().bottom));
+        const instruction = rect("[data-testid='kid-instruction-text']");
+        return [...document.querySelectorAll(".kid-session-status > .kid-notice")].map((notice) => {
+          const { left, right, top, bottom } = notice.getBoundingClientRect();
+          return { text: notice.textContent, inWidth: left >= 0 && right <= innerWidth && notice.scrollWidth <= notice.clientWidth, belowHeader: top >= headerBottom - 1, aboveInstruction: bottom <= instruction.top + 1 };
+        });
+      });
+      expect(status).toEqual((mode === "mock_test" ? ["Odpowiedzi omówimy na końcu.", "Sprawdzam odpowiedź…"] : [])
+        .map((text) => ({ text, inWidth: true, belowHeader: true, aboveInstruction: true })));
       await page.clock.fastForward(12_000);
       const [notice, next] = [page.getByTestId("kid-slow-result"), page.getByTestId("kid-slow-next")];
       await expect(notice).toBeVisible();

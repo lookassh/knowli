@@ -1,7 +1,9 @@
 import { expect as baseExpect, test, type Locator } from "@playwright/test";
+import type { TaskDto } from "@learning/contracts";
 import { assertKidLayout, installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
 import { expectReadableOnDarkContainer, kidTokenColor, paintedContrast } from "./helpers/contrast";
 import { installFakeMicrophone, releaseMicrophone } from "./helpers/fake-microphone";
+import { waitForSettledPicture } from "./helpers/kid-frame";
 import { recallFixture, taskFor, taskId } from "./helpers/kid-fixtures";
 
 const expect = baseExpect.configure({ timeout: 1_500 });
@@ -662,17 +664,23 @@ for (const recordingMode of ["hold", "toggle"] as const) {
 }
 
 // Głośnik stoi przy słowie, a nie samotnie na dole; miejsce nagrywania jest całe w oknie i nie rusza się aż do wyniku.
-for (const withPicture of [false, true]) {
-  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }, { width: 844, height: 390 }]) {
-    test(`speaking: the speaker stands by the word and the recording area stays whole (${withPicture ? "picture" : "no picture"}, ${viewport.width}x${viewport.height})`, async ({ page, context }, testInfo) => {
-      const task = taskFor("speech");
-      if (task.prompt.kind !== "speech") throw new Error("speech fixture missing");
-      const assetId = "10000000-0000-4000-8000-000000000006";
-      task.prompt = { ...task.prompt, text: "caterpillar", audioAssetId: assetId, ...(withPicture ? { visualType: "image", imageAssetId: assetId } : { visualType: "none", imageAssetId: null }) };
+const spokenAssetId = "10000000-0000-4000-8000-000000000006";
+const SPOKEN: Record<string, TaskDto["prompt"]> = {
+  "no picture": { kind: "speech", text: "caterpillar", audioAssetId: spokenAssetId, imageAssetId: null, visualType: "none" },
+  picture: { kind: "speech", text: "caterpillar", audioAssetId: spokenAssetId, imageAssetId: spokenAssetId, visualType: "image" },
+  number: { kind: "speech", text: "twelve", audioAssetId: spokenAssetId, imageAssetId: null, visualType: "number", visualData: { count: 12 } },
+  sequence: { kind: "speech", text: "Wednesday", audioAssetId: spokenAssetId, imageAssetId: null, visualType: "sequence", visualData: { position: 3, total: 7, sequenceStart: "Monday" } },
+  "picture alone": { kind: "picture_speech", visual: { kind: "image", imageAssetId: spokenAssetId }, audioAssetId: spokenAssetId },
+};
+for (const [stimulus, prompt] of Object.entries(SPOKEN)) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 320, height: 640 }, { width: 844, height: 390 }]) {
+    test(`speaking: the speaker stands by the word and the recording area stays whole (${stimulus}, ${viewport.width}x${viewport.height})`, async ({ page, context }, testInfo) => {
+      const task: TaskDto = { ...taskFor("speech"), prompt };
+      const target = prompt.kind === "speech" ? "kid-target" : "kid-illustration";
       await page.setViewportSize(viewport);
       await openSpeech(page, "toggle", {}, task, [{ attemptId: "10000000-0000-4000-8000-000000000010", taskId: task.taskId, state: "completed", modality: "audio", feedback: { kind: "great" },
         taskState: "answered", stepId: "s", receivedAt: "2026-10-11T10:00:01.000Z", completedAt: "2026-10-11T10:00:02.000Z" }]);
-      const [word, listen, recorder, record] = ["kid-target", "kid-play", "kid-record-controls", "kid-record"].map((testId) => page.getByTestId(testId)) as [Locator, Locator, Locator, Locator];
+      const [word, listen, recorder, record] = [target, "kid-play", "kid-record-controls", "kid-record"].map((testId) => page.getByTestId(testId)) as [Locator, Locator, Locator, Locator];
       const box = async (locator: Locator) => (await locator.boundingBox())!;
       const landscape = viewport.height < 480;
       const byTheWord = async (target: { word: Locator; listen: Locator }) => {
@@ -692,6 +700,11 @@ for (const withPicture of [false, true]) {
         return area;
       };
       await byTheWord({ word, listen });
+      if (stimulus === "sequence") {
+        const strip = await box(page.locator(".kid-visual-sequence"));
+        expect(strip.width / strip.height, "the days fill the strip").toBeGreaterThanOrEqual(3);
+        expect(strip.height, "the days are readable").toBeGreaterThanOrEqual(64);
+      }
       const idle = await expectWhole("not ready");
       await record.click();
       await expect(record).toHaveAttribute("data-ready", "true");
@@ -710,12 +723,13 @@ for (const withPicture of [false, true]) {
       // W niskim oknie przewija się cała strona; w pionie wynik niczego nie rusza.
       if (!landscape) expect(await box(recorder), "nothing moves for the result").toEqual(idle);
       await byTheWord({ word, listen });
+      await waitForSettledPicture(page);
       await page.screenshot({ path: testInfo.outputPath("result.png") });
 
       const silent = await context.newPage();
       await silent.setViewportSize(viewport);
       await openTask(silent, task);
-      await byTheWord({ word: silent.getByTestId("kid-target"), listen: silent.getByTestId("kid-play") });
+      await byTheWord({ word: silent.getByTestId(target), listen: silent.getByTestId("kid-play") });
     });
   }
 }
