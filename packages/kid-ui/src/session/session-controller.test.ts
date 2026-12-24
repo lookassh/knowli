@@ -1128,6 +1128,23 @@ describe("LearningSessionController", () => {
       expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
     });
 
+    it("limit czasu jest powodem końca, chyba że dziecko samo zakończyło", async () => {
+      const summaryAfter = async (act: (harness: Awaited<ReturnType<typeof startAtTask>>) => Promise<void>, timeLimitReached?: true) => {
+        const harness = await startAtTask(baseState(), recallTask(6));
+        const end = harness.api.endSession.bind(harness.api);
+        vi.spyOn(harness.api, "endSession").mockImplementation(async (...args) => ({ ...(await end(...args)), ...(timeLimitReached ? { timeLimitReached } : {}) }));
+        await harness.controller.answerText("Thursday");
+        await act(harness);
+        const screen = harness.controller.getScreen();
+        if (screen.kind !== "summary") throw new Error(screen.kind);
+        return screen;
+      };
+      expect((await summaryAfter((h) => h.controller.continueLearning(), true)).timeLimitReached).toBe(true);
+      // Następne zadanie pobiera się już przy wyniku, więc serwer mógł zapisać limit przed ręcznym końcem.
+      expect((await summaryAfter((h) => h.controller.endNow(), true)).timeLimitReached).toBeFalsy();
+      expect((await summaryAfter((h) => h.controller.continueLearning())).timeLimitReached).toBeFalsy();
+    });
+
     it("sesja zamknięta gdzie indziej, zanim dziecko zrobiło ostatnie zadanie, nie jest ukończeniem", async () => {
       const harness = await startAtTask(baseState(), recallTask(1));
       await harness.controller.refreshStep();
@@ -2594,6 +2611,145 @@ describe("LearningSessionController", () => {
         expect(end).toHaveBeenCalledTimes(2);
         expect(end.mock.calls[1]).toEqual(end.mock.calls[0]);
         expect(controller.getScreen()).toMatchObject({ kind: "summary" });
+        controller.teardown();
+      });
+    });
+
+    describe("chwila końca w czasie serwera", () => {
+      const at = (seconds: number) => new Date(Date.parse("2026-10-07T16:00:00.000Z") + seconds * 1_000).toISOString();
+      const staleEnd = () => new KidApiError("conflict", false, "session_resumed");
+      /** Zegar tabletu jest przestawiony o lata; liczy się tylko różnica względem serwera. */
+      async function learning(state: ApiState) {
+        let now = 1_000_000;
+        state.startSessionResponse = { serverTime: at(0) };
+        const drafts = createMemoryActivityDraftStore(() => now);
+        const clock = { now: () => now };
+        const harness = await startAtTask(state, taskDto("left", { kind: "recall", prompt: "czwartek" }), { activityClock: clock, activityDrafts: drafts });
+        const end = vi.spyOn(harness.api, "endSession");
+        return { ...harness, drafts, clock, end, advance: (seconds: number) => { now += seconds * 1_000; } };
+      }
+      const timesOf = (end: { mock: { calls: unknown[][] } }) => end.mock.calls.map((call) => call[2]);
+
+      it("ponowienie i wysyłka po ponownym otwarciu aplikacji niosą chwilę pierwszej prośby", async () => {
+        const state = baseState();
+        const { controller, drafts, clock, end, advance } = await learning(state);
+        advance(30);
+        state.endSessionError = new TypeError("fetch failed");
+        await controller.endNow();
+        advance(20);
+        await controller.retry();
+        expect(timesOf(end)).toEqual([at(30), at(30)]);
+        // zapis pomiaru przy zamykaniu karty nie gubi tej chwili
+        controller.teardown();
+        const reopened = makeHarness(state, { activityDrafts: drafts, activityClock: clock });
+        const resent = vi.spyOn(reopened.api, "endSession");
+        state.endSessionError = undefined;
+        await reopened.controller.start();
+        await reopened.controller.selectProfile(PROFILE_A.childId);
+        expect(timesOf(resent)).toEqual([at(30)]);
+        expect(state.endedSessions).toEqual([SESSION]);
+        reopened.controller.teardown();
+      });
+
+      it("starszy serwer bez zegara dostaje koniec bez chwili", async () => {
+        const state = baseState();
+        const { controller, api } = await startAtTask(state, taskDto("left", { kind: "recall", prompt: "czwartek" }));
+        const end = vi.spyOn(api, "endSession");
+        await controller.endNow();
+        expect(timesOf(end)).toEqual([undefined]);
+        controller.teardown();
+      });
+
+      it("koniec starszy niż wznowienie na innej karcie wraca na listę, nie kończy sesji i nie zostawia raportu", async () => {
+        const state = baseState();
+        const { controller, drafts, end, advance } = await learning(state);
+        state.decks = [{ ...started(), activeSession: { sessionId: SESSION, mode: "training", serverTime: at(100) } }];
+        state.endSessionError = staleEnd();
+        await controller.endNow();
+        // bez ponowienia „bez raportu”, które zamknęłoby wznowioną sesję
+        expect(end).toHaveBeenCalledTimes(1);
+        expect(controller.getScreen()).toMatchObject({ kind: "deck", decks: [{ activeSession: { sessionId: SESSION } }] });
+        expect(drafts.load(SESSION)).not.toHaveProperty("finalPayload");
+
+        // Koniec z listy to nowa prośba, z nową chwilą.
+        state.endSessionError = undefined;
+        advance(5);
+        await controller.endActiveSession(state.decks[0]!);
+        expect(timesOf(end)).toEqual([at(0), at(105)]);
+        expect(controller.getScreen()).toMatchObject({ kind: "summary", finished: false });
+        controller.teardown();
+      });
+
+      it("spóźniona lista sprzed wznowienia nie cofa chwili końca", async () => {
+        const state = baseState();
+        const { controller, api, end, advance } = await learning(state);
+        await controller.backToDecks();
+        // Lista odczytana przez serwer w 4. sekundzie dochodzi dopiero po wznowieniu z 6. sekundy.
+        let deliver!: (decks: KidDeckDto[]) => void;
+        const list = vi.spyOn(api, "listDecks").mockReturnValueOnce(new Promise<KidDeckDto[]>((resolve) => { deliver = resolve; }));
+        const refresh = controller.refreshDecks();
+        advance(6);
+        state.startSessionResponse = { serverTime: at(6), resumed: true };
+        state.tasks = [taskDto("next", { kind: "recall", prompt: "piątek" })];
+        await controller.startLearning(DECK.deckId);
+        advance(1);
+        deliver([{ ...started(), activeSession: { sessionId: SESSION, mode: "training", serverTime: at(4) } }]);
+        await refresh;
+        expect(list).toHaveBeenCalled();
+        await controller.endNow();
+        expect(timesOf(end).at(-1)).toBe(at(7));
+        controller.teardown();
+      });
+
+      it("cofnięty zegar tabletu nie unieważnia końca po wznowieniu", async () => {
+        const { controller, end, advance } = await learning(baseState());
+        advance(-300);
+        advance(180);
+        await controller.endNow();
+        // nie wcześniej niż ostatnia chwila, którą podał serwer
+        expect(timesOf(end)).toEqual([at(0)]);
+        controller.teardown();
+      });
+
+      it.each([
+        { name: "rezygnacja z kartkówki", mode: "mock_test" as const },
+        { name: "koniec dawnej rundy dnia", mode: "daily_round" as const },
+      ])("$name też niesie chwilę, a wznowienie na innej karcie nie jest awarią", async ({ mode }) => {
+        const state = baseState();
+        const { api, controller } = makeHarness(state, { activityClock: { now: () => 1_000_000 } });
+        const end = vi.spyOn(api, "endSession").mockRejectedValueOnce(staleEnd());
+        await controller.start();
+        await controller.selectProfile(PROFILE_A.childId);
+        if (mode === "mock_test") {
+          state.startSessionResponse = { serverTime: at(0) };
+          await controller.startMockTest(DECK.deckId);
+          await controller.cancelMockTest();
+          expect(controller.getScreen()).toMatchObject({ kind: "deck" });
+        } else {
+          state.decks = [{ ...started(mode), activeSession: { sessionId: SESSION, mode, serverTime: at(0) } }];
+          vi.spyOn(api, "startSession").mockRejectedValueOnce(new KidApiError("conflict", false));
+          await controller.startLearning(OTHER_DECK.deckId);
+          state.tasks = [taskDto("next", { kind: "recall", prompt: "piątek" })];
+          await controller.resumeConflictingSession();
+          expect(controller.getScreen()).toMatchObject({ kind: "learning" });
+        }
+        expect(end.mock.calls).toEqual([[SESSION, undefined, at(0)]]);
+        controller.teardown();
+      });
+
+      it("odrzucona wysyłka w tle nie wraca przy następnym wejściu na listę", async () => {
+        const state = baseState();
+        const { controller, drafts, end } = await learning(state);
+        state.endSessionError = new TypeError("fetch failed");
+        await controller.endNow();
+        state.endSessionError = staleEnd();
+        await controller.backToDecks();
+        expect(end).toHaveBeenCalledTimes(2);
+        expect(drafts.load(SESSION)).toHaveProperty("state");
+        expect(drafts.load(SESSION)).not.toHaveProperty("finalPayload");
+        expect(drafts.load(SESSION)).not.toHaveProperty("endRequestedAt");
+        await controller.selectProfile(PROFILE_A.childId);
+        expect(end).toHaveBeenCalledTimes(2);
         controller.teardown();
       });
     });
@@ -4942,6 +5098,42 @@ describe("LearningSessionController — dyktowanie odpowiedzi lekcji (Etap 3 szk
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("po odświeżeniu w trakcie oceny czeka na wynik tej samej odpowiedzi i zostawia dziecku poprawkę", async () => {
+    vi.useFakeTimers();
+    try {
+      const attemptId = "66666666-6666-4666-8666-666666666666";
+      const state = baseState();
+      state.tasks = [{ ...openAnswer(), pendingAttemptId: attemptId, pendingAnswer: { text: "Poziomica." } }];
+      const processing = attemptDto({ attemptId, taskId: "dict-1", state: "processing", taskState: "issued", feedback: null });
+      state.attempts = [processing, { ...processing, state: "completed", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } }];
+      let release!: () => void;
+      state.readAttemptGate = new Promise<void>((resolve) => { release = resolve; });
+      const harness = makeHarness(state);
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      const starting = harness.controller.startLearning(DECK.deckId);
+      await vi.advanceTimersByTimeAsync(600);
+      expect(harness.controller.getScreen()).toMatchObject({ busy: true, processing: true, checkingAnswer: true, feedback: null });
+      release();
+      await vi.advanceTimersByTimeAsync(5_000);
+      await starting;
+      expect(harness.controller.getScreen()).toMatchObject({ busy: false, feedback: { attemptId, retry: true, dto: { kind: "lesson_hint" } } });
+      expect(state.submissions).toEqual([]);
+      harness.controller.teardown();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("zadanie wznowione w trakcie poprawki: „Pokaż odpowiedź” od razu pokazuje rozwiązanie", async () => {
+    const harness = await dictationHarness([], { ...openAnswer(), correction: { hintPl: "Dodaj brakującą część.", answer: "Poziomica.", text: "Poziomica." } });
+    harness.state.attempts = [attemptDto({ taskId: "dict-1", modality: "dont_remember", taskState: "answered", feedback: { kind: "incorrect", correctText: "Linia na mapie." } })];
+    await harness.controller.notRemember();
+    expect(harness.state.disclosures).toEqual([]);
+    expect(harness.answers).toEqual([expect.objectContaining({ modality: "dont_remember" })]);
+    expect(harness.controller.getScreen()).toMatchObject({ reveal: null, feedback: { dto: { correctText: "Linia na mapie." } } });
   });
 
   it("„Pokaż odpowiedź” przy poprawce pokazuje rozwiązanie od razu, bez karty podpowiedzi, także po utracie sieci", async () => {

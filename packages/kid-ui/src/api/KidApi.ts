@@ -62,8 +62,9 @@ export interface KidApi {
   /**
    * Zakończenie sesji z opcjonalnym lokalnym raportem aktywności (jeden na
    * sesję; identyczne ponowienie zwraca zapisany wynik bez drugiego naliczenia).
+   * `requestedAt`: kiedy dziecko poprosiło o koniec, w czasie serwera; koniec sprzed wznowienia dostaje `session_resumed`.
    */
-  endSession(sessionId: string, activityReport?: SessionActivityReport): Promise<SessionSummaryDto>;
+  endSession(sessionId: string, activityReport?: SessionActivityReport, requestedAt?: string): Promise<SessionSummaryDto>;
   disableMicrophone(sessionId: string): Promise<SessionDto>;
   /** Adres nieprzejrzystego zasobu media (same-origin, immutable cache). */
   mediaUrl(assetId: string): string;

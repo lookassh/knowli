@@ -331,10 +331,15 @@ export function LearnScreen({
   // zniknięciu panelu wyniku, bo do niej dziecko poprawia swój tekst.
   const correction = hasFeedback && feedback !== null && feedback.retry && feedback.dto?.kind === "lesson_hint"
     && (task?.prompt.kind === "lesson_open_answer" || task?.prompt.kind === "lesson_calculation");
-  const correctionRef = useRef<{ taskId: string; hint: string; answer: string } | null>(null);
+  const correctionRef = useRef<{ taskId: string; hint: string; answer: string; text?: string; inputMethod?: "speech" | undefined } | null>(null);
+  if (task?.correction && correctionRef.current?.taskId !== task.taskId) {
+    // Zadanie wznowione w trakcie poprawki (odświeżenie strony): stan zna serwer.
+    const { hintPl, ...own } = task.correction;
+    correctionRef.current = { taskId: task.taskId, hint: hintPl, ...own };
+  }
   if (correction && feedback.dto?.hintPl !== undefined) {
     const submitted = submittedTextRef.current;
-    correctionRef.current = { taskId: task.taskId, hint: feedback.dto.hintPl, answer: submitted?.taskId === task.taskId ? submitted.text : "" };
+    correctionRef.current = { taskId: task.taskId, hint: feedback.dto.hintPl, answer: submitted?.taskId === task.taskId ? submitted.text : task.pendingAnswer?.text ?? "" };
   }
 
   // Także po poprawce, której nie udało się ocenić: błąd jest już policzony, więc zadanie nie kończy się bez rozwiązania.

@@ -513,6 +513,28 @@ test("a session ended early says goodbye calmly and its main action opens the de
   await expect(page.getByTestId("kid-deck-card")).toBeVisible();
 });
 
+test("a session stopped by the time limit says kindly why it ended", async ({ page }) => {
+  await setup(page, {
+    tasks: [null],
+    summary: { ...summary(), recognition: { practicedWords: 7, firstTryWords: 0 }, timeLimitReached: true },
+  });
+  await page.getByTestId("kid-profile").first().click();
+  await page.getByTestId("kid-deck").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Na dziś koniec" })).toBeFocused();
+  const reason = page.getByTestId("kid-summary-neutral");
+  await expect(reason).toHaveText("Czas nauki minął. Do następnego razu!");
+  await expect(page.getByTestId("kid-celebration")).toHaveCount(0);
+  for (const viewport of EXIT_VIEWPORTS) {
+    const name = `${viewport.width}x${viewport.height}`;
+    await resizeAndSettle(page, viewport);
+    const layout = await measure(page, { root: "[data-kid-screen]", practiced: "[data-testid='kid-summary-practiced']", reason: "[data-testid='kid-summary-neutral']", choose: "[data-testid='kid-choose-deck']" });
+    expect(layout.scrollWidth, `overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+    expectInsideRoot(layout.reason, layout.root, `reason: ${name}`);
+    expect(layout.reason.top, `the result comes before the reason: ${name}`).toBeGreaterThanOrEqual(layout.practiced.bottom);
+    expect(layout.choose.bottom, `main action without scrolling: ${name}`).toBeLessThanOrEqual(viewport.height);
+  }
+});
+
 test("a session ended early with results shows them and the main action without scrolling", async ({ page }) => {
   await setup(page, {
     tasks: [{ ...recallTask(), remainingAssessed: 6 }],

@@ -262,9 +262,9 @@ export function createKidApiClient(options: KidClientOptions = {}): KidApi {
     async recordObservation(input: EventInput): Promise<void> {
       await call(() => client.tasks.events(input));
     },
-    endSession(sessionId: string, activityReport?: SessionActivityReport): Promise<SessionSummaryDto> {
+    endSession(sessionId: string, activityReport?: SessionActivityReport, requestedAt?: string): Promise<SessionSummaryDto> {
       return call(async () => parseSummary(await client.sessions.end(
-        activityReport === undefined ? { sessionId } : { sessionId, activityReport },
+        { sessionId, ...(activityReport === undefined ? {} : { activityReport }), ...(requestedAt === undefined ? {} : { requestedAt }) },
       )));
     },
     disableMicrophone(sessionId: string): Promise<SessionDto> {

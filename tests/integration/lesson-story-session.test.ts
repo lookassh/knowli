@@ -573,6 +573,26 @@ describe("historyjka — wydanie na koniec sesji", () => {
     const rest = await drainSession(services, session.sessionId);
     expect(rest.map((task) => task.exerciseType)).toEqual(["lesson_story", "lesson_story_question", "lesson_story_question"]);
     expect(assessedCount(await sessionTaskTypes(session.sessionId))).toBe(1);
+    // Historyjka domyka lekcję („Gotowe!”), więc limit nie jest powodem końca.
+    expect(await endSession(services, session.sessionId)).not.toHaveProperty("timeLimitReached");
+  });
+
+  it("time limit in a lesson without a story is the reason of its end, a finished lesson has none", async () => {
+    const { services, clock } = buildTestServices();
+    const cut = (await startLesson(services, {}, undefined, { budget: 8, dueMastery: true })).session;
+    const first = (await nextTask(services, cut.sessionId))!;
+    // Po tym zadaniu zostaje więcej niż trzy obiecane.
+    expect(first.remainingAssessed).toBeGreaterThan(4);
+    await finishLessonTask(services, first);
+    clock.advanceMs(11 * MINUTE);
+    expect(await nextTask(services, cut.sessionId)).toBeNull();
+    expect(await endSession(services, cut.sessionId)).toMatchObject({ state: "completed", timeLimitReached: true });
+
+    const done = (await startLesson(services, {}, undefined, { budget: 2 })).session;
+    await drainSession(services, done.sessionId);
+    clock.advanceMs(11 * MINUTE);
+    expect(await nextTask(services, done.sessionId)).toBeNull();
+    expect(await endSession(services, done.sessionId)).not.toHaveProperty("timeLimitReached");
   });
 
   it("time limit inside the promise keeps the promised tasks before the story", async () => {
@@ -613,6 +633,7 @@ describe("historyjka — wydanie na koniec sesji", () => {
     expect(await nextTask(services, session.sessionId)).toBeNull();
     expect(await nextTask(services, session.sessionId)).toBeNull();
     expect(await sessionTaskTypes(session.sessionId)).toEqual([]);
+    expect(await endSession(services, session.sessionId)).toMatchObject({ timeLimitReached: true });
   });
 
   it("manually ended session never issues the story", async () => {

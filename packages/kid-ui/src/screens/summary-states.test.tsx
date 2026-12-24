@@ -107,6 +107,15 @@ describe("summary screen states", () => {
     expect(screen.getByTestId("kid-summary-neutral").textContent).toBe("Do następnego razu!");
   });
 
+  it("says kindly that the time ran out, only when that ended the session", () => {
+    const { unmount } = renderKid(<SummaryScreen timeLimitReached summary={summary} profiles={[profile]} onChooseDeck={vi.fn()} onSwitchProfile={vi.fn()} />);
+    expect(screen.getByTestId("kid-summary-neutral").textContent).toBe("Czas nauki minął. Do następnego razu!");
+    unmount();
+    // Sam zapis serwera nie wystarcza: dziecko mogło zakończyć samo.
+    results({ timeLimitReached: true }, false);
+    expect(screen.getByTestId("kid-summary-neutral").textContent).toBe("Do następnego razu!");
+  });
+
   it.each([[1, "1 słowo"], [2, "2 słowa"], [5, "5 słów"], [12, "12 słów"], [22, "22 słowa"]])("uses the right plural for %i", (n, text) => {
     results({ recognition: { practicedWords: n, firstTryWords: n }, independentSuccesses: { recall: n, spelling: n } });
     expect([...document.querySelectorAll(".kid-stat__figure")].map(figure => figure.textContent)).toEqual([text, text, text]);

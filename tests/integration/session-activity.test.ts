@@ -729,6 +729,32 @@ describe("session activity kid transport", () => {
     expect(await rewardPointsOf(child.id)).toEqual({ points: 1, remainder: 5_000 });
   });
 
+  it("a final report from before the resume is refused without being accepted, the later one is evaluated", async () => {
+    const { services, clock } = await reviewerServices("2026-10-16T10:00:00.000Z");
+    const child = await childWithProfile(services);
+    const { session, tasks, attemptIds } = await playedSession(services, child.id);
+    const api = createKidApiClient({
+      baseUrl: "http://localhost",
+      fetchImpl: async (input, init) => handleKidApi(new Request(new URL(String(input), "http://localhost"), init), services),
+    });
+    const reportFor = (ms: number) => reportOf([
+      { taskId: tasks[0]!.taskId, exerciseType: tasks[0]!.exerciseType, intervals: [[0, ms]], edits: 4, attempts: attemptIds },
+    ], ms);
+    clock.advanceMs(65_000);
+    const [listed] = await api.listDecks(child.id);
+    expect(listed!.activeSession!.serverTime).toBe(clock.now().toISOString());
+    const requestedAt = clock.now().toISOString();
+    clock.advanceMs(6_000);
+    await startSession(services, { childId: child.id, deckId: session.deckId, microphoneEnabled: false });
+    await expect(api.endSession(session.sessionId, reportFor(65_000), requestedAt)).rejects.toMatchObject({ code: "conflict", reason: "session_resumed" });
+    expect(await readSessionActivityResult(services, session.sessionId)).toBeNull();
+
+    clock.advanceMs(60_000);
+    const summary = await api.endSession(session.sessionId, reportFor(125_000), clock.now().toISOString());
+    expect(summary).toMatchObject({ state: "completed", activity: { status: "already_started" } });
+    expect(await waitForActivityResult(services, session.sessionId)).toMatchObject({ status: "evaluated", pointsAwarded: 2 });
+  });
+
   it("requires a client refresh for an unknown report version", async () => {
     const { services } = buildTestServices("2026-10-16T10:00:00.000Z");
     const child = await childWithProfile(services);

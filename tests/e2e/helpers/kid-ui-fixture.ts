@@ -112,7 +112,8 @@ export async function installKidUiFixture(page: Page, fixture: KidUiFixture, opt
   let attemptPostIndex = 0;
   let endRequestCount = 0;
   let activityResultReadCount = 0;
-  const attemptReadIndex = new Map<string, number>();
+  // Próba oceniana w chwili odświeżenia strony nie ma POST: jej odczyty idą od początku `attempts`.
+  const attemptReadIndex = new Map<string, number>(fixture.tasks.flatMap((task) => task?.pendingAttemptId ? [[task.pendingAttemptId, 0] as const] : []));
   await page.route("**/api/v1/kid/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());

@@ -270,7 +270,7 @@ describe("Kid API picture support transport", () => {
   });
 
   it("preserves known validation reasons from HTTP details and ignores unknown details", async () => {
-    const reasons = ["picture_client_update_required", "vocabulary_requires_reading", "non_reader_mock_test_unavailable", "picture_guidance_unavailable", "picture_audio_unavailable", "activity_report_update_required"];
+    const reasons = ["picture_client_update_required", "vocabulary_requires_reading", "non_reader_mock_test_unavailable", "picture_guidance_unavailable", "picture_audio_unavailable", "activity_report_update_required", "session_resumed"];
     const fetchImpl = vi.fn();
     for (const reason of reasons) fetchImpl.mockResolvedValueOnce(response({ code: "validation", message: "validation", retryable: false, details: { reason } }, 422));
     fetchImpl.mockResolvedValueOnce(response({ code: "validation", message: "validation", retryable: false, details: { reason: "future_reason" } }, 422));

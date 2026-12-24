@@ -7,6 +7,7 @@ import {
   type AttemptDto,
   type AttemptInput,
   type FeedbackDto,
+  type TaskDto,
 } from "@learning/contracts";
 import type { Services } from "../../../config";
 import type { Tx } from "../../../db/client";
@@ -1829,6 +1830,42 @@ async function finalizeGradedAttempt(
     stepId,
     receivedAt: receivedAt.toISOString(),
     completedAt: receivedAt.toISOString(),
+  };
+}
+
+/** Własny tekst dziecka z zapisanej próby, w kształcie Kid DTO. */
+function ownTextOf(answer: unknown): { text: string; inputMethod?: "speech" } {
+  const { text, inputMethod } = answer as { text: string; inputMethod?: "speech" };
+  return { text, ...(inputMethod === "speech" ? { inputMethod } : {}) };
+}
+
+/** Odpowiedź wciąż oceniana przez model: zadanie wydane ponownie (odświeżenie) czeka na jej wynik. */
+export async function pendingLessonAnswer(tx: Tx, taskId: string): Promise<Pick<TaskDto, "pendingAttemptId" | "pendingAnswer">> {
+  const [pending] = await tx.select({ id: attempts.id, modality: attempts.modality, answer: attempts.answer }).from(attempts)
+    .where(and(eq(attempts.taskId, taskId), eq(attempts.state, "processing"))).limit(1);
+  if (!pending) return {};
+  return { pendingAttemptId: pending.id, ...(pending.modality === "text" ? { pendingAnswer: ownTextOf(pending.answer) } : {}) };
+}
+
+/**
+ * Stan jedynej poprawki dla zadania wydanego ponownie (odświeżenie, wznowienie): podpowiedź
+ * z pierwszej ocenionej próby i własne teksty dziecka. `null`: zadanie nie czeka na poprawkę.
+ * Podpowiedź wychodzi jeszcze raz, więc — jak w `readLessonAttempt` — dostaje swój zapis `feedback_issued`.
+ */
+export async function discloseOpenCorrection(tx: Tx, taskId: string, now: Date): Promise<NonNullable<TaskDto["correction"]> | null> {
+  const scoredId = await firstScoredAttemptId(tx, taskId);
+  if (scoredId === null) return null;
+  const texts = await tx.select().from(attempts)
+    .where(and(eq(attempts.taskId, taskId), eq(attempts.modality, "text"))).orderBy(asc(attempts.attemptNumber));
+  const scored = texts.find((attempt) => attempt.id === scoredId);
+  const feedback = (scored?.feedback as FeedbackDto | null | undefined) ?? null;
+  if (!scored || feedback?.kind !== "lesson_hint" || feedback.hintPl === undefined || revealsAnswer(feedback)) return null;
+  const { task, itemId } = await lockTaskWithSession(tx, taskId);
+  await discloseLessonFeedback(tx, task, itemId, feedback, now);
+  return {
+    hintPl: feedback.hintPl,
+    answer: (scored.answer as { text: string }).text,
+    ...ownTextOf(texts.at(-1)!.answer),
   };
 }
 

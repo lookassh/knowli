@@ -81,6 +81,7 @@ import {
   closeLessonMockTest,
   isLessonMockPlan,
 } from "./lessons/lesson-mock-tests";
+import { discloseOpenCorrection, pendingLessonAnswer } from "./lessons/lesson-attempts";
 import { issueNextVocabularyPlanTask, skipsPlanSlot } from "./vocabulary-plan-tasks";
 import { issueVocabularyTask, type VocabularyTaskSnapshot } from "./vocabulary-task-issuance";
 
@@ -90,7 +91,7 @@ import type { SessionActivityReport } from "@learning/contracts";
 import { SKILL_PROJECTION_VERSION } from "./skill-projections";
 import { RESUME_WINDOW_MS, sessionTimeLimitMs, sessionTimeRemainingSeconds } from "../../domain/session-limits";
 import { isNonAssessedLessonTaskType, NON_ASSESSED_LESSON_TASK_TYPES } from "../../domain/lessons/session-task-types";
-import { withStoryCounters } from "./lessons/lesson-story-tasks";
+import { unissuedPlanSlots, withStoryCounters } from "./lessons/lesson-story-tasks";
 
 /** Po komunikacie „Jeszcze N” obietnica wobec dziecka waży więcej niż limit. */
 const PROMISE_REMAINING = 3;
@@ -197,6 +198,11 @@ interface SessionActivityCounts {
   lastActivity: Date;
 }
 
+async function markTimeLimitReached(tx: Tx, session: typeof learningSessions.$inferSelect): Promise<void> {
+  if (contextOf(session).timeLimitReached) return;
+  await tx.update(learningSessions).set({ context: { ...session.context, timeLimitReached: true } }).where(eq(learningSessions.id, session.id));
+}
+
 /** Liczniki zadań i ostatnia aktywność sesji jednym zapytaniem (gorąca ścieżka nextTask). */
 async function sessionActivityAndCounts(
   tx: Tx,
@@ -255,6 +261,7 @@ async function sessionDto(tx: Tx, row: typeof learningSessions.$inferSelect, res
     // Tylko kartkówka ma twardy limit; w nauce jest miękki (między zadaniami), więc go nie zapowiadamy.
     ...(row.mode === "mock_test" ? { timeRemainingSeconds: sessionTimeRemainingSeconds(row.taskBudget, row.startedAt, now) } : {}),
     resumed,
+    serverTime: now.toISOString(),
   };
 }
 
@@ -339,6 +346,9 @@ export async function startSession(services: Services, input: SessionInput): Pro
         if ((activeContext.vocabularyFormat === "picture" || activeContext.supportsPictureVocabulary) && !valid.supportsPictureVocabulary) {
           throw new AppError("validation", { details: { reason: "picture_client_update_required" } });
         }
+        await tx.update(learningSessions)
+          .set({ context: { ...active.context, resumedAt: now.toISOString() } })
+          .where(eq(learningSessions.id, active.id));
         return sessionDto(tx, active, true, now);
       }
       if (!stale) throw new AppError("conflict", { message: "Wróć do rozpoczętej sesji albo zakończ ją przed nową." });
@@ -1108,7 +1118,8 @@ export async function nextTask(services: Services, sessionId: string): Promise<T
         // Ponowny odczyt nie rzuca na zepsutym planie: liczniki historyjki wtedy bez zmian.
         let plan: LessonTrainingSessionPlanSnapshot | null = null;
         try { plan = readLessonTrainingSessionPlan(session.trainingPlan); } catch { plan = null; }
-        return withStoryCounters(issuedTaskDto(session, issuedTask, assessedBefore, audioAllowed), plan);
+        const correction = await discloseOpenCorrection(tx, issuedTask.id, now);
+        return { ...withStoryCounters(issuedTaskDto(session, issuedTask, assessedBefore, audioAllowed), plan), ...await pendingLessonAnswer(tx, issuedTask.id), ...(correction ? { correction } : {}) };
       }
       const activity = await sessionActivityAndCounts(tx, id, session.startedAt, NON_ASSESSED_LESSON_TASK_TYPES);
       if (now.getTime() - activity.lastActivity.getTime() > RESUME_WINDOW_MS) {
@@ -1123,8 +1134,15 @@ export async function nextTask(services: Services, sessionId: string): Promise<T
       const timeUp = now.getTime() - session.startedAt.getTime() > sessionTimeLimitMs(session.taskBudget) && remaining > PROMISE_REMAINING;
       const closing = remaining <= 0 || timeUp;
       if (session.trainingPlan && "kind" in session.trainingPlan && session.trainingPlan.kind === "lesson") {
-        return issueNextLessonPlanTask(tx, session, now, counts, { closing });
+        const task = await issueNextLessonPlanTask(tx, session, now, counts, { closing });
+        // Wydana historyjka domyka lekcję: limit nie jest wtedy powodem jej końca.
+        if (!task && timeUp && counts.story === 0) {
+          const plan = readLessonTrainingSessionPlan(session.trainingPlan);
+          if (plan && unissuedPlanSlots(plan, counts).regular.length > 0) await markTimeLimitReached(tx, session);
+        }
+        return task;
       }
+      if (timeUp) await markTimeLimitReached(tx, session);
       if (closing) return null;
       return issueNextLessonTask(services, tx, session, now, remaining, counts.total);
     }
@@ -1162,6 +1180,7 @@ export async function nextTask(services: Services, sessionId: string): Promise<T
     // Bez testu integracyjnego: plan ze slotami mowy wymaga historii dziecka; regułę pokrywa `remainingPlanScreens`.
     if (now.getTime() - session.startedAt.getTime() > sessionTimeLimitMs(session.taskBudget) && remaining > PROMISE_REMAINING &&
         (planScreensFrom(session, counts.total, remaining) ?? remaining) > PROMISE_REMAINING) {
+      await markTimeLimitReached(tx, session);
       return null;
     }
 
@@ -1344,13 +1363,15 @@ export async function completePresentation(
  * Opcjonalny raport aktywności (zebrany lokalnie przez FE) uruchamia JEDNĄ
  * ocenę poza transakcją zamknięcia wiedzy; wynik/błąd zwracany jest w polu
  * `activity` bez wpisywania punktów do zamrożonego raportu wiedzy.
+ * `requestedAt` sprzed ostatniego wznowienia: 409 `session_resumed`, sesja trwa, raport nieprzyjęty.
  */
 export async function endSession(
   services: Services,
   sessionId: string,
   activityReport?: SessionActivityReport,
+  requestedAt?: string,
 ): Promise<SessionSummaryDto> {
-  const summary = await closeSessionKnowledge(services, sessionId);
+  const summary = await closeSessionKnowledge(services, sessionId, requestedAt);
   if (activityReport !== undefined) {
     const result = await beginSessionActivityReview(services, sessionId, activityReport);
     return { ...summary, activity: result };
@@ -1359,11 +1380,15 @@ export async function endSession(
   return stored === null ? summary : { ...summary, activity: stored };
 }
 
-async function closeSessionKnowledge(services: Services, sessionId: string): Promise<SessionSummaryDto> {
+async function closeSessionKnowledge(services: Services, sessionId: string, requestedAt?: string): Promise<SessionSummaryDto> {
   const id = UuidSchema.parse(sessionId);
   return services.db.transaction(async (tx) => {
     let session = await lockSession(tx, id);
     let state = session.state as "active" | "completed" | "ended";
+    const { resumedAt } = contextOf(session);
+    if (state === "active" && requestedAt !== undefined && resumedAt !== undefined && Date.parse(requestedAt) < Date.parse(resumedAt)) {
+      throw new AppError("conflict", { message: "session was resumed after this end request", details: { reason: "session_resumed" } });
+    }
     if (session.mode === "mock_test") {
       if (isLessonMockPlan(session.mockTestPlan)) {
         // Kartkówka lekcji: zamknięcie wspólną ścieżką lekcji (raport per cel do
@@ -1431,6 +1456,7 @@ async function closeSessionKnowledge(services: Services, sessionId: string): Pro
       endedAt: endedAt!.toISOString(),
       ...summarizeSessionAssessments(rows.map(row => ({ ...row, target: payloadToItem(row.payload).target }))),
       ...(lessonObjectives ? { objectives: lessonObjectives } : {}),
+      ...(contextOf(session).timeLimitReached ? { timeLimitReached: true } : {}),
     };
     if (!saved.success) {
       await tx.update(learningSessions)

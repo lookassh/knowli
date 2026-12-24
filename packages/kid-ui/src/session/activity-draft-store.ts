@@ -15,6 +15,8 @@ export interface SessionActivityDraft {
   state: ActivityReportState;
   childId?: string;
   finalPayload?: SessionActivityReport;
+  /** Razem z `finalPayload`: kiedy dziecko poprosiło o koniec, w czasie serwera. */
+  endRequestedAt?: string;
 }
 
 /** Minimalny znacznik po zaakceptowaniu raportu przez serwer. */

@@ -228,6 +228,31 @@ describe("jedna poprawka odpowiedzi otwartej", () => {
     expect(field().getAttribute("aria-describedby")).toBe(screen.getByTestId("kid-correction-hint").id);
   });
 
+  it("po odświeżeniu w trakcie oceny pole trzyma wysłany tekst", () => {
+    for (const [view, prompt] of [[LessonSentenceView, openPrompt], [LessonShortenView, shortenPrompt]] as const) {
+      const pending = { ...task(prompt), pendingAttemptId: id(9), pendingAnswer: { text: "Poziomica łączy punkty." } };
+      const View = view;
+      renderKid(<View {...makeExerciseProps(pending, { busy: true })} />);
+      expect(field().value).toBe("Poziomica łączy punkty.");
+      cleanup();
+    }
+  });
+
+  it("po wznowieniu zaczyna od tekstu dziecka i czeka na zmianę; tekst z mikrofonu zostaje mową", () => {
+    const { props } = renderSentence({ correction: { ...correction, text: correction.answer, inputMethod: "speech" } });
+    expect(field().value).toBe(correction.answer);
+    expect(screen.getByTestId("kid-correction-hint").textContent).toBe(correction.hint);
+    expect(check().disabled).toBe(true);
+    fireEvent.change(field(), { target: { value: "Poziomica to linia i punkty" } });
+    fireEvent.click(check());
+    expect(props.handlers.onSubmitText).toHaveBeenCalledWith("Poziomica to linia i punkty", "speech");
+    cleanup();
+    // wersja, której nie udało się ocenić, może iść jeszcze raz bez zmian
+    renderSentence({ correction: { ...correction, text: "Poziomica łączy punkty." } });
+    expect(field().value).toBe("Poziomica łączy punkty.");
+    expect(check().disabled).toBe(false);
+  });
+
   it("działa też w polu bez dyktowania", () => {
     const { speechInput: _omit, ...withoutSpeech } = openPrompt as Extract<TaskPrompt, { kind: "lesson_open_answer" }>;
     renderCorrection(withoutSpeech);
