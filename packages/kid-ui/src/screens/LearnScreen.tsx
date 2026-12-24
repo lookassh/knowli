@@ -246,6 +246,7 @@ export function LearnScreen({
     onRecord: () => void controller.startRecording(),
     onStopRecording: () => void controller.stopRecording(),
     onCancelRecording: () => controller.cancelRecording(),
+    onHandsFreeRecording: () => controller.finishRecordingOnSilence(),
     onPrepareRecording: () => void controller.prepareMicrophone(),
   };
 
@@ -387,7 +388,7 @@ export function LearnScreen({
         ) : undefined}
       >
         <AnswerFeedbackContent dto={feedback.dto} busy={busy} closed={!feedback.retry}
-          {...(task !== null ? { prompt: task.prompt } : {})} itemResults={feedback.itemResults}
+          {...(task !== null ? { prompt: task.prompt } : {})} itemResults={feedback.itemResults} answerFormatHint={feedback.answerFormatHint}
           practiceLater={!feedback.retry && !isLessonTask(task) && (shownTone === "incorrect" || shownTone === "partial")} />
       </ExerciseFeedbackDock>
     );

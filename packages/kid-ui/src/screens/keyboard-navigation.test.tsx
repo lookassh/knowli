@@ -179,6 +179,7 @@ const mockHandlers = {
   onStopRecording: vi.fn(),
   onCancelRecording: vi.fn(),
   onPrepareRecording: vi.fn(),
+  onHandsFreeRecording: vi.fn(),
 };
 
 /** Letters and gaps of a letter-completion fragment that is a single word (e.g. "_a_er"). */

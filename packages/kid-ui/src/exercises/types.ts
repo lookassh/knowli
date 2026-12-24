@@ -26,6 +26,8 @@ export interface ExerciseHandlers {
   onRecord(): void;
   onStopRecording(): void;
   onCancelRecording(): void;
+  /** Dziecko, które nie czyta, puściło przycisk: nagranie może skończyć się samo po ciszy. */
+  onHandsFreeRecording(): void;
   onPrepareRecording(): void;
 }
 

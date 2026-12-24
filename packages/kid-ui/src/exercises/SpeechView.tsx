@@ -58,6 +58,7 @@ export function SpeechView(props: ExerciseProps) {
               tapToRecord={tapToRecord}
               onPrepare={handlers.onPrepareRecording}
               onStart={handlers.onRecord}
+              onHandsFree={handlers.onHandsFreeRecording}
               onStop={handlers.onStopRecording}
               onCancel={handlers.onCancelRecording}
             />

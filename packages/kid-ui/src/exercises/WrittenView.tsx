@@ -74,6 +74,7 @@ export function WrittenView({ task, busy, recording, recordingPhase, microphoneR
               tapToRecord={tapToRecord}
               onPrepare={handlers.onPrepareRecording}
               onStart={handlers.onRecord}
+              onHandsFree={handlers.onHandsFreeRecording}
               onStop={handlers.onStopRecording}
               onCancel={handlers.onCancelRecording}
             />
