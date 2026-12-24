@@ -3624,13 +3624,15 @@
   height: 18px;
 }
 
-/* To, co poprawia błąd dziecka: zielone tło jak przy „Poprawnie” i grubszy krój. */
+/* To, co poprawia błąd dziecka: zielone tło jak przy „Poprawnie”, grubszy krój i podkreślenie (nie sam kolor). */
 .kid-solution__fix {
   padding: 0 2px;
   border-radius: var(--kid-shape-s);
   background: var(--kid-color-success-container);
   color: var(--kid-color-on-success-container);
   font-weight: var(--kid-type-display-weight);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
   box-decoration-break: clone;
 }
 

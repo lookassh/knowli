@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskDto } from "@learning/contracts";
-import { lessonQuestion, mostlyRight, solutionLocale, solutionRows } from "./lesson-solution";
+import { lessonQuestion, mostlyRight, movedBlocks, solutionLocale, solutionRows } from "./lesson-solution";
 
 type Prompt = TaskDto["prompt"];
 const match: Prompt = {
@@ -43,6 +43,29 @@ describe("mostlyRight", () => {
     expect(cards("lesson_match", false, false, true)).toBe(false);
     expect(cards("lesson_keywords", true, true, false)).toBe(false);
     expect(mostlyRight({ kind: "lesson_match" }, undefined)).toBe(false);
+  });
+});
+
+describe("movedBlocks", () => {
+  const order = (...texts: string[]): Prompt => ({ kind: "lesson_order", instructionPl: "Ułóż.", items: texts.map((text, index) => ({ id: `i${index}`, text })) });
+  const moved = (prompt: Prompt, given: string[], solution: string) => movedBlocks(prompt, given, solution)?.filter((segment) => segment.state === "pill").map((segment) => segment.text);
+
+  it("wskazuje klocki, które stoją gdzie indziej niż w rozwiązaniu, i zachowuje jego zapis", () => {
+    const prompt = order("on Monday", "we", "play");
+    expect(moved(prompt, ["i1", "i0", "i2"], "On Monday, we play.")).toEqual(["On Monday,", "we"]);
+    expect(movedBlocks(prompt, ["i1", "i0", "i2"], "On Monday, we play.")!.map((segment) => segment.text).join("")).toBe("On Monday, we play.");
+  });
+
+  it("takie same klocki są zamienne, a klocek zaczynający się jak inny nie myli", () => {
+    expect(moved(order("the", "dog", "the", "cat"), ["i2", "i1", "i0", "i3"], "the dog the cat")).toEqual([]);
+    expect(moved(order("a", "a cat", "sees"), ["i0", "i2", "i1"], "a cat sees a")).toEqual(["a cat", "a"]);
+  });
+
+  it("rozwiązanie z innych słów, brak odpowiedzi albo inny typ zadania: bez zaznaczeń", () => {
+    expect(movedBlocks(order("we", "play"), ["i1", "i0"], "They play.")).toBeNull();
+    expect(movedBlocks(order("we", "play"), ["i1", "i0"], "We play now.")).toBeNull();
+    expect(movedBlocks(order("we", "play"), undefined, "We play.")).toBeNull();
+    expect(movedBlocks({ kind: "recall", prompt: "kot" }, ["i1"], "cat")).toBeNull();
   });
 });
 

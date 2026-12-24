@@ -230,6 +230,7 @@ export function LearnScreen({
   }
   // Wysłany tekst: poprawka czeka, aż dziecko go zmieni.
   const submittedTextRef = useRef<{ taskId: string; text: string } | null>(null);
+  const placedRef = useRef<{ taskId: string; ids: readonly string[] } | null>(null);
   const handlers: ExerciseHandlers = {
     onInteraction: () => controller.recordInteraction(),
     onEdit: () => controller.recordEdit(),
@@ -240,7 +241,10 @@ export function LearnScreen({
       if (task) submittedTextRef.current = { taskId: task.taskId, text };
       void controller.answerText(text, inputMethod);
     },
-    onAnswerSequence: (itemIds) => void controller.answerSequence(itemIds),
+    onAnswerSequence: (itemIds) => {
+      if (task) placedRef.current = { taskId: task.taskId, ids: itemIds };
+      void controller.answerSequence(itemIds);
+    },
     onAnswerSelection: (itemIds) => void controller.answerSelection(itemIds),
     onAnswerAssignment: (assignments) => void controller.answerAssignment(assignments),
     onNotRemember: () => void controller.notRemember(),
@@ -390,6 +394,7 @@ export function LearnScreen({
       >
         <AnswerFeedbackContent dto={feedback.dto} busy={busy} closed={!feedback.retry} afterSolution={afterSolution}
           {...(task !== null ? { prompt: task.prompt } : {})} itemResults={feedback.itemResults}
+          placedIds={placedRef.current?.taskId === task?.taskId ? placedRef.current?.ids : undefined}
           practiceLater={!feedback.retry && !isLessonTask(task) && (shownTone === "incorrect" || shownTone === "partial")} />
       </ExerciseFeedbackDock>
     );

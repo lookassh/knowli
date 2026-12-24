@@ -202,6 +202,25 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
   });
 }
 
+const order = task({ kind: "lesson_order", instructionPl: "Ułóż zdanie.", items: items(110, "football", "He", "plays", "every day"), contentLocale: "en-GB" }, "lesson_order");
+for (const [name, feedback] of Object.entries({
+  "a plain solution": { kind: "incorrect", correctText: "He plays football every day." },
+  "a solution with a hint": { kind: "lesson_hint", hintPl: "Najpierw osoba, potem czynność.", correctText: "He plays football every day.", answerSegments: [{ text: "He football plays every day", state: "plain" }] },
+} satisfies Record<string, FeedbackDto>)) {
+  test(`order: blocks standing in another place are pointed out in ${name}`, async ({ page }) => {
+    await open(page, PHONE, order, [attempt(feedback, "sequence")]);
+    for (const block of ["He", "football", "plays", "every day"]) await page.getByTestId("kid-lesson-order-block").filter({ hasText: block }).click();
+    await page.getByTestId("kid-lesson-check").click();
+    await settled(page);
+    const marks = page.getByTestId("kid-feedback").locator("[data-testid='kid-solution-fix'], [data-testid='kid-spelling-pill']");
+    await expect(marks).toHaveText(["plays", "football"]);
+    await expect(page.getByTestId("kid-feedback")).toContainText("He plays football every day.");
+    // Nie sam kolor: podkreślenie widać też bez barw.
+    for (const mark of await marks.all()) expect(await mark.evaluate((node) => getComputedStyle(node).textDecorationLine)).toBe("underline");
+    expect((await paintedContrast(marks.first())).text).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
 test("text with gaps: wrong gaps are marked and the solution text points at the corrected words", async ({ page }) => {
   await open(page, PHONE, cloze, [clozeAttempt]);
   for (const word of ["sześć", "osiem", "sieć"]) await page.getByTestId("kid-lesson-cloze-option").filter({ hasText: word }).click();

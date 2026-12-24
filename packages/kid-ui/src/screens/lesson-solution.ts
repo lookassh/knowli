@@ -1,4 +1,4 @@
-import type { AttemptDto, TaskDto } from "@learning/contracts";
+import type { AttemptDto, SpellingDiffSegmentDto, TaskDto } from "@learning/contracts";
 import { wordLocale } from "../exercises/word-locale";
 
 type Prompt = TaskDto["prompt"];
@@ -49,6 +49,33 @@ export function lessonQuestion(prompt: Prompt): SolutionPart | null {
 export function mostlyRight(prompt: Pick<Prompt, "kind">, results: AttemptDto["itemResults"]): boolean {
   return (prompt.kind === "lesson_match" || prompt.kind === "lesson_group" || prompt.kind === "lesson_cloze")
     && results !== undefined && results.filter((entry) => entry.correct).length * 2 > results.length;
+}
+
+/**
+ * Rozwiązanie układania ze wskazanymi klockami (`pill`), które u dziecka stoją na innym miejscu. Miejsca bierze
+ * z tekstu serwera (`solution`); `null`, gdy ten tekst nie składa się z klocków zadania (inny zatwierdzony wariant).
+ */
+export function movedBlocks(prompt: Prompt, given: readonly string[] | undefined, solution: string | undefined): SpellingDiffSegmentDto[] | null {
+  if (prompt.kind !== "lesson_order" || given === undefined || solution === undefined) return null;
+  // Klocki nie mają kropki końcowej ani wielkiej litery z początku zdania.
+  const plain = (text: string) => text.toLowerCase().replace(/[.,!?…;:]+(?=\s|$)/gu, "").trim();
+  const words = solution.trim().split(/\s+/u);
+  const place = (from: number, left: readonly string[]): string[][] | null => {
+    if (left.length === 0) return from === words.length ? [] : null;
+    for (const block of new Set(left)) {
+      const part = words.slice(from, from + block.split(/\s+/u).length);
+      if (plain(part.join(" ")) !== block) continue;
+      const rest = place(from + part.length, left.filter((_, index) => index !== left.indexOf(block)));
+      if (rest !== null) return [part, ...rest];
+    }
+    return null;
+  };
+  const textOf = new Map(prompt.items.map((item) => [item.id, plain(item.text)]));
+  return place(0, [...textOf.values()])?.flatMap((part, index) => {
+    const text = part.join(" ");
+    const segment: SpellingDiffSegmentDto = { text, state: textOf.get(given[index] ?? "") === plain(text) ? "plain" : "pill" };
+    return index === 0 ? [segment] : [{ text: " ", state: "plain" as const }, segment];
+  }) ?? null;
 }
 
 /**

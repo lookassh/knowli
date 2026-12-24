@@ -3,7 +3,7 @@ import { messages, type AttemptDto, type FeedbackDto, type TaskDto } from "@lear
 import { format } from "../format";
 import { isIncompleteWord, joinedText } from "./spelling-diff-view";
 import { lessonFeedbackView } from "./lesson-feedback-view";
-import { mostlyRight, solutionLocale, solutionRows, type SolutionPart, type SolutionRow } from "./lesson-solution";
+import { mostlyRight, movedBlocks, solutionLocale, solutionRows, type SolutionPart, type SolutionRow } from "./lesson-solution";
 import { KidIcon } from "../components/KidIcon";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
 import { useMoreBelow } from "./useMoreBelow";
@@ -85,11 +85,13 @@ function SolutionRows({ rows }: { rows: readonly SolutionRow[] }): ReactElement 
   );
 }
 
-export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemResults, practiceLater = false, afterSolution = false }: Pick<AnswerFeedbackProps, "dto" | "busy"> & {
+export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemResults, placedIds, practiceLater = false, afterSolution = false }: Pick<AnswerFeedbackProps, "dto" | "busy"> & {
   /** Zadanie bez kolejnej próby: rozwiązanie nie nazywa się wtedy wskazówką. */
   closed?: boolean;
   prompt?: TaskDto["prompt"];
   itemResults?: AttemptDto["itemResults"];
+  /** Klocki w kolejności dziecka (`lesson_order`). */
+  placedIds?: readonly string[] | undefined;
   /** Słówka po ostatniej nieudanej próbie: „Jeszcze to poćwiczymy.” */
   practiceLater?: boolean;
   /** Wcześniejsza próba pokazała już rozwiązanie: spokojne „Dobrze!” zamiast „Świetnie!”. */
@@ -111,7 +113,10 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
   // Rozwiązanie stoi przed podpowiedzią: w niskim panelu długa podpowiedź spychała je pod krawędź.
   const solutionFirst = lesson !== null && lesson.correctText !== null;
   const title = afterSolution && feedback.kind === "great" ? messages.kid.feedbackGood : feedbackText(dto, closed);
-  const rows = prompt ? solutionRows(prompt, itemResults) : null;
+  const moved = prompt ? movedBlocks(prompt, placedIds, feedback.correctText) : null;
+  const rows = !prompt ? null
+    : moved && feedback.kind === "incorrect" ? [{ id: "order", to: moved.map(({ text, state }) => ({ text, lang: solutionLocale(prompt), fix: state === "pill" })) }]
+      : solutionRows(prompt, itemResults);
   const almost = prompt !== undefined && rows !== null && feedback.kind === "incorrect" && mostlyRight(prompt, itemResults);
   const solutionLang = prompt && solutionLocale(prompt);
   // Zamknięty błąd pisowni nie prosi o poprawkę, której nie da się już wpisać.
@@ -199,7 +204,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
             <LessonAnswerComparison
               answerSegments={lesson.answerSegments}
               correctText={lesson.correctText}
-              correctSegments={lesson.correctSegments}
+              correctSegments={moved ?? lesson.correctSegments}
               lang={solutionLang}
               titled={title === messages.kid.lessonSolutionTitle}
             />
