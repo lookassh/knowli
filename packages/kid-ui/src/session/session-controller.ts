@@ -175,8 +175,9 @@ export type KidScreen =
       micDenied: boolean;
     }
   | LearningScreen
-  /** `finished`: dziecko doszło do ostatniego zadania; ręczny, wcześniejszy i nieznany koniec to `false`. */
-  | { kind: "summary"; childId: string; profiles: KidProfileDto[]; summary: SessionSummaryDto; finished: boolean; timeLimitReached?: boolean };
+  /** `finished`: dziecko doszło do ostatniego zadania; ręczny, wcześniejszy i nieznany koniec to `false`.
+   * `allDone`: z lekcji ocenione jest każde zadanie planu; czytają to napis, głos i głośnik. */
+  | { kind: "summary"; childId: string; profiles: KidProfileDto[]; summary: SessionSummaryDto; finished: boolean; allDone?: boolean; timeLimitReached?: boolean };
 
 /** Czym skończyła się sesja: domkniętym zadaniem, zadaniem bez odpowiedzi (zamknięta gdzie indziej) czy przyciskiem „Koniec”. */
 type SessionEnd = "task_done" | "task_open" | "manual";
@@ -426,9 +427,9 @@ export class LearningSessionController {
   #guidance: ReturnType<typeof createGuidanceAudio> | null = null;
   /** Karta w tle: głos nie odzywa się sam. */
   #hidden = false;
-  /** Polecenia, które w tej sesji już zagrały same. */
   /** Nagranie „spróbuj jeszcze raz” pobraliśmy już zawczasu (raz na uruchomienie aplikacji). */
   #retryVoicePreloaded = false;
+  /** Polecenia, które w tej sesji już zagrały same. */
   readonly #instructed = new Set<UiAudioAnyKey>();
   /** Wczytanie zadania, które już się odezwało (StrictMode montuje panel dwa razy). */
   #presentedLoad: number | null = null;
@@ -1584,11 +1585,12 @@ export class LearningSessionController {
           lastTask !== null && (lastTask.remainingScreens ?? lastTask.remainingAssessed) <= 1;
         // Serwer mógł zapisać limit już przy pobraniu z wyprzedzeniem, zanim dziecko samo zakończyło.
         const timeLimitReached = end !== "manual" && summary.timeLimitReached === true;
-        this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary, finished, timeLimitReached };
+        const allDone = lessonAllDone(summary, finished, this.#screen.session.taskBudget);
+        this.#screen = { kind: "summary", childId, profiles: this.#profiles, summary, finished, allDone, timeLimitReached };
         // Sesja mogła się skończyć pod otwartym pytaniem: zamykany panel nie może uciszyć podsumowania.
         this.#endConfirmSessionId = null;
         this.#emit();
-        this.#announce(lessonAllDone(summary, finished) ? "summary_all_done" : "summary");
+        this.#announce(allDone ? "summary_all_done" : "summary");
         void this.refreshProfiles();
         return;
       }

@@ -524,6 +524,16 @@ for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "
     page.on("request", (request) => {
       if (request.method() === "POST" && /\/tasks\/[^/]+\/attempts$/.test(new URL(request.url()).pathname)) submissions += 1;
     });
+    await page.addInitScript(() => {
+      const log: string[] = [];
+      (window as unknown as { __played: string[] }).__played = log;
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        log.push("start");
+        this.addEventListener("ended", () => log.push("end"), { once: true });
+        return play.call(this);
+      };
+    });
     await installKidUiFixture(page, fixture);
     await page.goto("/");
     await page.getByTestId("kid-profile").click();
@@ -548,16 +558,20 @@ for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "
       await page.keyboard.press("Escape");
       await expect(button).toHaveAttribute("data-phase", "idle");
     } else if (action === "listen" || action === "guidance") {
-      await page.getByTestId(action === "listen" ? "kid-play" : "kid-guidance-play").click();
+      const speak = page.getByTestId(action === "listen" ? "kid-play" : "kid-guidance-play");
+      const spoken = () => page.evaluate(() => (window as unknown as { __played: string[] }).__played);
+      await speak.click();
       // Porzucone nagranie nie jest wysyłane, a po głośniku automat wraca sam, tylko raz.
-      await page.waitForTimeout(500);
+      await expect.poll(spoken).toEqual(["start", "end"]);
       await expect(button).toHaveAttribute("data-phase", "recording");
       expect(submissions).toBe(0);
       await button.focus();
       await page.keyboard.press("Escape");
       await expect(button).toHaveAttribute("data-phase", "idle", { timeout: 3_000 });
-      await page.getByTestId(action === "listen" ? "kid-play" : "kid-guidance-play").click();
-      await page.waitForTimeout(500);
+      await speak.click();
+      await expect.poll(spoken).toEqual(["start", "end", "start", "end"]);
+      // Powrót automatu zmieniłby stan zaraz po dźwięku: dwie klatki wystarczą, żeby go zobaczyć.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       await expect(button).toHaveAttribute("data-phase", "idle");
       expect(submissions).toBe(0);
     } else if (action === "skip") {

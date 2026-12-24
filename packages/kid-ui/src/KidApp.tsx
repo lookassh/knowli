@@ -13,7 +13,6 @@ import { SummaryScreen } from "./screens/SummaryScreen";
 import { MockTestReadyScreen, MockTestSummaryScreen, SessionConflictScreen } from "./screens/MockTestSummaryScreen";
 import { LessonMockTestSummaryScreen } from "./screens/LessonMockTestSummaryScreen";
 import { useAutoFocus } from "./screens/useAutoFocus";
-import { lessonAllDone } from "./session/lesson-all-done";
 import { useLearningSession } from "./session/useLearningSession";
 import type { LocalPreferences } from "./storage";
 import { KidPage } from "./layout/KidPage";
@@ -277,12 +276,13 @@ function KidAppContent({
             <SummaryScreen
               summary={screen.summary}
               finished={screen.finished}
+              allDone={screen.allDone}
               timeLimitReached={screen.timeLimitReached}
               profiles={screen.profiles}
               avatarKey={screen.profiles.find((profile) => profile.childId === screen.childId)?.avatarKey}
               onChooseDeck={() => void controller.backToDecks()}
               onSwitchProfile={() => void controller.switchProfile()}
-              guidance={<GuidanceButton audioKey={lessonAllDone(screen.summary, screen.finished) ? "summary_all_done" : "summary"} onPlay={(key) => controller.playGuidance(key)} testId="kid-summary-guidance" />}
+              guidance={<GuidanceButton audioKey={screen.allDone ? "summary_all_done" : "summary"} onPlay={(key) => controller.playGuidance(key)} testId="kid-summary-guidance" />}
             />
           </ScreenTransition>
         </KidPage>

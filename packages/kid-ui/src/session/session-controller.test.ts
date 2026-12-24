@@ -6725,11 +6725,15 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     return { ...harness, plays, names, last, finish, screen };
   }
 
-  async function atTask(tasks: TaskDto[], { state = baseState(), reader = false, mic = false, missing = [], ...options }: { state?: ApiState; reader?: boolean; mic?: boolean; missing?: string[] } & Parameters<typeof makeHarness>[1] = {}) {
+  async function atTask(tasks: TaskDto[], { state = baseState(), reader = false, mic = false, missing = [], taskBudget, ...options }: { state?: ApiState; reader?: boolean; mic?: boolean; missing?: string[]; taskBudget?: number } & Parameters<typeof makeHarness>[1] = {}) {
     state.profiles = [reader ? PROFILE_A : NON_READER];
     state.decks = [PICTURE_DECK];
     state.tasks = tasks;
     const harness = voiceHarness(state, options, missing);
+    if (taskBudget !== undefined) {
+      const start = harness.api.startSession.bind(harness.api);
+      vi.spyOn(harness.api, "startSession").mockImplementation(async (...args) => ({ ...(await start(...args)), taskBudget }));
+    }
     await harness.controller.start();
     await harness.controller.selectProfile(PROFILE_A.childId);
     if (mic) await harness.controller.setMicrophone(true);
@@ -7269,22 +7273,33 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     expect(harness.names()).toEqual([played, played]);
   });
 
+  const storyQuestion = () => taskDto("t1", { kind: "lesson_story_question", story: { sentences: ["Tom has a cat."] },
+    question: "Who has a cat?", options: [{ id: "o1", text: "Tom" }, { id: "o2", text: "Ann" }, { id: "o3", text: "Sam" }] }, 0);
+  // Plan lekcji ma 6 ocenianych zadań; historyjka i „Skróć odpowiedź” są poza nim.
   it.each([
-    { name: "ukończona lekcja", practiced: 2, missing: [] as string[], played: "voice:summary_all_done" },
-    { name: "zanim powstanie nagranie", practiced: 2, missing: ["summary_all_done"], played: "voice:summary" },
-    { name: "z pominiętym zadaniem", practiced: 1, missing: [] as string[], played: "voice:summary" },
-  ])("podsumowanie lekcji mówi to, co widać: $name", async ({ practiced, missing, played }) => {
-    const harness = await atTask([{ ...recognition("t1"), remainingAssessed: 1 }], { missing });
+    { name: "pełna lekcja", practiced: [4, 2], issued: 6, allDone: true, played: "voice:summary_all_done" },
+    { name: "pełna lekcja z historyjką", story: true, practiced: [6], issued: 6, allDone: true, played: "voice:summary_all_done" },
+    { name: "pełna lekcja ze „Skróć odpowiedź”", practiced: [6], issued: 7, allDone: true, played: "voice:summary_all_done" },
+    { name: "zanim powstanie nagranie", practiced: [6], issued: 6, missing: ["summary_all_done"], allDone: true, played: "voice:summary" },
+    { name: "historyjka po limicie czasu", story: true, practiced: [1], issued: 1, allDone: false, played: "voice:summary" },
+    { name: "pominięte zadanie", practiced: [5], issued: 6, allDone: false, played: "voice:summary" },
+    { name: "żadnej oceny", practiced: [], issued: 6, allDone: false, played: "voice:summary" },
+    { name: "ręczny koniec", practiced: [6], issued: 6, manual: true, allDone: false, played: "voice:summary" },
+  ])("podsumowanie lekcji mówi prawdę: $name", async ({ story, practiced, issued, missing, manual, allDone, played }) => {
+    const state = baseState();
+    const task = story ? storyQuestion() : { ...recognition("t1"), remainingAssessed: 1 };
+    const harness = await atTask([task], { state, missing, taskBudget: 6 });
     const end = harness.api.endSession.bind(harness.api);
     vi.spyOn(harness.api, "endSession").mockImplementation(async (...args) => ({
-      ...(await end(...args)), assessedTasksIssued: 2, objectives: [{ objectiveId: "o", titlePl: "Skala mapy", practiced, correct: 0 }],
+      ...(await end(...args)), assessedTasksIssued: issued,
+      objectives: practiced.map((n, i) => ({ objectiveId: `o${i}`, titlePl: "Skala mapy", practiced: n, correct: 0 })),
     }));
     await harness.controller.answerChoice("o1");
     await flush();
     harness.plays.length = 0;
-    await harness.controller.continueLearning();
+    await (manual ? harness.controller.endNow() : harness.controller.continueLearning());
     await flush();
-    expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: true });
+    expect(harness.controller.getScreen()).toMatchObject({ kind: "summary", finished: !manual, allDone });
     expect(harness.names()).toEqual([played]);
   });
 

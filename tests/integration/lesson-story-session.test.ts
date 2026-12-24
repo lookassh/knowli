@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { TaskDto } from "@learning/contracts";
+import type { SessionSummaryDto, TaskDto } from "@learning/contracts";
 import {
   authorizeDisclosure,
   completePresentation,
@@ -481,6 +481,8 @@ async function storySlotsOf(sessionId: string): Promise<{ regular: StoredFullSlo
   return { regular: plan.slots.filter((slot) => !isStorySlot(slot)), story: plan.slots.filter(isStorySlot), taskBudget: plan.taskBudget };
 }
 
+const practicedIn = (summary: SessionSummaryDto): number => (summary.objectives ?? []).reduce((sum, objective) => sum + objective.practiced, 0);
+
 describe("historyjka — wydanie na koniec sesji", () => {
   it("story follows the last assessed task and questions follow the story", async () => {
     const { services } = buildTestServices();
@@ -574,7 +576,26 @@ describe("historyjka — wydanie na koniec sesji", () => {
     expect(rest.map((task) => task.exerciseType)).toEqual(["lesson_story", "lesson_story_question", "lesson_story_question"]);
     expect(assessedCount(await sessionTaskTypes(session.sessionId))).toBe(1);
     // Historyjka domyka lekcję („Gotowe!”), więc limit nie jest powodem końca.
-    expect(await endSession(services, session.sessionId)).not.toHaveProperty("timeLimitReached");
+    const summary = await endSession(services, session.sessionId);
+    expect(summary).not.toHaveProperty("timeLimitReached");
+    // Kid UI poznaje po tym, że nie wszystkie zadania są zrobione, choć każde wydane ma ocenę.
+    expect(practicedIn(summary)).toBe(summary.assessedTasksIssued);
+    expect(practicedIn(summary)).toBeLessThan(session.taskBudget);
+  });
+
+  it("full lesson: graded tasks equal the session budget, also with a small pool, a story and a resume", async () => {
+    const { services } = buildTestServices();
+    const { session } = await storyLesson(services, { budget: 20 });
+    const { regular } = await storySlotsOf(session.sessionId);
+    expect(session.taskBudget).toBe(assessedCount(regular.map((slot) => slot.exerciseType)));
+    expect(session.taskBudget).toBeLessThan(20);
+    await finishLessonTask(services, (await nextTask(services, session.sessionId))!);
+    const resumed = await startSession(services, { childId: session.childId, deckId: session.deckId, microphoneEnabled: false });
+    expect(resumed).toMatchObject({ sessionId: session.sessionId, resumed: true, taskBudget: session.taskBudget });
+
+    const rest = await drainSession(services, session.sessionId);
+    expect(rest.filter(isStoryTask)).toHaveLength(3);
+    expect(practicedIn(await endSession(services, session.sessionId))).toBe(session.taskBudget);
   });
 
   it("time limit in a lesson without a story is the reason of its end, a finished lesson has none", async () => {

@@ -543,7 +543,7 @@ const goals = { ...summary(), objectives: [{ objectiveId: "a", titlePl: "końcó
   activity: allTiles.activity };
 for (const [name, result, last] of [["words", allTiles, "kid-summary-spelling"], ["a lesson", goals, "kid-summary-objectives"]] as const) {
   test(`a finished session greets the child with a big animal and fits without scrolling: ${name}`, async ({ page }) => {
-    await setup(page, { tasks: [recallTask(), null], summary: { ...result, state: "completed", assessedTasksIssued: 8 },
+    await setup(page, { tasks: [recallTask(), null], session: session("training", { taskBudget: 8 }), summary: { ...result, state: "completed", assessedTasksIssued: 8 },
       attempts: [{ attemptId: "10000000-0000-4000-8000-000000000077", taskId: recallTask().taskId, state: "completed", modality: "text", feedback: { kind: "great" }, taskState: "answered", stepId: "s1",
         receivedAt: "2026-10-16T10:00:01.000Z", completedAt: "2026-10-16T10:00:02.000Z" }] });
     await page.getByTestId("kid-profile").first().click();
