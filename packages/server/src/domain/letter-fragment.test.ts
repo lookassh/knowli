@@ -11,4 +11,13 @@ describe("buildLetterFragment", () => {
   it("keeps spaces and punctuation while masking letters only", () => {
     expect(buildLetterFragment("New York!")).toBe("N_w Y_r_!");
   });
+
+  it("odwrotna maska ukrywa drugą połowę liter", () => {
+    expect(buildLetterFragment("Monday", true)).toBe("_o_d_y");
+    expect(buildLetterFragment("red")).toBe("r_d");
+    expect(buildLetterFragment("red", true)).toBe("_e_");
+    expect(buildLetterFragment("Hi", true)).toBe("_i");
+    expect(buildLetterFragment("A", true)).toBe("_");
+    expect(buildLetterFragment("New York!", true)).toBe("_e_ _o_k!");
+  });
 });

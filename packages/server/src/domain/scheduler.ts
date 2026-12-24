@@ -154,6 +154,8 @@ export interface TaskPlan {
   /** Rezerwacje utrzymywane po tej decyzji (zapis do kontekstu sesji). */
   keepsReservations: string[];
   pictureRecall?: boolean;
+  /** Uzupełnianie liter z odwrotną maską. */
+  alternateLetters?: boolean;
   assessmentSkills?: readonly Skill[];
 }
 
