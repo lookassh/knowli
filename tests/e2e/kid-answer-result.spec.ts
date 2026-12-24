@@ -24,18 +24,18 @@ const attempt = (feedback: FeedbackDto, modality: AttemptDto["modality"], extra:
   receivedAt: "2026-12-23T10:00:01.000Z", completedAt: "2026-12-23T10:00:02.000Z", ...extra,
 });
 
-async function open(page: Page, viewport: { width: number; height: number }, shown: TaskDto, attempts: AttemptDto[], extra: { reveal?: string; microphone?: boolean; canRead?: boolean } = {}): Promise<void> {
+async function open(page: Page, viewport: { width: number; height: number }, shown: TaskDto, attempts: AttemptDto[], extra: { reveal?: string; microphone?: boolean | "prompt"; canRead?: boolean } = {}): Promise<void> {
   const lesson = shown.exerciseType.startsWith("lesson");
   const fixture: KidUiFixture = {
     profiles: [{ childId, displayName: "Ola", avatarKey: "fox", recordingMode: "hold", canRead: extra.canRead ?? true }],
     decks: [{ deckId, title: "Zestaw", itemCount: 12, independentlyRecalledCount: 5, testDate: null, recommended: true, mockTestAvailable: false, activeSession: null,
       ...(lesson ? { kind: "lesson" as const, subjectTitle: "Przyroda" } : {}) }],
-    session: { mode: "training", sessionId, childId, deckId, deckVersionId: u(5), policyId: "default", microphoneEnabled: extra.microphone === true, canRead: extra.canRead ?? true, state: "active",
+    session: { mode: "training", sessionId, childId, deckId, deckVersionId: u(5), policyId: "default", microphoneEnabled: Boolean(extra.microphone), canRead: extra.canRead ?? true, state: "active",
       taskBudget: 8, tasksIssued: 3, assessedTasksIssued: 3, startedAt: "2026-12-23T10:00:00.000Z", resumed: false },
     tasks: [shown], attempts, uiAudio: { ready: true, assets: {} },
     ...(extra.reveal ? { disclosure: { taskId, stepId: "s0", kind: "hint" as const, reveal: { target: extra.reveal } } } : {}),
   };
-  if (extra.microphone) await installFakeMicrophone(page);
+  if (extra.microphone) await installFakeMicrophone(page, { permission: extra.microphone === "prompt" ? "prompt" : "granted" });
   await page.setViewportSize(viewport);
   await installKidUiFixture(page, fixture);
   await page.goto("/");
@@ -839,45 +839,47 @@ for (const viewport of SIDEWAYS) for (const [name, shown, broken] of [["with an 
   });
 }
 
-for (const viewport of SIDEWAYS) for (const visual of [{ kind: "number", count: 4 }, { kind: "image", imageAssetId: u(901) }] as const) {
-  test(`naming a picture (${visual.kind}) with the microphone: „Nie pamiętam” is whole at ${viewport.width} px and nothing moves while recording, checking or after a recording that did not work`, async ({ page }, testInfo) => {
-    await open(page, viewport, task({ kind: "picture_recall", visual }, "recall"), [], { microphone: true });
+for (const viewport of SIDEWAYS) for (const [visual, permission] of [[{ kind: "number", count: 4 }, "granted"], [{ kind: "image", imageAssetId: u(901) }, "granted"], [{ kind: "number", count: 4 }, "prompt"]] as const) {
+  test(`naming a picture (${visual.kind}) with the microphone (${permission}): „Nie pamiętam” is whole at ${viewport.width} px and nothing moves while recording, checking or after a recording that did not work`, async ({ page }, testInfo) => {
+    await open(page, viewport, task({ kind: "picture_recall", visual }, "recall"), [], { microphone: permission === "prompt" ? "prompt" : true });
     await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
     const [record, forgot] = [page.getByTestId("kid-record"), page.getByTestId("kid-not-remember")];
-    const places = async (name: string, phase = name) => {
+    const status = page.getByTestId("kid-record-status");
+    const places = async (name: string, message: string | null, phase = "idle") => {
       await expect(record).toHaveAttribute("data-phase", phase);
+      await expect(status).toHaveText(message === null ? [] : [message]);
       await nextFrames(page);
       await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
       for (const button of [record, forgot]) await expect(button).toBeInViewport({ ratio: 1 });
       const [mic, other] = [(await record.boundingBox())!, (await forgot.boundingBox())!];
       expect(other.height).toBeGreaterThanOrEqual(48);
-      // W czasie sprawdzania przy mikrofonie nie ma komunikatu: stoi u góry.
-      await expect(page.getByTestId("kid-record-status")).toHaveCount(name === "checking" ? 0 : 1);
-      for (const message of await page.getByTestId("kid-record-status").all()) {
-        await expect(message).toBeInViewport({ ratio: 1 });
-        const status = (await message.boundingBox())!;
-        expect(status.y + status.height, "the bar covers no message").toBeLessThanOrEqual(other.y);
+      if (message !== null) {
+        await expect(status).toBeInViewport({ ratio: 1 });
+        const text = (await status.boundingBox())!;
+        expect(text.y + text.height, "the bar covers no message").toBeLessThanOrEqual(other.y);
       }
       return { mic, other };
     };
-    const before = await places("idle");
-    await page.mouse.move(before.mic.x + 40, before.mic.y + 20);
-    if (await record.getAttribute("data-ready") === "false") {
+    // Przy nadanej zgodzie nie ma czego włączać: sam przycisk mówi „Przytrzymaj i powiedz”.
+    await expect(record).toHaveAttribute("data-ready", String(permission === "granted"));
+    await expect(record).toHaveText(permission === "granted" ? "Przytrzymaj i powiedz" : "Włącz mikrofon");
+    const before = await places("idle", permission === "granted" ? null : "Przytrzymaj, żeby włączyć mikrofon.");
+    if (permission === "prompt") {
       await record.click();
-      await expect(record).toHaveAttribute("data-ready", "true");
+      expect(await places("ready", "Mikrofon działa. Przytrzymaj i powiedz.")).toEqual(before);
     }
+    await page.mouse.move(before.mic.x + 40, before.mic.y + 20);
     // Zegar strony stoi, więc długość nagrania zależy od testu, a nie od szybkości maszyny.
     const speak = async (milliseconds: number) => {
       await page.evaluate(() => { const now = Date.now(); Date.now = () => now; });
       await page.mouse.down();
-      expect(await places("recording")).toEqual(before);
+      expect(await places("recording", "Puść, gdy skończysz.", "recording")).toEqual(before);
       await page.evaluate((length) => { const now = Date.now() + length; Date.now = () => now; }, milliseconds);
       await page.mouse.up();
     };
     // Ciszę w tym zadaniu ocenia serwer (panel wyniku); komunikat przy mikrofonie daje za krótkie nagranie.
     await speak(100);
-    await expect(page.getByTestId("kid-record-status")).toHaveText("Za krótko. Przytrzymaj i powiedz całe słowo.");
-    expect(await places("too short", "idle")).toEqual(before);
+    expect(await places("too short", "Za krótko. Przytrzymaj i powiedz całe słowo.")).toEqual(before);
 
     let answerNow!: () => void;
     const held = new Promise<void>((resolve) => { answerNow = resolve; });
@@ -885,7 +887,8 @@ for (const viewport of SIDEWAYS) for (const visual of [{ kind: "number", count: 
     await speak(1_000);
     const checking = page.getByTestId("kid-processing");
     await expect(checking).toBeInViewport({ ratio: 1 });
-    expect(await places("checking", "idle")).toEqual(before);
+    // W czasie sprawdzania komunikat stoi u góry, nie przy mikrofonie.
+    expect(await places("checking", null)).toEqual(before);
     // Odczyt bez ponawiania: po 8 s komunikat o długim sprawdzaniu sam chowa polecenie. Krój ma 3 px zapasu nad literami.
     const covered = await page.getByTestId("kid-instruction").evaluate((instruction) => {
       const bottom = document.querySelector("[data-testid='kid-processing']")!.getBoundingClientRect().bottom;
