@@ -338,6 +338,12 @@
     --kid-task-speaker: 48px;
     --kid-task-question: var(--kid-task-instruction);
   }
+
+  /* Długi tekst nie ma zapasu na wyższe polecenie: ekran po odpowiedzi przewijał się dalej. */
+  .kid-exercise-frame:has(:is(.kid-lesson-story, .kid-lesson-cloze)[data-long]) {
+    --kid-task-pet: 48px;
+    --kid-task-speaker: 48px;
+  }
 }
 
 /* Klocki 24px nie mieściły się też w oknie trochę wyższym. */
