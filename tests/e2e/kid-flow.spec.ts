@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { readTestRunConfig } from "../test-run-config";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { endSessionFromHeader } from "./helpers/kid-session";
+import { playSilentRecordings } from "./helpers/kid-ui-fixture";
 import { createDatabase } from "@learning/server";
 import { TaskDtoSchema } from "@learning/contracts";
 import { expectReadableOnDarkContainer } from "./helpers/contrast";
@@ -11,6 +12,8 @@ import { E2E_SETUP_TOKEN } from "./helpers/parent-session";
 
 // Kid-flow obejmuje krótkotrwałe testowe audio; nie zapisujemy trace, HAR ani video.
 test.use({ trace: "off" });
+
+test.beforeEach(({ page }) => playSilentRecordings(page));
 
 /**
  * Pełny przepływ dziecka (zadanie 9): ekran profilu/zestawu/nauki/końca,
@@ -274,7 +277,7 @@ async function settled(page: Page): Promise<void> {
   try {
     await page.waitForFunction(
       () => {
-        if (document.querySelector('[data-testid="kid-recording"]') !== null) return true;
+        if (document.querySelector('[data-testid="kid-record"][data-phase="recording"]') !== null) return true;
         const disabled = [...document.querySelectorAll("[data-testid][disabled]")];
         const input = document.querySelector('[data-testid="kid-input"]');
         if (input !== null && !input.hasAttribute("disabled")) {
@@ -329,13 +332,12 @@ async function driveUntil(page: Page, stop: () => Promise<boolean>): Promise<voi
     if ((await page.getByTestId("kid-record").count()) > 0) {
       // ćwiczenie wymowy: nagranie i zatrzymanie domyka zadanie
       await startFakeRecording(page);
-      await expect(page.getByTestId("kid-recording")).toBeVisible();
+      await expect(page.getByTestId("kid-record")).toHaveAttribute("data-phase", "recording");
       await stopFakeRecording(page);
       await expect(page.getByTestId("kid-fragment").first()).toHaveClass(/kid-fragment--good/);
       await expect(currentFeedback(page)).toBeVisible();
       if (await page.getByTestId("kid-technical-next").count()) {
         await page.getByTestId("kid-technical-next").click();
-        await page.getByTestId("kid-next").click();
       } else {
         await page.getByTestId("kid-next").click();
       }
@@ -344,8 +346,6 @@ async function driveUntil(page: Page, stop: () => Promise<boolean>): Promise<voi
     if ((await page.getByTestId("kid-input").count()) === 0 && (await page.getByTestId("kid-technical-next").count()) > 0) {
       // wymowa bez mikrofonu — pominięcie bez oceny
       await page.getByTestId("kid-technical-next").click();
-      await expect(currentFeedback(page)).toBeVisible();
-      await page.getByTestId("kid-next").click();
       continue;
     }
     throw new Error(`Nieobsłużony stabilny stan zadania: taskId=${await currentTaskId(page)}`);
@@ -475,16 +475,16 @@ test("wybór profilu prowadzi sesję do obiecanego końca", async ({ page }) => 
       // ćwiczenie wymowy po sukcesie rozpoznawania (SPEC §12.6, §13): fake
       // mikrofon nagrywa 2 s webm, odpowiedź ustna domyka zadanie
       await startFakeRecording(page);
-      await expect(page.getByTestId("kid-recording")).toBeVisible();
+      await expect(page.getByTestId("kid-record")).toHaveAttribute("data-phase", "recording");
       await stopFakeRecording(page);
     } else {
       // wymowa bez działającego mikrofonu — świadome pominięcie bez oceny
       await page.getByTestId("kid-technical-next").click();
+      continue;
     }
     await expect(currentFeedback(page)).toBeVisible();
     if (await page.getByTestId("kid-technical-next").count()) {
       await page.getByTestId("kid-technical-next").click();
-      await page.getByTestId("kid-next").click();
     } else {
       await page.getByTestId("kid-next").click();
     }
@@ -567,7 +567,7 @@ test("popup wyniku mieści się w ekranie telefonu bez przewijania", async ({ pa
   });
   await page.getByTestId("kid-input").fill(await answerTarget(taskId));
   await page.getByTestId("kid-input").press("Enter");
-  await expect(feedback).toContainText("Świetnie");
+  await expect(feedback).toContainText("Dobrze!");
   for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 844 },
     { width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
     await page.setViewportSize(viewport);
@@ -643,6 +643,8 @@ test("odpowiedź obrazkowa pokazuje oba wyniki i czyści je po ponowieniu", asyn
   if ((await play.count()) > 0) {
     const audioAssetId = ((await taskRow(taskId)).public_prompt as { audioAssetId?: string | null }).audioAssetId ?? null;
     expect(audioAssetId).toBeTruthy();
+    // Odpowiedzi otwiera pierwszy udany odsłuch; komunikat przy aktywnych opcjach daje dopiero nieudane ponowienie.
+    await expect(options.first()).toBeEnabled();
     await page.route(`**/api/v1/media/${audioAssetId}`, (route) => route.fulfill({ status: 500, contentType: "text/plain", body: "forced audio failure" }));
     await play.click();
     await expect(audioError).toBeVisible();
@@ -679,9 +681,14 @@ test("odpowiedź obrazkowa pokazuje oba wyniki i czyści je po ponowieniu", asyn
   await page.getByTestId("kid-next").click();
   await expect(feedback).toHaveCount(0);
   for (const option of await options.elementHandles()) expect((await option.getAttribute("class")) ?? "").not.toMatch(/kid-option--/);
-  await correct.click();
-  await expect(feedback).toContainText("Świetnie");
-  await expect(correct).toHaveClass(/kid-option--correct/);
+  // Druga próba: te same odpowiedzi, każda w nowym miejscu, a serwer nadal uznaje właściwą.
+  const again = (await options.allTextContents()).map((text) => text.trim());
+  expect([...again].sort()).toEqual([...texts].sort());
+  expect(again.filter((text, index) => text === texts[index])).toEqual([]);
+  const moved = options.nth(again.indexOf(texts[correctIndex]!));
+  await moved.click();
+  await expect(feedback).toContainText("Dobrze!");
+  await expect(moved).toHaveClass(/kid-option--correct/);
 });
 
 test("dwa profile mają osobne sesje", async ({ page }) => {
@@ -847,7 +854,7 @@ test("odmowa mikrofonu przełącza na tryb bez nagrywania", async ({ page }) => 
 
   // headless-shell odrzuca getUserMedia błędem NotSupportedError (brak
   // wsparcia mediów), więc świadomą odmowę uprawnienia (A12) symulujemy
-  // jawnie — tylko NotAllowedError jest zapamiętywana między sesjami
+  // jawnie — między sesjami zapamiętywane są tylko NotAllowedError i brak urządzenia (NotFoundError)
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
@@ -883,7 +890,11 @@ test("odmowa mikrofonu przełącza na tryb bez nagrywania", async ({ page }) => 
   await expect(page.getByTestId("kid-feedback")).toHaveCount(0);
   await endSessionFromHeader(page);
   await expect(page.getByTestId("kid-summary")).toBeVisible();
-  await page.getByTestId("kid-again").click();
+  await page.getByTestId("kid-choose-deck").click();
+  await page.getByTestId("kid-mic-settings").click();
+  await expect(page.getByTestId("kid-mic-toggle")).not.toBeChecked();
+  await expect(page.getByTestId("kid-mic-denied-hint")).toBeVisible();
+  await page.getByTestId("kid-mic-settings").click();
   await page.getByTestId("kid-deck").first().click();
   await expect(page.locator("[data-task-id]")).toBeVisible();
   const mic = await query<{ microphone_enabled: boolean }>(
@@ -920,6 +931,7 @@ test("błąd sieci pokazuje brak połączenia i nie dopisuje sukcesu", async ({ 
   // raz — bez dublowania próby (A20)
   await page.context().setOffline(false);
   await expect(page.getByTestId("kid-option").first()).toBeVisible({ timeout: 30_000 });
+  await settled(page);
   await page
     .getByTestId("kid-option")
     .filter({ hasText: new RegExp(`^\\s*${escapeRegex(correct)}\\s*$`) })
@@ -1098,7 +1110,7 @@ test("profil bez czytania przechodzi obrazkowe ćwiczenie mówione przez rzeczyw
     expect(spokenTaskId).not.toBeNull();
     await expect(page.getByTestId("kid-exercise")).not.toContainText("red");
     await startFakeRecording(page);
-    await expect(page.getByTestId("kid-recording")).toBeVisible();
+    await expect(page.getByTestId("kid-record")).toHaveAttribute("data-phase", "recording");
     await stopFakeRecording(page);
     await expect(currentFeedback(page)).toBeVisible();
     const audioAttempts = await query<{ modality: string }>(
@@ -1131,7 +1143,7 @@ test("opuszczenie widoku w trakcie nagrywania zatrzymuje strumień", async ({ pa
   await page.getByTestId("kid-mic-settings").click();
   await page.getByTestId("kid-deck").first().click();
   await startFakeRecording(page);
-  await expect(page.getByTestId("kid-recording")).toBeVisible();
+  await expect(page.getByTestId("kid-record")).toHaveAttribute("data-phase", "recording");
 
   // zakończenie sesji w trakcie nagrywania zatrzymuje strumień mikrofonu
   // (RF5); pełne przejście między dokumentami zwalnia strumień sam browser
@@ -1141,10 +1153,8 @@ test("opuszczenie widoku w trakcie nagrywania zatrzymuje strumień", async ({ pa
 
   // Nowa sesja może zacząć od prezentacji. Cleanup mikrofonu sprawdzamy
   // przy kolejnym zadaniu z nagrywaniem, bez narzucania kolejności schedulera.
-  await page.getByTestId("kid-again").click();
-  await page.getByTestId("kid-mic-settings").click();
-  await page.getByTestId("kid-mic-toggle").check();
-  await page.getByTestId("kid-mic-settings").click();
+  await page.getByTestId("kid-choose-deck").click();
+  await expect(page.getByTestId("kid-mic-settings")).toHaveAccessibleName("Odpowiedzi głosowe włączone");
   await page.getByTestId("kid-deck").first().click();
   // The next session has its own fixed plan and need not repeat a speech slot.
   // The lifecycle assertion above verifies the old stream was released; nowa
@@ -1179,21 +1189,24 @@ test("szczegółowe podsumowanie pokazuje samodzielne wyniki i słowa do ćwicze
     await expect(page.getByTestId("kid-summary-recall")).toContainText("1 słowo");
     await expect(page.getByTestId("kid-summary-spelling")).toHaveCount(0);
     await expect(page.getByTestId("kid-summary-practice")).toContainText(target);
-    await expect(page.getByTestId("kid-summary-practice")).toContainText("pisownia");
-    await expect(page.getByTestId("kid-summary-practice")).not.toContainText("przypominanie");
+    await expect(page.getByTestId("kid-summary-practice")).toContainText("pisanie");
+    await expect(page.getByTestId("kid-summary-practiced")).toHaveText("Ćwiczone słowa: 1");
+    await expect(page.getByTestId("kid-summary-first-try")).toHaveCount(0);
+    await expect(page.getByTestId("kid-summary-practice")).not.toContainText("z pamięci");
     for (const width of [390, 768]) {
       await page.setViewportSize({ width, height: 1024 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`summary-${width}.png`), fullPage: true });
     }
     // Kolejna sesja z prezentacją nie dziedziczy poprzedniego sukcesu.
-    await page.getByTestId("kid-again").click();
+    await page.getByTestId("kid-choose-deck").click();
     await expect(page.getByTestId("kid-deck")).toBeVisible();
     await page.getByTestId("kid-deck").filter({ hasText: "Podsumowanie słów" }).click();
     await expect(page.locator("[data-task-id]")).toBeVisible();
     await endSessionFromHeader(page);
     await expect(page.getByTestId("kid-summary-neutral")).toBeVisible();
     await expect(page.getByTestId("kid-summary-recall")).toHaveCount(0);
+    await expect(page.getByTestId("kid-summary-practiced")).toHaveCount(0);
     await expect(page.getByTestId("kid-summary-practice")).toHaveCount(0);
   } finally {
     // Sprzątanie syntetycznego profilu izoluje kolejne testy.

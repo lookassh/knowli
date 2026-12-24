@@ -103,37 +103,25 @@ describe("lesson exercise views", () => {
   });
 
   it("story view next completes the presentation", () => {
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    try {
-      const props = makeExerciseProps(task(story("asset-story")));
-      renderKid(<LessonStoryView {...props} />);
-      act(() => { vi.advanceTimersByTime(300); });
-      fireEvent.click(screen.getByTestId("kid-lesson-next"));
-      expect(props.handlers.onComplete).toHaveBeenCalledOnce();
-      expect(props.handlers.onAnswerChoice).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
+    const props = makeExerciseProps(task(story("asset-story")));
+    renderKid(<LessonStoryView {...props} />);
+    fireEvent.click(screen.getByTestId("kid-lesson-next"));
+    expect(props.handlers.onComplete).toHaveBeenCalledOnce();
+    expect(props.handlers.onAnswerChoice).not.toHaveBeenCalled();
   });
 
-  it("story view next ignores activation during the cooldown after mount", () => {
+  it("story view next ignores keys during the cooldown after mount", () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     try {
       const props = makeExerciseProps(task(story()));
       renderKid(<LessonStoryView {...props} />);
       const next = screen.getByTestId("kid-lesson-next");
-      // Drugie dotknięcie podwójnego dotyku „Dalej” poprzedniego wyniku trafia w nowy przycisk.
-      expect(next.getAttribute("aria-disabled")).toBe("true");
-      fireEvent.click(next);
-      fireEvent.keyDown(next, { key: "Enter" });
-      act(() => { vi.advanceTimersByTime(200); });
-      fireEvent.click(next);
+      // `false`: the key press was cancelled, so the browser fires no click. Touches: `useTapGuard` (kid-motion.spec.ts).
+      expect(fireEvent.keyDown(next, { key: "Enter" })).toBe(false);
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(fireEvent.keyDown(next, { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(next, { key: "Enter" })).toBe(true);
       expect(props.handlers.onComplete).not.toHaveBeenCalled();
-
-      act(() => { vi.advanceTimersByTime(100); });
-      expect(next.getAttribute("aria-disabled")).toBeNull();
-      fireEvent.click(next);
-      expect(props.handlers.onComplete).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }
@@ -252,6 +240,12 @@ describe("lesson exercise views", () => {
     fireEvent.click(screen.getByTestId("kid-lesson-notice-word"));
     expect(props.handlers.onAnswerChoice).toHaveBeenCalledWith(id(3));
     expect(screen.getByTestId("kid-lesson-notice-word").className).not.toMatch(/correct|wrong/);
+  });
+
+  it("polecenie dotknięcia słowa stoi na ekranie raz", () => {
+    renderKid(<LessonNoticeView {...makeExerciseProps(task({ kind: "lesson_notice", instructionPl: "Dotknij słowa z końcówką -s.", segments: [[{ id: id(3), text: "plays" }]] }))} />);
+    expect(screen.getAllByText(/Dotknij/)).toHaveLength(1);
+    expect(screen.getByTestId("kid-instruction").textContent).toBe("Dotknij słowa z końcówką -s.");
   });
 
   it("notice word marks a server outcome with an icon, never a text glyph", () => {
@@ -504,6 +498,7 @@ describe("lesson exercise views", () => {
     }));
     renderKid(<LessonGroupView {...props} />);
     const check = screen.getByTestId("kid-lesson-check") as HTMLButtonElement;
+    fireEvent.click(screen.getAllByTestId("kid-lesson-group-target")[0]!);
     fireEvent.click(screen.getByText("pies"));
     fireEvent.click(screen.getByText("kot"));
     fireEvent.click(screen.getAllByTestId("kid-lesson-group-target")[1]!);
@@ -515,6 +510,38 @@ describe("lesson exercise views", () => {
     expect(props.handlers.onAnswerAssignment).toHaveBeenCalledWith([
       { itemId: id(5), targetId: id(4) }, { itemId: id(6), targetId: id(3) }, { itemId: id(7), targetId: id(3) }, { itemId: id(8), targetId: id(4) },
     ]);
+  });
+
+  it("group: podpowiedź i nazwy przycisków mówią, co zrobić dalej; nic nie jest wybrane na starcie", () => {
+    const props = makeExerciseProps(task({
+      kind: "lesson_group", instructionPl: "Pogrupuj",
+      groups: [{ id: id(3), text: "ssaki" }, { id: id(4), text: "ptaki" }],
+      items: [{ id: id(5), text: "sowa" }, { id: id(6), text: "pies" }],
+    }));
+    renderKid(<LessonGroupView {...props} />);
+    const pressed = () => screen.getAllByRole("button", { pressed: true }).map((button) => button.textContent);
+    const hint = screen.getByTestId("kid-lesson-group-hint");
+    expect(screen.queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    expect(hint.textContent).toBe("Dotknij grupy albo słowa.");
+
+    // Słowo → grupa: po włożeniu nic nie zostaje wybrane.
+    fireEvent.click(screen.getByRole("button", { name: "sowa" }));
+    expect(pressed()).toEqual(["sowa"]);
+    expect(hint.textContent).toBe("Do której grupy pasuje: sowa?");
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj sowa do grupy ptaki" }));
+    expect(screen.queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    expect(hint.textContent).toBe("Dotknij grupy albo słowa.");
+
+    // Grupa → słowa: grupa zostaje aktywna.
+    fireEvent.click(screen.getByRole("button", { name: "Wybierz grupę: ssaki" }));
+    expect(hint.textContent).toBe("Wybierz, co pasuje do grupy: ssaki");
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj pies do grupy ssaki" }));
+    expect(pressed()).toEqual(["ssaki"]);
+    // Pula jest pusta: wiersz podpowiedzi stoi dalej, ale niczego nie każe.
+    expect(hint.textContent).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Wyjmij sowa z grupy ptaki" }));
+    expect(screen.getAllByTestId("kid-lesson-group-item").map((item) => item.textContent)).toEqual(["sowa"]);
   });
 
   it("group: po wyniku (dock) przyciski są wyłączone", () => {
@@ -690,8 +717,129 @@ describe("lesson exercise views", () => {
     const sentenceInput = screen.getByTestId("kid-lesson-input") as HTMLInputElement;
     sentenceInput.blur();
     sentenceView.rerender(<LessonSentenceView {...sentenceProps} />);
-    expect(sentenceInput.value).toBe("");
+    // Poprawianie zdania zaczyna się od zdania z błędem, także za drugim razem; kursor stoi na jego końcu.
+    expect(sentenceInput.value).toBe("He play.");
+    expect([sentenceInput.selectionStart, sentenceInput.selectionEnd]).toEqual([8, 8]);
     expect(document.activeElement).toBe(sentenceInput);
+  });
+
+  it("error fix starts from the sentence and waits for a change; retyping is not needed", () => {
+    const props = makeExerciseProps(task({ kind: "lesson_error_fix", instructionPl: "Popraw", statement: "He play football." }));
+    renderKid(<LessonSentenceView {...props} />);
+    const input = screen.getByTestId("kid-lesson-input") as HTMLTextAreaElement;
+    const check = screen.getByTestId("kid-lesson-check") as HTMLButtonElement;
+    expect(input.value).toBe("He play football.");
+    expect(input.selectionStart).toBe(17);
+    expect(check.disabled).toBe(true);
+    // Same spacje i nowy wiersz to jeszcze nie poprawka.
+    fireEvent.change(input, { target: { value: "He  play\nfootball. " } });
+    fireEvent.submit(input.form!);
+    expect(check.disabled).toBe(true);
+    expect(props.handlers.onSubmitText).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "He plays football." } });
+    fireEvent.click(check);
+    expect(props.handlers.onSubmitText).toHaveBeenCalledExactlyOnceWith("He plays football.");
+  });
+
+  it.each([
+    ["open answer", { kind: "lesson_open_answer", instructionPl: "Odpowiedz.", prompt: "Czym pająk różni się od owada?", promptLocale: "pl-PL" }],
+    ["error fix", { kind: "lesson_error_fix", instructionPl: "Popraw.", statement: "He play football." }],
+    ["transform", { kind: "lesson_transform", instructionPl: "Przekształć.", statement: "He plays football." }],
+  ] as const)("%s has a multi-line field without the microphone; Enter checks, Shift+Enter does not", (_name, prompt) => {
+    for (const mockTest of [false, true]) {
+      const props = makeExerciseProps(task(prompt as TaskPrompt), { mockTest, micAvailable: false });
+      const { unmount } = renderKid(<LessonSentenceView {...props} />);
+      const field = screen.getByRole("textbox", { name: "Twoja odpowiedź" }) as HTMLTextAreaElement;
+      expect(field.tagName).toBe("TEXTAREA");
+      fireEvent.change(field, { target: { value: "Pająk ma osiem nóg." } });
+      fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
+      expect(props.handlers.onSubmitText).not.toHaveBeenCalled();
+      fireEvent.keyDown(field, { key: "Enter" });
+      // Bez dyktowania serwer nie dostaje sposobu wprowadzenia, jak dotąd.
+      expect(props.handlers.onSubmitText).toHaveBeenCalledExactlyOnceWith("Pająk ma osiem nóg.");
+      unmount();
+    }
+  });
+
+  describe("fokus po przełożeniu kafelka", () => {
+    const focusedText = () => document.activeElement?.textContent;
+    /** Klawiatura: przycisk ma fokus, Enter go klika. */
+    const press = (name: string) => { const button = screen.getByRole("button", { name }); button.focus(); fireEvent.click(button); };
+    const abc = [{ id: id(3), text: "He" }, { id: id(4), text: "plays" }, { id: id(5), text: "football" }];
+
+    it("klocki: następny, poprzedni, „Sprawdź” po ostatnim i pula po opróżnieniu zdania", () => {
+      renderKid(<LessonOrderView {...makeExerciseProps(task({ kind: "lesson_order", instructionPl: "Ułóż", items: abc }))} />);
+      press("Dodaj klocek: He");
+      expect(focusedText()).toBe("plays");
+      press("Dodaj klocek: football");
+      expect(focusedText()).toBe("plays");
+      press("Dodaj klocek: plays");
+      expect(focusedText()).toBe("Sprawdź");
+      press("Cofnij klocek: He");
+      expect(focusedText()).toBe("football");
+      press("Cofnij klocek: plays");
+      expect(focusedText()).toBe("football");
+      press("Cofnij klocek: football");
+      expect(document.activeElement).toBe(screen.getAllByTestId("kid-lesson-order-block")[0]);
+    });
+
+    it("grupy: wybór nie rusza fokusu, włożenie i wyjęcie przenosi go na sąsiada; włożenie jest ogłaszane", () => {
+      renderKid(<LessonGroupView {...makeExerciseProps(task({ kind: "lesson_group", instructionPl: "Pogrupuj", groups: [{ id: id(8), text: "ssaki" }, { id: id(9), text: "ptaki" }], items: [{ id: id(3), text: "pies" }, { id: id(4), text: "kot" }, { id: id(5), text: "sowa" }] }))} />);
+      const placed = () => screen.getByTestId("kid-lesson-group-placed").textContent;
+      press("pies");
+      expect(focusedText()).toBe("pies");
+      expect(placed()).toBe("");
+      press("Dodaj pies do grupy ssaki");
+      expect(focusedText()).toBe("ssaki");
+      expect(placed()).toBe("pies: ssaki");
+      press("Wybierz grupę: ptaki");
+      press("Dodaj kot do grupy ptaki");
+      expect(focusedText()).toBe("sowa");
+      expect(placed()).toBe("kot: ptaki");
+      press("Dodaj sowa do grupy ptaki");
+      expect(focusedText()).toBe("Sprawdź");
+      press("Wyjmij kot z grupy ptaki");
+      expect(focusedText()).toBe("sowa");
+      expect(placed()).toBe("");
+      // Ostatni w swojej grupie: pierwsze słowo puli, nie element innej grupy.
+      press("Wyjmij sowa z grupy ptaki");
+      expect(document.activeElement).toBe(screen.getAllByTestId("kid-lesson-group-item")[0]);
+    });
+
+    it("tekst z lukami: ostatnia luka przenosi fokus na „Sprawdź”, choć w banku zostały słowa", () => {
+      renderKid(<LessonClozeView {...makeExerciseProps(task({ kind: "lesson_cloze", instructionPl: "Uzupełnij", segments: [{ text: "A " }, { gapId: id(8) }, { text: " b " }, { gapId: id(9) }], words: abc }))} />);
+      press("Wstaw He do luki 1");
+      expect(focusedText()).toBe("plays");
+      press("Wstaw plays do luki 2");
+      expect(focusedText()).toBe("Sprawdź");
+    });
+
+    it("dotyk bez fokusu na kafelku niczego nie przenosi, a przytrzymany Enter nie wkłada kolejnych", () => {
+      renderKid(<LessonOrderView {...makeExerciseProps(task({ kind: "lesson_order", instructionPl: "Ułóż", items: abc }))} />);
+      fireEvent.click(screen.getByRole("button", { name: "Dodaj klocek: He" }));
+      expect(document.activeElement).toBe(document.body);
+      expect(fireEvent.keyDown(screen.getByRole("button", { name: "Dodaj klocek: plays" }), { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(screen.getByRole("button", { name: "Dodaj klocek: plays" }), { key: "Enter" })).toBe(true);
+      expect(fireEvent.keyDown(screen.getByRole("button", { name: "Dodaj klocek: plays" }), { key: "Tab", repeat: true })).toBe(true);
+      expect(fireEvent.keyDown(screen.getByTestId("kid-lesson-check"), { key: "Enter", repeat: true })).toBe(false);
+    });
+
+    it("grupy: przytrzymany Enter na nazwie grupy nie wkłada kolejnych słów", () => {
+      renderKid(<LessonGroupView {...makeExerciseProps(task({ kind: "lesson_group", instructionPl: "Pogrupuj", groups: [{ id: id(8), text: "ssaki" }, { id: id(9), text: "ptaki" }], items: [{ id: id(3), text: "pies" }, { id: id(4), text: "kot" }] }))} />);
+      const target = screen.getAllByTestId("kid-lesson-group-target")[0]!;
+      expect(fireEvent.keyDown(target, { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(target, { key: "Enter" })).toBe(true);
+    });
+  });
+
+  it("order blocks are buttons inside list items", () => {
+    const props = makeExerciseProps(task({ kind: "lesson_order", instructionPl: "Ułóż", items: [{ id: id(3), text: "He" }, { id: id(4), text: "plays" }] }));
+    renderKid(<LessonOrderView {...props} />);
+    const names = () => screen.getAllByRole("listitem").map((entry) => entry.querySelector("button")?.textContent);
+    expect(names()).toEqual(["He", "plays"]);
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj klocek: plays" }));
+    expect(screen.getByRole("button", { name: "Cofnij klocek: plays" })).toBeTruthy();
+    expect(names()).toEqual(["plays", "He"]);
   });
 
   it("gap and sentence forms keep text payloads and only play issued audio", () => {
@@ -741,8 +889,11 @@ describe("lesson exercise views", () => {
     fireEvent.change(input, { target: { value: "1 250 m" } });
     fireEvent.submit(input.closest("form")!);
     expect(props.handlers.onSubmitText).toHaveBeenLastCalledWith("1 250 m");
-    // Uproszczone akcje sesji (#145): w zadaniu zostaje tylko „Nie pamiętam”.
+    // Przykład w pustym polu mógłby być wynikiem albo mieć inną jednostkę niż zadanie.
+    expect(input.placeholder).not.toMatch(/\d/);
+    // Uproszczone akcje sesji (#145): zostaje jedna; wyniku się nie pamięta, tylko liczy.
     expect(screen.queryByTestId("kid-skip")).toBeNull();
+    expect(screen.getByTestId("kid-not-remember").textContent).toBe("Nie wiem");
     fireEvent.click(screen.getByTestId("kid-not-remember"));
     expect(props.handlers.onNotRemember).toHaveBeenCalledOnce();
     unmount();
@@ -791,6 +942,7 @@ describe("lesson content language (lang attributes)", () => {
     renderKid(<LessonGroupView {...props} />);
     expect(screen.getAllByTestId("kid-lesson-group-item").map(langOf)).toEqual([en, en, en, en]);
     fireEvent.click(screen.getByText("dog"));
+    fireEvent.click(screen.getByText("zwierzęta"));
     expect(screen.getAllByTestId("kid-lesson-group-member").map(langOf)).toEqual([en]);
     for (const target of screen.getAllByTestId("kid-lesson-group-target")) expect(target.hasAttribute("lang")).toBe(false);
     for (const bin of screen.getAllByTestId("kid-lesson-group-bin")) expect(bin.hasAttribute("lang")).toBe(false);

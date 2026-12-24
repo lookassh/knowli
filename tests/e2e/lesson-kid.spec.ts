@@ -219,7 +219,7 @@ test("child works a whole lesson: card → notice → choice → blocks → gap 
   await expect(page.getByTestId("kid-lesson-gap-hint")).toContainText("(play)");
   await page.getByTestId("kid-lesson-gap-input").fill("play");
   await page.getByTestId("kid-lesson-check").click();
-  await expect(page.getByTestId("kid-feedback")).toContainText("Mała wskazówka");
+  await expect(page.getByTestId("kid-feedback")).toContainText("Zobacz rozwiązanie");
   await expect(page.getByTestId("kid-lesson-feedback-hint")).toContainText("W 3. osobie dodaj -s.");
   await expect(page.getByTestId("kid-lesson-correct")).toContainText("he plays football");
   await page.getByTestId("kid-next").click();

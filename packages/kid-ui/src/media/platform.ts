@@ -77,6 +77,8 @@ export class LevelMonitorUnavailableError extends Error {
 export interface AudioPlaybackOptions {
   /** Tempo odtwarzania (1 = normalne); wysokość głosu pozostaje zachowana. */
   rate?: number;
+  /** Tylko kopia, którą przeglądarka już ma: bez żądania do sieci; bez kopii odtworzenie rzuca. */
+  cachedOnly?: boolean;
 }
 
 /** Tempo wolnego odsłuchu zdania. */
@@ -132,4 +134,6 @@ export interface PlatformMedia {
    * pobierze się ponownie przy wyświetleniu zadania.
    */
   preloadImage?(url: string): Promise<void>;
+  /** Pobranie nagrania do pamięci przeglądarki, żeby `cachedOnly` miało co zagrać bez sieci; niczego nie odtwarza. */
+  preloadAudio?(url: string): Promise<void>;
 }

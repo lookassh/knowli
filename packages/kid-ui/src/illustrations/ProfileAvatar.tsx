@@ -87,8 +87,8 @@ function isAvatarKey(value: string): value is AvatarKey {
   return (PROFILE_AVATAR_KEYS as readonly string[]).includes(value);
 }
 
-/** Zwierzęcy awatar profilu dziecka; nieznany klucz daje neutralną buźkę. */
-export function ProfileAvatar({ avatarKey, size = 72 }: { avatarKey: string; size?: number }): ReactElement {
+/** Zwierzęcy awatar profilu dziecka; brak klucza albo nieznany klucz daje neutralną buźkę. */
+export function ProfileAvatar({ avatarKey = "", size = 72 }: { avatarKey: string | undefined; size?: number }): ReactElement {
   const known = isAvatarKey(avatarKey);
   return (
     <svg

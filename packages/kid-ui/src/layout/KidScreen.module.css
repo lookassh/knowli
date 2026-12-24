@@ -63,12 +63,18 @@
   gap: 8px;
 }
 
+.actions:has(> [role="alert"]) {
+  grid-template-rows: auto minmax(54px, auto) minmax(48px, auto);
+}
+
 .primary {
   min-height: 54px;
 }
 
 .secondary {
   min-height: 48px;
+  justify-content: center;
+  gap: 8px;
 }
 
 .primary,

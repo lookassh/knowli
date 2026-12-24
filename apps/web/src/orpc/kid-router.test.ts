@@ -522,7 +522,7 @@ describe("kid oRPC router — sesje (POST)", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual(sessionSummary);
-    expect(endSession).toHaveBeenCalledWith(services, sessionId, undefined);
+    expect(endSession).toHaveBeenCalledWith(services, sessionId, undefined, undefined);
   });
 
   it("end z pustym obiektem {} działa jak brak raportu (paritet z kid-ui)", async () => {
@@ -535,7 +535,19 @@ describe("kid oRPC router — sesje (POST)", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(endSession).toHaveBeenCalledWith(services, sessionId, undefined);
+    expect(endSession).toHaveBeenCalledWith(services, sessionId, undefined, undefined);
+  });
+
+  it("end przekazuje chwilę prośby o koniec, a zły format odrzuca", async () => {
+    vi.mocked(endSession).mockResolvedValueOnce(sessionSummary as never);
+    const send = (requestedAt: string) => call(`/sessions/${sessionId}/end`, {
+      method: "POST", body: JSON.stringify({ requestedAt }), headers: { "content-type": "application/json" },
+    });
+    expect((await send("2026-10-14T10:00:00.000Z")).status).toBe(200);
+    expect(endSession).toHaveBeenCalledWith(services, sessionId, undefined, "2026-10-14T10:00:00.000Z");
+    const rejected = await send("wczoraj");
+    await expect(rejected.json()).resolves.toMatchObject({ code: "validation" });
+    expect(endSession).toHaveBeenCalledTimes(1);
   });
 
   it("end z poprawnym raportem przekazuje go do endSession", async () => {
@@ -548,7 +560,7 @@ describe("kid oRPC router — sesje (POST)", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(endSession).toHaveBeenCalledWith(services, sessionId, validReport);
+    expect(endSession).toHaveBeenCalledWith(services, sessionId, validReport, undefined);
   });
 
   it("end z raportem w nieznanej wersji daje validation + reason aktualizacji", async () => {

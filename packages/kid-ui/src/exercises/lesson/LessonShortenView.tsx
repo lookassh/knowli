@@ -1,14 +1,15 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { MAX_TEXT_ATTEMPT_LENGTH, messages } from "@learning/contracts";
 import { format } from "../../format";
 import { ActionButton } from "../../components/ActionButton";
 import { AnswerTextArea } from "../../components/AnswerField";
 import { AnswerSegments } from "../../components/AnswerSegments";
 import { ExerciseFrame } from "../ExerciseFrame";
-import { SpeechRecordButton } from "../SpeechRecordButton";
+import { MicDeniedNotice, SpeechRecordButton } from "../SpeechRecordButton";
 import { useRetryReset } from "../useRetryReset";
 import { useDictationField } from "./useDictation";
 import type { ExerciseProps } from "../types";
+import { longText } from "../text-fit";
 
 /**
  * „Skróć odpowiedź” (`lesson_shorten`, technicznie odpowiedź otwarta):
@@ -22,13 +23,13 @@ import type { ExerciseProps } from "../types";
  * Z `speechInput` dziecko może też powiedzieć krótszą wersję: dyktowanie
  * zastępuje treść pola, a oryginał z zaznaczeniami zostaje widoczny wyżej.
  */
-export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry, submitted = null }: ExerciseProps) {
+export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAvailable, recordingPhase, microphoneReady, inputLevel, recordingNotice, dictation, keepDraftOnRetry }: ExerciseProps) {
   const original = task.prompt.kind === "lesson_shorten" ? task.prompt.originalAnswer : "";
-  const [text, setText] = useState(submitted?.text ?? original);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const focusField = () => inputRef.current?.focus({ preventScroll: true });
-  const dictationField = useDictationField(dictation, setText, focusField, submitted);
-  useRetryReset(dock, () => { setText(original); dictationField.reset(); }, focusField, keepDraftOnRetry);
+  const dictationField = useDictationField(dictation, original, focusField, task.pendingAnswer);
+  const { text } = dictationField;
+  useRetryReset(dock, dictationField.reset, focusField, keepDraftOnRetry);
 
   if (task.prompt.kind !== "lesson_shorten") return null;
   const showMic = task.prompt.speechInput !== undefined && micAvailable && !mockTest;
@@ -45,7 +46,7 @@ export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAva
       task={task}
       content={(
         <div className="kid-lesson-shorten" data-testid="kid-lesson-shorten">
-          <p className="kid-lesson-source" data-testid="kid-lesson-source">{task.prompt.prompt}</p>
+          <p className="kid-lesson-source" {...longText(task.prompt.prompt)} data-testid="kid-lesson-source">{task.prompt.prompt}</p>
           <AnswerSegments
             layout="text"
             segments={task.prompt.answerSegments}
@@ -67,7 +68,7 @@ export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAva
               id={inputId}
               data-testid="kid-lesson-input"
               value={text}
-              onChange={(event) => { setText(event.target.value); dictationField.onTextChange(event.target.value); handlers.onEdit(); }}
+              onChange={(event) => { dictationField.changeText(event.target.value); handlers.onEdit(); }}
               submitOnEnter
               // Same cap as the server contract, so the edited answer is never rejected.
               maxLength={MAX_TEXT_ATTEMPT_LENGTH}
@@ -95,6 +96,7 @@ export function LessonShortenView({ task, busy, dock, handlers, mockTest, micAva
               onCancel={handlers.onCancelRecording}
             />
           )}
+          <MicDeniedNotice notice={micAvailable ? null : recordingNotice} />
         </div>
       )}
       actions={(

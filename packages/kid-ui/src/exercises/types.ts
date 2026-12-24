@@ -26,22 +26,14 @@ export interface ExerciseHandlers {
   onRecord(): void;
   onStopRecording(): void;
   onCancelRecording(): void;
+  /** Dziecko, które nie czyta, puściło przycisk: nagranie może skończyć się samo po ciszy. */
+  onHandsFreeRecording(): void;
   onPrepareRecording(): void;
-}
-
-export interface SubmittedText {
-  text: string;
-  inputMethod: "keyboard" | "speech";
-  /** Ostatni wynik dyktowania sprzed wysłania; dopiero nowszy zastępuje tekst. */
-  dictationSeq: number | null;
 }
 
 export interface ExerciseProps {
   mockTest?: boolean;
   task: TaskDto;
-  /** Krótkotrwały szkic luk; zachowuje pola gdy widok zadania ustępuje feedbackowi. */
-  letterDraft?: Readonly<Record<number, string>>;
-  onLetterDraftChange?: (letters: Record<number, string>) => void;
   busy: boolean;
   recording: boolean;
   automaticRecording?: boolean;
@@ -52,12 +44,18 @@ export interface ExerciseProps {
   /** Nagrywanie nie powiodło się technicznie lub nie wykryto mowy. */
   technicalRecordingIssue?: boolean;
   recordingMode: RecordingModeDto;
+  /** Dziecko nie czyta: nagrywanie działa też na dotknięcie (`SpeechRecordButton`). */
+  tapToRecord?: boolean | undefined;
   /** Mikrofon dostępny: sesja włączona i brak odmowy. */
   micAvailable: boolean;
+  /** Mikrofon miał działać, ale przeglądarka go odmówiła. Trwa do końca sesji, inaczej niż `recordingNotice`. */
+  micDenied: boolean;
   /** URL niezmiennej ilustracji karty (route media hosta). */
   mediaUrl: (assetId: string) => string;
   /** Podświetlenia opcji po próbie wyboru; puste poza feedbackiem. */
   optionOutcomes: ReadonlyMap<string, OptionOutcome>;
+  /** `false`: rozwiązanie już pokazano („Nie pamiętam” albo wcześniejsza próba), więc bez gwiazdek. */
+  celebrate?: boolean;
   /**
    * Odsłuch poprawnego słowa w feedbacku `picture_recognition`: identyfikator
    * ujawniony serwerowo dopiero wraz z oceną (audio_issued przed HTTP).
@@ -77,9 +75,10 @@ export interface ExerciseProps {
   dock?: ReactNode;
   /** Pokazany feedback jest techniczny („Nie udało się ocenić”): ponowienie nie czyści szkicu odpowiedzi. */
   keepDraftOnRetry?: boolean;
-  /** Ostatnio wysłany tekst tego zadania: pole startuje z nim, gdy ekran braku sieci odmontował widok. */
-  submitted?: SubmittedText | null;
-  /** Jedna poprawka odpowiedzi otwartej: podpowiedź z oceny i oceniony tekst. */
-  correction?: { hint: string; answer: string } | null;
+  /**
+   * Jedna poprawka odpowiedzi otwartej albo rachunku: podpowiedź z oceny i oceniony tekst.
+   * `text` i `inputMethod`: od czego zaczyna pole zadania wznowionego w trakcie poprawki.
+   */
+  correction?: { hint: string; answer: string; text?: string; inputMethod?: "speech" | undefined } | null;
   handlers: ExerciseHandlers;
 }

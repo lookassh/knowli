@@ -173,7 +173,8 @@ test("choice feedback dock fits tablet and desktop viewports", async ({ page }) 
 
 test("dock stays reachable after the viewport shrinks and long feedback fits a small screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const fixture = completedRecallFixture();
+  // Treść stoi pod poleceniem, więc pole wchodzi pod panel dopiero przy kilku wierszach pytania.
+  const fixture = completedRecallFixture({ prompt: "sprzeciwianie się rozdzieleniu Kościoła od państwa, czyli bardzo długie słowo z dawnej angielskiej książki" });
   fixture.attempts = [{ ...fixture.attempts[0]!, feedback: { kind: "incorrect" as const, correctText: "antidisestablishmentarianism" }, taskState: "issued" as const }] as unknown as typeof fixture.attempts;
   await installKidUiFixture(page, fixture);
   await openTask(page);

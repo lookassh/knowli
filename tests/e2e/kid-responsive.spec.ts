@@ -417,15 +417,15 @@ test("deck flow stays within the viewport matrix and keeps all decks reachable",
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   const reducedMotion = await page.evaluate(() => {
-    const indicator = document.createElement("span");
-    indicator.className = "kid-recording";
-    document.body.append(indicator);
-    const style = getComputedStyle(indicator);
-    const result = { matches: matchMedia("(prefers-reduced-motion: reduce)").matches, animationName: style.animationName };
-    indicator.remove();
+    const meter = document.createElement("div");
+    meter.className = "kid-input-level";
+    const bar = meter.appendChild(document.createElement("span"));
+    document.body.append(meter);
+    const result = { matches: matchMedia("(prefers-reduced-motion: reduce)").matches, transition: getComputedStyle(bar).transitionProperty };
+    meter.remove();
     return result;
   });
-  expect(reducedMotion).toEqual({ matches: true, animationName: "none" });
+  expect(reducedMotion).toEqual({ matches: true, transition: "none" });
 });
 
 test("summary actions remain reachable without horizontal overflow on short phones and larger screens", async ({ page }, testInfo) => {
@@ -447,7 +447,7 @@ test("summary actions remain reachable without horizontal overflow on short phon
     await waitForKidScale(page, viewport.scale);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflow, `horizontal overflow at ${viewport.width}x${viewport.height}`).toBe(false);
-    const again = page.getByTestId("kid-again");
+    const again = page.getByTestId("kid-choose-deck");
     await again.scrollIntoViewIfNeeded();
     await expect(again).toBeInViewport();
     await expect(again).toBeEnabled();
@@ -644,9 +644,9 @@ async function measureOptions(page: Page) {
   }));
 }
 
-test("short reading options form a 2x2 grid on phones", async ({ page }) => {
+test("short reading options form a 2x2 grid on phones and tablets", async ({ page }) => {
   await openReadingChoices(page, ["noga", "ręka", "głowa", "pomarańcza"]);
-  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }]) {
+  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }, { width: 768, height: 1024 }]) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
     const root = (await measure(page, { root: ".kid-learning" })).root;
@@ -667,7 +667,7 @@ test("short reading options form a 2x2 grid on phones", async ({ page }) => {
 
 test("short reading options keep the outcome badge clear of the label without changing card height", async ({ page }) => {
   await openReadingChoices(page, ["pomarańcza", "przyjaciel", "głowa", "oko"], true);
-  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }]) {
+  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }, { width: 768, height: 1024 }]) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
     const options = page.getByTestId("kid-option");
@@ -683,13 +683,14 @@ test("short reading options keep the outcome badge clear of the label without ch
       const badge = element.querySelector("[data-outcome]:not(button)") as HTMLElement | null;
       const l = label.getBoundingClientRect();
       const b = badge?.getBoundingClientRect();
-      return { outcome: element.getAttribute("data-outcome"),
+      return { outcome: element.getAttribute("data-outcome"), badge: b?.width ?? 0,
         overlap: b ? !(b.right <= l.left || b.left >= l.right || b.bottom <= l.top || b.top >= l.bottom) : null };
     }));
     const withOutcome = outcomes.filter((entry) => entry.outcome === "wrong" || entry.outcome === "correct");
     expect(withOutcome, `cards with an outcome: ${name}`).toHaveLength(2);
     for (const entry of withOutcome) {
       expect(entry.overlap, `${entry.outcome} badge overlaps label: ${name}`).toBe(false);
+      if (viewport.width >= 600) expect(entry.badge, `${entry.outcome} badge size: ${name}`).toBeGreaterThanOrEqual(40);
     }
     const after = await heights();
     for (const [index, height] of after.entries()) {
@@ -705,7 +706,7 @@ test("short reading options keep the outcome badge clear of the label without ch
 test("a wide short label takes a full row instead of being clipped", async ({ page }) => {
   // Ten wide glyphs pass the length check but do not fit half of a phone row.
   await openReadingChoices(page, ["WWWWWWWWWW", "noga", "ręka", "oko"]);
-  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }]) {
+  for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }, { width: 768, height: 1024 }]) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
     const root = (await measure(page, { root: ".kid-learning" })).root;
@@ -733,15 +734,15 @@ test("long reading options stay in one column", async ({ page }) => {
   }
 });
 
-test("short reading options keep one column on tablets and desktops", async ({ page }) => {
+test("short reading options keep one column on a phone held sideways", async ({ page }) => {
   await openReadingChoices(page, ["noga", "ręka", "głowa", "oko"]);
-  for (const viewport of [{ width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
+  for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     const name = `${viewport.width}x${viewport.height}`;
     await resizeAndSettle(page, viewport);
     const options = await measureOptions(page);
     expect(new Set(options.map((option) => Math.round(option.left))).size, `one column: ${name}`).toBe(1);
     for (const [index, option] of options.entries()) {
-      expect(option.height, `option ${index} height: ${name}`).toBeGreaterThanOrEqual(56);
+      expect(option.height, `option ${index} height: ${name}`).toBeGreaterThanOrEqual(48);
     }
   }
 });
@@ -859,8 +860,9 @@ test("picture listening keeps the instruction guidance distinct and clear of the
         document.querySelector("[data-testid='kid-instruction'] > span")!.textContent = value;
       }, text);
     }
-    for (const viewport of [{ width: 360, height: 800 }, { width: 320, height: 640 }]) {
-      const name = `${viewport.width}x${viewport.height}${text === null ? "" : " long"}`;
+    for (const [viewport, rootFontSize] of [[{ width: 360, height: 800 }, "100%"], [{ width: 320, height: 640 }, "100%"], [{ width: 390, height: 844 }, "130%"], [{ width: 390, height: 844 }, "150%"], [{ width: 320, height: 640 }, "150%"]] as const) {
+      const name = `${viewport.width}x${viewport.height} ${rootFontSize}${text === null ? "" : " long"}`;
+      await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, rootFontSize);
       await resizeAndSettle(page, viewport);
       const layout = await measure(page, {
         row: "[data-testid='kid-instruction']",
@@ -879,6 +881,22 @@ test("picture listening keeps the instruction guidance distinct and clear of the
         expect(intersects(rect, layout.text), `${label} intersects the instruction text: ${name}`).toBe(false);
       }
       expect(layout.scrollWidth, `horizontal overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
+      expect(layout.text.top, `text inside the bubble: ${name}`).toBeGreaterThanOrEqual(layout.row.top);
+      expect(layout.text.bottom, `text inside the bubble: ${name}`).toBeLessThanOrEqual(layout.row.bottom);
+      expect(await page.getByTestId("kid-instruction-text").evaluate((node) => {
+        const range = document.createRange();
+        return [...node.textContent!.matchAll(/\p{L}+/gu)].filter((word) => {
+          range.setStart(node.firstChild!, word.index);
+          range.setEnd(node.firstChild!, word.index + word[0].length);
+          return range.getClientRects().length > 1;
+        }).map(([word]) => word);
+      }), `words broken between lines: ${name}`).toEqual([]);
     }
   }
+  // With forced colours backgrounds disappear, so only the border shows the bubble.
+  await page.emulateMedia({ forcedColors: "active" });
+  expect(await page.getByTestId("kid-instruction").evaluate((node) => {
+    const bubble = getComputedStyle(node, "::before");
+    return bubble.borderTopWidth !== "0px" && bubble.borderTopColor !== "rgba(0, 0, 0, 0)" && bubble.borderTopColor !== bubble.backgroundColor;
+  }), "the bubble has a visible border").toBe(true);
 });

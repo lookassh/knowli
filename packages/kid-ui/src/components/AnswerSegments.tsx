@@ -154,18 +154,23 @@ const INLINE_MAX_LENGTH = 10;
  * a słowo szersze od karty — wyjątkowo w środku. Kolor nie jest jedynym
  * nośnikiem: zaznaczenie ma obwódkę i podkreślenie, a wiersz etykietę.
  */
-export function LessonAnswerComparison({ answerSegments, correctText, correctSegments }: {
+export function LessonAnswerComparison({ answerSegments, correctText, correctSegments, lang, titled = false }: {
   answerSegments: readonly SpellingSegment[] | null;
   correctText: string | null;
   correctSegments: readonly SpellingSegment[] | null;
+  /** Język poprawnej odpowiedzi (locale treści zadania). */
+  lang?: string | undefined;
+  /** Tytuł karty nazywa już rozwiązanie: samo stoi wtedy bez powtórzonej etykiety. */
+  titled?: boolean;
 }): ReactElement | null {
-  const given = answerSegments !== null && answerSegments.length > 0 ? answerSegments : null;
+  // Bez zaznaczeń wiersz tylko powtarza to, co stoi w polu zadania nad panelem.
+  const given = answerSegments?.some((segment) => segment.state !== "plain") ? answerSegments : null;
   if (given === null && correctText === null) return null;
   // Etykiety z boku tylko przy krótkim pojedynczym słowie: kolumna odpowiedzi ma
   // szerokość słowa, więc dłuższe stoi pod etykietą na całą szerokość karty
   // (320 px okna mieści obok etykiety ok. 12 znaków w tym rozmiarze).
   const shortWord = (text: string) => !/\s/u.test(text.trim()) && [...text.trim()].length <= INLINE_MAX_LENGTH;
-  const inline = (given === null || shortWord(given.map((segment) => segment.text).join(""))) &&
+  const inline = (given === null ? !titled : shortWord(given.map((segment) => segment.text).join(""))) &&
     (correctText === null || shortWord(correctText));
   return (
     <div className="kid-lesson-compare" data-layout={inline ? "inline" : "stacked"} data-testid="kid-lesson-compare">
@@ -179,8 +184,8 @@ export function LessonAnswerComparison({ answerSegments, correctText, correctSeg
       )}
       {correctText !== null && (
         <>
-          <span className="kid-spelling-row-label kid-lesson-compare__label">{messages.kid.lessonCorrectAnswer}</span>
-          <span className="kid-lesson-compare__answer kid-lesson-compare__answer--expected" data-testid="kid-lesson-correct" lang="en-GB">
+          {(given !== null || !titled) && <span className="kid-spelling-row-label kid-lesson-compare__label">{messages.kid.lessonCorrectAnswer}</span>}
+          <span className="kid-lesson-compare__answer kid-lesson-compare__answer--expected" data-testid="kid-lesson-correct" lang={lang}>
             <AnswerLine segments={correctSegments ?? [{ text: correctText, state: "plain" }]} variant="expected" />
           </span>
         </>

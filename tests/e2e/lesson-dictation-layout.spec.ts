@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { AttemptDto, DictationDto, TaskDto } from "@learning/contracts";
 import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
-import { expectFrameFillsViewport } from "./helpers/kid-frame";
+import { expectDockSettled, expectFrameFillsViewport, expectSolutionInView } from "./helpers/kid-frame";
+import { installFakeMicrophone } from "./helpers/fake-microphone";
+import { paintedContrast } from "./helpers/contrast";
 
 /**
  * Dyktowanie odpowiedzi otwartej w interfejsie dziecka (Etap 3 przedmiotów
@@ -77,66 +79,13 @@ function fixture(tasks: TaskDto[], attempts: AttemptDto[] = []): KidUiFixture {
 
 interface DictationCall { path: string; contentType: string; body: string }
 
-/**
- * Deterministyczny mikrofon (jak w speech-recording-ux): zgoda nadana, strumień
- * liczy zatrzymane ścieżki, MediaRecorder oddaje krótki WebM, a Web Audio
- * dekoduje go do 2 s ciszy — bez zależności od urządzenia hosta CI.
- */
-async function installFakeMicrophone(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const state = window as unknown as { __microphoneTrackStops?: number };
-    state.__microphoneTrackStops = 0;
-    Object.defineProperty(navigator, "permissions", {
-      configurable: true,
-      value: { query: async () => ({ state: "granted" }) },
-    });
-    const track = { kind: "audio", stop: () => { state.__microphoneTrackStops = (state.__microphoneTrackStops ?? 0) + 1; }, addEventListener: () => undefined };
-    const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
-    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => stream } });
-    class FakeMediaRecorder {
-      static isTypeSupported(type: string): boolean { return type.includes("webm"); }
-      state = "inactive";
-      ondataavailable: ((event: { data: Blob }) => void) | null = null;
-      onstop: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      start(): void { this.state = "recording"; }
-      stop(): void {
-        this.state = "inactive";
-        const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67]);
-        queueMicrotask(() => {
-          this.ondataavailable?.({ data: new Blob([webm]) });
-          this.onstop?.();
-        });
-      }
-    }
-    (window as unknown as { MediaRecorder: typeof FakeMediaRecorder }).MediaRecorder = FakeMediaRecorder;
-    const decoded = (length: number, sampleRate: number) => ({
-      duration: length / sampleRate, length, sampleRate, numberOfChannels: 1, getChannelData: () => new Float32Array(length),
-    });
-    class FakeAudioContext {
-      readonly state = "running";
-      async decodeAudioData(): Promise<AudioBuffer> { return decoded(96_000, 48_000) as unknown as AudioBuffer; }
-      createMediaStreamSource() { return { connect: () => undefined }; }
-      createAnalyser() { return { fftSize: 256, getFloatTimeDomainData: (samples: Float32Array) => samples.fill(0.05), disconnect: () => undefined }; }
-      async close(): Promise<void> {}
-    }
-    class FakeOfflineAudioContext {
-      readonly destination = {};
-      constructor(readonly channels: number, readonly length: number, readonly sampleRate: number) {}
-      createBufferSource() { return { buffer: null as AudioBuffer | null, connect: () => undefined, start: () => undefined }; }
-      async startRendering(): Promise<AudioBuffer> { return decoded(this.length, this.sampleRate) as unknown as AudioBuffer; }
-    }
-    Object.defineProperty(window, "AudioContext", { configurable: true, value: FakeAudioContext });
-    Object.defineProperty(window, "OfflineAudioContext", { configurable: true, value: FakeOfflineAudioContext });
-  });
-}
-
 async function microphoneTrackStops(page: Page): Promise<number> {
   return page.evaluate(() => (window as unknown as { __microphoneTrackStops?: number }).__microphoneTrackStops ?? 0);
 }
 
 async function open(page: Page, kidFixture: KidUiFixture, results: DictationDto[]): Promise<DictationCall[]> {
-  await installFakeMicrophone(page);
+  // `prompt`: pierwsze dotknięcie włącza mikrofon; przy nadanej zgodzie od razu by nagrywało.
+  await installFakeMicrophone(page, { permission: "prompt" });
   await installKidUiFixture(page, kidFixture);
   const calls: DictationCall[] = [];
   // po fixture, więc ma pierwszeństwo przed jego trasą „brak dopasowania”
@@ -206,7 +155,7 @@ async function expectReachable(page: Page, viewport: { width: number; height: nu
 const FIELD_TARGETS: Target[] = [
   { testId: "kid-lesson-source" },
   { testId: "kid-lesson-input", minHeight: 48 },
-  { testId: "kid-record", minHeight: 48 },
+  { testId: "kid-record", minHeight: 54 },
   { testId: "kid-lesson-check", minHeight: 54 },
 ];
 
@@ -231,7 +180,7 @@ test("open answer: heard text lands in the field, can be corrected and is sent a
 
   await dictate(page);
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
-  await expect(page.getByTestId("kid-record-status")).toHaveText("Sprawdź, czy dobrze cię usłyszałem. Możesz poprawić.");
+  await expect(page.getByTestId("kid-record-status")).toHaveText("Sprawdź, czy wszystko się zgadza. Możesz poprawić.");
   expect(calls).toHaveLength(1);
   expect(calls[0]!.path).toBe(`/api/v1/kid/tasks/${openTaskId}/dictation`);
   expect(calls[0]!.contentType).toContain("multipart/form-data");
@@ -259,12 +208,14 @@ test("open answer: heard text lands in the field, can be corrected and is sent a
 });
 
 test("open answer: one correction keeps the text and the hint and fits every form factor", async ({ page }, testInfo) => {
-  const hint = "Dobra część odpowiedzi już jest. Dodaj brakującą część.";
+  const hint = "Część już masz. Brakuje jeszcze czegoś ważnego.";
   const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000724", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: hint } };
   await open(page, fixture([openTask], [first, attempt("10000000-0000-4000-8000-000000000725", openTaskId)]), [{ status: "heard", text: EDITED }]);
   await page.getByTestId("kid-lesson-input").fill(HEARD);
   await page.getByTestId("kid-lesson-check").click();
   await expect(page.getByTestId("kid-next")).toHaveText("Popraw odpowiedź");
+  await expect(page.getByTestId("kid-technical-next")).toHaveText("Pokaż odpowiedź");
+  await expectDockSettled(page);
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await expectReachable(page, viewport, [{ testId: "kid-next", minHeight: 54 }, { testId: "kid-technical-next", minHeight: 48 }]);
@@ -272,8 +223,9 @@ test("open answer: one correction keeps the text and the hint and fits every for
   }
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
-  await expect(page.getByTestId("kid-correction-hint")).toHaveText(hint);
+  await expect(page.getByTestId("kid-correction-hint")).toHaveText(`Wskazówka: ${hint}`);
   await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
+  await expect(page.getByTestId("kid-not-remember")).toHaveText("Pokaż odpowiedź");
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await expectReachable(page, viewport, [{ testId: "kid-correction-hint" }, ...FIELD_TARGETS, { testId: "kid-not-remember", minHeight: 48 }]);
@@ -285,13 +237,18 @@ test("open answer: one correction keeps the text and the hint and fits every for
   await page.getByTestId("kid-lesson-check").click();
   await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
   await expect(page.getByTestId("kid-next")).toHaveText("Dalej");
+  await expectDockSettled(page);
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await page.screenshot({ path: testInfo.outputPath(`corrected-${viewport.width}x${viewport.height}.png`) });
+  }
 });
 
-test("open answer: the correction survives a lost connection and Dalej goes straight to the next task", async ({ page }) => {
+test("open answer: the correction survives a lost connection and „Pokaż odpowiedź” shows the solution before the next task", async ({ page }, testInfo) => {
   const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000726", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } };
-  const skipped: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000727", openTaskId), modality: "skip", feedback: null };
+  const shown: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000727", openTaskId), modality: "dont_remember", feedback: { kind: "incorrect", correctText: EDITED } };
   const nextTask: TaskDto = { ...openTask, taskId: "10000000-0000-4000-8000-000000000728" };
-  await open(page, fixture([openTask, nextTask], [first, skipped]), []);
+  await open(page, fixture([openTask, nextTask], [first, shown]), []);
   await page.getByTestId("kid-lesson-input").fill(HEARD);
   await page.getByTestId("kid-lesson-check").click();
   await expect(page.getByTestId("kid-next")).toHaveText("Popraw odpowiedź");
@@ -300,23 +257,130 @@ test("open answer: the correction survives a lost connection and Dalej goes stra
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
   await page.getByTestId("kid-technical-next").click();
+  await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText(EDITED);
+  await expect(page.getByTestId("kid-feedback-dock")).toHaveAttribute("data-tone", "neutral");
+  await expectDockSettled(page);
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await expectReachable(page, viewport, [{ testId: "kid-feedback-correct-answer" }, { testId: "kid-next", minHeight: 54 }]);
+    await page.screenshot({ path: testInfo.outputPath(`correction-shown-${viewport.width}x${viewport.height}.png`) });
+  }
+  await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue("");
   await expect(page.locator("#kid-feedback-title")).toHaveCount(0);
+});
+
+test("open answer: the result panel does not cut the question while empty microphone space is left above it", async ({ page }, testInfo) => {
+  const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000735", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Część już masz. Brakuje jeszcze czegoś ważnego." } };
+  const shown: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000736", openTaskId), modality: "dont_remember", feedback: { kind: "incorrect", correctText: EDITED } };
+  await open(page, fixture([openTask], [first, shown]), [{ status: "heard", text: HEARD }]);
+  await dictate(page);
+  await page.getByTestId("kid-lesson-check").click();
+  for (const state of ["error", "shown"] as const) {
+    if (state === "shown") await page.getByTestId("kid-technical-next").click();
+    await expect(page.getByTestId(state === "error" ? "kid-technical-next" : "kid-feedback-correct-answer")).toBeVisible();
+    await expect(page.getByTestId("kid-record-status")).toHaveCount(0);
+    await expectDockSettled(page);
+    const [question, material] = await page.getByTestId("kid-lesson-source").evaluate((source) =>
+      [source, source.closest("[data-testid='kid-material']")!].map((element) => element.getBoundingClientRect().top));
+    expect(question!, state).toBeGreaterThanOrEqual(material!);
+    await page.screenshot({ path: testInfo.outputPath(`question-${state}-390x844.png`) });
+  }
+});
+
+test("open answer: a correction that could not be assessed still offers the solution instead of „Dalej”", async ({ page }) => {
+  const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000732", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } };
+  const failed: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000733", openTaskId), taskState: "issued", feedback: { kind: "not_assessed" } };
+  const shown: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000734", openTaskId), modality: "dont_remember", feedback: { kind: "incorrect", correctText: EDITED } };
+  await open(page, fixture([openTask], [first, failed, shown]), []);
+  await page.getByTestId("kid-lesson-input").fill("Poziomica to linia.");
+  await page.getByTestId("kid-lesson-check").click();
+  await page.getByTestId("kid-next").click();
+  await page.getByTestId("kid-lesson-input").fill(HEARD);
+  await page.getByTestId("kid-lesson-check").click();
+  await expect(page.locator("#kid-feedback-title")).toHaveText("Nie udało się ocenić. Spróbuj jeszcze raz.");
+  await expect(page.getByTestId("kid-next")).toHaveText("Spróbuj jeszcze raz");
+  await expect(page.getByTestId("kid-technical-next")).toHaveText("Pokaż odpowiedź");
+  const [sent] = await Promise.all([
+    page.waitForRequest((request) => /\/attempts$/.test(new URL(request.url()).pathname) && request.method() === "POST"),
+    page.getByTestId("kid-technical-next").click(),
+  ]);
+  expect(sent.postDataJSON()).toMatchObject({ modality: "dont_remember" });
+  await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText(EDITED);
+});
+
+test("open answer: after a reload the correction is back with its hint and the child's text", async ({ page }, testInfo) => {
+  const hint = "Część już masz. Brakuje jeszcze czegoś ważnego.";
+  const resumed: TaskDto = { ...openTask, correction: { hintPl: hint, answer: HEARD, text: HEARD } };
+  const failed: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000737", openTaskId), taskState: "issued", feedback: { kind: "not_assessed" } };
+  const shown: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000738", openTaskId), modality: "dont_remember", feedback: { kind: "incorrect", correctText: EDITED } };
+  await open(page, fixture([resumed], [failed, shown]), []);
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
+  await expect(page.getByTestId("kid-correction-hint")).toHaveText(`Wskazówka: ${hint}`);
+  await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
+  await expect(page.getByTestId("kid-not-remember")).toHaveText("Pokaż odpowiedź");
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await expectReachable(page, viewport, [{ testId: "kid-correction-hint" }, ...FIELD_TARGETS, { testId: "kid-not-remember", minHeight: 48 }]);
+    await page.screenshot({ path: testInfo.outputPath(`correction-resumed-${viewport.width}x${viewport.height}.png`) });
+  }
+  await page.getByTestId("kid-lesson-input").fill(ORIGINAL);
+  await page.getByTestId("kid-lesson-check").click();
+  // Błąd jest już policzony: nieoceniona poprawka nie zamyka zadania bez rozwiązania.
+  await expect(page.getByTestId("kid-technical-next")).toHaveText("Pokaż odpowiedź");
+  await page.getByTestId("kid-technical-next").click();
+  await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText(EDITED);
+});
+
+test("open answer: a reload while the answer is being checked keeps the text and its one correction", async ({ page }) => {
+  const hint = "Część już masz. Brakuje jeszcze czegoś ważnego.";
+  const pendingAttemptId = "10000000-0000-4000-8000-000000000739";
+  const result: AttemptDto = { ...attempt(pendingAttemptId, openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: hint } };
+  const processing: AttemptDto = { ...result, state: "processing", feedback: null };
+  await open(page, fixture([{ ...openTask, pendingAttemptId, pendingAnswer: { text: HEARD } }], [processing, processing, processing, result]), []);
+  const field = page.getByTestId("kid-lesson-input");
+  await expect(field).toHaveValue(HEARD);
+  await expect(field).toBeDisabled();
+  await page.getByTestId("kid-next").click();
+  await expect(field).toHaveValue(HEARD);
+  await expect(page.getByTestId("kid-correction-hint")).toHaveText(`Wskazówka: ${hint}`);
+  // Ten sam tekst nie zużyje jedynej poprawki.
+  await expect(page.getByTestId("kid-lesson-check")).toBeDisabled();
+  await field.fill(EDITED);
+  await expect(page.getByTestId("kid-lesson-check")).toBeEnabled();
+});
+
+test("open answer: a corrected dictation survives a lost connection and is still sent as speech", async ({ page }) => {
+  const calls = await open(page, fixture([openTask, openTask], [attempt("10000000-0000-4000-8000-000000000729", openTaskId)]), [{ status: "heard", text: HEARD }]);
+  await dictate(page);
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue(HEARD);
+  await page.getByTestId("kid-lesson-input").fill(EDITED);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(page.getByTestId("kid-lesson-input")).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByTestId("kid-lesson-input")).toHaveValue(EDITED);
+  await expect(page.getByTestId("kid-lesson-input")).toBeFocused();
+  const [sent] = await Promise.all([
+    page.waitForRequest((request) => /\/attempts$/.test(new URL(request.url()).pathname)),
+    page.getByTestId("kid-lesson-check").click(),
+  ]);
+  expect(sent.postDataJSON()).toMatchObject({ modality: "text", text: EDITED, inputMethod: "speech" });
+  expect(calls).toHaveLength(1);
 });
 
 test("open answer: failed dictations leave the field untouched and point to typing", async ({ page }) => {
   await open(page, fixture([openTask]), [{ status: "uncertain" }, { status: "no_speech" }]);
   await page.getByTestId("kid-lesson-input").fill("Moja odpowiedź");
   await dictate(page);
-  await expect(page.getByTestId("kid-record-status")).toHaveText("Nie usłyszałem wyraźnie. Powiedz jeszcze raz.");
+  await expect(page.getByTestId("kid-record-status")).toHaveText("Nie słychać wyraźnie. Powiedz jeszcze raz.");
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue("Moja odpowiedź");
   await dictate(page);
-  await expect(page.getByTestId("kid-record-status")).toHaveText("Nie usłyszałem wyraźnie. Powiedz jeszcze raz. Napisz odpowiedź w polu.");
+  await expect(page.getByTestId("kid-record-status")).toHaveText("Nie słychać wyraźnie. Powiedz jeszcze raz. Napisz odpowiedź w polu.");
   await expect(page.getByTestId("kid-lesson-input")).toBeFocused();
   await expect(page.getByTestId("kid-lesson-input")).toHaveValue("Moja odpowiedź");
 });
 
-test("open answer: dictation texts name the answer, an interrupted recording says so, the waiting text has no „nagranie”", async ({ page }) => {
+test("open answer: dictation texts name the answer, an interrupted recording says so, the waiting text has no „nagranie”", async ({ page }, testInfo) => {
   const done = attempt("10000000-0000-4000-8000-000000000723", openTaskId);
   const processing: AttemptDto = { ...done, state: "processing", feedback: null, taskState: "issued", stepId: null, completedAt: null };
   const calls = await open(page, fixture([openTask], [processing, processing, done]), []);
@@ -328,10 +392,16 @@ test("open answer: dictation texts name the answer, an interrupted recording say
     await expect(record).toHaveAttribute("data-ready", "true");
   }
   await expect(record).toHaveText("Powiedz odpowiedź");
+  await expect(status).toHaveText("Mikrofon działa. Dotknij i powiedz.");
+  const ready = await paintedContrast(record);
+  expect(ready.border, JSON.stringify(ready)).toBeGreaterThanOrEqual(3);
+  expect(ready.text, JSON.stringify(ready)).toBeGreaterThanOrEqual(4.5);
+  await page.screenshot({ path: testInfo.outputPath("dictation-ready.png") });
   await record.click();
   await expect(record).toHaveAttribute("data-phase", "recording");
   // w trakcie nagrania widać, jak skończyć; najdłuższa etykieta mieści się w przycisku
   await expect(record).toHaveText("Dotknij, gdy skończysz");
+  await page.screenshot({ path: testInfo.outputPath("dictation-recording.png") });
   await expect(page.getByTestId("kid-record-controls")).not.toContainText(/nagraj|przytrzymaj|słowo/i);
   for (const viewport of [VIEWPORTS[0]!, VIEWPORTS[2]!]) {
     await page.setViewportSize(viewport);
@@ -384,3 +454,26 @@ test("shorten: dictation replaces the field while the marked original stays visi
     await page.screenshot({ path: testInfo.outputPath(`dictation-shorten-${viewport.width}x${viewport.height}.png`) });
   }
 });
+
+// Wzorzec szkolny ma do 300 znaków: jego początek stoi w panelu od razu, bez przewijania karty.
+const LONG_SOLUTION = "Poziomica to linia na mapie, która łączy punkty położone na tej samej wysokości nad poziomem morza. Dzięki poziomicom można odczytać wysokość miejsca, rozpoznać wzniesienia i doliny oraz ocenić, czy zbocze jest strome, czy łagodne: im gęściej leżą poziomice, tym bardziej stromy jest stok w terenie.";
+const CLOSED_FEEDBACK: AttemptDto["feedback"] = {
+  kind: "lesson_hint", hintPl: "Porównaj swoją odpowiedź z poprawną.", correctText: LONG_SOLUTION,
+};
+for (const viewport of [VIEWPORTS[0]!, VIEWPORTS[1]!]) {
+  test(`open answer: a closed task starts the solution inside the visible card at ${viewport.width}x${viewport.height}`, async ({ page }, testInfo) => {
+    const first: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000730", openTaskId), taskState: "issued", feedback: { kind: "lesson_hint", hintPl: "Dodaj brakującą część." } };
+    const closed: AttemptDto = { ...attempt("10000000-0000-4000-8000-000000000731", openTaskId), feedback: CLOSED_FEEDBACK };
+    await open(page, fixture([openTask], [first, closed]), []);
+    await page.setViewportSize(viewport);
+    await page.getByTestId("kid-lesson-input").fill("Poziomica to linia.");
+    await page.getByTestId("kid-lesson-check").click();
+    await page.getByTestId("kid-next").click();
+    await page.getByTestId("kid-lesson-input").fill(HEARD);
+    await page.getByTestId("kid-lesson-check").click();
+    await expect(page.getByTestId("kid-lesson-correct")).toContainText(LONG_SOLUTION);
+    await expect(page.getByTestId("kid-lesson-answer-segments")).toHaveCount(0);
+    await expectSolutionInView(page);
+    await page.screenshot({ path: testInfo.outputPath(`closed-solution-${viewport.width}x${viewport.height}.png`) });
+  });
+}

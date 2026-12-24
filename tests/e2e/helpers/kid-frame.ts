@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { Viewport } from "./kid-layout";
 
 /**
@@ -50,6 +50,33 @@ export async function installDockRevealSpy(page: Page): Promise<void> {
 /** How many times the result panel was revealed since the page loaded (`installDockRevealSpy`). */
 export async function dockRevealCalls(page: Page): Promise<number | undefined> {
   return page.evaluate(() => (window as typeof window & { dockRevealCalls?: number }).dockRevealCalls);
+}
+
+/**
+ * Waits for a settled picture: fonts loaded, no running finite CSS/WAAPI animation, and the computed opacity of every
+ * element of the page unchanged for ten frames. reducedMotion drops Motion's transforms but keeps its opacity fades, and those
+ * are driven from JS (inline style per frame), so `getAnimations()` alone does not see them.
+ */
+export async function waitForSettledPicture(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const frame = () => new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });
+    const opacities = () => [...document.querySelectorAll(".kid-page *")]
+      .map((element) => getComputedStyle(element).opacity).join(",");
+    let previous = "";
+    let stableFrames = 0;
+    for (let attempt = 0; attempt < 300 && stableFrames < 10; attempt += 1) {
+      await frame();
+      const next = opacities();
+      // Endless CSS/WAAPI animations (if any) never finish, so only finite ones count here. This exemption covers
+      // getAnimations() only: an endless JS-driven opacity loop would still change the opacities and hit the throw below.
+      const running = document.getAnimations().some((animation) =>
+        animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity);
+      stableFrames = next === previous && !running ? stableFrames + 1 : 0;
+      previous = next;
+    }
+    if (stableFrames < 10) throw new Error("the page did not settle: opacity or animations kept changing for 300 frames");
+  });
 }
 
 /** The session frame covers the whole window (± 1 px) on screen, whatever the scale. */
@@ -365,4 +392,38 @@ export async function lineLengths(page: Page, selector: string, exclude?: string
     }
     return lines.map((line) => line.characters);
   }, exclude);
+}
+
+/** Bez przewijania karty: tytuł nieprzycięty i co najmniej pierwszy wiersz poprawnej odpowiedzi w widocznej części. */
+export async function expectSolutionInView(page: Page): Promise<void> {
+  await expectDockSettled(page);
+  const { card, title, line, scrollTop } = await page.getByTestId("kid-lesson-correct").evaluate((solution) => {
+    const content = solution.closest(".kid-feedback-content")!;
+    const range = document.createRange();
+    range.selectNodeContents(solution.querySelector("[aria-hidden]")!);
+    const edges = (rect: DOMRect) => ({ top: rect.top, bottom: rect.bottom });
+    return {
+      card: edges(content.getBoundingClientRect()), title: edges(document.getElementById("kid-feedback-title")!.getBoundingClientRect()),
+      line: edges(range.getClientRects()[0]!), scrollTop: content.scrollTop,
+    };
+  });
+  const measured = JSON.stringify({ card, title, line, scrollTop });
+  expect(scrollTop, measured).toBe(0);
+  expect(title.top, measured).toBeGreaterThanOrEqual(card.top - 1);
+  expect(line.top, measured).toBeGreaterThanOrEqual(card.top - 1);
+  expect(line.bottom, measured).toBeLessThanOrEqual(card.bottom + 1);
+}
+
+/** Koniec animacji wejścia panelu wyniku: zrzut i pomiar bez półprzezroczystego ani przesuniętego doku. */
+export async function expectDockSettled(page: Page): Promise<void> {
+  await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(1);
+  await expectAtRest(page.getByTestId("kid-feedback-dock"));
+}
+
+/** Koniec animacji wejścia: elementy już są, a żaden nie jest półprzezroczysty, przesunięty ani zmniejszony. */
+export async function expectAtRest(target: Locator): Promise<void> {
+  await expect.poll(() => target.evaluateAll((elements) => elements.length > 0 && elements.every((element) => {
+    const style = getComputedStyle(element);
+    return style.opacity === "1" && (style.transform === "none" || style.transform === "matrix(1, 0, 0, 1, 0, 0)");
+  }))).toBe(true);
 }

@@ -270,14 +270,14 @@ async function answerGuided(page: Page, task: TaskDto): Promise<{ attempt: Attem
     const option = page.getByRole("button", { name: text!, exact: true });
     await expect(option).toBeVisible();
     await expect(option).toBeEnabled();
-    await option.click({ force: true, noWaitAfter: true });
+    await option.click();
   } else if (task.prompt.kind === "lesson_notice") {
     const text = task.prompt.segments.flat().find((segment) => segment.id === correctOptionId)?.text;
     expect(text).toBeTruthy();
     const option = page.getByTestId("kid-lesson-notice-word").getByText(text!, { exact: true });
     await expect(option).toBeVisible();
     await expect(option).toBeEnabled();
-    await option.click({ force: true, noWaitAfter: true });
+    await option.click();
   } else {
     throw new Error(`Nieobsługiwane ćwiczenie guided: ${task.prompt.kind}`);
   }
@@ -299,7 +299,7 @@ async function advanceLessonCard(page: Page, task: TaskDto): Promise<TaskDto> {
   const nextButton = page.getByTestId("kid-lesson-next");
   await expect(nextButton).toBeVisible();
   await expect(nextButton).toBeEnabled();
-  await nextButton.click({ force: true, noWaitAfter: true });
+  await nextButton.click();
   expect((await completion).ok()).toBe(true);
   const nextTask = TaskDtoSchema.parse(await (await next).json());
   expect(nextTask.taskId).not.toBe(task.taskId);
@@ -383,7 +383,7 @@ test("approved lesson survives reload and support without duplicate or independe
     const resumedSessionResponse = kid.waitForResponse((response) =>
       response.request().method() === "POST" && /\/api\/v1\/kid\/sessions$/.test(new URL(response.url()).pathname),
     );
-    await kid.locator(`[data-testid="kid-deck-card"][data-deck-id="${deckId}"]`).getByTestId("kid-deck").click();
+    await kid.locator(`[data-testid="kid-deck-card"][data-deck-id="${deckId}"]`).getByTestId("kid-resume-session").click();
     const resumed = SessionDtoSchema.parse(await (await resumedSessionResponse).json());
     expect(resumed).toMatchObject({ sessionId, deckVersionId: versionId, resumed: true });
     await expect(kid.locator(`main[data-task-id="${difficultyTaskId}"]`)).toBeVisible();
@@ -616,7 +616,7 @@ test("question, negative and short-answer objectives complete a no-audio child a
     const resume = kid.waitForResponse((response) =>
       response.request().method() === "POST" && /\/api\/v1\/kid\/sessions$/.test(new URL(response.url()).pathname),
     );
-    await kid.locator(`[data-testid="kid-deck-card"][data-deck-id="${deckId}"]`).getByTestId("kid-deck").click();
+    await kid.locator(`[data-testid="kid-deck-card"][data-deck-id="${deckId}"]`).getByTestId("kid-resume-session").click();
     expect(SessionDtoSchema.parse(await (await resume).json())).toMatchObject({ sessionId: started.sessionId, resumed: true });
     expect(Number((await query<{ attempts: string }>(
       "select count(*)::text as attempts from learning_app.attempts where task_id in (select id from learning_app.session_tasks where session_id = $1)",

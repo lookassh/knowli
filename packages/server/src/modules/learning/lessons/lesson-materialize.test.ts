@@ -182,6 +182,16 @@ describe("materializeExercise — correctOption po ID (P1-1)", () => {
     expect(key.correctOptionId).toBeDefined();
     expect(correct?.text).toBe("plays");
   });
+
+  it("lesson_notice bez własnego polecenia mówi, czego szukać i co zrobić", () => {
+    const objective = topic.objectives[0]!;
+    const instructionFor = (titlePl: string) => materializeExercise({ independentCheck: false, reason: "practice" }, "seed-notice", loaded({
+      exerciseType: "lesson_notice", objectiveId: objective.id, noticeSegments: [["She", "plays"]], correctOption: "plays", answer: "plays",
+      acceptedAnswers: [], focus: ["plays"], answerLocale: subject.answerLocale, promptLocale: subject.promptLocale,
+    }), { ...topic, objectives: [{ ...objective, titlePl }] }, subject).prompt;
+    expect(instructionFor("Końcówka -s")).toMatchObject({ kind: "lesson_notice", instructionPl: "Końcówka -s. Dotknij słowa." });
+    expect(instructionFor("Które słowo ma -s?")).toMatchObject({ instructionPl: "Które słowo ma -s? Dotknij słowa." });
+  });
 });
 
 describe("materializeExercise — przedmiot szkolny (temat dynamiczny)", () => {

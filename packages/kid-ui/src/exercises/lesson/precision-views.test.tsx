@@ -16,7 +16,7 @@ function task(prompt: TaskPrompt, exerciseType: TaskDto["exerciseType"]): TaskDt
 
 const keywordsPrompt: TaskPrompt = {
   kind: "lesson_keywords",
-  instructionPl: "Wybierz 2–3 najważniejsze pojęcia do tej odpowiedzi.",
+  instructionPl: "Wybierz 2–3 najważniejsze słowa do odpowiedzi.",
   prompt: "Na czym polega fotosynteza?",
   options: [
     { id: id(11), text: "światło" },
@@ -48,9 +48,9 @@ describe("lesson_keywords — wybór pojęć kluczowych", () => {
     renderKid(<ExerciseView {...makeExerciseProps(task(keywordsPrompt, "lesson_keywords"))} />);
     expect(screen.getByTestId("kid-lesson-keywords")).toBeTruthy();
     expect(screen.getByTestId("kid-lesson-source").textContent).toBe("Na czym polega fotosynteza?");
-    expect(screen.getByTestId("kid-instruction").textContent).toContain("Wybierz 2–3 najważniejsze pojęcia");
-    expect(screen.getByTestId("kid-lesson-keywords-count").textContent).toBe("Wybrane: 0 z 3");
-    expect(screen.getByTestId("kid-lesson-keywords-options").getAttribute("aria-label")).toBe("Pojęcia do wyboru");
+    expect(screen.getByTestId("kid-instruction").textContent).toContain("Wybierz 2–3 najważniejsze słowa");
+    expect(screen.getByTestId("kid-lesson-keywords-count").textContent).toBe("Wybrane: 0 (najwyżej 3)");
+    expect(screen.getByTestId("kid-lesson-keywords-options").getAttribute("aria-label")).toBe("Słowa do wyboru");
   });
 
   it("toggles tiles without answering and keeps the check disabled below minSelected", () => {
@@ -61,7 +61,7 @@ describe("lesson_keywords — wybór pojęć kluczowych", () => {
 
     fireEvent.click(options()[0]!);
     expect(options()[0]!.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByTestId("kid-lesson-keywords-count").textContent).toBe("Wybrane: 1 z 3");
+    expect(screen.getByTestId("kid-lesson-keywords-count").textContent).toBe("Wybrane: 1 (najwyżej 3)");
     expect(check().disabled).toBe(true);
     expect(props.handlers.onAnswerChoice).not.toHaveBeenCalled();
     expect(props.handlers.onAnswerSelection).not.toHaveBeenCalled();
@@ -70,7 +70,7 @@ describe("lesson_keywords — wybór pojęć kluczowych", () => {
     // Ponowne dotknięcie odznacza.
     fireEvent.click(options()[0]!);
     expect(options()[0]!.getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByTestId("kid-lesson-keywords-count").textContent).toBe("Wybrane: 0 z 3");
+    expect(screen.getByTestId("kid-lesson-keywords-count").textContent).toBe("Wybrane: 0 (najwyżej 3)");
   });
 
   it("cannot select more than maxSelected and submits the chosen set as a selection", () => {
@@ -80,7 +80,7 @@ describe("lesson_keywords — wybór pojęć kluczowych", () => {
     fireEvent.click(options()[0]!);
     expect(check().disabled).toBe(false);
     fireEvent.click(options()[1]!);
-    expect(screen.getByTestId("kid-lesson-keywords-count").textContent).toBe("Wybrane: 3 z 3");
+    expect(screen.getByTestId("kid-lesson-keywords-count").textContent).toBe("Wybrane: 3 (najwyżej 3)");
     // Pełny wybór: pozostałe kafelki są wyłączone, wybrane można odznaczyć.
     expect(options()[2]!.disabled).toBe(true);
     expect(options()[4]!.disabled).toBe(true);
@@ -114,7 +114,7 @@ describe("lesson_keywords — wybór pojęć kluczowych", () => {
     // Werdykt na ekranie: wybór jest zamrożony.
     expect(options()[2]!.disabled).toBe(true);
     view.rerender(<LessonKeywordsView {...props} />);
-    expect(screen.getByTestId("kid-lesson-keywords-count").textContent).toBe("Wybrane: 0 z 3");
+    expect(screen.getByTestId("kid-lesson-keywords-count").textContent).toBe("Wybrane: 0 (najwyżej 3)");
     expect(options().every((option) => option.getAttribute("aria-pressed") === "false")).toBe(true);
   });
 });

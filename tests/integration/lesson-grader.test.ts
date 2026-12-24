@@ -5,6 +5,7 @@ import {
   completePresentation,
   createChild,
   createServices,
+  endSession,
   FakeAnswerGrader,
   nextTask,
   readAttempt,
@@ -577,6 +578,74 @@ describe("rezerwacja, budżet i leniwa finalizacja", () => {
     expect((await verdictRows()).length).toBe(1);
     expect(rA.feedback?.kind).toBe("lesson_hint");
     expect(rB.feedback?.kind).toBe("lesson_hint");
+  });
+
+  /** Odpowiedź, na której ocenę dziecko czeka: model stoi na bramce. */
+  async function stuckAnswer(mode: "training" | "mock_test" = "training") {
+    const grader = new FakeAnswerGrader().onDefault({ raw: { verdict: "incorrect", errorCategory: "missing_ending", fragments: ["play"], note: "x", usesTargetForm: true } });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const grade = grader.grade.bind(grader);
+    grader.grade = async (...args) => { const verdict = grade(...args); await gate; return verdict; };
+    const { services, clock } = graderServices(grader, { timeoutMs: 60_000 });
+    const child = await createChild(services, { displayName: "Grader", avatarKey: "owl" });
+    const lesson = await lessonWorld(pool, { childId: child.id, richPool: true, now: clock.now(), withObjectiveAssessment: true, testDate: "2026-10-20" });
+    const session = await startSession(services, { childId: child.id, deckId: lesson.deckId, microphoneEnabled: false, mode });
+    const task = await issueUntil(services, session.sessionId, "lesson_transform");
+    const answer = submitAttempt(services, { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "text", text: "she play" });
+    await expect.poll(() => grader.callCount, { timeout: 10_000 }).toBe(1);
+    return { services, session, child, task, answer, release };
+  }
+
+  async function lessonRecord(sessionId: string, childId: string) {
+    const rows = async (sql: string, id: string) => (await pool.query(sql, [id])).rows;
+    return {
+      attempts: await rows("select p.* from learning_app.attempts p join learning_app.session_tasks t on t.id = p.task_id where t.session_id = $1 order by p.task_id, p.attempt_number", sessionId),
+      assessments: await rows("select * from learning_app.assessments r where child_id = $1 order by r::text", childId),
+      events: await rows("select * from learning_app.learning_events r where child_id = $1 order by r::text", childId),
+      progress: await rows("select * from learning_app.child_objective_progress where child_id = $1 order by objective_id", childId),
+      session: await rows("select * from learning_app.learning_sessions where id = $1", sessionId),
+      tasks: await rows("select * from learning_app.session_tasks where session_id = $1 order by ordinal", sessionId),
+      verdicts: await verdictRows(),
+    };
+  }
+
+  it("„Dalej” w trakcie oceny modelu zamyka odpowiedź jako nieocenioną i pomija zadanie; późny werdykt niczego nie dopisuje", async () => {
+    const { services, session, child, task, answer, release } = await stuckAnswer();
+    const skip = { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "skip" as const };
+    const skipped = await submitAttempt(services, skip);
+    expect(skipped).toMatchObject({ state: "completed", modality: "skip", taskState: "skipped" });
+    const afterSkip = await lessonRecord(session.sessionId, child.id);
+    expect(afterSkip.attempts.filter((row) => row.task_id === task.taskId).map((row) => [row.modality, row.state, row.feedback?.kind]))
+      .toEqual([["text", "completed", "not_assessed"], ["skip", "completed", skipped.feedback?.kind]]);
+    release();
+    expect((await answer).feedback?.kind).toBe("not_assessed");
+    expect(await lessonRecord(session.sessionId, child.id)).toEqual(afterSkip);
+    expect((await submitAttempt(services, skip)).attemptId).toBe(skipped.attemptId);
+  });
+
+  it("koniec sesji w trakcie oceny modelu zamyka odpowiedź przed podsumowaniem", async () => {
+    const { services, session, child, task, answer, release } = await stuckAnswer();
+    const summary = await endSession(services, session.sessionId);
+    const afterEnd = await lessonRecord(session.sessionId, child.id);
+    expect(afterEnd.attempts.filter((row) => row.task_id === task.taskId).map((row) => [row.state, row.feedback?.kind])).toEqual([["completed", "not_assessed"]]);
+    release();
+    await answer;
+    expect(await lessonRecord(session.sessionId, child.id)).toEqual(afterEnd);
+    expect(await endSession(services, session.sessionId)).toEqual(summary);
+  });
+
+  it("kartkówka: „Dalej” w trakcie oceny kończy slot jako odpowiedziany bez oceny, nie jako pominięty", async () => {
+    const { services, session, child, task, answer, release } = await stuckAnswer("mock_test");
+    // Slot ma jedną odpowiedź: przyjęta nie zamienia się w pominięcie, klient idzie dalej po 409.
+    await expect(submitAttempt(services, { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "skip" })).rejects.toMatchObject({ code: "conflict" });
+    const afterSkip = await lessonRecord(session.sessionId, child.id);
+    expect(afterSkip.tasks.find((row) => row.id === task.taskId)?.state).toBe("answered");
+    expect((await nextTask(services, session.sessionId))?.taskId).not.toBe(task.taskId);
+    const beforeLate = await lessonRecord(session.sessionId, child.id);
+    release();
+    await answer;
+    expect(await lessonRecord(session.sessionId, child.id)).toEqual(beforeLate);
   });
 
   it("proces padł w trakcie processing → leniwa finalizacja po 60 s → nieocenione, zadanie issued", async () => {

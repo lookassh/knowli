@@ -23,6 +23,12 @@
   cursor: pointer;
 }
 
+/* The app's base styles fade every disabled button to 55%, on top of its own
+   inactive colors. In the Kid UI each control shows that state by color alone. */
+.kid-theme :where(button:disabled) {
+  opacity: 1;
+}
+
 .kid-theme :focus-visible {
   outline: 2px solid var(--kid-accent);
   outline-offset: 3px;

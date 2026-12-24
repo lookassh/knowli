@@ -234,7 +234,9 @@ test("brakujące litery bez błędnych liter pokazują jedno słowo wzorca (pref
   await page.getByTestId("kid-input").fill(target.slice(1, -1));
   await page.getByTestId("kid-submit").click();
 
-  await expect(page.getByTestId("kid-feedback")).toContainText("Uzupełnij brakujące litery");
+  // Ostatnia próba: nie ma już czego uzupełniać, więc tytuł o to nie prosi.
+  await expect(page.getByTestId("kid-feedback")).toContainText("Jeszcze to poćwiczymy.");
+  await expect(page.getByTestId("kid-feedback")).not.toContainText("Uzupełnij brakujące litery");
   await expect(page.getByTestId("kid-spelling-given")).toHaveCount(0);
   await expect(page.getByTestId("kid-spelling-expected")).toBeVisible();
   // pigułki na obu końcach słowa wzorca

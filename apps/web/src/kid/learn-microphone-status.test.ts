@@ -23,8 +23,8 @@ const screen: LearningScreen = {
 };
 
 function render(overrides: Partial<LearningScreen> = {}) {
-  // Rendering does not execute handlers; only the remaining counter is read.
-  const controller = { remainingFor: () => null } as unknown as LearningSessionController;
+  // Rendering does not execute handlers; only the remaining counter and the recordings are read.
+  const controller = { remainingFor: () => null, hasGuidance: () => false } as unknown as LearningSessionController;
   return renderToStaticMarkup(createElement(KidThemeProvider, null,
     createElement(LearnScreen, { screen: { ...screen, ...overrides }, controller }),
   ));
@@ -53,11 +53,29 @@ describe("status mikrofonu w nagłówku sesji", () => {
   });
 
   it("wyłączone nagrywanie nie jest przedstawione jako awaria", () => {
-    // The deck toggle stores micDenied=true even when switching off intentionally.
+    // A denial remembered on the device stays in micDenied also when the session records nothing.
     const html = render({ session: { ...screen.session, microphoneEnabled: false }, micDenied: true });
     expect(html).toContain('aria-label="Nagrywanie wyłączone"');
     expect(html).toContain('data-microphone-state="off"');
     expect(html).not.toContain('data-microphone-state="unavailable"');
+  });
+
+  // Zadanie mówione mogło być wydane, zanim dziecko wyłączyło mikrofon: zostaje droga dalej, bez słowa o awarii.
+  it.each([
+    ["speech", { kind: "speech", text: "cat", audioAssetId: null, imageAssetId: null, visualType: "none" }],
+    ["speech", { kind: "picture_speech", visual: { kind: "number", count: 2 }, audioAssetId: null }],
+    ["recall", { kind: "picture_recall", visual: { kind: "number", count: 2 } }],
+    ["recall", { kind: "recall", prompt: "kot" }],
+  ] as const)("wyłączone nagrywanie nie zamyka dziecka w zadaniu mówionym: %s %o", (exerciseType, prompt) => {
+    for (const canRead of [true, false]) {
+      const html = render({ session: { ...screen.session, canRead, microphoneEnabled: false }, task: {
+        taskId: "10000000-0000-4000-8000-000000000005", sessionId: screen.session.sessionId, ordinal: 0, exerciseType, direction: null,
+        state: "issued", remainingAssessed: 1, prompt,
+      } as LearningScreen["task"] });
+      expect(html).toContain(prompt.kind === "recall" ? 'data-testid="kid-input"' : 'data-testid="kid-technical-next"');
+      expect(html).not.toContain('data-testid="kid-record"');
+      expect(html).not.toContain(messages.kid.micDenied);
+    }
   });
 
   it("pisemna kartkówka nie przedstawia zapamiętanej odmowy jako problemu", () => {

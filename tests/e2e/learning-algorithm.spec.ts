@@ -130,12 +130,12 @@ test(`letter_completion accepts only missing letters after spelling difficulty: 
   expect(retry.exerciseType).toBe("letter_completion");
 
   await page.goto(`/kids/${child.id}/learn`);
-  await page.waitForSelector('[data-testid="kid-profile"], [data-testid="kid-deck"]', { timeout: 30_000 });
+  await page.waitForSelector('[data-testid="kid-profile"], [data-testid="kid-resume-session"]', { timeout: 30_000 });
   if (await page.getByTestId("kid-profile").count()) await page.getByTestId("kid-profile").filter({ hasText: child.displayName }).click();
   await page.getByTestId("kid-mic-settings").click();
   await page.getByTestId("kid-mic-toggle").check();
   await page.getByTestId("kid-mic-settings").click();
-  await page.getByTestId("kid-deck").filter({ hasText: `Pisownia` }).first().click();
+  await page.getByTestId("kid-resume-session").filter({ hasText: `Pisownia` }).first().click();
 
   const letterTaskId = retry.taskId;
   expect((await taskInfo(letterTaskId)).exercise_type).toBe("letter_completion");
@@ -174,7 +174,7 @@ test(`letter_completion accepts only missing letters after spelling difficulty: 
     await expect(gaps.nth(index)).toHaveValue(sample.letters[index]!);
   }
   await page.getByTestId("kid-submit").click();
-  await expect(page.getByTestId("kid-feedback")).toContainText("Świetnie");
+  await expect(page.getByTestId("kid-feedback")).toContainText("Dobrze!");
   await page.getByTestId("kid-next").click();
   expect(await taskInfo(letterTaskId)).toMatchObject({ exercise_type: "letter_completion", state: "answered" });
   const writtenAttempts = await query<{ answer: { text: string } }>(

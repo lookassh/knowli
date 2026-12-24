@@ -1,5 +1,6 @@
 import { messages, type MockTestOutcome, type MockTestSummaryDto, type TestGoal } from "@learning/contracts";
 import type { KidIconName } from "../components/KidIcon";
+import { format } from "../format";
 import { starsForFraction } from "./stars";
 
 export type MockTestWordStatus = "correct" | "incorrect" | "notAssessed";
@@ -37,6 +38,14 @@ export function computeMockTestScore(solutions: ReadonlyArray<{ results: Results
     percent: total === 0 ? 0 : Math.round((correct * 100) / total),
     stars: starsForFraction(correct, total),
   };
+}
+
+/** Wynik niedokończonej kartkówki; `taskBudget` obejmuje też zadania niewydane, których nie ma w omówieniu. */
+export function unfinishedScoreText(statuses: readonly MockTestWordStatus[], taskBudget: number): string {
+  const correct = statuses.filter(status => status === "correct").length;
+  const wrong = statuses.filter(status => status === "incorrect").length;
+  const unchecked = Math.max(taskBudget, statuses.length) - correct - wrong;
+  return format(wrong > 0 ? messages.kid.mockTestScoreUnfinishedWrong : messages.kid.mockTestScoreUnfinished, { correct, wrong, unchecked });
 }
 
 export type MockTestScoreTone = "good" | "mid" | "low";

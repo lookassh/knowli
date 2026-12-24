@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { messages, type TaskDto, type TaskPrompt } from "@learning/contracts";
 import { advanceSessionProgress, initialSessionProgress, progressAttempt } from "../components/session-progress-state";
-import { frameGuidance, paneMountEffect, questionAudioPresentation, streakAttemptFor } from "./learn-screen-state";
+import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, solutionShown, streakAttemptFor } from "./learn-screen-state";
 
 const id = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const options = [{ id: id(10), text: "Sam" }, { id: id(11), text: "Mama" }, { id: id(12), text: "Nikt" }];
@@ -31,6 +31,18 @@ function shownCorrect(state: typeof initialSessionProgress, shown: TaskDto, atte
 }
 
 describe("learn screen state", () => {
+  it("an answer waits offline only until its result is known", () => {
+    const sent = { waitingFor: "answer" as const, feedbackShown: false, revealShown: false, drafted: false };
+    expect(answerWaits(sent)).toBe(true);
+    // Wynik zdążył przyjść, zanim wróciła sieć.
+    expect(answerWaits({ ...sent, feedbackShown: true })).toBe(false);
+    const drafted = { ...sent, waitingFor: null, drafted: true };
+    expect(answerWaits(drafted)).toBe(true);
+    expect(answerWaits({ ...drafted, drafted: false })).toBe(false);
+    expect(answerWaits({ ...drafted, waitingFor: "step" })).toBe(false);
+    expect(answerWaits({ ...drafted, revealShown: true })).toBe(false);
+  });
+
   it("story question attempts do not change the streak or milestone", () => {
     let state = initialSessionProgress;
     state = shownCorrect(state, choice(2), "a1");
@@ -53,6 +65,22 @@ describe("learn screen state", () => {
     expect(streakAttemptFor(null, attempt)).toBe(attempt);
   });
 
+  it("a hit after the solution was shown moves neither the streak nor the star", () => {
+    const attempt = progressAttempt({ taskId: id(4), feedback: { attemptId: "a4", modality: "choice" }, feedbackTone: "correct", revealShown: false });
+    expect(streakAttemptFor(choice(4), attempt, true)).toBeNull();
+    expect(streakAttemptFor(choice(4), attempt, false)).toBe(attempt);
+  });
+
+  it("knows when a wrong answer already showed the solution", () => {
+    const word = { exerciseType: "recall" } as const;
+    expect(solutionShown(word, { kind: "incorrect", correctText: "rabbit" })).toBe(true);
+    expect(solutionShown(word, { kind: "incorrect", speech: { recognition: "different", pronunciation: "not_applicable", referenceText: "rabbit" } })).toBe(true);
+    expect(solutionShown({ exerciseType: "lesson_open_answer" }, { kind: "lesson_hint", hintPl: "Dodaj resztę." })).toBe(false);
+    expect(solutionShown(word, null)).toBe(false);
+    // Ćwiczenie wymowy pokazuje słowo od początku, więc udana powtórka to prawdziwy sukces.
+    expect(solutionShown({ exerciseType: "speech" }, { kind: "almost", correctText: "rabbit" })).toBe(false);
+  });
+
   it("feedback hides the story listen button", () => {
     const listen = "story-listen";
     expect(frameGuidance({ guidanceInDock: true, instruction: null, question: listen })).toBeNull();
@@ -63,6 +91,11 @@ describe("learn screen state", () => {
     expect(frameGuidance({ guidanceInDock: false, instruction: "guidance", question: "question" })).toBe("guidance");
     expect(frameGuidance({ guidanceInDock: true, instruction: "guidance", question: "question" })).toBeNull();
     expect(frameGuidance({ guidanceInDock: false, instruction: null, question: null })).toBeNull();
+  });
+
+  it("keeps the place of the instruction guidance under the result", () => {
+    expect(frameGuidance({ guidanceInDock: true, instruction: "guidance", question: null, slot: "slot" })).toBe("slot");
+    expect(frameGuidance({ guidanceInDock: false, instruction: "guidance", question: null, slot: "slot" })).toBe("guidance");
   });
 
   it("pane mount autoplays only the current lesson story", () => {

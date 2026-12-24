@@ -323,12 +323,42 @@ test.describe("geometry", () => {
       await expectInteractiveTargets(page, ['[data-testid="kid-lesson-next"]', '[data-testid="kid-question-audio"]']);
       // Przy bardzo niskim oknie treść może się przewijać, ale „Dalej” jest osiągalne.
       await expectReachable(page, "kid-lesson-next", viewport, 54);
+      // Zapowiedź pytań stoi na środku nad „Dalej”; węższa kolumna mniejszego tekstu dawała wcięcie względem historyjki.
+      const offCentre = await page.getByTestId("kid-lesson-story-lead").evaluate((lead) => {
+        const range = document.createRange();
+        range.selectNodeContents(lead);
+        const [text, card] = [range.getBoundingClientRect(), lead.closest("[data-testid='kid-lesson-story']")!.getBoundingClientRect()];
+        return Math.abs(text.left + text.right - card.left - card.right) / 2;
+      });
+      expect(offCentre, `story lead off centre at ${label}`).toBeLessThanOrEqual(2);
       const lines = await lineLengths(page, '[data-testid="kid-lesson-story-text"]');
       expect(lines.length, `story lines at ${label}`).toBeGreaterThan(1);
       for (const length of lines) expect(length, `story line length at ${label}`).toBeLessThanOrEqual(70);
       await page.screenshot({ path: testInfo.outputPath(`story-${label}.png`) });
     }
   });
+
+  // Karta kończyła się równo z oknem, więc nic nie mówiło, że niżej jest „Dalej”.
+  const lessonCard: TaskDto = { taskId: uid(23), sessionId, ordinal: 1, exerciseType: "lesson_card", direction: null, state: "issued", remainingAssessed: 5,
+    prompt: { kind: "lesson_card", card: { title: "Czas Present Simple", body: "Gdy mówimy o tym, co ktoś robi często albo zawsze, używamy czasu Present Simple. W 3. osobie liczby pojedynczej dodajemy do czasownika końcówkę -s.",
+      examples: ["He plays football.", "She watches TV.", "It sleeps a lot."] } } };
+  for (const [name, shown, ready, last] of [
+    ["a story", story(), "kid-lesson-story", "kid-lesson-story-lead"],
+    ["a lesson card", lessonCard, "kid-lesson-card", "kid-lesson-card-examples"],
+  ] as const) {
+    test(`in a low window „Dalej” of ${name} stays on screen without scrolling`, async ({ page }) => {
+      await open(page, fixture([shown, null], []), ready);
+      await resizeTo(page, { width: 844, height: 390, scale: 1 });
+      await expect(page.getByTestId("kid-lesson-next")).toBeInViewport({ ratio: 1 });
+      // Po przewinięciu do końca pasek nie zasłania ostatniego wiersza karty.
+      await page.getByTestId("kid-lesson-next").evaluate((button) => {
+        for (let node = button.parentElement; node; node = node.parentElement) node.scrollTop = node.scrollHeight;
+      });
+      await expect(page.getByTestId("kid-lesson-next")).toBeInViewport({ ratio: 1 });
+      const end = (await page.getByTestId(last).boundingBox())!;
+      expect(end.y + end.height).toBeLessThanOrEqual((await page.getByTestId("kid-lesson-next").boundingBox())!.y);
+    });
+  }
 
   test("longest story keeps listen and next reachable at 320x480", async ({ page }, testInfo) => {
     await open(page, fixture([story(), null], []), "kid-lesson-story");
@@ -386,8 +416,8 @@ test.describe("geometry", () => {
       await wrong.click();
       await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText(STORY_WORST_CASE.options[0]);
       await nextFrames(page);
-      // Jeden głośnik przy wyniku: odsłuch polecenia zostaje, odsłuch historyjki znika.
-      await expect(page.getByTestId("kid-guidance-play")).toHaveCount(1);
+      // Bez głośnika przy wyniku: żadne nagranie nie mówi tego co ekran, a odsłuch historyjki znika.
+      await expect(page.getByTestId("kid-guidance-play")).toHaveCount(0);
       await expect(page.getByTestId("kid-question-audio")).toHaveCount(0);
       expect(await pageOverflows(page), `horizontal overflow with the result at ${label}`).toEqual({ page: false, material: false });
       // Przy 320×480 tekst historyjki leży przed werdyktem pod dolną krawędzią okna

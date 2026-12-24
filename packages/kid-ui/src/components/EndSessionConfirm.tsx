@@ -9,35 +9,45 @@ import {
   kidSheetInitial,
   kidSheetTransition,
 } from "../motion/kid-motion";
+import { useTapGuard } from "../motion/useTapGuard";
 import { ActionButton } from "./ActionButton";
+import { KidIcon } from "./KidIcon";
+import { ListenButton } from "./ListenButton";
 import classes from "./EndSessionConfirm.module.css";
 
 export interface EndSessionConfirmProps {
   open: boolean;
   mockTest: boolean;
+  /** Pytanie z listy zestawów: kończy się jeden zaczęty zestaw, nie nauka na dziś. */
+  fromList?: boolean;
   /** The session is busy: ending waits, continuing is always possible. */
   busy: boolean;
   onContinue: () => void;
   onEnd: () => void;
+  /** Escape i dotknięcie tła; domyślnie `onContinue`. Na liście zestawów tylko zamykają pytanie. */
+  onDismiss?: () => void;
+  /** Pytanie na głos; podany tylko dziecku, które nie czyta, i tylko z nagraniem. */
+  onSpeak?: () => Promise<void>;
 }
 
 /**
  * Modalny dolny panel potwierdzenia ✕ „Koniec”. Domyślny fokus i główna akcja
- * to „Ćwiczę dalej”; Escape i dotknięcie tła działają tak samo. Fokus zostaje
+ * to „Ćwiczę dalej” (w kartkówce „Piszę dalej”); Escape i dotknięcie tła działają tak samo, chyba że jest `onDismiss`. Fokus zostaje
  * w panelu, a skróty klawiszowe ćwiczenia pod spodem nie dostają klawiszy.
  */
 export function EndSessionConfirm(props: EndSessionConfirmProps): ReactElement {
   return <AnimatePresence>{props.open && <EndSessionSheet key="end-confirm" {...props} />}</AnimatePresence>;
 }
 
-function EndSessionSheet({ mockTest, busy, onContinue, onEnd }: EndSessionConfirmProps): ReactElement {
+function EndSessionSheet({ mockTest, fromList = false, busy, onContinue, onEnd, onDismiss = onContinue, onSpeak }: EndSessionConfirmProps): ReactElement {
   const titleId = useId();
   const bodyId = useId();
   const sheetRef = useRef<HTMLElement>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
   const isPresent = useIsPresent();
-  const continueAction = useRef(onContinue);
-  continueAction.current = onContinue;
+  const guarded = useTapGuard("");
+  const dismissAction = useRef(onDismiss);
+  dismissAction.current = onDismiss;
 
   useEffect(() => {
     continueRef.current?.focus({ preventScroll: true });
@@ -51,7 +61,7 @@ function EndSessionSheet({ mockTest, busy, onContinue, onEnd }: EndSessionConfir
       event.stopPropagation();
       if (event.key === "Escape") {
         event.preventDefault();
-        continueAction.current();
+        dismissAction.current();
         return;
       }
       if (event.key !== "Tab") return;
@@ -80,8 +90,10 @@ function EndSessionSheet({ mockTest, busy, onContinue, onEnd }: EndSessionConfir
       exit={{ opacity: 0, transition: kidSheetExitTransition }}
       transition={kidScrimTransition}
       inert={!isPresent}
+      data-tap-guard={guarded || undefined}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onContinue();
+        // The scrim keeps catching taps while guarded, so none of them reaches the header under the modal.
+        if (!guarded && event.target === event.currentTarget) onDismiss();
       }}
     >
       <m.section
@@ -97,15 +109,20 @@ function EndSessionSheet({ mockTest, busy, onContinue, onEnd }: EndSessionConfir
         exit={{ ...kidSheetExit, transition: kidSheetExitTransition }}
         transition={kidSheetTransition}
       >
-        <h2 id={titleId} className={classes.title}>{messages.kid.endConfirmTitle}</h2>
+        <div className={classes.heading}>
+          <h2 id={titleId} className={classes.title}>{mockTest ? messages.kid.endConfirmMockTestTitle : fromList ? messages.kid.endConfirmSetTitle : messages.kid.endConfirmTitle}</h2>
+          {onSpeak && <ListenButton data-testid="kid-end-voice" aria-label={messages.kid.listen} onClick={() => void onSpeak()} />}
+        </div>
         <p id={bodyId} className={classes.body}>
           {mockTest ? messages.kid.endConfirmMockTest : messages.kid.endConfirmSaved}
         </p>
         <div className={classes.actions}>
           <ActionButton ref={continueRef} variant="filled" data-testid="kid-end-continue" onClick={onContinue}>
-            {messages.kid.endConfirmContinue}
+            {mockTest ? messages.kid.endConfirmMockTestContinue : messages.kid.endConfirmContinue}
+            <KidIcon name="arrow-right" />
           </ActionButton>
           <ActionButton variant="outlined" data-testid="kid-end-confirm-end" disabled={busy} onClick={onEnd}>
+            <KidIcon name="close" />
             {messages.kid.endConfirmEnd}
           </ActionButton>
         </div>

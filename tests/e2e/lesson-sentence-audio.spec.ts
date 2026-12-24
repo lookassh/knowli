@@ -299,17 +299,17 @@ test("an explanation without a recording shows the text without a listen button"
   await expect(dock.getByTestId("kid-explanation-text")).toHaveText(EXPLANATION);
   await expect(dock.getByTestId("kid-explanation-audio")).toHaveCount(0);
   await expect(dock.getByRole("button", { name: "Posłuchaj wyjaśnienia" })).toHaveCount(0);
-  // Bez żadnego nagrania komunikat zostaje głośnikiem.
-  await expect(dock.getByTestId("kid-guidance-play")).toHaveAttribute("data-guidance-icon", "speaker");
+  // Bez zdania do odsłuchu „Posłuchaj jeszcze raz” nie miałoby sensu, więc głośnika komunikatu nie ma.
+  await expect(dock.getByTestId("kid-guidance-play")).toHaveCount(0);
 });
 
-test("an explanation recording alone turns the message audio into a question", async ({ page }) => {
+test("an explanation recording alone is the only speaker of the result", async ({ page }) => {
   await open(page, [attempt({ kind: "incorrect", correctText: "He goes to school.", hintPl: EXPLANATION, explanationAudioAssetId: explanationAssetId })]);
   await answer(page);
   const dock = page.getByTestId("kid-feedback-dock");
   await expect(dock.getByTestId("kid-explanation-audio")).toBeVisible();
   await expect(dock.getByTestId("kid-sentence-audio")).toHaveCount(0);
-  await expect(dock.getByTestId("kid-guidance-play")).toHaveAttribute("data-guidance-icon", "question");
+  await expect(dock.getByTestId("kid-guidance-play")).toHaveCount(0);
   // Bez nagrania zdania nic nie gra samo.
   await page.waitForTimeout(300);
   expect((await audioCounters(page)).plays).toBe(0);

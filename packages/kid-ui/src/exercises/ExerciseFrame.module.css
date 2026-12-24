@@ -81,12 +81,6 @@
   visibility: hidden;
 }
 
-.root[data-prompt-kind="exposure"] .secondary,
-.root[data-prompt-kind="picture_listening"] .secondary,
-.root[data-prompt-kind="picture_recognition"] .secondary {
-  display: none;
-}
-
 .root[data-feedback-layout="flow"] .actions:empty {
   display: none;
 }
@@ -125,6 +119,78 @@
   min-width: 0;
 }
 
+/* Treść stoi pod poleceniem jak w zadaniu z wyborem, a nie na środku wolnego miejsca. Dzięki temu kafelki
+   nie uciekają spod palca, gdy układ rośnie, a obrazek do nazwania stoi tak samo z mikrofonem i bez. */
+.root:is(
+  [data-action-layout="inline"],
+  [data-prompt-kind="lesson_order"],
+  [data-prompt-kind="lesson_group"],
+  [data-prompt-kind="lesson_match"],
+  [data-prompt-kind="lesson_cloze"],
+  [data-prompt-kind="lesson_notice"],
+  [data-prompt-kind="lesson_keywords"],
+  [data-prompt-kind="lesson_short_answer"],
+  [data-prompt-kind="picture_recall"],
+  [data-prompt-kind="picture_recognition"]
+) .materialContent {
+  justify-content: flex-start;
+}
+
+/* Bardzo niskie okno: ciaśniej między treścią a „Sprawdź”, żeby przy dwóch wierszach odpowiedzi był cały w oknie,
+   a przykład nowego słowa nie wchodził pod „Rozumiem”. */
+:global(.kid-page[data-viewport-very-short="true"]) .root:is([data-action-layout="inline"], [data-prompt-kind="exposure"]) {
+  gap: 4px;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .root:is([data-action-layout="inline"], [data-prompt-kind="exposure"]) .materialContent {
+  padding-bottom: 0;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .root:is([data-action-layout="inline"], [data-prompt-kind="exposure"]) .actions {
+  padding-top: 4px;
+}
+
+/* Bardzo niskie okno: „Dalej” karty i historyjki oraz „Rozumiem” przy nowym słowie i pokazanym rozwiązaniu zostają
+   przy dole ekranu, bo tekst potrafi skończyć się równo z oknem. */
+:global(.kid-page[data-viewport-very-short="true"]) .root:is([data-prompt-kind="lesson_card"], [data-prompt-kind="lesson_story"], [data-prompt-kind="exposure"], [data-prompt-kind="picture_exposure"], :has(:global(.kid-reveal))) .actions {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  background: var(--kid-bg);
+}
+
+/* Telefon w poziomie: obrazek obok mikrofonu, a „Nie pamiętam” przy dole ekranu, więc oba przyciski widać bez
+   przewijania. Mikrofon ma stałą wysokość, więc fazy nagrywania niczego nie przesuwają. */
+@container (min-width: 30rem) {
+  :global(.kid-page[data-viewport-very-short="true"]) .root[data-prompt-kind="picture_recall"]:has(:global(.kid-record-controls)) .materialContent {
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  :global(.kid-page[data-viewport-very-short="true"]) .root[data-prompt-kind="picture_recall"]:has(:global(.kid-record-controls)) .actions:not(:has(.dockAnchor)) {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+  }
+}
+
+/* Bardzo niskie okno: panel stoi tuż pod odpowiedziami, żeby nad nimi zmieściło się słowo z pytania.
+   Obrazek i słowa mają te odstępy od początku, żeby kafelki nie drgnęły przy wyniku. */
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"]:is(:has(.flowDock), [data-prompt-kind="picture_recognition"]) {
+  gap: 4px;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"]:is(:has(.flowDock), [data-prompt-kind="picture_recognition"]) .materialContent {
+  gap: 4px;
+  padding-bottom: 0;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-feedback-layout="flow"] .actions:has(.flowDock) {
+  padding-top: 0;
+}
+
 /* Zwarty układ (spec 2026-10-30-kid-ui-large-screens §3.2, zmieniony przez spec
    2026-10-31-kid-ui-large-screens-followups §3.4–3.5): materiał nie rozciąga się
    na całą wysokość ramy, więc instrukcja, odpowiedzi i stopka (akcja albo panel
@@ -133,15 +199,17 @@
    flex równoważną siatce `auto minmax(0, max-content) auto`: instrukcja i stopka
    mają wysokość własną, a materiał podstawę równą wysokości treści; kurczy się
    do 0 i wtedy długa treść przewija się w materiale.
-   Warunek: wysokie okno (próg 781 px wyłącza regułę na laptopach z regułami
-   niskiego okna) albo dotykowy tablet w poziomie od 960 × 480 — klawiatura
-   ekranowa (interactiveWidget: resizes-content) obniża jego okno poniżej 781 px,
-   a pole odpowiedzi nie może przeskoczyć w trakcie pisania. Telefony w poziomie
+   Warunek: wysokie okno od 600 px szerokości (próg 781 px wyłącza regułę na laptopach
+   z regułami niskiego okna; na tablecie w pionie klawiatura wraca do zwykłej ramy, ale
+   treść stoi w obu pod poleceniem, więc pole zostaje, a zjeżdża tylko przycisk)
+   albo dotykowy tablet w poziomie od 960 × 480 — klawiatura ekranowa
+   (interactiveWidget: resizes-content) obniża jego okno poniżej 781 px, a pole
+   odpowiedzi nie może przeskoczyć w trakcie pisania. Telefony w poziomie
    (≤ 932 px) gałęzi dotykowej nie spełniają, a próg 480 trzyma ją z dala od
    bardzo niskiego okna (przewijana strona). Ten sam warunek ma zaokrąglony panel
    wyniku (ExerciseFeedbackDock.module.css). Wybór obrazków bez zmian: kafelki
    i tak wypełniają materiał (cqh). */
-@media (min-width: 840px) and (min-height: 781px), (min-width: 960px) and (min-height: 480px) and (pointer: coarse) {
+@media (min-width: 600px) and (min-height: 781px), (min-width: 960px) and (min-height: 480px) and (pointer: coarse) {
   .root:not([data-prompt-kind="picture_listening"]):not([data-prompt-kind="picture_recognition"]) {
     display: flex;
     flex-direction: column;
@@ -169,14 +237,15 @@
     margin-block-end: -8px;
   }
 
-  /* Odstęp dostaje tylko mysz lub touchpad (duży monitor ze skalą), poza
+  /* Odstęp dostaje tylko mysz lub touchpad od 840 px (duży monitor ze skalą;
+     w węższym oknie długa historyjka traciłaby go przy werdykcie), poza
      powiększeniem gestem i zadaniami z dużą ilustracją, kartą lub historyjką
      (pytanie historyjki odstęp zachowuje): zajmują one większość wysokości,
      więc odstęp byłby częściowy i znikałby przy werdykcie
      (wyższy panel mowy), przesuwając słowo i przycisk nagrywania. Tablet
      dotykowy ma 0: otwarta klawiatura nie może go zmienić, a na krótszym oknie
      odstęp kosztowałby 16–25% ramy. */
-  @media (hover: hover) and (pointer: fine) {
+  @media (min-width: 840px) and (hover: hover) and (pointer: fine) {
     :global(.kid-page:not([data-zoomed="true"])) .root:not([data-prompt-kind="exposure"]):not([data-prompt-kind="picture_exposure"]):not([data-prompt-kind="picture_recall"]):not([data-prompt-kind="picture_speech"]):not([data-prompt-kind="lesson_card"]):not([data-prompt-kind="lesson_story"]) {
       --frame-offset: var(--kid-compact-frame-offset);
     }
@@ -223,9 +292,33 @@
   flex: none;
 }
 
+/* Rozmiar z okna, nie z materiału: panel wyniku skraca materiał, a obrazek i kafelki pod nim mają stać. */
 .root[data-prompt-kind="picture_recognition"] :global(.kid-recognition-prompt) :is(:global(.kid-illustration), :global(.kid-visual)) {
-  width: min(100cqw, clamp(112px, 38cqh, 220px));
-  height: clamp(112px, 38cqh, 220px);
+  width: min(100cqw, var(--kid-task-picture));
+  height: var(--kid-task-picture);
+}
+
+/* A very short page has no material height to query: the smallest picture stays above the result panel. */
+:global(.kid-page[data-viewport-very-short="true"]) .root[data-prompt-kind="picture_recognition"] :global(.kid-recognition-prompt) :is(:global(.kid-illustration), :global(.kid-visual)) {
+  width: 112px;
+  height: 112px;
+}
+
+/* Telefon w poziomie: obrazek obok słów, żeby wszystkie słowa i „Nie pamiętam” mieściły się bez przewijania.
+   Słowa dostają trzy czwarte szerokości, bo po wyniku obok słowa stoi jeszcze znak i głośnik. */
+@media (min-width: 600px) {
+  :global(.kid-page[data-viewport-very-short="true"]) .root[data-prompt-kind="picture_recognition"] .materialContent {
+    flex-direction: row;
+  }
+
+  :global(.kid-page[data-viewport-very-short="true"]) .root[data-prompt-kind="picture_recognition"] .materialContent > * {
+    flex: 3;
+    min-width: 0;
+  }
+
+  :global(.kid-page[data-viewport-very-short="true"]) .root[data-prompt-kind="picture_recognition"] .materialContent > :global(.kid-recognition-prompt) {
+    flex: 1;
+  }
 }
 
 /* With page scrolling there is no definite material height to contain,
@@ -297,3 +390,30 @@
 .root[data-action-layout="inline"] .dockAnchor { grid-column: 1 / -1; }
 
 .root[data-action-layout="inline"] .actions:has(.flowDock) { grid-template-columns: minmax(0, 1fr); }
+
+/* Powiększony tekst na telefonie (szerokość w rem, kontener `.kid-task`): przyciski jeden pod drugim, panel wyniku
+   w przepływie, a zadanie zachowuje swój kawałek ekranu. Gdy całość jest wyższa od okna, przewija się rama. */
+@container (max-width: 13rem) {
+  .root {
+    /* `max-content`, bo wiersz `auto` malał do `min-height` polecenia i tekst wchodził na zadanie. */
+    grid-template-rows: max-content minmax(6rem, 1fr) max-content;
+    overflow-y: auto;
+  }
+
+  .root[data-feedback-layout="flow"]:is([data-prompt-kind="picture_listening"], [data-prompt-kind="picture_recognition"]) {
+    grid-template-rows: max-content minmax(var(--kid-visual-choice-min-size), 1fr) max-content;
+  }
+
+  .root[data-action-layout="inline"] .actions,
+  .root[data-action-layout="inline"] .dockAnchor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dockAnchor > :not(.dockOverlay) {
+    display: none;
+  }
+
+  .dockOverlay {
+    position: static;
+  }
+}

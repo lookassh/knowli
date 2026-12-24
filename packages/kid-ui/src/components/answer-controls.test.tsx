@@ -176,6 +176,7 @@ describe("AnswerTextArea", () => {
     expect(ref.current).toBe(field);
     expect(field.tagName).toBe("TEXTAREA");
     expect(field.value).toBe("Ala ma kota");
+    expect(field.getAttribute("enterkeyhint")).toBe("go");
     expect(field.className).toContain(styles.input);
     expect(field.className).toContain(styles.textarea);
     fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
@@ -319,6 +320,12 @@ describe("sentence field and instruction guidance", () => {
     expect(dock.getAttribute("aria-label")).toBe("Posłuchaj");
     expect(dock.getAttribute("data-variant")).toBe("tonal");
     expect(dock.querySelector("svg circle")).toBeNull();
+  });
+
+  it("GuidanceButton outside a task offers only another try: there is nothing to end", async () => {
+    renderKid(<GuidanceButton audioKey="profile_select" onPlay={vi.fn().mockRejectedValue(new Error("no audio"))} testId="kid-guidance-play" />);
+    fireEvent.click(screen.getByTestId("kid-guidance-play"));
+    expect((await screen.findByTestId("kid-guidance-play-error")).querySelector("p")?.textContent).toBe("Nie słychać polecenia. Spróbuj jeszcze raz.");
   });
 
   it("GuidanceButton in the dock next to a sentence speaker is an outlined question that keeps the dock name", () => {

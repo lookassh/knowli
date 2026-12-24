@@ -13,6 +13,15 @@ function sourceFiles(dir: URL): URL[] {
   });
 }
 
+describe("kid-ui leaves the browser history to the host", () => {
+  it("has the history only behind the `PlatformNavigation` adapter", () => {
+    const offenders = sourceFiles(new URL("../packages/kid-ui/src/", import.meta.url))
+      .filter((url) => /popstate|\bwindow\.(history|navigation)\b|\bhistory\.(back|forward|go|pushState|replaceState|state|length)\b/.test(readFileSync(url, "utf8")))
+      .map((url) => url.pathname);
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe("kid-ui has no Mantine dependency", () => {
   it("does not declare Mantine packages", () => {
     const pkg = JSON.parse(read("package.json")) as {

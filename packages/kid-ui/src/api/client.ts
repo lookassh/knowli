@@ -56,6 +56,9 @@ export function isNetworkError(error: unknown): boolean {
   return error instanceof TypeError;
 }
 
+/** Serwer nie zdążył odpowiedzieć: obsługa jak przy braku sieci, ale dziecko nie czyta „Nie ma internetu”. */
+export class KidTimeoutError extends TypeError {}
+
 export interface KidClientOptions {
   /** Współdzielone pochodzenie domyślnie; host Capacitor poda własne. */
   baseUrl?: string;
@@ -91,11 +94,16 @@ export function createKidApiClient(options: KidClientOptions = {}): KidApi {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        reject(new TypeError("Kid API request timed out"));
+        reject(new KidTimeoutError("Kid API request timed out"));
         controller.abort();
       }, timeoutMs);
     });
-    const perform = doFetch(input, { ...init, signal: controller.signal });
+    // Z treścią włącznie: po samych nagłówkach odpowiedź też może utknąć. Przy 204 Chrome daje pusty strumień,
+    // a nowa odpowiedź 204 nie przyjmuje nawet pustego bufora.
+    const perform = doFetch(input, { ...init, signal: controller.signal }).then(async (response) => {
+      const body = await response.arrayBuffer();
+      return new Response(body.byteLength > 0 ? body : null, response);
+    });
     return Promise.race([perform, timeout]).finally(() => clearTimeout(timer));
   }
 
@@ -254,9 +262,9 @@ export function createKidApiClient(options: KidClientOptions = {}): KidApi {
     async recordObservation(input: EventInput): Promise<void> {
       await call(() => client.tasks.events(input));
     },
-    endSession(sessionId: string, activityReport?: SessionActivityReport): Promise<SessionSummaryDto> {
+    endSession(sessionId: string, activityReport?: SessionActivityReport, requestedAt?: string): Promise<SessionSummaryDto> {
       return call(async () => parseSummary(await client.sessions.end(
-        activityReport === undefined ? { sessionId } : { sessionId, activityReport },
+        { sessionId, ...(activityReport === undefined ? {} : { activityReport }), ...(requestedAt === undefined ? {} : { requestedAt }) },
       )));
     },
     disableMicrophone(sessionId: string): Promise<SessionDto> {

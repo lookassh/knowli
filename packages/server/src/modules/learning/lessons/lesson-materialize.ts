@@ -10,6 +10,7 @@ import { renderCalculationPrompt } from "../../../domain/lessons/calculation";
 import { renderCard } from "../../../domain/lessons/card";
 import { clozeParts, fillCloze } from "../../../domain/lessons/cloze";
 import { answersEquivalent } from "../../../domain/lessons/pool-validation";
+import { withStop } from "../../../domain/lessons/question-read-text";
 import type { LearningObjective, LessonExerciseType, LessonTopic, LessonVisualSubject, SubjectModule } from "../../../domain/lessons/types";
 import type { LessonTaskPlan } from "../../../domain/lessons/scheduler";
 import { lessonInstructionOf, schoolCriteriaOf } from "../../materials";
@@ -258,7 +259,8 @@ export function materializeExercise(
           : flat.find((s) => answersEquivalent(s.text, payload.correctOption!, subject.normalizer));
       const prompt: TaskPrompt = {
         kind: "lesson_notice",
-        instructionPl,
+        // Sam tytuł celu nie mówi, co zrobić, a samo „Dotknij słowa.” — którego szukać.
+        instructionPl: payload.instructionPl ?? `${objective ? `${withStop(objective.titlePl)} ` : ""}${messages.kid.lessonNoticeInstruction}`,
         segments,
       };
       return {

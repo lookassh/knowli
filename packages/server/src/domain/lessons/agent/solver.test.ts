@@ -293,7 +293,7 @@ describe("solverView", () => {
       keywordOptions: [{ id: "k1", text: "alfa" }, { id: "k2", text: "beta" }],
     });
     const lines = solverView(draft, topic).split("\n");
-    expect(lines).toEqual(["Wybierz 2–3 najważniejsze pojęcia do tej odpowiedzi.", "Cel pierwszy", "Concepts: alfa | beta"]);
+    expect(lines).toEqual(["Wybierz 2–3 najważniejsze słowa do odpowiedzi.", "Cel pierwszy", "Concepts: alfa | beta"]);
   });
 
   it("lesson_transform: polecenie z tematu, gdy szkic go nie niesie", () => {

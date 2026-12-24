@@ -1,13 +1,15 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../../format";
 import { ActionButton } from "../../components/ActionButton";
 import { AnswerGrid } from "../../components/AnswerGrid";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { useChoiceKeyboard } from "../useChoiceKeyboard";
+import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
 import { toggleKeyword } from "./keyword-selection";
+import { longText } from "../text-fit";
 
 const NO_OPTIONS: never[] = [];
 
@@ -15,13 +17,13 @@ const NO_OPTIONS: never[] = [];
  * Słowa kluczowe (`lesson_keywords`, trener precyzji): pytanie odpowiedzi
  * otwartej, która przyjdzie zaraz potem, i 4–6 pojęć do zaznaczenia.
  * Dotknięcie kafelka przełącza wybór (bez wysyłania); licznik pokazuje
- * „Wybrane: n z max”, a po `maxSelected` pozostałe kafelki są wyłączone.
+ * „Wybrane: n (najwyżej max)”, a po `maxSelected` pozostałe kafelki są wyłączone.
  * „Sprawdź” aktywne od `minSelected` i wysyła zbiór `selection` — kolejność
  * nie ma znaczenia. Które pojęcia są kluczowe, wie wyłącznie serwer.
  */
-export function LessonKeywordsView({ task, busy, dock, handlers }: ExerciseProps) {
+export function LessonKeywordsView({ task, busy, dock, handlers, optionOutcomes, celebrate = true }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_keywords" ? task.prompt : null;
-  const [selected, setSelected] = useState<readonly string[]>([]);
+  const [selected, setSelected] = useAnswerDraft<readonly string[]>([], (ids) => ids.length > 0);
   const options = prompt?.options ?? NO_OPTIONS;
   const maxSelected = prompt?.maxSelected ?? 0;
   const disabled = busy || dock !== undefined;
@@ -42,13 +44,15 @@ export function LessonKeywordsView({ task, busy, dock, handlers }: ExerciseProps
       task={task}
       content={(
         <div className="kid-lesson-keywords" data-testid="kid-lesson-keywords">
-          <p className="kid-lesson-source" data-testid="kid-lesson-source">{prompt.prompt}</p>
+          <p className="kid-lesson-source" {...longText(prompt.prompt)} data-testid="kid-lesson-source">{prompt.prompt}</p>
           <p className="kid-lesson-keywords__count" data-testid="kid-lesson-keywords-count" aria-live="polite">
             {format(messages.kid.lessonKeywordsSelected, { count: String(selected.length), max: String(prompt.maxSelected) })}
           </p>
           <AnswerGrid
             options={prompt.options.map((option) => ({ id: option.id, label: option.text, content: null }))}
-            outcomes={new Map()}
+            // Pominięte pojęcie nie dostaje ✓ na kafelku, którego dziecko nie wybrało: stoi w rozwiązaniu.
+            outcomes={new Map([...optionOutcomes].filter(([id]) => selectedIds.has(id)))}
+            celebrate={celebrate}
             disabled={disabled}
             optionRefs={optionRefs}
             onChoose={toggle}

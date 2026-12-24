@@ -11,9 +11,11 @@ export interface RowListItemProps extends Omit<LiHTMLAttributes<HTMLLIElement>, 
   description?: ReactNode;
   trailing?: ReactNode;
   below?: ReactNode;
+  /** Akcje wiersza na całą jego szerokość, pod treścią i miniaturą. */
+  actions?: ReactNode;
 }
 
-export function RowListItem({ leading, title, description, trailing, below, className, ...li }: RowListItemProps): ReactElement {
+export function RowListItem({ leading, title, description, trailing, below, actions, className, ...li }: RowListItemProps): ReactElement {
   const hasLeading = leading !== undefined && leading !== null && leading !== false;
   const hasTrailing = trailing !== undefined && trailing !== null && trailing !== false;
   return (
@@ -30,6 +32,7 @@ export function RowListItem({ leading, title, description, trailing, below, clas
         {below ? <div className={styles.below}>{below}</div> : null}
       </div>
       {hasTrailing ? <div className={styles.trailing}>{trailing}</div> : null}
+      {actions ? <div className={styles.actions}>{actions}</div> : null}
     </li>
   );
 }

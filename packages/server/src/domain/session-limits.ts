@@ -20,3 +20,7 @@ export const SESSION_TIME_PER_TASK_MS = 45_000;
 export function sessionTimeLimitMs(taskBudget: number): number {
   return Math.max(SESSION_TIME_LIMIT_MS, taskBudget * SESSION_TIME_PER_TASK_MS);
 }
+/** Pełne sekundy do limitu sesji, nigdy mniej niż zero. */
+export function sessionTimeRemainingSeconds(taskBudget: number, startedAt: Date, now: Date): number {
+  return Math.max(0, Math.floor((sessionTimeLimitMs(taskBudget) - (now.getTime() - startedAt.getTime())) / 1000));
+}

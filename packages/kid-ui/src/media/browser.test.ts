@@ -870,6 +870,27 @@ describe("BrowserAudioPlayer — anulowanie także oczekującego pobrania", () =
   });
 });
 
+describe("BrowserAudioPlayer — nagranie tylko z pamięci", () => {
+  it("prosi przeglądarkę wyłącznie o kopię, którą już ma", async () => {
+    const fetchMock = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("Audio", class {});
+    await expect(new BrowserAudioPlayer().play("/media", undefined, { cachedOnly: true })).rejects.toThrow("Failed to fetch");
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/media", expect.objectContaining({ cache: "only-if-cached", mode: "same-origin" }));
+    vi.unstubAllGlobals();
+  });
+
+  it("pobranie zawczasu czyta cały plik, bo dopiero wtedy przeglądarka ma kopię", async () => {
+    const blob = vi.fn(async () => new Blob(["audio"]));
+    const fetchMock = vi.fn(async () => ({ ok: true, blob }));
+    vi.stubGlobal("fetch", fetchMock);
+    await createBrowserMedia().preloadAudio!("/media");
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/media");
+    expect(blob).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("BrowserAudioPlayer — tempo odtwarzania", () => {
   interface TempoAudio {
     onplaying: (() => void) | null;

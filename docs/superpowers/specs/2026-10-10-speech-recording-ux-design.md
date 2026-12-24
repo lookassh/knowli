@@ -25,10 +25,10 @@ Zakres obejmuje: gest nagrywania, przygotowanie mikrofonu, poziom dźwięku, anu
 ### Przebieg podstawowy
 
 1. Jeżeli mikrofon nie był przygotowany w tym życiu kontrolera, pokazać „Włącz mikrofon”. Akcja wywołuje systemowe uprawnienie, nie nagrywa odpowiedzi i natychmiast zwalnia uzyskane tracki. Nie przechowywać trwałej informacji o przyznanym uprawnieniu jako gwarancji dostępności urządzenia.
-2. Po przygotowaniu: duży przycisk „Przytrzymaj i powiedz”. Początek gestu rozpoczyna uzyskiwanie strumienia. „Słucham — mów teraz” pojawia się dopiero po faktycznym rozpoczęciu nagrywania.
+2. Po przygotowaniu: duży przycisk „Przytrzymaj i powiedz”. Początek gestu rozpoczyna uzyskiwanie strumienia. „Słucham — mów teraz” pojawia się dopiero po faktycznym rozpoczęciu nagrywania; wiersz pod przyciskiem mówi wtedy, jak skończyć (zmiana 2026-12-23).
 3. Puszczenie po rozpoczęciu kończy nagranie i raz wysyła odpowiedź. W trakcie wysyłania i analizy: „Sprawdzam nagranie…”, bez możliwości kolejnego startu.
 4. Puszczenie przed ukończeniem startu unieważnia zamiar: spóźnione tracki są zatrzymane, brak nagrania i próby serwerowej. Pokazać neutralną wskazówkę „Przytrzymaj, aż zobaczysz «Słucham»”.
-5. Puszczenie przed 300 ms faktycznego nagrywania porzuca lokalnie audio: „Przytrzymaj przycisk i powiedz całe słowo”. Granica jest filtrem przypadkowego dotknięcia, nie oceną wiedzy ani detekcją ciszy. Od 300 ms nagranie analizuje serwer.
+5. Puszczenie przed 300 ms faktycznego nagrywania porzuca lokalnie audio: „Za krótko. Przytrzymaj i powiedz całe słowo.”. Granica jest filtrem przypadkowego dotknięcia, nie oceną wiedzy ani detekcją ciszy. Od 300 ms nagranie analizuje serwer.
 6. Limit 15 000 ms kończy i wysyła rozpoczęte nagranie raz, z komunikatem „Nagranie zakończone”. Późniejsze puszczenie nie tworzy kolejnej próby.
 
 ### Gest, dostępność i przerwania
@@ -94,7 +94,7 @@ Ogólne `kind` zachowuje dotychczasowe reguły postępu i zamykania zadania. `pr
 - `errorType: null`, `None` lub `Mispronunciation` dopuszczają mapowanie po przejściu pozostałych bramek. `Omission`, `Insertion` oraz pozostałe nieobsługiwane/nieznane typy dają neutralny fallback. `Mispronunciation` samo oznacza trudność, nie brak użytecznych danych fonemów; nie wycinać oznaczeń partial tylko z tego powodu. [Definicje wyników Microsoft Learn](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-pronunciation-assessment#result-parameters).
 - Zachować oryginalny tekst, wielkość liter i znaki. Jeżeli bez utraty znaków nie potrafimy odtworzyć mapowania (np. apostrof, łącznik), wyświetlić neutralny cały tekst. Maksymalnie 6 fragmentów: scalać sąsiednie o tym samym werdykcie; jeśli nadal więcej, cały tekst neutralny.
 - Fragmenty dla `good | practice`, tylko wobec dokładnie ocenionego dopasowanego wariantu. `unreliable`, `unavailable`, `not_configured`, `not_applicable` bez lokalnych fragmentów.
-- Legenda tekstowa i dostępny opis fragmentów; żadnych score'ów lub IPA. „Poćwicz zaznaczony fragment” tylko gdy jest rzeczywisty fragment `almost`. Bez lokalizacji: „Posłuchaj wzorca i spróbuj ponownie”, jeśli zadanie nadal dopuszcza próbę.
+- Legenda tekstowa i dostępny opis fragmentów; żadnych score'ów lub IPA. „Poćwicz zaznaczony fragment” tylko gdy jest rzeczywisty fragment `almost`. Bez lokalizacji: „Posłuchaj wzorca i spróbuj ponownie”, jeśli zadanie nadal dopuszcza próbę. (Zmiana 2026-12-23: osobne zdanie „Poćwicz zaznaczony fragment” zastąpiła legenda z wpisem „poćwicz go” przy podkreślonym fragmencie.)
 
 ## 4. Karta wyniku i działania
 

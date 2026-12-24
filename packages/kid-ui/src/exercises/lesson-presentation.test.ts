@@ -18,7 +18,7 @@ describe("getExercisePresentation — gałęzie lekcji", () => {
       kind: "lesson_card",
       card: { title: "Czas Present Simple", body: "Treść", examples: ["He plays."] },
     }));
-    expect(result).toEqual({ instruction: messages.kid.lessonCardInstruction, icon: "sparkles" });
+    expect(result).toEqual({ instruction: messages.kid.lessonCardInstruction });
     expect(result.instruction).not.toContain("Present Simple");
   });
 
@@ -44,6 +44,6 @@ describe("getExercisePresentation — gałęzie lekcji", () => {
   it("lesson_calculation bierze polecenie z instructionPl", () => {
     expect(getExercisePresentation(lessonTask({
       kind: "lesson_calculation", instructionPl: "Oblicz.", prompt: "Przelicz 0,75 km na m.",
-    }))).toEqual({ instruction: "Oblicz.", icon: "pencil" });
+    }))).toEqual({ instruction: "Oblicz." });
   });
 });

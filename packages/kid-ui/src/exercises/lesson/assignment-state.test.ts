@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  addToGroup, clearPairSelection, groupAssignments, groupComplete, groupPool, groupState, itemsIn, matchAssignments,
+  clearPairSelection, groupAssignments, groupComplete, groupPool, groupState, itemsIn, matchAssignments,
   matchComplete, matchPool, matchState, pairAssignments, pairComplete, pairOf, pairState, placeRight, removeFromGroup,
-  rightOf, selectGroup, selectSlot, tapPairItem, type PairSide, type PairState,
+  rightOf, selectSlot, tapGroup, tapGroupItem, tapPairItem, type PairSide, type PairState,
 } from "./assignment-state";
 
 const item = (id: string) => ({ id, text: id.toUpperCase() });
@@ -43,18 +43,48 @@ describe("stan „Połącz w pary”", () => {
 describe("stan „Pogrupuj”", () => {
   const start = groupState([item("g1"), item("g2")], [item("a"), item("b"), item("c"), item("d")]);
 
-  it("dodaje do aktywnej grupy, przełącza grupę i oddaje element do puli", () => {
-    let state = addToGroup(start, "a");
-    state = addToGroup(selectGroup(state, "g2"), "c");
-    expect(itemsIn(state, "g1").map((entry) => entry.id)).toEqual(["a"]);
+  it("na starcie nic nie jest wybrane", () => {
+    expect(start.active).toBeNull();
+    expect(start.selected).toBeNull();
+  });
+
+  it("grupa → elementy: grupa zostaje aktywna; ponowne dotknięcie ją zwalnia", () => {
+    let state = tapGroupItem(tapGroupItem(tapGroup(start, "g1"), "a"), "b");
+    expect(itemsIn(state, "g1").map((entry) => entry.id)).toEqual(["a", "b"]);
+    expect(state.active).toBe("g1");
+    state = tapGroupItem(tapGroup(state, "g2"), "c");
     expect(itemsIn(state, "g2").map((entry) => entry.id)).toEqual(["c"]);
-    state = removeFromGroup(state, "a");
-    expect(groupPool(state).map((entry) => entry.id)).toEqual(["a", "b", "d"]);
+    expect(tapGroup(state, "g2").active).toBeNull();
+  });
+
+  it("element → grupa: element trafia do grupy i nic nie zostaje wybrane", () => {
+    const picked = tapGroupItem(start, "a");
+    expect(picked.selected).toBe("a");
+    expect(groupPool(picked)).toHaveLength(4);
+    const placed = tapGroup(picked, "g2");
+    expect(itemsIn(placed, "g2").map((entry) => entry.id)).toEqual(["a"]);
+    expect([placed.active, placed.selected]).toEqual([null, null]);
+  });
+
+  it("drugi element przenosi wybór, ten sam go zdejmuje", () => {
+    const picked = tapGroupItem(tapGroupItem(start, "a"), "b");
+    expect(picked.selected).toBe("b");
+    expect(tapGroupItem(picked, "b").selected).toBeNull();
+  });
+
+  it("element wyjęty z grupy wraca do puli", () => {
+    const state = removeFromGroup(tapGroup(tapGroupItem(start, "a"), "g1"), "a");
+    expect(groupPool(state).map((entry) => entry.id)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("nieznane id nie zmienia stanu", () => {
+    expect(tapGroup(start, "x")).toBe(start);
+    expect(tapGroupItem(start, "x")).toBe(start);
   });
 
   it("komplet przypisań w kolejności elementów zadania", () => {
-    let state = addToGroup(addToGroup(start, "b"), "a");
-    state = addToGroup(addToGroup(selectGroup(state, "g2"), "d"), "c");
+    let state = tapGroupItem(tapGroupItem(tapGroup(start, "g1"), "b"), "a");
+    state = tapGroupItem(tapGroupItem(tapGroup(state, "g2"), "d"), "c");
     expect(groupComplete(state)).toBe(true);
     expect(groupAssignments(state)).toEqual([
       { itemId: "a", targetId: "g1" }, { itemId: "b", targetId: "g1" }, { itemId: "c", targetId: "g2" }, { itemId: "d", targetId: "g2" },

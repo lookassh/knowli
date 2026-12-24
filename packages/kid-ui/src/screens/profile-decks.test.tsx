@@ -19,6 +19,13 @@ const deck = (n: number, overrides: Partial<KidDeckDto> = {}): KidDeckDto => ({
 });
 
 describe("profile and deck screens", () => {
+  it("fills only the start button of the first card, so one step stands out", () => {
+    renderKid(<DeckScreen decks={[deck(1, { recommended: false, activeSession: { sessionId: id(30), mode: "training" } }), deck(2), deck(4)]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
+    const main = [screen.getByTestId("kid-resume-session"), ...screen.getAllByTestId("kid-deck")];
+    expect(main.map((button) => button.getAttribute("data-variant"))).toEqual(["filled", "tonal", "tonal"]);
+    expect(new Set(main.map((button) => button.getAttribute("data-size"))).size).toBe(1);
+  });
+
   it("renders all avatar keys, points, non-reader state and selection callbacks", () => {
     const avatars = ["fox", "bear", "cat", "dog", "owl", "rabbit"];
     const profiles = avatars.map((avatar, index) => ({ ...profile(avatar, index + 1), canRead: index !== 2 }));
@@ -69,28 +76,30 @@ describe("profile and deck screens", () => {
     expect(screen.getAllByTestId("kid-deck-title").map((title) => title.textContent)).toEqual(["Zestaw 11", "Zestaw 10", "Zestaw 12"]);
     expect(screen.getAllByTestId("kid-deck-meta").map((meta) => meta.textContent)).toEqual(["7 słów", "7 słów", "Lekcja: Język angielski"]);
     expect(screen.getAllByTestId("kid-deck")[0]!.tagName).toBe("BUTTON");
-    expect(screen.getByTestId("kid-section-recommended").closest("article")?.getAttribute("data-deck-id")).toBe(id(11));
+    expect(screen.getByTestId("kid-section-started").closest("article")?.getAttribute("data-deck-id")).toBe(id(11));
+    expect(screen.getByTestId("kid-section-recommended").closest("article")?.getAttribute("data-deck-id")).toBe(id(10));
     screen.getAllByTestId("kid-deck").forEach(button => fireEvent.click(button));
     fireEvent.click(screen.getByTestId("kid-mock-start"));
     fireEvent.click(screen.getByTestId("kid-resume-session"));
     fireEvent.click(screen.getByTestId("kid-end-active-session"));
+    fireEvent.click(screen.getByTestId("kid-end-confirm-end"));
     expect(onStart).toHaveBeenCalledWith(id(10));
     expect(onStart).toHaveBeenCalledWith(id(11));
     expect(onStart).toHaveBeenCalledWith(id(12));
     expect(onMockTest).toHaveBeenCalledWith(id(10));
-    expect(onEndActive).toHaveBeenCalledWith(id(11));
+    expect(onEndActive).toHaveBeenCalledWith(expect.objectContaining({ deckId: id(11) }));
     fireEvent.click(screen.getByTestId("kid-mic-settings"));
     expect(await screen.findByTestId("kid-mic-denied-hint")).toBeTruthy();
   });
 
-  it("distinguishes approved activity from unavailable data and preserves microphone callback", async () => {
+  it("shows today's learning only when it is known and preserves microphone callback", async () => {
     const onToggleMicrophone = vi.fn();
     const props: ComponentProps<typeof DeckScreen> = {
       decks: [deck(10)], childName: "Ola", todayActivitySeconds: 125, microphone: false,
       micDenied: false, onToggleMicrophone, onStart: vi.fn(),
     };
     const view = renderKid(<DeckScreen {...props} />);
-    expect(screen.getByTestId("kid-daily-activity").textContent).toContain("2 min 5 s");
+    expect(screen.getByTestId("kid-daily-activity").textContent).toBe("Dziś: 2 minuty nauki");
     const settings = screen.getByTestId("kid-mic-settings");
     expect(settings.closest("header")).toBeTruthy();
     expect(screen.queryByTestId("kid-mic-toggle")).toBeNull();
@@ -100,8 +109,8 @@ describe("profile and deck screens", () => {
     fireEvent.click(toggle);
     expect(onToggleMicrophone).toHaveBeenCalledWith(true);
     expect(screen.queryByTestId("kid-deck-microphone")).toBeNull();
-    view.rerender(<DeckScreen {...props} todayActivitySeconds={undefined} todayActivityUnavailable />);
-    expect(screen.getByTestId("kid-daily-activity").textContent).toContain("—");
+    view.rerender(<DeckScreen {...props} todayActivitySeconds={undefined} />);
+    expect(screen.queryByTestId("kid-daily-activity")).toBeNull();
   });
 
   it("renders an empty deck state and keeps a long title visible", () => {
@@ -116,12 +125,25 @@ describe("profile and deck screens", () => {
   });
 
   it("greets the child inside the band without an emoji", () => {
-    renderKid(<DeckScreen decks={[deck(10)]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
+    renderKid(<DeckScreen decks={[deck(10)]} childName="Ola" todayActivitySeconds={300} microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
     const band = document.querySelector('[data-kid-header="band"]')!;
     expect(band.querySelector(".kid-greeting")?.textContent).toBe("Cześć, Ola!");
     expect(band.querySelector("h1")?.textContent).toBe("Co dziś robimy?");
     expect(band.querySelector("[data-testid='kid-daily-activity']")).toBeTruthy();
     expect(band.querySelector("[data-testid='kid-mic-settings']")).toBeTruthy();
+  });
+
+  it("shows the child's own avatar next to the greeting, without a second name for the screen reader", () => {
+    const props = { decks: [deck(10)], microphone: false, micDenied: false, onToggleMicrophone: vi.fn(), onStart: vi.fn() };
+    const view = renderKid(<DeckScreen {...props} childName="Ola" avatarKey="owl" />);
+    const row = document.querySelector(".kid-greeting-row")!;
+    expect(row.querySelector("svg[data-avatar]")?.getAttribute("data-avatar")).toBe("owl");
+    expect(row.querySelector("svg[data-avatar]")?.getAttribute("aria-hidden")).toBe("true");
+    expect(row.textContent).toBe("Cześć, Ola!");
+    view.rerender(<DeckScreen {...props} childName="Ola" avatarKey="dragon" />);
+    expect(document.querySelector(".kid-greeting-row svg[data-avatar='fallback']")).toBeTruthy();
+    view.rerender(<DeckScreen {...props} childName="" onSwitchProfile={vi.fn()} />);
+    expect(document.querySelector(".kid-greeting-row svg[data-avatar]")).toBeNull();
   });
 
   it("puts the section label inside the first recommended card and keeps other decks in one divided list", () => {
@@ -136,23 +158,26 @@ describe("profile and deck screens", () => {
     expect(rows[0]!.getAttribute("data-kind")).toBe("vocabulary");
   });
 
-  it("shows the Rekomendowane label on every recommended card with one heading and one testid", () => {
+  it("shows the Polecane label on every recommended card with one heading and one testid", () => {
     renderKid(<DeckScreen decks={[deck(10, { recommended: true }), deck(12, { recommended: true })]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
     const cards = screen.getAllByTestId("kid-deck-card");
     expect(cards).toHaveLength(2);
-    for (const card of cards) expect(card.querySelector(".kid-deck-card__label")?.textContent).toBe("Rekomendowane");
+    for (const card of cards) expect(card.querySelector(".kid-deck-card__label")?.textContent).toBe("Polecane");
     expect(screen.getAllByTestId("kid-section-recommended")).toHaveLength(1);
     expect(document.querySelectorAll("section[data-kind='recommended'] h2")).toHaveLength(1);
     expect(cards[1]!.querySelector(".kid-deck-card__label")?.tagName).toBe("P");
   });
 
-  it("names each row's arrow button after its deck and runs the row's own actions", () => {
+  it("names each row's labelled start button after its deck and runs the row's own actions", () => {
     const onStart = vi.fn();
     const onMockTest = vi.fn();
     renderKid(<DeckScreen decks={[deck(11, { recommended: false, mockTestAvailable: true })]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={onStart} onMockTest={onMockTest} />);
     expect(screen.queryByTestId("kid-section-recommended")).toBeNull();
     const start = screen.getByRole("button", { name: "Ucz się: Zestaw 11" });
     expect(start.getAttribute("data-testid")).toBe("kid-deck");
+    // The label is on screen, not only in the accessible name, and the mock test is the weaker action.
+    expect(start.firstChild?.textContent).toBe("Ucz się");
+    expect(screen.getByTestId("kid-mock-start").getAttribute("data-variant")).toBe("text");
     fireEvent.click(start);
     fireEvent.click(screen.getByTestId("kid-mock-start"));
     expect(onStart).toHaveBeenCalledWith(id(11));
@@ -168,10 +193,11 @@ describe("profile and deck screens", () => {
       deck(12, { recommended: false, resumeOnly: true, activeSession: { sessionId: id(30), mode: "training" } }),
     ];
     renderKid(<DeckScreen decks={assigned} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={onStart} onEndActive={onEndActive} />);
-    const cards = document.querySelectorAll("section[data-kind='recommended'] article");
+    expect(document.querySelector("section[data-kind='recommended']")).toBeNull();
+    const cards = document.querySelectorAll("section[data-kind='started'] article");
     expect(cards).toHaveLength(1);
     expect(cards[0]!.getAttribute("data-deck-id")).toBe(id(12));
-    expect(screen.getByTestId("kid-section-recommended").closest("article")).toBe(cards[0]);
+    expect(screen.getByTestId("kid-section-started").closest("article")).toBe(cards[0]);
     const resume = screen.getByTestId("kid-resume-session");
     expect(resume.closest("article")).toBe(cards[0]);
     expect(resume.getAttribute("data-variant")).toBe("filled");
@@ -185,8 +211,9 @@ describe("profile and deck screens", () => {
     expect(document.activeElement).toBe(resume);
     fireEvent.click(resume);
     fireEvent.click(screen.getByTestId("kid-end-active-session"));
+    fireEvent.click(screen.getByTestId("kid-end-confirm-end"));
     expect(onStart).toHaveBeenCalledWith(id(12));
-    expect(onEndActive).toHaveBeenCalledWith(id(12));
+    expect(onEndActive).toHaveBeenCalledWith(expect.objectContaining({ deckId: id(12) }));
   });
 
   it("puts the active-session card before recommended cards and focuses its main action", () => {
@@ -195,16 +222,144 @@ describe("profile and deck screens", () => {
       deck(12, { recommended: false, resumeOnly: true, activeSession: { sessionId: id(30), mode: "training" } }),
     ];
     renderKid(<DeckScreen decks={assigned} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} onEndActive={vi.fn()} />);
-    const cards = Array.from(document.querySelectorAll("section[data-kind='recommended'] article"));
+    const cards = Array.from(document.querySelectorAll("section article"));
     expect(cards.map((card) => card.getAttribute("data-deck-id"))).toEqual([id(12), id(10)]);
+    expect(cards.map((card) => card.querySelector(".kid-deck-card__label")?.textContent)).toEqual(["Zaczęte", "Polecane"]);
     expect(document.activeElement).toBe(screen.getByTestId("kid-resume-session"));
     expect(screen.getAllByTestId("kid-section-recommended")).toHaveLength(1);
+  });
+
+  describe("a started deck of a reader", () => {
+    const started = deck(12, { recommended: false, mockTestAvailable: true, resumeOnly: false, activeSession: { sessionId: id(30), mode: "training" } });
+    const props = () => ({ childName: "Ola", microphone: false, micDenied: false, onToggleMicrophone: vi.fn(), onStart: vi.fn(), onMockTest: vi.fn(), onEndActive: vi.fn() });
+
+    it("comes first, says so and offers to resume, without starting a mock test the server would refuse", () => {
+      const callbacks = props();
+      renderKid(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), deck(11, { recommended: false }), started]} />);
+      const card = screen.getAllByTestId("kid-deck-card")[0]!;
+      expect(card.getAttribute("data-deck-id")).toBe(id(12));
+      expect(screen.getByRole("heading", { name: "Zaczęte" }).closest("article")).toBe(card);
+      const resume = screen.getByRole("button", { name: /Wznów naukę/ });
+      expect(card.contains(resume)).toBe(true);
+      expect(document.activeElement).toBe(resume);
+      expect(card.querySelector("[data-testid='kid-mock-start']")).toBeNull();
+      fireEvent.click(resume);
+      expect(callbacks.onStart.mock.calls).toEqual([[id(12)]]);
+    });
+
+    it("asks before ending; „Ćwiczę dalej” resumes, „Zakończ” ends once", () => {
+      const callbacks = props();
+      renderKid(<DeckScreen {...callbacks} decks={[started]} />);
+      const end = screen.getByRole("button", { name: /Zakończ naukę/ });
+      fireEvent.click(end);
+      expect(screen.getByRole("alertdialog").textContent).toContain("Twoje odpowiedzi są już zapisane.");
+      expect(callbacks.onEndActive).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId("kid-end-continue"));
+      expect(callbacks.onStart.mock.calls).toEqual([[id(12)]]);
+      expect(callbacks.onEndActive).not.toHaveBeenCalled();
+      cleanup();
+      renderKid(<DeckScreen {...callbacks} decks={[started]} />);
+      fireEvent.click(screen.getByRole("button", { name: /Zakończ naukę/ }));
+      fireEvent.click(screen.getByTestId("kid-end-confirm-end"));
+      expect(callbacks.onEndActive.mock.calls).toEqual([[started]]);
+      expect(callbacks.onStart).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes the question on Escape without starting anything and gives the focus back", () => {
+      const callbacks = props();
+      renderKid(<DeckScreen {...callbacks} decks={[started]} />);
+      const end = screen.getByRole("button", { name: /Zakończ naukę/ });
+      fireEvent.click(end);
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      expect(callbacks.onStart).not.toHaveBeenCalled();
+      expect(callbacks.onEndActive).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(end);
+    });
+
+    it("keeps the question open when a list refresh takes the session away, and does not ask again by itself", () => {
+      const callbacks = props();
+      const view = renderKid(<DeckScreen {...callbacks} decks={[started]} />);
+      fireEvent.click(screen.getByTestId("kid-end-active-session"));
+      view.rerender(<DeckScreen {...callbacks} decks={[{ ...started, activeSession: null }]} />);
+      expect(screen.getByRole("alertdialog")).toBeTruthy();
+      fireEvent.click(screen.getByTestId("kid-end-confirm-end"));
+      expect(callbacks.onEndActive.mock.calls).toEqual([[started]]);
+      view.rerender(<DeckScreen {...callbacks} decks={[started]} />);
+      expect(screen.queryByTestId("kid-end-confirm-scrim")).toBeNull();
+    });
+
+    it.each(["kid-resume-session", "kid-end-active-session"])("moves the focus to the first main action when a refresh takes the focused %s away", (testId) => {
+      const callbacks = props();
+      const view = renderKid(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), started]} />);
+      screen.getByTestId(testId).focus();
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      view.rerender(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), { ...started, activeSession: null }]} />);
+      expect(document.activeElement).toBe(screen.getAllByTestId("kid-deck")[0]);
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+      focus.mockRestore();
+    });
+
+    it("leaves the focus alone on a refresh when it was elsewhere or the question is open", () => {
+      const callbacks = props();
+      const without = [deck(10, { recommended: true }), { ...started, activeSession: null }];
+      const view = renderKid(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), started]} />);
+      const microphone = screen.getByTestId("kid-mic-settings");
+      microphone.focus();
+      view.rerender(<DeckScreen {...callbacks} decks={without} />);
+      expect(document.activeElement).toBe(microphone);
+      view.rerender(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), started]} />);
+      microphone.blur();
+      view.rerender(<DeckScreen {...callbacks} decks={without} />);
+      expect(document.activeElement).toBe(document.body);
+      view.rerender(<DeckScreen {...callbacks} decks={[deck(10, { recommended: true }), started]} />);
+      fireEvent.click(screen.getByTestId("kid-end-active-session"));
+      view.rerender(<DeckScreen {...callbacks} decks={without} />);
+      expect(document.activeElement).toBe(screen.getByTestId("kid-end-continue"));
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      expect(document.activeElement).toBe(screen.getAllByTestId("kid-deck")[0]);
+    });
+
+    it("does not label an active mock test, which resumes by itself, and leaves its actions alone", () => {
+      renderKid(<DeckScreen {...props()} decks={[{ ...started, activeSession: { sessionId: id(30), mode: "mock_test" } }]} />);
+      expect(screen.queryByText("Zaczęte")).toBeNull();
+      expect(screen.getByTestId("kid-deck").textContent).toContain("Ucz się");
+      expect(screen.getByTestId("kid-mock-start")).toBeTruthy();
+    });
+
+    it("warns a non-reader's started mock test about unchecked tasks", () => {
+      renderKid(<DeckScreen {...props()} decks={[{ ...started, resumeOnly: true, activeSession: { sessionId: id(30), mode: "mock_test" } }]} />);
+      fireEvent.click(screen.getByTestId("kid-end-active-session"));
+      expect(screen.getByRole("alertdialog").textContent).toContain("Reszty zadań nie sprawdzimy.");
+    });
+  });
+
+  it.each([["card", true], ["row", false]])("starts learning once from anywhere on a %s, except around its weaker action", (_kind, recommended) => {
+    const onStart = vi.fn();
+    const onMockTest = vi.fn();
+    renderKid(<DeckScreen decks={[deck(10, { recommended, mockTestAvailable: true })]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={onStart} onMockTest={onMockTest} />);
+    fireEvent.click(screen.getByTestId("kid-deck-title"));
+    fireEvent.click(screen.getByTestId("kid-deck-stars"));
+    fireEvent.click(screen.getByTestId("kid-deck-card"));
+    expect(onStart.mock.calls).toEqual([[id(10)], [id(10)], [id(10)]]);
+    onStart.mockClear();
+    fireEvent.click(screen.getByTestId("kid-deck"));
+    expect(onStart).toHaveBeenCalledTimes(1);
+    onStart.mockClear();
+    fireEvent.click(screen.getByTestId("kid-mock-start"));
+    fireEvent.click(screen.getByTestId("kid-mock-start").parentElement!);
+    expect(onMockTest).toHaveBeenCalledTimes(1);
+    expect(onStart).not.toHaveBeenCalled();
+    // Keyboard and screen reader: one control per action, the surface itself is not one.
+    const surface = screen.getByTestId("kid-deck-card");
+    expect(surface.querySelectorAll("button, a, [role='button'], [tabindex]")).toHaveLength(2);
+    expect(surface.getAttribute("role")).toBeNull();
+    expect(surface.getAttribute("tabindex")).toBeNull();
   });
 
   it("shows the test date as a warm chip and the real stars on a recommended card", () => {
     renderKid(<DeckScreen decks={[deck(10, { recommended: true, testDate: "2026-11-02", independentlyRecalledCount: 4 })]} childName="Ola" microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
     const card = screen.getByTestId("kid-deck-card");
-    expect(card.querySelector('[data-tone="warm"]')?.textContent).toContain("Sprawdzian: 2 lis");
+    expect(card.querySelector('[data-tone="warm"]')?.textContent).toContain("Sprawdzian: 2\u00a0lis");
     expect(screen.getByTestId("kid-deck-stars").textContent).toBe("★★★☆☆☆");
     expect(screen.getByRole("button", { name: /Ucz się/ }).getAttribute("data-testid")).toBe("kid-deck");
   });

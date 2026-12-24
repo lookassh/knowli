@@ -190,9 +190,13 @@ export const SessionActivityReportSchema = z
   });
 export type SessionActivityReport = z.infer<typeof SessionActivityReportSchema>;
 
-/** Wejście końca sesji: opcjonalny raport aktywności zebrany przez FE. */
+/**
+ * Wejście końca sesji: opcjonalny raport aktywności zebrany przez FE oraz chwila, w której dziecko
+ * poprosiło o koniec, w czasie serwera (`serverTime`); ponowienia niosą tę samą. Bez niej koniec jest bezwarunkowy.
+ */
 export const SessionEndInputSchema = z.object({
   activityReport: SessionActivityReportSchema.optional(),
+  requestedAt: InstantSchema.optional(),
 }).strict();
 
 // ===== Wynik oceny modelu (wykluczenia zadań) =====

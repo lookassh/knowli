@@ -30,11 +30,25 @@ it("pins configured count and material across resume and issues one fixed task",
   expect(await nextTask(services, s.sessionId)).toBeNull();
   await endSession(services, s.sessionId);
 });
+it("koniec sprzed wznowienia nie zamyka wznowionej kartkówki", async () => {
+  const { services, clock } = buildTestServices(); const a = await mockTestDeck(services, 15); clock.advanceHours(13);
+  await upsertAssignment(services, a.childId, a.deckId, null, { testGoals: ["recall"], mockTestTaskCount: 13 });
+  const input = { childId: a.childId, deckId: a.deckId, microphoneEnabled: false, mode: "mock_test" as const };
+  const { sessionId } = await startSession(services, input);
+  const stale = clock.now().toISOString();
+  clock.advanceMs(6_000);
+  const resumed = await startSession(services, input);
+  await expect(endSession(services, sessionId, undefined, stale)).rejects.toMatchObject({ code: "conflict", details: { reason: "session_resumed" } });
+  expect(await nextTask(services, sessionId)).not.toBeNull();
+  expect(await endSession(services, sessionId, undefined, resumed.serverTime)).toMatchObject({ sessionId });
+  expect(await nextTask(services, sessionId)).toBeNull();
+});
 it("scaled time limit: porcja 20 slotów wydaje zadania po 10 minutach i zamyka się po 15", async () => {
   const { services, clock } = buildTestServices(); const a = await mockTestDeck(services, 20); clock.advanceHours(13);
   await upsertAssignment(services, a.childId, a.deckId, null, { testGoals: ["recall"], mockTestTaskCount: 20 });
-  const s = await startSession(services, { childId: a.childId, deckId: a.deckId, microphoneEnabled: false, mode: "mock_test" });
-  expect(s.taskBudget).toBe(20);
+  const input = { childId: a.childId, deckId: a.deckId, microphoneEnabled: false, mode: "mock_test" as const };
+  const s = await startSession(services, input);
+  expect(s).toMatchObject({ taskBudget: 20, timeRemainingSeconds: 15 * 60 });
   const first = (await nextTask(services, s.sessionId))!;
   await submitAttempt(services, { taskId: first.taskId, clientAttemptId: randomUUID(), modality: "skip" });
   clock.advanceMs(11 * 60_000); // ponad podłogę 10 minut, pod skalowanym limitem 20 × 45 s
@@ -42,6 +56,7 @@ it("scaled time limit: porcja 20 slotów wydaje zadania po 10 minutach i zamyka 
   await expect(getMockTestReport(services, s.sessionId)).rejects.toMatchObject({ code: "conflict" });
   await expect(readMockTestSummary(services, s.sessionId)).rejects.toMatchObject({ code: "conflict" });
   expect(await listMockTests(services, a.childId, a.deckId)).toEqual([]);
+  expect(await startSession(services, input)).toMatchObject({ resumed: true, timeRemainingSeconds: 4 * 60 });
   const second = (await nextTask(services, s.sessionId))!;
   expect(second.taskId).not.toBe(first.taskId);
   await submitAttempt(services, { taskId: second.taskId, clientAttemptId: randomUUID(), modality: "skip" });
@@ -49,6 +64,12 @@ it("scaled time limit: porcja 20 slotów wydaje zadania po 10 minutach i zamyka 
   expect((await listMockTests(services, a.childId, a.deckId)).map(r => r.sessionId)).toEqual([s.sessionId]);
   expect(await nextTask(services, s.sessionId)).toBeNull();
   expect((await pool.query(`select state from learning_app.learning_sessions where id=$1`, [s.sessionId])).rows[0]).toEqual({ state: "ended" });
+});
+it("trening ma miękki limit, więc sesja nie podaje pozostałego czasu", async () => {
+  const { services } = buildTestServices(); const a = await mockTestDeck(services, 3);
+  await upsertAssignment(services, a.childId, a.deckId, null, { testGoals: ["recall"] });
+  const s = await startSession(services, { childId: a.childId, deckId: a.deckId, microphoneEnabled: false, mode: "training" });
+  expect(s).not.toHaveProperty("timeRemainingSeconds");
 });
 it("does not create an empty mock test for unknown material", async () => {
   const { services } = buildTestServices(); const a = await mockTestDeck(services, 1, false);

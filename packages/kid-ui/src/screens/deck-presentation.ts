@@ -1,24 +1,25 @@
 import type { KidDeckDto } from "@learning/contracts";
 
 export type DeckGroups = {
+  started: readonly KidDeckDto[];
   recommended: readonly KidDeckDto[];
   other: readonly KidDeckDto[];
 };
 
-/** Zestaw z trwającą sesją: serwer nie oznacza go jako rekomendowanego, a dziecko musi dostać duży przycisk wznowienia. */
-export function hasActiveSessionDeck(deck: KidDeckDto): boolean {
-  return Boolean(deck.resumeOnly && deck.activeSession);
+/**
+ * Zestaw, który dziecko może wznowić albo zakończyć z listy. Kartkówka czytającego wznawia się sama,
+ * a wycofana runda dnia nie jest nauką do wznowienia, więc bez `resumeOnly` nie dostają etykiety.
+ */
+export function isStartedDeck(deck: KidDeckDto): boolean {
+  return Boolean(deck.activeSession && (deck.resumeOnly || deck.activeSession.mode === "training"));
 }
 
-/**
- * Karty (grupa `recommended`) dostają zestawy z trwającą sesją (zawsze na początku, niezależnie od `recommended`)
- * i zestawy rekomendowane, każdą grupę w kolejności API. Reszta trafia do listy wierszy.
- */
+/** Karty: najpierw zaczęty zestaw, potem polecane; reszta trafia do listy wierszy. Każda grupa w kolejności API. */
 export function groupDecks(decks: readonly KidDeckDto[]): DeckGroups {
-  const active = decks.filter(hasActiveSessionDeck);
-  const rest = decks.filter((deck) => !hasActiveSessionDeck(deck));
+  const rest = decks.filter((deck) => !isStartedDeck(deck));
   return {
-    recommended: [...active, ...rest.filter((deck) => deck.recommended)],
+    started: decks.filter(isStartedDeck),
+    recommended: rest.filter((deck) => deck.recommended),
     other: rest.filter((deck) => !deck.recommended),
   };
 }

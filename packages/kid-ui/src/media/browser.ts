@@ -242,7 +242,7 @@ export class BrowserRecorder implements SpeechRecorder {
       stream = await this.#getUserMedia({ audio: true });
     } catch (error) {
       // DOMException przechodzi nieopakowana — controller rozpoznaje po name
-      // świadomą odmowę uprawnienia (NotAllowedError) i tylko ją zapamiętuje
+      // świadomą odmowę uprawnienia (NotAllowedError) i brak urządzenia (NotFoundError) i tylko je zapamiętuje
       if (error instanceof DOMException) {
         throw error;
       }
@@ -603,7 +603,7 @@ export class BrowserAudioPlayer implements AudioPlayer {
       throw new Error("audio playback is unavailable");
     }
     try {
-      const response = await fetch(url, { signal: abort.signal });
+      const response = await fetch(url, { signal: abort.signal, ...(options?.cachedOnly ? { cache: "only-if-cached", mode: "same-origin" } : {}) });
       if (generation !== this.#generation) return;
       if (!response.ok) throw new Error(`media request failed: ${response.status}`);
       const blob = await response.blob();
@@ -734,6 +734,7 @@ export function createBrowserMedia(deps: BrowserMediaDeps = {}): PlatformMedia {
     },
     createRecorder: (options) => new BrowserRecorder({ ...deps, getUserMedia }, options),
     preloadImage: (url) => preloadImage(url),
+    preloadAudio: async (url) => { await (await fetch(url)).blob(); },
     player: new BrowserAudioPlayer(),
     playBeep: (kind, signal) => playBeepViaWebAudio(AudioContextCtor, kind, signal),
     getMicrophonePermission: () => queryMicrophonePermission(permissions),

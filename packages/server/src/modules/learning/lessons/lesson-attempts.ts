@@ -7,6 +7,7 @@ import {
   type AttemptDto,
   type AttemptInput,
   type FeedbackDto,
+  type TaskDto,
 } from "@learning/contracts";
 import type { Services } from "../../../config";
 import type { Tx } from "../../../db/client";
@@ -23,7 +24,7 @@ import {
   lessonVerdicts,
   sessionTasks,
 } from "../../../db/schema";
-import { computeCalculationAnswer, evaluateCalculationAnswer } from "../../../domain/lessons/calculation";
+import { calculationAnswerExample, calculationWorking, evaluateCalculationAnswer } from "../../../domain/lessons/calculation";
 import { AppError } from "../../../errors";
 import type { AssistanceKind, Policy, SkillOutcome } from "../../../domain/types";
 import { sessionTimeLimitMs } from "../../../domain/session-limits";
@@ -33,6 +34,7 @@ import {
   evaluateChoice as evaluateLessonChoice,
   assignmentText,
   evaluateAssignment,
+  itemResultsFor,
   evaluateKeywordSelection,
   evaluateSequence,
   countSentences,
@@ -290,17 +292,18 @@ function gradeLessonAnswer(
   }
 
   if (input.modality === "dont_remember") {
+    let working: string | undefined;
     if (key.exerciseType === "lesson_calculation") {
       try {
         if (!key.calculation) throw new Error("missing calculation");
-        computeCalculationAnswer(key.calculation);
+        working = calculationWorking(key.calculation);
       } catch {
         throw new AppError("internal", { message: "invalid private calculation payload" });
       }
     }
     return {
       grade: { outcome: "incorrect", reason: "dont_remember", verdict: "closed_incorrect" },
-      feedback: { kind: "incorrect", correctText },
+      feedback: { kind: "incorrect", correctText, ...(working === undefined ? {} : { hintPl: working }) },
       exposures: [key.targetKey],
       details: { objectiveId, verdict: "dont_remember" },
     };
@@ -654,8 +657,8 @@ function schoolVerdictFromCacheRow(row: LessonVerdictRow, key: LessonTaskAnswerK
  * precyzja wyłącznie do `details` oceny (raport rodzica) — nigdy do oceny.
  * Feedback (wym. 5.7): correct → great; partial/incorrect → lesson_hint
  * z szablonów (co było dobre → jeden brak → zachęta) BEZ odpowiedzi wzorcowej
- * i bez ekspozycji — nic nie jest ujawniane; ujawnienie następuje dopiero
- * w istniejącym cyklu wsparcia. Segmenty zaznaczają wyłącznie fragmenty
+ * i bez ekspozycji — rozwiązanie dokłada dopiero `withClosingSolution`, gdy zadanie
+ * się kończy. Segmenty zaznaczają wyłącznie fragmenty
  * własnej odpowiedzi dziecka. Komentarz modelu (`note`) nie wchodzi do Kid DTO.
  */
 function resultFromSchoolVerdict(
@@ -708,7 +711,7 @@ function resultFromSchoolVerdict(
   // Brakujący element nazywamy kategorią z modułu przedmiotu, nigdy treścią wzorca.
   const category = grade.errorCategory ?? "incomplete";
   const hint = hintTemplateFor(services, key, category) ?? "Pomyśl jeszcze raz i uzupełnij odpowiedź.";
-  const praise = verdict.matchedElementIds.length > 0 ? "Dobra część odpowiedzi już jest. " : "";
+  const praise = verdict.matchedElementIds.length > 0 ? "Część już masz. " : "";
   return {
     grade,
     feedback: { kind: "lesson_hint", hintPl: `${praise}${hint}`, ...(segments ? { answerSegments: segments } : {}) },
@@ -766,7 +769,7 @@ export type LessonTaskStateAfterAttempt = "issued" | "answered" | "skipped";
  * odpowiedź (poprawna albo błędna) kończy zadanie (`answered`); `skip` →
  * `skipped`; brak oceny (`unevaluated`) zostawia `issued` (retry / „Pomiń”),
  * poza wynikiem „bez ćwiczonej formy”, który zamyka zadanie (etap 3 #360).
- * Wyjątek w `taskStateAfterAttempt`: jedna poprawka odpowiedzi otwartej szkoły.
+ * Wyjątek w `taskStateAfterAttempt`: jedna poprawka odpowiedzi otwartej szkoły i rachunku.
  * W KARTKÓWCE jedna odpowiedź na slot jest zawsze terminalna: `skip` → `skipped`,
  * każda inna (w tym `unevaluated` bez kary) → `answered` (nigdy retry).
  */
@@ -778,9 +781,9 @@ function nextLessonTaskState(modality: LessonModality, grade: ObjectiveGrade, mo
 }
 
 /**
- * Stan zadania po próbie: niepełna lub błędna odpowiedź otwarta szkoły zostawia
- * zadanie `issued` na jedną poprawkę. Rezygnacja z poprawki („Dalej”) zamyka
- * zadanie jako odpowiedziane — pierwsza ocena zostaje.
+ * Stan zadania po próbie: niepełna lub błędna odpowiedź otwarta szkoły i błędny
+ * rachunek zostawiają zadanie `issued` na jedną poprawkę. „Pokaż odpowiedź”
+ * (`dont_remember`) i pominięcie zamykają je jako odpowiedziane — pierwsza ocena zostaje.
  */
 async function taskStateAfterAttempt(
   tx: Tx,
@@ -933,12 +936,14 @@ async function startLessonAttempt(
     // Kartkówka: idempotentny odczyt NIE ujawnia feedbacku (omówienie po końcu).
     if (session.mode !== "mock_test" && fresh.state === "completed" && fresh.feedback) {
       const stepId = await discloseLessonFeedback(tx, task, itemId, fresh.feedback as FeedbackDto, now);
-      return { kind: "dto", dto: dtoOf(fresh, state, stepId) };
+      return { kind: "dto", dto: { ...dtoOf(fresh, state, stepId), ...resultDetailsOf(fresh.answer, task, state, fresh.feedback as FeedbackDto) } };
     }
     return { kind: "dto", dto: dtoOf(fresh, state) };
   }
 
-  const lazy = await lazyFinalizeStale(tx, services, task, session, itemId, now, taskAttempts);
+  // „Dalej” z ekranu sprawdzania zamyka trwającą próbę jako techniczną. W kartkówce
+  // przyjęta odpowiedź kończy przy tym slot, więc samo „Dalej” dostaje niżej 409.
+  const lazy = await lazyFinalizeStale(tx, services, task, session, itemId, now, taskAttempts, valid.modality === "skip");
 
   if (session.state !== "active") {
     return { kind: "conflict", error: new AppError("conflict", { message: "session is closed" }) };
@@ -1043,6 +1048,22 @@ function dtoOf(attempt: AttemptRow, taskState: string, stepId: string | null = n
   };
 }
 
+/**
+ * ✓/✕ przy elementach odpowiedzi, liczone przy każdym wydaniu próby z zapisanej odpowiedzi
+ * i klucza. Tylko zamknięte zadanie i błąd, którego feedback pokazał już dokładnie rozwiązanie
+ * z klucza — pole nie ujawnia niczego ponad ten feedback. Kartkówka ma feedback `null`.
+ * Nieczytelny wynik rachunku dostaje zamiast tego wskazówkę, jak go zapisać (nigdy wynik).
+ */
+function resultDetailsOf(answer: unknown, task: TaskRow, taskState: string, feedback: FeedbackDto | null): Pick<AttemptDto, "itemResults" | "answerFormatHint"> {
+  const key = keyOf(task);
+  if (key.calculation && taskState === "issued" && feedback?.kind === "not_assessed") {
+    return { answerFormatHint: messages.kid.lessonCalculationFormat.replace("{example}", calculationAnswerExample(key.calculation)) };
+  }
+  if (taskState === "issued" || feedback?.kind !== "incorrect" || feedback.correctText !== correctTextFor(key)) return {};
+  const itemResults = itemResultsFor(answer, key);
+  return itemResults ? { itemResults } : {};
+}
+
 async function rereadTaskState(tx: Tx, taskId: string): Promise<string> {
   const row = (await tx.select({ state: sessionTasks.state }).from(sessionTasks).where(eq(sessionTasks.id, taskId)))[0]!;
   return row.state;
@@ -1099,6 +1120,26 @@ export function carriesExerciseExplanation(feedback: FeedbackDto, key: LessonTas
 export function repairedLessonFeedback(feedback: FeedbackDto | null): FeedbackDto | null {
   if (feedback === null || feedback.kind !== "lesson_hint" || feedback.hintPl !== undefined) return feedback;
   return { kind: "incorrect", ...(feedback.correctText !== undefined ? { correctText: feedback.correctText } : {}) };
+}
+
+/**
+ * Zadanie skończone błędem pokazuje rozwiązanie: podpowiedź bez `correctText` dostaje
+ * je tutaj, więc `discloseLessonFeedback` zapisze ekspozycję przed odpowiedzią HTTP.
+ * Odpowiedź szkolna traci wtedy podpowiedź „dodaj, sprawdź jeszcze raz” (poprawki już nie
+ * ma) i powtórzenie tekstu dziecka (stoi w polu); rachunek zamiast znanej już metody
+ * pokazuje działanie z danymi zadania.
+ * Poza „Skróć odpowiedź” — tam dziecko porównuje dwie własne wersje.
+ */
+function withClosingSolution(
+  feedback: FeedbackDto | null,
+  key: LessonTaskAnswerKey,
+  outcome: ObjectiveGrade["outcome"],
+  taskEnds: boolean,
+): FeedbackDto | null {
+  if (!taskEnds || outcome !== "incorrect" || key.revisionOf || feedback?.kind !== "lesson_hint" || feedback.correctText !== undefined) return feedback;
+  const correctText = correctTextFor(key);
+  if (key.calculation) return { ...feedback, hintPl: calculationWorking(key.calculation), correctText };
+  return key.schoolCriteria ? { kind: "lesson_hint", hintPl: messages.kid.lessonCompareAnswer, correctText } : { ...feedback, correctText };
 }
 
 /**
@@ -1164,7 +1205,7 @@ async function discloseLessonFeedback(
 ): Promise<string> {
   const key = keyOf(task);
   // not_assessed niczego nie ujawnia; podpowiedź bez correctText (szkoła:
-  // partial/incorrect, błędny rachunek) pokazuje tylko szablon metody i fragmenty
+  // partial/incorrect, błędny rachunek przed poprawką) pokazuje tylko szablon metody i fragmenty
   // własnej odpowiedzi dziecka — też bez ujawnienia. W pozostałych pokazujemy
   // rozwiązanie własnego zadania (target_key celu) oraz, przy minor_typo, wariant correctText.
   const exposures = revealsAnswer(feedback) ? [key.targetKey] : [];
@@ -1256,7 +1297,7 @@ async function finalizeLessonAttempt(
     ? await offerShortenFollowUp(tx, services, { task, session, itemId, attemptId, childAnswer: valid.text, result, now: receivedAt, spoken: spokenText(start) })
     : null;
   // Nagranie zdania doklejone PRZED zapisem — ponowny odczyt zwraca ten sam identyfikator.
-  const visibleFeedback = mockTest || valid.modality === "skip" ? null : shortenOffer ?? result.feedback;
+  const visibleFeedback = mockTest || valid.modality === "skip" ? null : shortenOffer ?? withClosingSolution(result.feedback, key, result.grade.outcome, taskState !== "issued");
   // Wyjaśnienie ćwiczenia (spec 2026-11-01 §4.2) przed nagraniem zdania i przed zapisem.
   const explained = withExerciseExplanation(visibleFeedback, key, result.grade.outcome, taskState !== "issued");
   const feedback = withFeedbackSentenceAudio(explained, key, taskState);
@@ -1283,6 +1324,7 @@ async function finalizeLessonAttempt(
     stepId,
     receivedAt: receivedAt.toISOString(),
     completedAt: receivedAt.toISOString(),
+    ...resultDetailsOf(valid, task, finalTaskState, feedback),
   };
 }
 
@@ -1350,8 +1392,8 @@ async function objectiveTopicId(
   throw new AppError("internal", { message: `lesson topic missing for objective: ${key.subjectId}/${key.objectiveId}` });
 }
 
-/** Leniwa finalizacja przeterminowanej próby processing lekcji (arch §9.2a). */
-async function lazyFinalizeStale(
+/** Leniwa finalizacja przeterminowanej próby processing lekcji (arch §9.2a); `force` pomija próg wieku. */
+export async function lazyFinalizeStale(
   tx: Tx,
   services: Services,
   task: TaskRow,
@@ -1359,6 +1401,7 @@ async function lazyFinalizeStale(
   itemId: string,
   now: Date,
   preloadedTaskAttempts?: readonly AttemptRow[],
+  force = false,
 ): Promise<{ taskChanged: boolean; finalizedIds: ReadonlySet<string> }> {
   void services;
   let taskChanged = false;
@@ -1366,7 +1409,7 @@ async function lazyFinalizeStale(
   const taskAttempts = preloadedTaskAttempts ?? await tx.select().from(attempts).where(eq(attempts.taskId, task.id));
   const stale = taskAttempts.filter((attempt) => attempt.state === "processing");
   for (const attempt of stale) {
-    if (now.getTime() - attempt.receivedAt.getTime() <= LESSON_ATTEMPT_PROCESSING_TIMEOUT_MS) continue;
+    if (!force && now.getTime() - attempt.receivedAt.getTime() <= LESSON_ATTEMPT_PROCESSING_TIMEOUT_MS) continue;
     // technical: żadnej oceny wiedzy; zadanie zostaje issued; feedback not_assessed bez ekspozycji
     const completed = await tx
       .update(attempts)
@@ -1766,7 +1809,7 @@ async function finalizeGradedAttempt(
     ? await offerShortenFollowUp(tx, services, { task, session: freshSession, itemId, attemptId, childAnswer: args.childAnswer, result, now: receivedAt, spoken: spokenText(start) })
     : null;
   // Nagranie zdania doklejone przed zapisem (jak wyżej).
-  const visibleFeedback = mockTest ? null : shortenOffer ?? result.feedback;
+  const visibleFeedback = mockTest ? null : shortenOffer ?? withClosingSolution(result.feedback, key, result.grade.outcome, taskState !== "issued");
   const explained = withExerciseExplanation(visibleFeedback, key, result.grade.outcome, taskState !== "issued");
   const feedback = withFeedbackSentenceAudio(explained, key, taskState);
   const completed = await tx
@@ -1797,6 +1840,42 @@ async function finalizeGradedAttempt(
   };
 }
 
+/** Własny tekst dziecka z zapisanej próby, w kształcie Kid DTO. */
+function ownTextOf(answer: unknown): { text: string; inputMethod?: "speech" } {
+  const { text, inputMethod } = answer as { text: string; inputMethod?: "speech" };
+  return { text, ...(inputMethod === "speech" ? { inputMethod } : {}) };
+}
+
+/** Odpowiedź wciąż oceniana przez model: zadanie wydane ponownie (odświeżenie) czeka na jej wynik. */
+export async function pendingLessonAnswer(tx: Tx, taskId: string): Promise<Pick<TaskDto, "pendingAttemptId" | "pendingAnswer">> {
+  const [pending] = await tx.select({ id: attempts.id, modality: attempts.modality, answer: attempts.answer }).from(attempts)
+    .where(and(eq(attempts.taskId, taskId), eq(attempts.state, "processing"))).limit(1);
+  if (!pending) return {};
+  return { pendingAttemptId: pending.id, ...(pending.modality === "text" ? { pendingAnswer: ownTextOf(pending.answer) } : {}) };
+}
+
+/**
+ * Stan jedynej poprawki dla zadania wydanego ponownie (odświeżenie, wznowienie): podpowiedź
+ * z pierwszej ocenionej próby i własne teksty dziecka. `null`: zadanie nie czeka na poprawkę.
+ * Podpowiedź wychodzi jeszcze raz, więc — jak w `readLessonAttempt` — dostaje swój zapis `feedback_issued`.
+ */
+export async function discloseOpenCorrection(tx: Tx, taskId: string, now: Date): Promise<NonNullable<TaskDto["correction"]> | null> {
+  const scoredId = await firstScoredAttemptId(tx, taskId);
+  if (scoredId === null) return null;
+  const texts = await tx.select().from(attempts)
+    .where(and(eq(attempts.taskId, taskId), eq(attempts.modality, "text"))).orderBy(asc(attempts.attemptNumber));
+  const scored = texts.find((attempt) => attempt.id === scoredId);
+  const feedback = (scored?.feedback as FeedbackDto | null | undefined) ?? null;
+  if (!scored || feedback?.kind !== "lesson_hint" || feedback.hintPl === undefined || revealsAnswer(feedback)) return null;
+  const { task, itemId } = await lockTaskWithSession(tx, taskId);
+  await discloseLessonFeedback(tx, task, itemId, feedback, now);
+  return {
+    hintPl: feedback.hintPl,
+    answer: (scored.answer as { text: string }).text,
+    ...ownTextOf(texts.at(-1)!.answer),
+  };
+}
+
 /**
  * Odczyt próby lekcji (arch §12). Rozlicza leniwe processing; ponowne wydanie
  * feedbacku zapisuje kolejne ujawnienie przed odpowiedzią (jak słówka).
@@ -1810,7 +1889,7 @@ export async function readLessonAttempt(services: Services, attempt: AttemptRow)
     const freshTask = (await tx.select().from(sessionTasks).where(eq(sessionTasks.id, task.id)))[0]!;
     if (session.mode !== "mock_test" && fresh.state === "completed" && fresh.feedback) {
       const stepId = await discloseLessonFeedback(tx, freshTask, itemId, fresh.feedback as FeedbackDto, now);
-      return dtoOf(fresh, freshTask.state, stepId);
+      return { ...dtoOf(fresh, freshTask.state, stepId), ...resultDetailsOf(fresh.answer, freshTask, freshTask.state, fresh.feedback as FeedbackDto) };
     }
     return dtoOf(fresh, freshTask.state);
   });

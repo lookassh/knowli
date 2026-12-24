@@ -4,6 +4,7 @@ export type { KidApi } from "./api/KidApi";
 export { BrowserRecorder, BrowserAudioPlayer, createBrowserMedia, MAX_RECORDING_MS } from "./media/browser";
 export { SLOW_PLAYBACK_RATE } from "./media/platform";
 export type { AudioPlaybackOptions, AudioPlayer, PlatformMedia, RecordedAudio, RecorderOptions, SpeechRecorder } from "./media/platform";
+export type { PlatformNavigation, SystemBack } from "./system-back";
 export {
   createBrowserPreferences,
   createMemoryPreferences,

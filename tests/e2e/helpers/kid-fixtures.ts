@@ -1,5 +1,6 @@
 import type { FeedbackDto, KidDeckDto, TaskDto } from "@learning/contracts";
 import type { Page } from "@playwright/test";
+import { expectAtRest } from "./kid-frame";
 import { installKidUiFixture, type KidUiFixture } from "./kid-ui-fixture";
 import { lessonAudioFixture } from "./lesson-audio";
 
@@ -253,12 +254,12 @@ export function makeDeck(index: number, options: Partial<KidDeckDto> = {}): KidD
 
 export const secondChildId = "10000000-0000-4000-8000-000000000a05";
 
-/** Opens the deck screen of Szymon with the given decks (no task is issued); `siblings` adds a second profile. */
-export async function openDeckScreen(page: Page, decks: KidDeckDto[], { siblings = false }: { siblings?: boolean } = {}) {
+/** Opens the deck screen of Szymon with the given decks (no task is issued) and waits until it and its cards are at rest; `siblings` adds a second profile. */
+export async function openDeckScreen(page: Page, decks: KidDeckDto[], { siblings = false, beforeOpen }: { siblings?: boolean; beforeOpen?: () => Promise<unknown> } = {}) {
   page.setDefaultTimeout(5_000);
   await installKidUiFixture(page, {
     profiles: [
-      { childId, displayName: "Szymon", avatarKey: "cat", recordingMode: "hold" },
+      { childId, displayName: "Szymon", avatarKey: "cat", recordingMode: "hold", todayActivitySeconds: 12 * 60 },
       ...(siblings ? [{ childId: secondChildId, displayName: "Ewa", avatarKey: "bear", recordingMode: "hold" as const }] : []),
     ],
     decks,
@@ -268,6 +269,10 @@ export async function openDeckScreen(page: Page, decks: KidDeckDto[], { siblings
       startedAt: "2026-10-11T10:00:00.000Z", resumed: false },
     tasks: [],
   });
+  await beforeOpen?.();
   await page.goto("/");
   await page.getByTestId("kid-profile").filter({ hasText: "Szymon" }).click();
+  // The pointer stays where the profile was: a card that lands under it lifts by 4 px, also after a later resize.
+  await page.mouse.move(0, 0);
+  await expectAtRest(page.locator("[data-testid='kid-screen-transition']:has([data-testid='kid-deck-screen']), [data-testid='kid-deck-screen'] li"));
 }

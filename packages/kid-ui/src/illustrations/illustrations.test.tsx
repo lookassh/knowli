@@ -16,6 +16,8 @@ describe("illustrations", () => {
   it("falls back for an unknown avatar key", () => {
     const { container } = renderKid(<ProfileAvatar avatarKey="dragon" />);
     expect(container.querySelector('svg[data-avatar="fallback"]')).not.toBeNull();
+    cleanup();
+    expect(renderKid(<ProfileAvatar avatarKey={undefined} />).container.querySelector('svg[data-avatar="fallback"]')).not.toBeNull();
   });
 
   it("scales the avatar with size", () => {

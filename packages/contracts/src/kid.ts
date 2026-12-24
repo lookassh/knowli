@@ -170,10 +170,14 @@ export type DictationDto = z.infer<typeof DictationDtoSchema>;
 /** Sposób wprowadzenia odpowiedzi tekstowej; brak = klawiatura. */
 export const InputMethodSchema = z.enum(["keyboard", "speech"]);
 
+/** Język słów w słówkach (BCP 47 z wersji zestawu) dla `lang` w Kid UI; brak = starszy zapis zadania. */
+const wordLocaleField = { contentLocale: z.string().min(2).max(10).optional() };
+
 /** Publiczna treść zadania — discriminated union po polu kind = typ ćwiczenia. */
 export const TaskPromptSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("exposure"),
+    ...wordLocaleField,
     source: z.string().min(1),
     target: z.string().min(1),
     example: z.string().nullable(),
@@ -220,23 +224,27 @@ export const TaskPromptSchema = z.discriminatedUnion("kind", [
   }).strict(),
   z.object({
     kind: z.literal("reading"),
+    ...wordLocaleField,
     text: z.string().min(1),
     options: z.array(ChoiceOptionSchema).min(1),
   }),
   z.object({
     kind: z.literal("reverse_recognition"),
+    ...wordLocaleField,
     prompt: z.string().min(1),
     options: z.array(ChoiceOptionSchema).min(1),
   }),
-  z.object({ kind: z.literal("recall"), prompt: z.string().min(1) }),
-  z.object({ kind: z.literal("spelling"), prompt: z.string().min(1) }),
+  z.object({ kind: z.literal("recall"), ...wordLocaleField, prompt: z.string().min(1) }),
+  z.object({ kind: z.literal("spelling"), ...wordLocaleField, prompt: z.string().min(1) }),
   z.object({
     kind: z.literal("letter_completion"),
+    ...wordLocaleField,
     prompt: z.string().min(1),
     fragment: z.string().min(1),
   }),
   z.object({
     kind: z.literal("speech"),
+    ...wordLocaleField,
     text: z.string().min(1),
     audioAssetId: UuidSchema.nullable(),
     /** Ilustracja karty; cel i tak jest widoczny w treści zadania (SPEC §24). */
@@ -482,8 +490,12 @@ export const SessionDtoSchema = z.object({
   tasksIssued: z.number().int().nonnegative(),
   assessedTasksIssued: z.number().int().nonnegative(),
   startedAt: InstantSchema,
+  /** Ile zostało do twardego limitu czasu w chwili odpowiedzi; brak = sesja bez twardego limitu albo starszy serwer. */
+  timeRemainingSeconds: z.number().int().nonnegative().optional(),
   /** True, gdy zwrócono istniejącą aktywną sesję zamiast tworzyć nową. */
   resumed: z.boolean(),
+  /** Zegar serwera w chwili odpowiedzi — podstawa `requestedAt` końca sesji; brak = starszy serwer. */
+  serverTime: InstantSchema.optional(),
 });
 export type SessionDto = z.input<typeof SessionDtoSchema>;
 
@@ -503,6 +515,21 @@ export const TaskDtoSchema = z.object({
   // Sesja kończy się historyjką — baner „Jeszcze N i historyjka!”.
   closingStory: z.literal(true).optional(),
   pendingAttemptId: UuidSchema.optional(),
+  /** Tekst dziecka z próby `pendingAttemptId` (lekcja): po odświeżeniu w trakcie oceny zostaje w polu. */
+  pendingAnswer: z.object({
+    text: z.string().max(MAX_TEXT_ATTEMPT_LENGTH),
+    inputMethod: z.literal("speech").optional(),
+  }).optional(),
+  /**
+   * Zadanie wznowione w trakcie jedynej poprawki: pokazana już podpowiedź i własny tekst dziecka.
+   * `answer` to oceniona odpowiedź, `text` ostatnia wysłana (inna, gdy poprawki nie udało się ocenić).
+   */
+  correction: z.object({
+    hintPl: z.string().min(1),
+    answer: z.string().max(MAX_TEXT_ATTEMPT_LENGTH),
+    text: z.string().max(MAX_TEXT_ATTEMPT_LENGTH),
+    inputMethod: z.literal("speech").optional(),
+  }).optional(),
 });
 export type TaskDto = z.infer<typeof TaskDtoSchema>;
 
@@ -562,6 +589,15 @@ export const SessionSummaryResultsSchema = z.object({
     target: z.string().min(1),
     skills: z.array(z.enum(["recall", "spelling"])).min(1),
   })),
+  /**
+   * Różne słowa ćwiczone w sesji (wszystkie umiejętności) i te rozpoznane za
+   * pierwszym razem, bez pomocy. Fakt o sesji, nie dowód opanowania. Brak pola:
+   * nic nie ćwiczono, lekcja, kartkówka albo podsumowanie sprzed 2026-12-23.
+   */
+  recognition: z.object({
+    practicedWords: z.number().int().positive(),
+    firstTryWords: z.number().int().nonnegative(),
+  }).optional(),
 });
 export type SessionSummaryResults = z.infer<typeof SessionSummaryResultsSchema>;
 
@@ -581,7 +617,7 @@ export const SessionSummaryDtoSchema = SessionSummaryResultsSchema.extend({
   activity: SessionActivityResultDtoSchema.optional(),
   /**
    * Wariant lekcji (design „Kwalifikacja i projekcja celów”, req 7.7): podsumowanie
-   * per cel — ile ćwiczeń celu wykonano i ile poprawnie. BEZ procentów, bez statusów
+   * per cel — ile ćwiczeń celu wykonano i ile poprawnie za pierwszą ocenioną odpowiedzią. BEZ procentów, bez statusów
    * technicznych i bez kategorii błędów (prywatność: `.strict()` broni przed wyciekiem
    * takiego pola). Opcjonalne — podsumowanie słówek go nie niesie (zgodność wsteczna).
    */
@@ -591,6 +627,8 @@ export const SessionSummaryDtoSchema = SessionSummaryResultsSchema.extend({
     practiced: z.number().int().nonnegative(),
     correct: z.number().int().nonnegative(),
   }).strict()).optional(),
+  /** Sesję zatrzymał limit czasu, choć plan miał jeszcze zadania. Brak pola = inny powód albo starsze podsumowanie. */
+  timeLimitReached: z.literal(true).optional(),
 });
 export type SessionSummaryDto = z.infer<typeof SessionSummaryDtoSchema>;
 
@@ -616,7 +654,7 @@ export type KidProfileDto = z.input<typeof KidProfileDtoSchema>;
 /** Zestaw przypisany dziecku, dostępny do nauki (arch §12). */
 export const KidDeckDtoSchema = z.object({
   mockTestAvailable: z.boolean().default(false),
-  activeSession: z.object({ sessionId: UuidSchema, mode: z.enum(["training", "mock_test", "daily_round"]) }).nullable().default(null),
+  activeSession: z.object({ sessionId: UuidSchema, mode: z.enum(["training", "mock_test", "daily_round"]), serverTime: InstantSchema.optional() }).nullable().default(null),
   /**
    * Rodzaj zestawu. OPCJONALNE dla zgodności wstecznej — brak pola oznacza
    * „vocabulary” (konsumenci traktują `undefined` jak słówka). Nie `.default()`,
@@ -642,7 +680,7 @@ export const KidDeckDtoSchema = z.object({
   /**
    * Czy harmonogram ma teraz dla dziecka zaplanowaną pracę w tym zestawie
    * (należne sprawdzenia/powtórki albo nowy materiał)? Podstawa sekcji
-   * „Rekomendowane”; ćwiczyć można każdy zestaw w dowolnym momencie.
+   * „Polecane”; ćwiczyć można każdy zestaw w dowolnym momencie.
    */
   recommended: z.boolean(),
 });
@@ -656,6 +694,8 @@ export const KidValidationReasonSchema = z.enum([
   "picture_audio_unavailable",
   /** Raport aktywności ma nieznaną wersję formatu — klient musi się odświeżyć. */
   "activity_report_update_required",
+  /** Koniec zlecony, zanim dziecko wznowiło tę sesję: sesja trwa dalej, raport nie został przyjęty. */
+  "session_resumed",
 ]);
 export type KidValidationReason = z.infer<typeof KidValidationReasonSchema>;
 export const KidValidationDetailsSchema = z.object({ reason: KidValidationReasonSchema }).strict();
@@ -723,7 +763,7 @@ export const FeedbackDtoSchema = z.object({
    * Tekst podpowiedzi po polsku: szablon kategorii celu albo zatwierdzone przez
    * rodzica wyjaśnienie ćwiczenia (spec 2026-11-01). Wymagany dla `lesson_hint`
    * i `lesson_precision_hint`; przy `incorrect` opcjonalny (wyjaśnienie ćwiczenia
-   * lekcji; słówka go nie ustawiają); przy pozostałych rodzajach zabroniony.
+   * lekcji albo działanie rachunku; słówka go nie ustawiają); przy pozostałych rodzajach zabroniony.
    */
   hintPl: z.string().min(1).optional(),
   /** Wskazówka prezentacji; endpoint odsłuchu zawsze ponownie sprawdza uprawnienie. */
@@ -887,6 +927,18 @@ export const AttemptInputSchema = z.discriminatedUnion("modality", [
 ]);
 export type AttemptInput = z.infer<typeof AttemptInputSchema>;
 
+/**
+ * Wynik jednego elementu odpowiedzi (✓/✕). Pary, grupy i luki: `itemId` to element (luka),
+ * `correct` ocenia przypisanie dziecka, a `correctTargetId` wskazuje właściwy cel. Pojęcia:
+ * wybrane przez dziecko oraz pominięte kluczowe; `correct` = pojęcie należy do rozwiązania.
+ */
+export const AttemptItemResultSchema = z.object({
+  itemId: UuidSchema,
+  correct: z.boolean(),
+  correctTargetId: UuidSchema.optional(),
+});
+export type AttemptItemResult = z.infer<typeof AttemptItemResultSchema>;
+
 export const AttemptDtoSchema = z.object({
   attemptId: UuidSchema,
   taskId: UuidSchema,
@@ -900,5 +952,9 @@ export const AttemptDtoSchema = z.object({
   stepId: z.string().min(1).nullable(),
   receivedAt: InstantSchema,
   completedAt: InstantSchema.nullable(),
+  /** Tylko trening, zamknięte zadanie i feedback, który już ujawnił rozwiązanie; liczone przy odczycie, nie zapisywane. */
+  itemResults: z.array(AttemptItemResultSchema).optional(),
+  /** Nieczytelny wynik rachunku: jak go zapisać. Poza `feedback`, bo karta sprzed wdrożenia waliduje go ściśle. */
+  answerFormatHint: z.string().min(1).optional(),
 });
 export type AttemptDto = z.infer<typeof AttemptDtoSchema>;

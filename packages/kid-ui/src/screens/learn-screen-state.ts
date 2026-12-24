@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { messages, type TaskDto } from "@learning/contracts";
+import { messages, type FeedbackDto, type TaskDto } from "@learning/contracts";
 import { countsTowardStreak, type progressAttempt } from "../components/session-progress-state";
 
 /**
@@ -10,18 +10,25 @@ import { countsTowardStreak, type progressAttempt } from "../components/session-
 
 type StreakAttempt = ReturnType<typeof progressAttempt>;
 
-/** Próba widziana przez serię: pytania i historyjka nie ruszają serii ani gwiazdki. */
-export function streakAttemptFor(task: TaskDto | null, attempt: StreakAttempt): StreakAttempt {
-  return countsTowardStreak(task) ? attempt : null;
+/** Próba widziana przez serię: historyjka, jej pytania i trafienie po pokazanym rozwiązaniu nie ruszają serii ani gwiazdki. */
+export function streakAttemptFor(task: TaskDto | null, attempt: StreakAttempt, afterSolution = false): StreakAttempt {
+  return countsTowardStreak(task) && !afterSolution ? attempt : null;
+}
+
+/** Czy wynik próby pokazał rozwiązanie. Ćwiczenie wymowy pokazuje słowo od początku, więc tam niczego nie zdradza. */
+export function solutionShown(task: Pick<TaskDto, "exerciseType">, dto: FeedbackDto | null): boolean {
+  return task.exerciseType !== "speech" && (dto?.correctText ?? dto?.speech?.referenceText) !== undefined;
 }
 
 /**
  * Odsłuch w ramie zadania (wiersz instrukcji albo nagłówek karty/historyjki).
  * Przy widocznym wyniku odsłuch polecenia stoi w panelu wyniku, a odsłuchu
- * pytania/historyjki nie ma wcale — w ramie nie zostaje drugi głośnik.
+ * pytania/historyjki nie ma wcale — w ramie nie zostaje drugi głośnik. W wierszu
+ * instrukcji zostaje po nim puste miejsce (`slot`), żeby polecenie nie zawinęło
+ * się inaczej i odpowiedzi nie skoczyły.
  */
-export function frameGuidance(args: { guidanceInDock: boolean; instruction: ReactNode | null; question: ReactNode | null }): ReactNode | null {
-  return args.guidanceInDock ? null : args.instruction ?? args.question;
+export function frameGuidance(args: { guidanceInDock: boolean; instruction: ReactNode | null; question: ReactNode | null; slot?: ReactNode | null }): ReactNode | null {
+  return args.guidanceInDock ? args.slot ?? null : args.instruction ?? args.question;
 }
 
 export type PaneMountEffect = "capture_speech" | "play_story" | null;
@@ -42,6 +49,13 @@ export function paneMountEffect(task: Pick<TaskDto, "taskId" | "prompt"> | null,
     default:
       return null;
   }
+}
+
+/** Odpowiedź czeka na sieć: wysłana bez znanego jeszcze wyniku albo wpisana i niewysłana. */
+export function answerWaits({ waitingFor, feedbackShown, revealShown, drafted }: {
+  waitingFor: "answer" | "step" | null; feedbackShown: boolean; revealShown: boolean; drafted: boolean;
+}): boolean {
+  return !feedbackShown && (waitingFor === "answer" || (waitingFor === null && !revealShown && drafted));
 }
 
 export interface QuestionAudioPresentation {

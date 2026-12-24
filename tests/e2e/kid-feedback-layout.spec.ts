@@ -90,7 +90,7 @@ test(`${kind}: incorrect feedback keeps ${correctText} and retry label readable`
     expect(presentation.background).toBe("rgba(0, 0, 0, 0)");
     expect(presentation.border).toBe("0px");
     await expectTextReachable(answer);
-    await expect(dock).toContainText("Poprawna odpowiedź");
+    await expect(dock).toContainText("Jeszcze nie. Poprawnie:");
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
     if (viewport.height >= 480) {
       for (const option of await page.getByTestId("kid-option").all()) {

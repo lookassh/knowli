@@ -3,8 +3,10 @@ import { messages, splitLessonGap } from "@learning/contracts";
 import { ActionButton } from "../../components/ActionButton";
 import { AnswerGrid } from "../../components/AnswerGrid";
 import { ExerciseFrame } from "../ExerciseFrame";
+import { ListenStatus } from "../listen-stimulus";
 import type { ExerciseProps } from "../types";
 import { useChoiceKeyboard } from "../useChoiceKeyboard";
+import { longText } from "../text-fit";
 
 /**
  * „Posłuchaj i wybierz” (`lesson_listen_choice`): lektor czyta zdanie z luką,
@@ -14,7 +16,7 @@ import { useChoiceKeyboard } from "../useChoiceKeyboard";
  * wydanego nagrania odpowiedź byłaby nieoceniona. Po odpowiedzi ten sam
  * przycisk odtwarza nagranie z feedbacku (`feedbackAudio`), jeśli jest.
  */
-export function LessonListenChoiceView({ task, busy, optionOutcomes, dock, feedbackAudio, listenStimulus, handlers }: ExerciseProps) {
+export function LessonListenChoiceView({ task, busy, optionOutcomes, celebrate = true, dock, feedbackAudio, listenStimulus, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_listen_choice" ? task.prompt : null;
   const options = prompt ? prompt.options : [];
   const playRef = useRef<HTMLButtonElement>(null);
@@ -54,7 +56,7 @@ export function LessonListenChoiceView({ task, busy, optionOutcomes, dock, feedb
       }}
       content={(
         <>
-          <p className="kid-lesson-stem" data-testid="kid-lesson-stem" lang={task.prompt.contentLocale}>
+          <p className="kid-lesson-stem" {...longText(task.prompt.stem)} data-testid="kid-lesson-stem" lang={task.prompt.contentLocale}>
             {before}
             {hasGap && (
               <span className="kid-listen-gap" role="img" lang="pl-PL" aria-label={messages.kid.lessonListenGap} data-testid="kid-listen-gap" />
@@ -65,17 +67,14 @@ export function LessonListenChoiceView({ task, busy, optionOutcomes, dock, feedb
             className="kid-options"
             options={options.map((option) => ({ id: option.id, label: option.text, content: null }))}
             outcomes={optionOutcomes}
+            celebrate={celebrate}
             disabled={optionsLocked}
             optionRefs={optionRefs}
             optionLang={task.prompt.contentLocale}
             onChoose={handlers.onAnswerChoice}
           />
-          {/* Status zawsze zamontowany (żywy region istnieje przed treścią), pusty poza blokadą. Stoi pod
-              opcjami: pojawienie się tekstu nie przesuwa zdania ani opcji, a pusty nie zabiera wysokości,
-              więc dok wyniku nie zabiera ramie odstępu od góry. */}
-          <p className="kid-hint kid-listen-status" role="status" data-testid="kid-listen-status">
-            {state === "blocked" ? messages.kid.listenStimulusBlocked : ""}
-          </p>
+          {/* Pod opcjami: pojawienie się tekstu nie przesuwa zdania ani opcji. */}
+          <ListenStatus listenStimulus={listenStimulus} />
         </>
       )}
       dock={dock}

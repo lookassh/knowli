@@ -66,6 +66,8 @@ test("✕ asks before ending; continuing keeps the task and returns focus to ✕
   await expect(sheet).toHaveCount(0);
 
   await page.getByTestId("kid-end").click();
+  // The fresh panel ignores a tap on its scrim for a moment (`useTapGuard`).
+  await expect(page.getByTestId("kid-end-confirm-scrim")).not.toHaveAttribute("data-tap-guard");
   await page.getByTestId("kid-end-confirm-scrim").click({ position: { x: 10, y: 10 } });
   await expect(sheet).toHaveCount(0);
   expect(session.endRequests()).toBe(0);
@@ -105,8 +107,8 @@ test("mock test confirmation says unanswered tasks stay unchecked", async ({ pag
   await page.getByTestId("kid-mock-start").click();
   await page.getByTestId("kid-mock-confirm").click();
   await page.getByTestId("kid-end").click();
-  const sheet = page.getByRole("alertdialog", { name: "Kończymy na dziś?" });
-  await expect(sheet).toContainText("Niezrobione zadania zostaną niesprawdzone.");
+  const sheet = page.getByRole("alertdialog", { name: "Kończymy kartkówkę?" });
+  await expect(sheet).toContainText("Reszty zadań nie sprawdzimy.");
   await expect(sheet).not.toContainText("zapisane");
 });
 

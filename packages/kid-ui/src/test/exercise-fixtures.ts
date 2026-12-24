@@ -20,6 +20,7 @@ export function makeExerciseHandlers(): ExerciseHandlers {
     onStopRecording: vi.fn(),
     onCancelRecording: vi.fn(),
     onPrepareRecording: vi.fn(),
+    onHandsFreeRecording: vi.fn(),
   };
 }
 
@@ -37,6 +38,7 @@ export function makeExerciseProps(
     recordingNotice: null,
     recordingMode: "hold",
     micAvailable: false,
+    micDenied: false,
     mediaUrl: (assetId) => `/api/v1/kid/media/${assetId}`,
     optionOutcomes: new Map(),
     handlers: makeExerciseHandlers(),

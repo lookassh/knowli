@@ -6,7 +6,7 @@ import { hasScheduledWork, type DeckWorkloadItem, type SkillSnapshot } from "../
 import type { Skill } from "../../domain/types";
 import { assignments, childProfiles, deckVersions, decks, itemRevisions, learningSessions, revisionAssets } from "../../db/schema";
 import { AppError } from "../../errors";
-import { lessonContextOf } from "../learning";
+import { isPastResumeWindow, lessonContextOf } from "../learning";
 import { readLessonDeckOverviews } from "../learning";
 import { CURRENT_POLICY_ID, loadPolicy } from "../../policies/registry";
 import { readDeckLearningOverview, readProjectedExposedTargetKeys } from "./deck-learning-overview";
@@ -83,7 +83,9 @@ async function listKidDecksSnapshot(
   }
   if (child.projectionVersion !== SKILL_PROJECTION_VERSION) throw new AppError("conflict", { message: "learning projection rebuild required" });
   const microphoneEnabled = options.microphoneEnabled ?? true;
-  const [active] = await exec.select().from(learningSessions).where(and(eq(learningSessions.childId, childId), eq(learningSessions.state, "active")));
+  const [openSession] = await exec.select().from(learningSessions).where(and(eq(learningSessions.childId, childId), eq(learningSessions.state, "active")));
+  // Sesji po oknie wznowienia start już nie wznowi, więc lista nie pokazuje jej jako zaczętej.
+  const active = openSession && !(await isPastResumeWindow(exec, openSession, nowDate)) ? openSession : undefined;
   const [activeVersion] = active
     ? await exec.select({ vocabularyFormat: deckVersions.vocabularyFormat, deckKind: decks.kind, coverAssetId: decks.coverAssetId })
         .from(deckVersions).innerJoin(decks, eq(deckVersions.deckId, decks.id)).where(eq(deckVersions.id, active.deckVersionId))
@@ -214,7 +216,7 @@ async function listKidDecksSnapshot(
     const isActive = active?.deckId === row.deckId;
     const versionId = isActive ? active.deckVersionId : row.versionId!;
     const vocabularyFormat = isActive ? activeVersion?.vocabularyFormat ?? row.vocabularyFormat : row.vocabularyFormat;
-    const activeSession = isActive ? { sessionId: active.id, mode: active.mode } : null;
+    const activeSession = isActive ? { sessionId: active.id, mode: active.mode, serverTime: now } : null;
     if (row.kind === "lesson") {
       // Tytuł przedmiotu z wstrzykniętego rejestru (NIE import globalny); liczniki
       // lekcji z silnika lekcji (zadanie 13).
@@ -267,7 +269,7 @@ async function listKidDecksSnapshot(
       result.unshift({
         deckId: active.deckId, title: resumable.title, kind: resumable.kind as "vocabulary" | "lesson",
         vocabularyFormat: pinnedVersion.vocabularyFormat, coverAssetId: resumable.coverAssetId, coverVisual: coverVisualByVersion.get(active.deckVersionId) ?? null,
-        resumeOnly: true, activeSession: { sessionId: active.id, mode: active.mode }, mockTestAvailable: false,
+        resumeOnly: true, activeSession: { sessionId: active.id, mode: active.mode, serverTime: now }, mockTestAvailable: false,
         itemCount: count.length, independentlyRecalledCount: recalledCountByVersion.get(active.deckVersionId) ?? 0, testDate: null, recommended: false,
         ...(resumable.kind === "lesson" ? { subjectTitle: null } : {}),
       });

@@ -55,6 +55,8 @@ export function AnswerTextArea({ ref, className, inputClassName, submitOnEnter =
   return (
     <div className={[classes.field, className].filter(Boolean).join(" ")}>
       <textarea
+        // Klawisz na ekranie nie obiecuje nowego wiersza, skoro Enter wysyła.
+        enterKeyHint={submitOnEnter ? "go" : undefined}
         {...props}
         ref={ref}
         rows={rows}

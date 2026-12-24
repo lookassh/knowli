@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { messages, splitLessonGap } from "@learning/contracts";
 import { format } from "../../format";
 import { ListenButton } from "../../components/ListenButton";
 import { ActionButton } from "../../components/ActionButton";
 import { AnswerField } from "../../components/AnswerField";
 import { ExerciseFrame } from "../ExerciseFrame";
+import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
+import { longText } from "../text-fit";
 
 /**
  * Luka (`lesson_gap`): zdanie z polem edycji dokładnie w miejscu luki i
@@ -18,7 +20,7 @@ import type { ExerciseProps } from "../types";
  * i kwalifikuje próbę jako wspomaganą).
  */
 export function LessonGapView({ task, busy, dock, handlers }: ExerciseProps) {
-  const [text, setText] = useState("");
+  const [text, setText] = useAnswerDraft("", (value) => value.trim() !== "");
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export function LessonGapView({ task, busy, dock, handlers }: ExerciseProps) {
           data-testid="kid-lesson-gap"
           onSubmit={(event) => { event.preventDefault(); submit(); }}
         >
-          <div className="kid-lesson-gap__stem">
+          <div className="kid-lesson-gap__stem" {...longText(task.prompt.stemWithGap)}>
             <span data-testid="kid-lesson-gap-before" lang={task.prompt.contentLocale}>{before}</span>
             <AnswerField
               ref={inputRef}

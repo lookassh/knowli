@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../../format";
-import { ActionButton } from "../../components/ActionButton";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
+import { OutcomeMark, outcomeClass, outcomeLabel } from "../../components/OutcomeMark";
 import { ExerciseFrame } from "../ExerciseFrame";
+import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
 import type { ExerciseProps } from "../types";
+import { AssignmentCheckButton } from "./AssignmentPool";
 import { addBlock, blockState, isComplete, placedIds, removeAt } from "./block-order";
+import { ignoreHeldEnter, useTileFocus } from "./tile-focus";
 
 /**
  * Układanie klocków (`lesson_order`): dotknięcie klocka w puli dodaje go do
@@ -16,11 +19,9 @@ import { addBlock, blockState, isComplete, placedIds, removeAt } from "./block-o
  * jest czysty (`block-order`), więc widok pozostaje cienki. Kolor nie jest
  * jedynym nośnikiem: pula i zdanie są osobnymi, opisanymi grupami.
  */
-export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
-  const [state, setState] = useState(() => blockState(task.prompt.kind === "lesson_order" ? task.prompt.items : []));
-  useEffect(() => {
-    if (task.prompt.kind === "lesson_order") setState(blockState(task.prompt.items));
-  }, [task.taskId]);
+export function LessonOrderView({ task, busy, dock, handlers, optionOutcomes }: ExerciseProps) {
+  const [state, setState] = useAnswerDraft(() => blockState(task.prompt.kind === "lesson_order" ? task.prompt.items : []), ({ placed }) => placed.length > 0);
+  const passFocus = useTileFocus();
   const containerRef = useRef<HTMLDivElement>(null);
   useRetryReset(dock, () => {
     if (task.prompt.kind === "lesson_order") setState(blockState(task.prompt.items));
@@ -44,19 +45,21 @@ export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
           >
             {state.placed.length === 0 && <span className="kid-hint">{messages.kid.lessonOrderEmpty}</span>}
             {state.placed.map((item, index) => (
-              <LessonBlockButton
-                key={item.id}
-                type="button"
-                role="listitem"
-                className="kid-lesson-block kid-lesson-block--placed"
-                data-testid="kid-lesson-order-placed"
-                lang={contentLocale}
-                disabled={disabled}
-                aria-label={format(messages.kid.lessonOrderRemoveBlock, { word: item.text })}
-                onClick={() => { setState((current) => removeAt(current, index)); handlers.onEdit(); }}
-              >
-                {item.text}
-              </LessonBlockButton>
+              <div key={item.id} role="listitem" className="kid-lesson-assign__entry">
+                <LessonBlockButton
+                  type="button"
+                  className={`kid-lesson-block kid-lesson-block--placed${outcomeClass(optionOutcomes.get(item.id))}`}
+                  data-testid="kid-lesson-order-placed"
+                  lang={contentLocale}
+                  disabled={disabled}
+                  aria-label={optionOutcomes.has(item.id) ? `${item.text}${outcomeLabel(optionOutcomes.get(item.id))}` : format(messages.kid.lessonOrderRemoveBlock, { word: item.text })}
+                  onKeyDown={ignoreHeldEnter}
+                  onClick={(event) => { passFocus(event.currentTarget); setState((current) => removeAt(current, index)); handlers.onEdit(); }}
+                >
+                  {item.text}
+                  <OutcomeMark outcome={optionOutcomes.get(item.id)} />
+                </LessonBlockButton>
+              </div>
             ))}
           </div>
           <div
@@ -66,33 +69,26 @@ export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
             aria-label={messages.kid.lessonOrderPool}
           >
             {state.pool.map((item) => (
-              <LessonBlockButton
-                key={item.id}
-                type="button"
-                role="listitem"
-                className="kid-lesson-block"
-                data-testid="kid-lesson-order-block"
-                lang={contentLocale}
-                disabled={disabled}
-                aria-label={format(messages.kid.lessonOrderAddBlock, { word: item.text })}
-                onClick={() => { setState((current) => addBlock(current, item.id)); handlers.onEdit(); }}
-              >
-                {item.text}
-              </LessonBlockButton>
+              <div key={item.id} role="listitem" className="kid-lesson-assign__entry">
+                <LessonBlockButton
+                  type="button"
+                  className="kid-lesson-block"
+                  data-testid="kid-lesson-order-block"
+                  lang={contentLocale}
+                  disabled={disabled}
+                  aria-label={format(messages.kid.lessonOrderAddBlock, { word: item.text })}
+                  onKeyDown={ignoreHeldEnter}
+                  onClick={(event) => { passFocus(event.currentTarget); setState((current) => addBlock(current, item.id)); handlers.onEdit(); }}
+                >
+                  {item.text}
+                </LessonBlockButton>
+              </div>
             ))}
           </div>
         </div>
       )}
       actions={(
-        <ActionButton
-          type="button"
-          className="kid-primary"
-          data-testid="kid-lesson-check"
-          disabled={disabled || !complete}
-          onClick={() => handlers.onAnswerSequence(placedIds(state))}
-        >
-          {messages.kid.lessonCheck}
-        </ActionButton>
+        <AssignmentCheckButton disabled={disabled} complete={complete} onCheck={() => handlers.onAnswerSequence(placedIds(state))} />
       )}
     />
   );

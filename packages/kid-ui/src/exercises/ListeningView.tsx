@@ -4,21 +4,26 @@ import { ActionButton } from "../components/ActionButton";
 import { AnswerGrid } from "../components/AnswerGrid";
 import { isShortChoiceSet } from "./choice-layout";
 import { ExerciseFrame } from "./ExerciseFrame";
+import { listenRetryActions, ListenStatus } from "./listen-stimulus";
 import type { ExerciseProps } from "./types";
 import { useChoiceKeyboard } from "./useChoiceKeyboard";
 
 /**
  * Rozpoznawanie ze słuchu (SPEC §12.2): audio jest pytaniem — angielski
  * zapis nie jest widoczny przed odpowiedzią; ponowny odsłuch nie zdradza
- * polskiej odpowiedzi (§13.2).
+ * polskiej odpowiedzi (§13.2). Opcje czekają na pierwszy udany odsłuch.
  */
-export function ListeningView({ task, busy, optionOutcomes, dock, handlers, mockTest }: ExerciseProps) {
+export function ListeningView({ task, busy, optionOutcomes, celebrate = true, dock, listenStimulus = null, handlers, mockTest }: ExerciseProps) {
   const prompt = task.prompt.kind === "listening" ? task.prompt : null;
   const options = prompt ? prompt.options : [];
   const playRef = useRef<HTMLButtonElement>(null);
+  const optionsLocked = busy || listenStimulus?.state !== "open";
+  const { actions, next } = listenRetryActions({ busy, listenStimulus, handlers });
   const optionRefs = useChoiceKeyboard({
     options,
-    busy,
+    busy: optionsLocked,
+    playBusy: busy,
+    playRef,
     onChoice: handlers.onAnswerChoice,
     onPlay: handlers.onPlay,
   });
@@ -37,7 +42,7 @@ export function ListeningView({ task, busy, optionOutcomes, dock, handlers, mock
     <ExerciseFrame
       task={task}
       feedbackLayout="flow"
-      instructionAudio={{ ref: playRef, disabled: busy, onPlay: handlers.onPlay }}
+      instructionAudio={{ ref: playRef, disabled: busy, onPlay: handlers.onPlay, playing: listenStimulus?.playing === true, attention: listenStimulus?.state === "blocked" }}
       content={(
         <>
           <AnswerGrid
@@ -46,15 +51,20 @@ export function ListeningView({ task, busy, optionOutcomes, dock, handlers, mock
             shortChoiceGrid={isShortChoiceSet(options.map((option) => option.text))}
             options={options.map((option) => ({ id: option.id, label: option.text, content: null }))}
             outcomes={optionOutcomes}
-            disabled={busy}
+            celebrate={celebrate}
+            disabled={optionsLocked}
             optionRefs={optionRefs}
             onChoose={handlers.onAnswerChoice}
           />
+          <ListenStatus listenStimulus={listenStimulus} />
         </>
       )}
       dock={dock}
-      secondaryActions={mockTest && <div className="kid-secondary-actions">
-        <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={busy} onClick={handlers.onNotRemember}>{messages.kid.mockTestNotRemember}</ActionButton>
+      actions={actions}
+      actionLayout={next ? "inline" : "stacked"}
+      secondaryActions={(mockTest || next) && <div className="kid-secondary-actions">
+        {next}
+        {mockTest && <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={busy} onClick={handlers.onNotRemember}>{messages.kid.mockTestNotRemember}</ActionButton>}
       </div>}
     />
   );

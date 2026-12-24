@@ -25,7 +25,7 @@
    panel stoi tuż pod odpowiedziami, nad wolnym miejscem, a nie przy dolnej
    krawędzi okna, więc ma zaokrąglone wszystkie rogi. Wybór obrazków nie dostaje
    zwartej ramy — tam panel zostaje arkuszem przy dole. */
-@media (min-width: 840px) and (min-height: 781px), (min-width: 960px) and (min-height: 480px) and (pointer: coarse) {
+@media (min-width: 600px) and (min-height: 781px), (min-width: 960px) and (min-height: 480px) and (pointer: coarse) {
   :global(.kid-exercise-frame):not([data-prompt-kind="picture_listening"]):not([data-prompt-kind="picture_recognition"]) .dock {
     border-radius: var(--kid-shape-xxl);
   }
@@ -123,6 +123,15 @@
     width: min(44%, 260px);
   }
 
+  /* „Jeszcze nie. Poprawnie:” obok „Dalej” też stoi w jednym wierszu, więc panel nie rośnie. */
+  .compact .scroll {
+    gap: 6px;
+  }
+
+  .compact .content :global(.kid-feedback-answer-label) {
+    font-size: var(--kid-type-body-sm-size);
+  }
+
   /* Wybór obrazków: stopka rezerwuje `--kid-picture-dock-height` (ExerciseFrame,
      spec 2026-10-31 §3.1), więc panel poprawnego werdyktu, niższy od błędnego,
      dorównuje mu wysokością (treść w wierszu zostaje na środku). Bez rezerwy
@@ -162,6 +171,11 @@
 
 .explanation > :global(.kid-listen) {
   flex: none;
+}
+
+/* Bez nagrania tekst zaczyna się przy krawędzi tytułu: odznaka 40px, odstęp 10px i margines karty 4px. */
+.explanationText:first-child {
+  padding-inline-start: 54px;
 }
 
 .explanationText {
@@ -238,6 +252,63 @@
     flex-direction: row;
     margin-inline-start: auto;
   }
+
+  /* Wynik stoi tu pod odznaką, na całą szerokość. */
+  .withSentence ~ .explanation > .explanationText:first-child {
+    padding-inline-start: 4px;
+  }
+}
+
+/* Telefon 320 px: „Jeszcze nie. Poprawnie:” obok odznaki i głośnika mieści się w jednym wierszu. */
+@container (max-width: 17rem) {
+  .scroll {
+    gap: 6px;
+  }
+
+  .content :global(.kid-feedback-answer-label) {
+    font-size: var(--kid-type-body-sm-size);
+  }
+
+  .explanationText:first-child {
+    padding-inline-start: 50px;
+  }
+}
+
+/* Powiększony tekst na telefonie: odznaka i głośnik w pierwszym wierszu, wynik pod nimi na całą szerokość. */
+@container (max-width: 13rem) {
+  .scroll {
+    --kid-feedback-toolbar-height: 52px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  /* Dwa wysokie przyciski: niższa karta (i tak przewijana), żeby nad panelem został kawałek zadania. */
+  .dock:has(.secondary button) .scroll {
+    --kid-feedback-toolbar-height: 64px;
+  }
+
+  .dock:has(.secondary button) button {
+    padding-block: 4px;
+    line-height: 1.15;
+  }
+
+  .scroll .content {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  /* Tytuł w wielkości tekstu: pod nim od razu widać początek wskazówki. */
+  .content :global(:is(.kid-feedback-text, .kid-speech-feedback__heard)) {
+    font-size: var(--kid-type-body-size);
+  }
+
+  .explanation > .explanationText:first-child {
+    padding-inline-start: 4px;
+  }
+
+  .guidance {
+    margin-inline-start: auto;
+  }
 }
 
 /* Błąd ręcznego odsłuchu zdania: na całą szerokość, wyśrodkowany. W DOM stoi
@@ -266,7 +337,7 @@
    — panel rośnie w górę, więc region wraca nad wiersz (np. tablet dotykowy
    z długim tekstem). Przewijana strona ma własną regułę niżej i jest wyłączona
    także w selektorze, gdyby atrybut nie zdążył zniknąć po przełączeniu trybu. */
-@media (min-width: 840px) and (min-height: 781px), (min-width: 960px) and (min-height: 480px) and (pointer: coarse) {
+@media (min-width: 600px) and (min-height: 781px), (min-width: 960px) and (min-height: 480px) and (pointer: coarse) {
   :global(.kid-exercise-frame):not([data-prompt-kind="picture_listening"]):not([data-prompt-kind="picture_recognition"]) .sentenceError {
     order: 0;
   }
@@ -314,10 +385,60 @@
   overscroll-behavior: contain;
 }
 
+/* Pod dolną krawędzią karty jest dalszy ciąg (atrybut ustawia `useMoreBelow`): tekst przy niej blednie. */
+.content :global(:is(.kid-feedback-content, .kid-speech-feedback__body)[data-more]) {
+  mask-image: linear-gradient(to top, transparent, var(--dock-fg) 32px);
+}
+
 .content :global(.kid-speech-feedback) {
   max-height: max(min(calc(36 * var(--kid-vh)), 300px), var(--kid-feedback-card-max, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Bardzo niskie okno przewija całą stronę, więc karta nie ma własnego limitu: rozwiązanie stoi
+   w całości nad „Dalej”, a przewija się dopiero, gdy panel zająłby prawie całe okno. */
+:global(.kid-page[data-viewport-very-short="true"]) .dock {
+  max-height: calc(100 * var(--kid-vh));
+}
+
+/* Nad kartą odpowiedzi zawsze zostaje skraj zadania: widać, że strona przewija się do odpowiedzi
+   dziecka. Karta wymowy sama powtarza słowo, więc może zająć całe okno. */
+:global(.kid-page[data-viewport-very-short="true"]) .dock:has(:global(.kid-answer-feedback)) {
+  max-height: calc(100 * var(--kid-vh) - 48px);
+}
+
+/* Obrazki w niskim oknie: węższe „Dalej”, żeby „Jeszcze to poćwiczymy.” stało w jednym wierszu, a kafelki nad panelem. */
+@media (min-width: 600px) {
+  :global(.kid-page[data-viewport-very-short="true"]) .compact:has(:global(.kid-feedback-later)) .actions {
+    width: 40%;
+  }
+}
+
+/* Długie rozwiązanie w niskim oknie: o stopień mniejszy krój, żeby zmieściło się bez przewijania karty. */
+:global(.kid-page[data-viewport-very-short="true"]) .content :global(.kid-lesson-compare[data-layout="stacked"] .kid-lesson-compare__answer) {
+  font-size: var(--kid-type-title-sm-size);
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .content :global(.kid-lesson-feedback) {
+  gap: 6px;
+  margin-top: 4px;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .scroll {
+  min-height: 0;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .content {
+  align-self: stretch;
+  min-height: 0;
+}
+
+:global(.kid-page[data-viewport-very-short="true"]) .content :global(.kid-answer-feedback),
+:global(.kid-page[data-viewport-very-short="true"]) .content :global(.kid-speech-feedback) {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
 }
 
 /* Karty feedbacku były wymiarowane na pełną treść zadania; w docku rosną
@@ -334,13 +455,25 @@
   color: inherit;
 }
 
+/* Tytuł i wszystko pod nim zaczyna się przy jednej lewej krawędzi, obok odznaki wyniku. */
+.content :global(:is(.kid-feedback-text, .kid-feedback-later, .kid-heard-text, .kid-lesson-feedback__hint, .kid-spelling-row-label, .kid-speech-feedback__body, .kid-speech-feedback__heard)) {
+  text-align: start;
+}
+
+.content :global(:is(.kid-solution, .kid-lesson-feedback, .kid-fragments, .kid-spelling-row, .kid-speech-feedback__word, .kid-speech-feedback__legend)) {
+  justify-content: start;
+}
+
+.content :global(:is(.kid-lesson-feedback, .kid-spelling-diff)) {
+  justify-items: start;
+}
+
 /* Treść karty dziedziczy kolor panelu (`on-*-container`), nie własne role
    stanu, które były dobrane do szarej powierzchni. */
 .dock .content :global(.kid-speech-feedback),
 .dock .content :global(.kid-speech-feedback__heard),
 .dock .content :global(.kid-speech-feedback__message),
 .dock .content :global(.kid-speech-feedback__pronunciation),
-.dock .content :global(.kid-speech-feedback__local),
 .dock .content :global(.kid-speech-feedback__error),
 .dock .content :global(.kid-speech-feedback__reference h3),
 .dock .content :global(.kid-speech-feedback__legend),
@@ -352,7 +485,7 @@
 
 /* Fokus nagłówka mowy w kolorze treści panelu: akcent (primary) może mieć
    kontrast <3:1 na tłach error/warm. */
-.dock .content :global(.kid-speech-feedback__heard:focus) {
+.dock .content :global(.kid-speech-feedback__heard:focus-visible) {
   outline-color: currentColor;
 }
 

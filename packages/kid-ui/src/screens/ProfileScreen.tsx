@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { messages, type KidProfileDto, type UiAudioKey } from "@learning/contracts";
+import { messages, type KidProfileDto, type UiAudioAnyKey } from "@learning/contracts";
 import { GuidanceButton } from "../components/GuidanceButton";
 import { ProfileChoiceButton } from "../components/ProfileChoiceButton";
 import { m } from "motion/react";
@@ -24,7 +24,7 @@ export function ProfileScreen({
   profiles: KidProfileDto[];
   onSelect: (childId: string) => void;
   headerActions?: ReactNode;
-  onGuidance?: (key: UiAudioKey) => Promise<void>;
+  onGuidance?: (key: UiAudioAnyKey) => Promise<void>;
 }) {
   return (
     <KidScreen role="main" className="kid-screen kid-screen--profile" data-testid="kid-profile-screen">

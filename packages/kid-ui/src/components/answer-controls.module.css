@@ -12,7 +12,7 @@
   background: var(--action-bg, var(--md-sys-color-surface-container-high));
   color: var(--action-fg, var(--md-sys-color-on-surface));
   font-weight: var(--kid-type-label-weight);
-  font-size: var(--kid-type-label-size);
+  font-size: max(var(--kid-type-label-size), var(--kid-task-action, 0px));
   line-height: var(--kid-type-label-line-height);
   white-space: normal;
   cursor: pointer;
@@ -76,7 +76,7 @@
   font-family: var(--kid-font-display);
 }
 
-/* M3 disabled: container at 12% and content at 38% of on-surface. */
+/* Disabled: container and content tints of on-surface (tokens in styles.css). */
 :global(.kid-ui) .action:disabled {
   cursor: default;
   border-color: transparent;
@@ -105,16 +105,16 @@
   font: inherit;
   font-family: var(--kid-font-display);
   font-weight: var(--kid-type-answer-weight);
-  font-size: var(--kid-type-headline-sm-size);
+  font-size: var(--kid-task-field);
   text-align: center;
-  min-height: 60px;
+  min-height: var(--kid-task-field-height);
   background: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface);
   border-radius: var(--kid-shape-l);
 }
 
 :global(.kid-ui) .input.sentence {
-  font-size: var(--kid-type-title-lg-size);
+  font-size: var(--kid-task-sentence);
   text-align: start;
 }
 
@@ -152,9 +152,14 @@
   field-sizing: content;
   resize: none;
   overflow-y: auto;
-  font-size: var(--kid-type-title-lg-size);
+  font-size: var(--kid-task-sentence);
   text-align: start;
   overflow-wrap: anywhere;
+}
+
+/* Bardzo niskie okno: pole zaczyna od jednego wiersza i rośnie z tekstem, żeby „Sprawdź” został w oknie. */
+:global(.kid-page[data-viewport-very-short="true"]) .textarea {
+  min-height: calc(1.4em + 22px);
 }
 
 .grid {
@@ -194,13 +199,13 @@
 }
 
 :global(.kid-ui) .choiceList .option {
-  min-height: 64px;
+  min-height: max(64px, var(--kid-task-tile));
   padding-inline: 44px;
 }
 
 @media (max-height: 780px) {
   :global(.kid-ui) .choiceList .option {
-    min-height: 56px;
+    min-height: var(--kid-task-tile);
   }
 }
 
@@ -212,18 +217,28 @@
   }
 }
 
+/* Znak kończy się tam, gdzie zaczyna się miejsce na tekst. */
+.choiceList .outcome {
+  right: 4px;
+}
+
 .choiceList .item {
   width: 100%;
 }
 
-/* Four short text options: 2×2 on compact widths. Medium and expanded keep
-   the single choiceList column. The outcome badge sits in a reserved top band
+/* Text rows can be as low as 48px: the badge keeps to their middle. */
+.grid:not([data-visual-only="true"]) .outcome {
+  top: calc(50% - 20px);
+}
+
+/* Four short text options: 2×2 on phones in portrait and on tablets; a phone on its side keeps
+   the single choiceList column. On a phone the outcome badge sits in a reserved top band
    of the card (so it never covers the label and the card height does not change
    when an outcome appears); an equal bottom band keeps the label in the vertical
    centre of the card (≈76px). Labels never break mid-word: cards pair up in a
    wrapping row, and a label too wide for half the row (wide glyphs pass the
    length check) takes the full row instead of being clipped. */
-@media (max-width: 599px) {
+@media (max-width: 599px), (min-height: 735px) {
   .choiceList.shortChoiceGrid {
     flex-direction: row;
     flex-wrap: wrap;
@@ -237,11 +252,31 @@
   }
 
   :global(.kid-ui) .choiceList.shortChoiceGrid .option {
-    padding: 26px 8px;
+    min-height: var(--kid-task-short-tile);
+    /* Za szeroka odpowiedź bierze cały wiersz, więc nie ma czego zmniejszać. */
+    font-size: var(--kid-task-option);
   }
 
   .choiceList.shortChoiceGrid .label {
     overflow-wrap: normal;
+  }
+}
+
+/* Tablet: więcej miejsca, więc większe słowo, a znak wyniku ma pełny rozmiar i stoi po prawej, poza tekstem. */
+@media (min-width: 600px) and (min-height: 735px) {
+  :global(.kid-exercise-frame):has(.shortChoiceGrid) {
+    --kid-task-word: calc(56 * var(--kid-task-px));
+    --kid-task-option: max(var(--kid-type-title-md-size), 28 * var(--kid-task-px));
+  }
+
+  :global(.kid-ui) .choiceList.shortChoiceGrid .option {
+    padding-inline: 48px;
+  }
+}
+
+@media (max-width: 599px) {
+  :global(.kid-ui) .choiceList.shortChoiceGrid .option {
+    padding: 26px 8px;
   }
 
   .choiceList.shortChoiceGrid .outcome {
@@ -271,12 +306,29 @@
 }
 
 :global(.kid-ui .kid-options).compactChoiceGrid .option {
+  /* Bez dopełnienia i miejsca na znak wyniku. */
+  --option-room: calc(50cqi - 72px);
+  --option-base: var(--kid-type-label-size);
+  --kid-task-option: var(--kid-task-picture-option);
   flex: 1 1 auto;
-  min-height: 48px;
+  min-height: var(--kid-task-picture-tile);
   padding-inline: 12px;
   font-family: var(--kid-font-body);
-  font-size: var(--kid-type-label-size);
   font-weight: var(--kid-type-label-weight);
+}
+
+/* Najwęższy telefon: obok siebie stoją tylko słowa, które mieszczą się razem z miejscem na głośnik; dłuższe bierze cały wiersz. */
+@media (max-width: 359px) {
+  :global(.kid-ui .kid-options).compactChoiceGrid {
+    display: flex;
+    flex-flow: row wrap;
+  }
+
+  :global(.kid-ui .kid-options).compactChoiceGrid .item {
+    flex: 1 1 max-content;
+    min-width: calc(50% - 4px);
+    max-width: 100%;
+  }
 }
 
 @media (max-height: 780px) {
@@ -286,10 +338,11 @@
 }
 
 :global(.kid-ui) .option {
+  --option-room: calc(100cqi - 90px);
   width: 100%;
   min-width: 0;
-  min-height: 56px;
-  padding: 12px;
+  min-height: var(--kid-task-tile);
+  padding: 10px 12px;
   position: relative;
   display: flex;
   align-items: center;
@@ -301,7 +354,8 @@
   color: var(--md-sys-color-on-surface);
   font-family: var(--kid-font-display);
   font-weight: var(--kid-type-answer-weight);
-  font-size: var(--kid-type-title-md-size);
+  /* Większy tekst tylko wtedy, gdy najdłuższe słowo zostaje w jednym wierszu, a cała odpowiedź w `--kid-task-option-lines`. */
+  font-size: max(var(--option-base, var(--kid-type-title-md-size)), min(var(--kid-task-option), calc(var(--option-room) / max(var(--kid-longest-word, 1) * 0.64, var(--kid-text-length, 1) * 0.55 / var(--kid-task-option-lines)))));
   text-align: center;
   touch-action: manipulation;
   transition: background-color 150ms, border-color 150ms;
@@ -375,10 +429,49 @@
   }
 }
 
+/* A very short page scrolls as a whole, so the material has no height to query (ExerciseFrame):
+   the same single row, with tiles low enough to stay above the result panel. */
+@container (min-width: 484px) {
+  :global(.kid-page[data-viewport-very-short="true"]) .grid[data-visual-only="true"] {
+    --visual-choice-size: min(150px, calc((100cqw - (var(--visual-choice-count) - 1) * var(--visual-choice-gap)) / var(--visual-choice-count)));
+    grid-template-columns: repeat(var(--visual-choice-count), var(--visual-choice-size));
+  }
+}
+
 /* M3 state layer: on-surface at the hover opacity over the container. */
-.option:hover:not(:disabled) {
+.option:hover:not(:disabled, [aria-disabled="true"]) {
   border-color: var(--md-sys-color-primary);
   background: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--kid-state-hover-opacity) * 100%), var(--md-sys-color-surface-container-high));
+}
+
+/* Zdania w odpowiedziach lekcji: znak wyniku nie wchodzi na ostatnie słowo. W niższym oknie margines dokładał wiersz. */
+@media (min-width: 600px) and (min-height: 735px) {
+  :global(.kid-exercise-frame[data-prompt-kind^="lesson_"]) .grid:not([data-selection]) .option {
+    --option-room: calc(100cqi - 98px);
+    padding-inline: 48px;
+  }
+}
+
+/* Telefon: przy długiej odpowiedzi znak maleje do wolnego miejsca obok niej, zamiast zabierać jej wiersz (11px to
+   szerokość litery przy największym tekście); na najwęższym zostaje jak dawniej. */
+@media (min-width: 360px) and (max-width: 599px) {
+  :global(.kid-exercise-frame[data-prompt-kind^="lesson_"]) .grid:not([data-selection]) .option {
+    --option-room: calc(100cqi - 42px);
+    padding-inline: 20px;
+  }
+
+  :global(.kid-exercise-frame[data-prompt-kind^="lesson_"]) .grid:not([data-selection]) .outcome {
+    --mark: clamp(18px, calc((100cqi - var(--kid-text-length) * 11px) / 2 - 12px), 40px);
+    width: var(--mark);
+    height: var(--mark);
+    top: calc(50% - var(--mark) / 2);
+    right: clamp(2px, calc(var(--mark) - 18px), 8px);
+  }
+
+  :global(.kid-ui .kid-exercise-frame[data-prompt-kind^="lesson_"]) .grid:not([data-selection]) .outcome :global(.kid-icon) {
+    width: 65%;
+    height: 65%;
+  }
 }
 
 .option:focus-visible {
@@ -387,12 +480,19 @@
   outline-offset: 3px;
 }
 
-.option:active:not(:disabled) {
+.option:active:not(:disabled, [aria-disabled="true"]) {
   background: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--kid-state-pressed-opacity) * 100%), var(--md-sys-color-surface-container-high));
 }
 
 .option:disabled {
   cursor: default;
+  color: var(--kid-color-disabled-content);
+  border-color: var(--kid-color-disabled-container);
+}
+
+/* A picture tile has no text to quiet, so its container steps back; the picture keeps full color. */
+.grid[data-visual-only="true"] .option:disabled:not([data-outcome]) {
+  background: var(--md-sys-color-surface-container-low);
 }
 
 .option[data-outcome="pending"] {
@@ -414,10 +514,30 @@
   color: var(--md-sys-color-on-error-container);
 }
 
+/* Powiększony tekst na telefonie: obok znacznika wyboru słowo w połowie szerokości łamało się w środku. */
+@container (max-width: 13rem) {
+  .grid[data-selection="multiple"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Niski telefon: szerszy margines dokładał długiej odpowiedzi wiersz, a ostatnia nie była cała. */
+@media (min-width: 360px) and (max-width: 599px) and (max-height: 734px) {
+  :global(.kid-exercise-frame[data-prompt-kind^="lesson_"]) .grid:not([data-selection]) .option {
+    padding-inline: 12px;
+  }
+}
+
 /* Multi-select tiles: the chosen state is a filled check mark and a
    stronger outline, so colour is never the only channel. */
 .grid[data-selection="multiple"] .option {
+  --option-room: calc(50cqi - 100px);
   gap: 10px;
+}
+
+/* Znak wyniku stoi z boku, więc tekst kafelka z zaznaczaniem nie wchodzi pod niego. */
+.grid[data-selection="multiple"] .option[data-outcome] {
+  padding-inline-end: 52px;
 }
 
 .option[data-selected="true"] {
@@ -429,11 +549,6 @@
 
 .option[data-selected="true"]:hover:not(:disabled) {
   background: color-mix(in srgb, var(--md-sys-color-on-secondary-container) calc(var(--kid-state-hover-opacity) * 100%), var(--md-sys-color-secondary-container));
-}
-
-.grid[data-selection="multiple"] .option:disabled {
-  color: var(--kid-color-disabled-content);
-  border-color: var(--kid-color-disabled-container);
 }
 
 .selectMark {
@@ -468,6 +583,7 @@
   font: inherit;
   line-height: var(--kid-type-label-line-height);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .visualOnly,

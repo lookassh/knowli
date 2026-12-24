@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode, RefObject } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../format";
 import type { OptionOutcome } from "../exercises/option-outcome";
+import { lineFit } from "../exercises/text-fit";
 import classes from "./answer-controls.module.css";
 import { m } from "motion/react";
 import { BurstParticles } from "./CelebrationBurst";
@@ -57,13 +58,15 @@ export interface AnswerGridProps {
   listTestId?: string;
   choiceList?: boolean;
   compactChoiceGrid?: boolean;
-  /** Four short text options: 2×2 on compact widths instead of a single column (see `isShortChoiceSet`). */
+  /** Four short text options: 2×2 on phones in portrait and on tablets instead of a single column (see `isShortChoiceSet`). */
   shortChoiceGrid?: boolean;
   optionLang?: string;
   /** Toggle tiles instead of answering on tap; see `AnswerGridSelection`. */
   selection?: AnswerGridSelection;
   /** Accessible name of the option list. */
   listLabel?: string;
+  /** `false`: poprawną opcję pokazano, dziecko jej nie wybrało. */
+  celebrate?: boolean;
 }
 
 export function AnswerGrid({
@@ -85,16 +88,22 @@ export function AnswerGrid({
   optionLang,
   selection,
   listLabel,
+  celebrate = true,
 }: AnswerGridProps) {
   // After a wrong choice the server's correct option is also lit green to
   // show the answer; that reveal must never look like praise, so only a
   // tile the child chose correctly (no wrong outcome anywhere) celebrates.
-  const choseCorrectly = !Array.from(outcomes.values()).includes("wrong");
+  const choseCorrectly = celebrate && !Array.from(outcomes.values()).includes("wrong");
   const selectionFull = selection !== undefined && selection.selectedIds.size >= selection.maxSelected;
   return (
-    <ul className={[classes.grid, choiceList ? classes.choiceList : undefined, compactChoiceGrid ? classes.compactChoiceGrid : undefined, shortChoiceGrid ? classes.shortChoiceGrid : undefined, className].filter(Boolean).join(" ")} data-visual-only={visualOnly || undefined} data-testid={listTestId}
+    <ul
+      // Motion woła `ref` przycisku tylko przy montowaniu, więc po zmianie kolejności strzałki szłyby po starej: bierzemy ją z listy.
+      ref={(list) => {
+        if (optionRefs) optionRefs.current = list ? [...list.querySelectorAll<HTMLButtonElement>("[data-testid='kid-option']")] : [];
+      }}
+      className={[classes.grid, choiceList ? classes.choiceList : undefined, compactChoiceGrid ? classes.compactChoiceGrid : undefined, shortChoiceGrid ? classes.shortChoiceGrid : undefined, className].filter(Boolean).join(" ")} data-visual-only={visualOnly || undefined} data-testid={listTestId}
       data-selection={selection ? "multiple" : undefined} aria-label={listLabel}
-      style={visualOnly ? { "--visual-choice-count": options.length, "--visual-choice-rows": Math.ceil(options.length / 2) } as CSSProperties : undefined}>
+      style={visualOnly ? { "--visual-choice-count": options.length, "--visual-choice-rows": Math.ceil(options.length / 2) } as CSSProperties : lineFit(...options.map((option) => option.label))}>
       {options.map((option, index) => {
         const outcome = outcomes.get(option.id);
         const accessibleName = outcome === "correct"
@@ -111,9 +120,6 @@ export function AnswerGrid({
         return (
           <m.li className={[classes.item, itemClassName?.(option)].filter(Boolean).join(" ")} key={option.id} initial={visualOnly ? false : kidEntranceInitial} animate={kidEntranceAnimate} transition={{ ...kidSpringGentle, delay: kidStaggerDelay(index) }}>
             <m.button
-              ref={(element) => {
-                if (optionRefs) optionRefs.current[index] = element;
-              }}
               type="button"
               className={[classes.option, optionClassName, outcome ? `kid-option--${outcome}` : undefined].filter(Boolean).join(" ")}
               data-testid="kid-option"
@@ -122,8 +128,10 @@ export function AnswerGrid({
               lang={optionLang}
               aria-label={accessibleName}
               aria-pressed={selection ? selected : outcome === "pending" ? true : undefined}
-              data-selected={selection ? selected : undefined}
-              disabled={optionDisabled}
+              data-selected={selection && outcome === undefined ? selected : undefined}
+              // Wybrany kafelek czeka na wynik z fokusem: `disabled` zrzuciłoby go na `body`.
+              disabled={optionDisabled && outcome !== "pending"}
+              aria-disabled={optionDisabled || undefined}
               animate={outcome === "correct" ? (visualOnly ? kidOutcomePop : kidOutcomeHop) : { scale: 1, x: 0, y: 0 }}
               whileTap={optionDisabled ? undefined : { scale: visualOnly ? kidTileTapScale : kidTapScale }}
               transition={outcome === "correct" ? kidOutcomePopTransition : kidSpringSnappy}
@@ -131,7 +139,7 @@ export function AnswerGrid({
                 if (!optionDisabled) onChoose(option.id);
               }}
             >
-              {selection && (
+              {selection && outcome === undefined && (
                 <span className={classes.selectMark} data-selected={selected} data-testid="kid-option-select-mark" aria-hidden="true">
                   {selected && (
                     <m.span className={classes.selectMarkIcon} initial={kidOutcomeIconInitial} animate={kidOutcomeIconAnimate} transition={kidSpringBouncy}>
@@ -148,8 +156,8 @@ export function AnswerGrid({
               {option.content !== null && option.content !== undefined && (
                 <span className={classes.content} data-testid="kid-option-content">{option.content}</span>
               )}
-              {outcome === "correct" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--correct`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-correct" initial={kidOutcomeIconInitial} animate={kidOutcomeIconAnimate} transition={kidSpringBouncy} style={{ display: "inline-block" }}><KidIcon name="check" /></m.span>}
-              {outcome === "wrong" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--wrong`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-wrong" initial={kidOutcomeIconInitial} animate={kidWrongIconAnimate} transition={kidWrongIconTransition} style={{ display: "inline-block" }}><KidIcon name="close" /></m.span>}
+              {outcome === "correct" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--correct`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-correct" initial={kidOutcomeIconInitial} animate={kidOutcomeIconAnimate} transition={kidSpringBouncy}><KidIcon name="check" /></m.span>}
+              {outcome === "wrong" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--wrong`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-wrong" initial={kidOutcomeIconInitial} animate={kidWrongIconAnimate} transition={kidWrongIconTransition}><KidIcon name="close" /></m.span>}
             </m.button>
           {/* Chosen correct tile: a small star burst out of the tile (outside
               the button, whose overflow is clipped). Decorative only. */}

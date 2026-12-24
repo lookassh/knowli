@@ -20,6 +20,8 @@ export interface KidScreenContentProps extends HTMLAttributes<HTMLDivElement> {
 
 export interface KidScreenActionsProps extends HTMLAttributes<HTMLDivElement> {
   secondary?: ReactNode;
+  /** Komunikat o nieudanej akcji nad przyciskami, więc widać go także przy długiej liście. */
+  notice?: ReactNode;
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -50,9 +52,10 @@ export function KidScreenContent({ className, ref, ...props }: KidScreenContentP
 }
 KidScreenContent.displayName = "KidScreenContent";
 
-export function KidScreenActions({ className, children, secondary, ref, ...props }: KidScreenActionsProps): ReactElement {
+export function KidScreenActions({ className, children, secondary, notice, ref, ...props }: KidScreenActionsProps): ReactElement {
   return (
     <div {...props} ref={ref} className={[classes.actions, className].filter(Boolean).join(" ")}>
+      {notice}
       <div data-testid="kid-primary-slot" className={classes.primary}>{children}</div>
       <div data-testid="kid-secondary-slot" className={classes.secondary}>{secondary}</div>
     </div>

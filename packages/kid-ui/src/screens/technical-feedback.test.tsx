@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
-import { SpeechFeedbackSecondaryActions, type SpeechFeedbackCardProps } from "./SpeechFeedbackCard";
+import { SpeechFeedbackContent, SpeechFeedbackReferenceAction, SpeechFeedbackSecondaryActions, type SpeechFeedbackCardProps } from "./SpeechFeedbackCard";
 import { AnswerFeedbackActions, AnswerFeedbackContent, AnswerFeedbackSecondaryActions } from "./AnswerFeedback";
 
 afterEach(cleanup);
@@ -13,7 +13,37 @@ it("offers neutral continuation for an unassessed lesson", () => {
   expect(skip).toHaveBeenCalledTimes(1);
 });
 
-it("offers one correction of an open answer and a way on without it", () => {
+it("nieczytelny wynik rachunku: tytułem jest wskazówka, jak go zapisać", () => {
+  renderKid(<AnswerFeedbackContent dto={{ kind: "not_assessed" }} busy={false} answerFormatHint="Wpisz liczbę i jednostkę, np. 7,5 m." />);
+  expect(screen.getByRole("heading").textContent).toBe("Wpisz liczbę i jednostkę, np. 7,5 m.");
+});
+
+it("Enter goes on from anywhere on the screen, but not from a control that has its own Enter", () => {
+  vi.useFakeTimers();
+  try {
+    const next = vi.fn();
+    renderKid(<>
+      <details><summary data-testid="mic">Mikrofon</summary></details>
+      <a href="#parent" data-testid="link">Strefa rodzica</a>
+      <h2 tabIndex={-1} data-testid="title">Wynik</h2>
+      <AnswerFeedbackActions dto={{ kind: "incorrect" }} retry={false} busy={false} onNext={next} />
+    </>);
+    vi.advanceTimersByTime(1_000);
+    for (const id of ["mic", "link"]) {
+      screen.getByTestId(id).focus();
+      expect(document.activeElement).toBe(screen.getByTestId(id));
+      fireEvent.keyDown(screen.getByTestId(id), { key: "Enter" });
+      expect(next, id).not.toHaveBeenCalled();
+    }
+    screen.getByTestId("title").focus();
+    fireEvent.keyDown(screen.getByTestId("title"), { key: "Enter" });
+    expect(next).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("offers one correction and showing the answer instead of it", () => {
   const [next, skip] = [vi.fn(), vi.fn()];
   const dto = { kind: "lesson_hint" as const, hintPl: "Dodaj brakującą część." };
   renderKid(<>
@@ -21,7 +51,8 @@ it("offers one correction of an open answer and a way on without it", () => {
     <AnswerFeedbackSecondaryActions dto={dto} retry correction busy={false} onNext={next} onSkip={skip} />
   </>);
   expect(screen.getByRole("button", { name: "Popraw odpowiedź" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Dalej" }));
+  expect(screen.queryByRole("button", { name: "Dalej" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Pokaż odpowiedź" }));
   expect(skip).toHaveBeenCalledTimes(1);
 });
 
@@ -36,6 +67,27 @@ it("offers speech continuation for a technical result, but not a knowledge error
   expect(screen.getByRole("button", { name: "Dalej" })).toBeTruthy();
   rerender(<SpeechFeedbackSecondaryActions {...base} dto={{ kind: "incorrect" }} />);
   expect(screen.queryByRole("button", { name: "Dalej" })).toBeNull();
+});
+
+it("promises how the word sounds only when there is a recording to play", () => {
+  const props: SpeechFeedbackCardProps = { dto: { kind: "almost", heardText: "rabbit", speech: { recognition: "matched", pronunciation: "practice", referenceText: "rabbit" } },
+    retry: false, busy: false, audioAvailable: false, audioError: false, exerciseType: "speech", onPlay: vi.fn(), onRetry: vi.fn(), onSkip: vi.fn(), onNext: vi.fn() };
+  const { rerender } = renderKid(<SpeechFeedbackContent {...props} />);
+  expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Ćwiczone słowo");
+  expect(screen.getByRole("region", { name: "Ćwiczone słowo" })).toBeTruthy();
+  rerender(<SpeechFeedbackContent {...props} audioAvailable />);
+  expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Tak to brzmi");
+  expect(screen.getByRole("region", { name: "Tak to brzmi" })).toBeTruthy();
+});
+
+it("shows a child who does not read which button plays the word", () => {
+  renderKid(<SpeechFeedbackReferenceAction dto={null} retry={false} busy={false} audioAvailable audioError={false} exerciseType="speech" onPlay={vi.fn()} onRetry={vi.fn()} onSkip={vi.fn()} onNext={vi.fn()} />);
+  expect(screen.getByTestId("kid-play-reference").querySelector("[data-icon='volume']")).toBeTruthy();
+});
+
+it("says that the answer is not right yet before the hint", () => {
+  renderKid(<AnswerFeedbackContent dto={{ kind: "lesson_hint", hintPl: "Dodaj brakującą część." }} busy={false} />);
+  expect(screen.getByRole("status", { name: "Jeszcze nie. Mała wskazówka:" })).toBeTruthy();
 });
 
 it("renders a precision hint as praise with the shortening tip and no neutral continuation", () => {

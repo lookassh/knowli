@@ -47,7 +47,7 @@ const keywordsTask: TaskDto = {
   ...base(keywordsTaskId, "lesson_keywords"),
   prompt: {
     kind: "lesson_keywords",
-    instructionPl: "Wybierz 2–3 najważniejsze pojęcia do tej odpowiedzi.",
+    instructionPl: "Wybierz 2–3 najważniejsze słowa do odpowiedzi.",
     prompt: QUESTION,
     options: [
       { id: option(1), text: "światło słoneczne" },
@@ -142,7 +142,7 @@ async function expectNotClipped(page: Page, testId: string): Promise<void> {
 
 test("keywords: question, counter, six concept tiles and the check action fit every form factor", async ({ page }, testInfo) => {
   await open(page, fixture([keywordsTask]), "kid-lesson-keywords");
-  await expect(page.getByTestId("kid-instruction")).toContainText("Wybierz 2–3 najważniejsze pojęcia");
+  await expect(page.getByTestId("kid-instruction")).toContainText("Wybierz 2–3 najważniejsze słowa");
   await expect(page.getByTestId("kid-lesson-source")).toHaveText(QUESTION);
   await expect(page.getByTestId("kid-option")).toHaveCount(6);
   // Dwa wybory przed pomiarem: stan zaznaczenia (znacznik ✓) też musi się zmieścić.
@@ -183,7 +183,7 @@ test("keywords: selection is bounded by min/max and sent as an unordered selecti
   const check = page.getByTestId("kid-lesson-check");
   const count = page.getByTestId("kid-lesson-keywords-count");
 
-  await expect(count).toHaveText("Wybrane: 0 z 3");
+  await expect(count).toHaveText("Wybrane: 0 (najwyżej 3)");
   await expect(check).toBeDisabled();
   await tiles.nth(3).click();
   await expect(tiles.nth(3)).toHaveAttribute("aria-pressed", "true");
@@ -191,7 +191,7 @@ test("keywords: selection is bounded by min/max and sent as an unordered selecti
   await tiles.nth(0).click();
   await expect(check).toBeEnabled();
   await tiles.nth(1).click();
-  await expect(count).toHaveText("Wybrane: 3 z 3");
+  await expect(count).toHaveText("Wybrane: 3 (najwyżej 3)");
   await expect(tiles.nth(2)).toBeDisabled();
   await expect(tiles.nth(5)).toBeDisabled();
   // Odznaczenie zwalnia miejsce.
@@ -313,6 +313,11 @@ test("shorten: redundant and off-topic marks with a legend fit every form factor
   await expect(page.getByTestId("kid-spelling-pill")).toContainText("Liście są zielone przez chlorofil.");
   await expect(page.getByTestId("kid-spelling-offtopic")).toContainText("Wczoraj z kolegami graliśmy w piłkę");
   const legend = page.getByTestId("kid-segment-legend");
+  // Czytelne dla dziecka: nie mniejsze niż tekst pomocniczy i bez wersalików (#271).
+  for (const text of [legend, ...await page.locator(".kid-spelling-row-label").all()]) {
+    expect(await text.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(14.4);
+    await expect(text).toHaveCSS("text-transform", "none");
+  }
   await expect(legend).toBeVisible();
   await expect(legend).toContainText("zbędne");
   await expect(legend).toContainText("nie na temat");

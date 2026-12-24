@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
   completePresentation, createChild, createServices, editLessonDraft, endSession, getLessonMockTestReport, nextTask,
-  publishLessonDraft, readLessonDeck, readLessonMockTestSummary, startSession, submitAttempt,
+  publishLessonDraft, readAttempt, readLessonDeck, readLessonMockTestSummary, startSession, submitAttempt,
 } from "@learning/server/testing";
 import type { LessonExerciseInput, TaskDto } from "@learning/contracts";
 import { ManualClock, testDatabase, truncateCoreTables } from "./helpers";
@@ -108,8 +108,8 @@ async function keyOf(taskId: string): Promise<{ assignments: { itemId: string; t
 }
 
 /** Grupy z tekstu „etykieta: a, b; …” — elementy idą w kolejności pokazanej dziecku, więc porównujemy zbiory. */
-function groupsOf(text: string): Record<string, string[]> {
-  return Object.fromEntries(text.split("; ").map((part) => {
+function groupsOf(text: string, separator = "; "): Record<string, string[]> {
+  return Object.fromEntries(text.split(separator).map((part) => {
     const [label, items] = part.split(": ");
     return [label!, items!.split(", ").sort()];
   }));
@@ -163,6 +163,7 @@ describe("pary i grupy: sesja treningowa", () => {
     const key = await keyOf(task.taskId);
     const result = await submitAttempt(active, { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "assignment", assignments: [...key.assignments].reverse() });
     expect(result.feedback).toEqual({ kind: "great" });
+    expect(result).not.toHaveProperty("itemResults");
     const rows = (await pool.query(`select a.independent, a.outcome, t.modality, t.answer from learning_app.assessments a
       join learning_app.attempts t on t.id = a.attempt_id where t.task_id = $1`, [task.taskId])).rows;
     expect(rows).toHaveLength(1);
@@ -183,8 +184,24 @@ describe("pary i grupy: sesja treningowa", () => {
     const correctText = (result.feedback as { correctText: string }).correctText;
     expect(correctText.startsWith("ssaki: ")).toBe(true);
     expect(groupsOf(correctText)).toEqual(EXPECTED_GROUPS);
+    // ✓/✕ przy elementach dziecka: pole liczone przy odczycie, więc powtórka i odczyt dają to samo.
+    expect(result.itemResults).toEqual(key.assignments.map((entry) => ({ itemId: entry.itemId, correct: false, correctTargetId: entry.targetId })));
     const retry = await submitAttempt(active, { taskId: task.taskId, clientAttemptId, modality: "assignment", assignments: [...wrong].reverse() });
     expect(retry.attemptId).toBe(result.attemptId);
+    expect(retry.itemResults).toEqual(result.itemResults);
+    expect((await readAttempt(active, result.attemptId)).itemResults).toEqual(result.itemResults);
+    expect(JSON.stringify(await attemptsOf(task.taskId))).not.toMatch(/itemResults|correctTargetId/);
+
+    // Klucz bez dozwolonych celów (starszy zapis) i zadanie otwarte do ponowienia nie dostają pola.
+    // Migawka zadania jest niezmienna, więc starszy stan wstawiamy z wyłączonymi triggerami.
+    const rewrite = (set: string) => pool.query(`begin; set local session_replication_role = replica;
+      update learning_app.session_tasks set ${set} where id = '${task.taskId}'; commit`);
+    await rewrite("state = 'issued'");
+    expect(await readAttempt(active, result.attemptId)).not.toHaveProperty("itemResults");
+    await rewrite("state = 'answered', answer_key = answer_key - 'targetIds'");
+    const older = await readAttempt(active, result.attemptId);
+    expect(older.feedback).toEqual(result.feedback);
+    expect(older).not.toHaveProperty("itemResults");
     expect(await attemptsOf(task.taskId)).toHaveLength(1);
   });
 
@@ -229,12 +246,12 @@ describe("pary i grupy: kartkówka", () => {
     const match = summary.solutions.find((solution) => solution.exerciseType === "lesson_match")!;
     expect(match).toMatchObject({ prompt: "Połącz pojęcie z opisem.", outcome: "correct" });
     expect(match.correctAnswer).toBe(match.childAnswer);
-    expect(match.correctAnswer.split("; ").sort()).toEqual([
+    expect(match.correctAnswer.split("\n").sort()).toEqual([
       "południk → łączy bieguny", "równik → dzieli Ziemię na półkule", "równoleżnik → biegnie równolegle do równika",
     ]);
     const group = summary.solutions.find((solution) => solution.exerciseType === "lesson_group")!;
-    expect(groupsOf(group.correctAnswer)).toEqual(EXPECTED_GROUPS);
-    expect(groupsOf(group.childAnswer)).toEqual(EXPECTED_GROUPS);
+    expect(groupsOf(group.correctAnswer, "\n")).toEqual(EXPECTED_GROUPS);
+    expect(groupsOf(group.childAnswer, "\n")).toEqual(EXPECTED_GROUPS);
     const report = await getLessonMockTestReport(active, session.sessionId);
     expect(report.objectives.find((row) => row.objectiveId === OBJECTIVE)!.correct).toBeGreaterThanOrEqual(2);
   });
@@ -292,6 +309,7 @@ describe("uzupełnij tekst: szkic, trening i kartkówka", () => {
     ];
     const wrong = await submitAttempt(active, { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "assignment", assignments: swapped });
     expect(wrong.feedback).toEqual({ kind: "incorrect", correctText: FILLED });
+    expect(wrong.itemResults).toEqual(key.assignments.map((entry) => ({ itemId: entry.itemId, correct: false, correctTargetId: entry.targetId })));
     const rows = (await pool.query(`select a.independent, a.outcome, t.modality from learning_app.assessments a
       join learning_app.attempts t on t.id = a.attempt_id where t.task_id = $1`, [task.taskId])).rows;
     expect(rows).toEqual([{ independent: false, outcome: "incorrect", modality: "assignment" }]);
@@ -327,6 +345,8 @@ describe("uzupełnij tekst: szkic, trening i kartkówka", () => {
         ];
         const result = await submitAttempt(active, { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "assignment", assignments: swapped });
         expect(result.feedback).toBeNull();
+        expect(result).not.toHaveProperty("itemResults");
+        expect(await readAttempt(active, result.attemptId)).not.toHaveProperty("itemResults");
         continue;
       }
       await submitAttempt(active, { taskId: task.taskId, clientAttemptId: randomUUID(), modality: "skip" });

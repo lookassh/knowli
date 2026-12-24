@@ -1,10 +1,15 @@
 import { useId } from "react";
 import { messages } from "@learning/contracts";
 import { ActionButton } from "../../components/ActionButton";
+import { KidIcon } from "../../components/KidIcon";
 import { useFeedbackCooldown } from "../../screens/useFeedbackCooldown";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { ExerciseGuidanceProvider, useExerciseGuidance } from "../exercise-guidance";
+import { longText } from "../text-fit";
 import type { ExerciseProps } from "../types";
+
+/** Dłuższa historyjka dużym tekstem nie mieściła się na tablecie poziomo. */
+const LONG_STORY = 500;
 
 /**
  * Historyjka na koniec sesji lekcji (`lesson_story`): tytuł, tekst zdań
@@ -12,15 +17,12 @@ import type { ExerciseProps } from "../types";
  * `complete-presentation` (nie jest oceniana, nie zużywa budżetu). Układ jak
  * karta lekcji: „Posłuchaj historyjki” w nagłówku za tytułem, ale kolumna
  * odsłuchu stoi zawsze — także pusta — żeby brak nagrania nie przesuwał tytułu.
- * Nagranie gra samo raz po zamontowaniu panelu (kontroler sesji). „Dalej”
- * ignoruje aktywację przez krótki cooldown po zamontowaniu: drugie dotknięcie
- * podwójnego dotyku „Dalej” wyniku poprzedniego zadania (ten sam obszar stopki)
- * nie przeskakuje historyjki.
+ * Nagranie gra samo raz po zamontowaniu panelu (kontroler sesji).
  */
 export function LessonStoryView({ task, busy, dock, handlers }: ExerciseProps) {
   const titleId = useId();
   const listen = useExerciseGuidance();
-  const next = useFeedbackCooldown<HTMLButtonElement>(handlers.onComplete, [task.taskId], true, true);
+  const next = useFeedbackCooldown<HTMLButtonElement>(handlers.onComplete, [task.taskId], true);
 
   if (task.prompt.kind !== "lesson_story") return null;
   const { story, contentLocale } = task.prompt;
@@ -30,7 +32,7 @@ export function LessonStoryView({ task, busy, dock, handlers }: ExerciseProps) {
       dock={dock}
       task={task}
       content={(
-        <article className="kid-lesson-story" data-testid="kid-lesson-story" aria-labelledby={titleId}>
+        <article className="kid-lesson-story" {...longText(story.sentences.join(" "), LONG_STORY)} data-testid="kid-lesson-story" aria-labelledby={titleId}>
           <div className="kid-lesson-story__header" data-testid="kid-lesson-story-header">
             <h2 className="kid-lesson-story__title" id={titleId} data-testid="kid-lesson-story-title">{messages.kid.lessonStoryTitle}</h2>
             <div className="kid-lesson-story__listen" data-testid="kid-lesson-story-listen">{listen}</div>
@@ -48,11 +50,11 @@ export function LessonStoryView({ task, busy, dock, handlers }: ExerciseProps) {
           className="kid-primary"
           data-testid="kid-lesson-next"
           disabled={busy}
-          aria-disabled={next.coolingDown || undefined}
           onKeyDown={next.onKeyDown}
-          onClick={next.onClick}
+          onClick={handlers.onComplete}
         >
           {messages.kid.lessonNext}
+          <KidIcon name="arrow-right" />
         </ActionButton>
       )}
     />

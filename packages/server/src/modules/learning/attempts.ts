@@ -44,7 +44,7 @@ import type {
 import { loadPolicy } from "../../policies/registry";
 import { lockTaskWithSession, writeSealedEvent, contextOf, sealPostAnswerAudio } from "./events";
 import { requestHashOf, discloseFeedbackEvent } from "./attempt-shared";
-import { submitLessonAttempt, readLessonAttempt } from "./lessons/lesson-attempts";
+import { lazyFinalizeStale, submitLessonAttempt, readLessonAttempt } from "./lessons/lesson-attempts";
 import { answerStoryQuestion, readStoryQuestionAttempt } from "./lessons/lesson-story-attempts";
 import { readSkillHistories, skillHistoryKey } from "./skill-history";
 import { persistSkillProjections } from "./skill-projections";
@@ -554,7 +554,9 @@ export async function startAttempt(
   }
 
   // leniwa finalizacja najpierw: zwalnia jedyną próbę processing zadania
-  const lazy = await lazyFinalizeProcessing(tx, task, session, itemId, now, revision, taskAttempts);
+  // „Dalej” z ekranu sprawdzania: trwająca próba kończy się tu jako techniczna,
+  // niezależnie od wieku, a spóźniony wynik zastanie ją już zamkniętą.
+  const lazy = await lazyFinalizeProcessing(tx, task, session, itemId, now, revision, taskAttempts, valid.modality === "skip");
   let taskStateMayHaveChanged = lazy.finalizedAny;
   if (contextOf(session).microphoneDisabledTaskIds.includes(task.id)) {
     await completeDisabledVoiceTask(tx, session.id, task.id);
@@ -576,7 +578,10 @@ export async function startAttempt(
   // zadanie; poza tymi ścieżkami stan z locka jest aktualny, bo każdy zapis
   // stanu zadania przechodzi przez tę samą blokadę sesji.
   const currentTaskState = taskStateMayHaveChanged ? await rereadTaskState(tx, task.id) : task.state;
-  if (currentTaskState !== "issued") {
+  // Zadanie głosowe wyłączone przez rodzica pomija już samo domknięcie nagrania
+  // powyżej; „Dalej”, które je domknęło, zapisuje się mimo to.
+  const skippedByThisRequest = valid.modality === "skip" && lazy.finalizedAny && currentTaskState === "skipped";
+  if (currentTaskState !== "issued" && !skippedByThisRequest) {
     throw new AppError("conflict", { message: "task is no longer issued" });
   }
   const sessionContext = contextOf(session);
@@ -830,7 +835,8 @@ export async function finalizeAttempt(
 
     if (attempt.state === "completed") {
       const freshTask = (await tx.select().from(sessionTasks).where(eq(sessionTasks.id, task.id)))[0]!;
-      if (session.mode !== "mock_test" && attempt.feedback) {
+      // Wynik spóźniony za „Dalej”, końcem sesji albo limitem 60 s niczego nie zapisuje.
+      if (session.mode !== "mock_test" && attempt.feedback && (attempt.feedback as FeedbackDto).kind !== "not_assessed") {
         const stepId = await discloseFeedback(
           tx,
           freshTask,
@@ -882,7 +888,8 @@ export async function finalizeAttempt(
 /**
  * Leniwa finalizacja: próby processing starsze niż 60 s zamieniają się w
  * nieocenione (technical) bez osobnego joba w tle (arch §9.2a). Zadanie
- * pozostaje issued — błąd techniczny nie jest błędem wiedzy.
+ * pozostaje issued — błąd techniczny nie jest błędem wiedzy. `force` pomija
+ * próg wieku: dziecko idzie dalej albo kończy sesję, nie czekając na wynik.
  */
 async function lazyFinalizeProcessing(
   tx: Tx,
@@ -892,6 +899,7 @@ async function lazyFinalizeProcessing(
   now: Date,
   revision: { targetKey: string; targetLocale: string; revisionPayload: unknown },
   preloadedTaskAttempts?: readonly AttemptRow[],
+  force = false,
 ): Promise<{ finalizedAny: boolean; finalizedIds: ReadonlySet<string> }> {
   const finalizedIds = new Set<string>();
   if (session.mode === "daily_round") return { finalizedAny: false, finalizedIds };
@@ -901,7 +909,7 @@ async function lazyFinalizeProcessing(
     .where(eq(attempts.taskId, task.id));
   const stale = taskAttempts.filter((attempt) => attempt.state === "processing");
   for (const attempt of stale) {
-    if (now.getTime() - attempt.receivedAt.getTime() <= ATTEMPT_PROCESSING_TIMEOUT_MS) {
+    if (!force && now.getTime() - attempt.receivedAt.getTime() <= ATTEMPT_PROCESSING_TIMEOUT_MS) {
       continue;
     }
     const policy = await loadPolicy(tx, attempt.policyId);
@@ -943,4 +951,23 @@ async function lazyFinalizeProcessing(
     await completeDisabledVoiceTask(tx, session.id, task.id);
   }
   return { finalizedAny: finalizedIds.size > 0, finalizedIds };
+}
+
+/**
+ * Domyka trwające próby kończonej sesji jako techniczne, zanim powstanie jej
+ * podsumowanie. Wołający trzyma blokadę sesji. Zwraca, czy coś domknięto.
+ */
+export async function finalizeProcessingOfSession(tx: Tx, services: Services, sessionId: string): Promise<boolean> {
+  const now = services.clock.now();
+  const pending = await tx
+    .select({ taskId: attempts.taskId, exerciseType: sessionTasks.exerciseType })
+    .from(attempts)
+    .innerJoin(sessionTasks, eq(sessionTasks.id, attempts.taskId))
+    .where(and(eq(sessionTasks.sessionId, sessionId), eq(attempts.state, "processing")));
+  for (const { taskId, exerciseType } of pending) {
+    const { task, session, itemId, targetKey, targetLocale, revisionPayload } = await lockTaskWithSession(tx, taskId);
+    if ((exerciseType as string).startsWith("lesson_")) await lazyFinalizeStale(tx, services, task, session, itemId, now, undefined, true);
+    else await lazyFinalizeProcessing(tx, task, session, itemId, now, { targetKey, targetLocale, revisionPayload }, undefined, true);
+  }
+  return pending.length > 0;
 }

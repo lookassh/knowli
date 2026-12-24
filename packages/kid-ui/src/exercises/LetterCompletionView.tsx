@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../format";
 import { ActionButton } from "../components/ActionButton";
@@ -6,14 +6,15 @@ import { LetterField } from "../components/LetterField";
 import { m } from "motion/react";
 import { kidEntranceAnimate, kidEntranceInitial, kidSpringGentle, kidStaggerDelay } from "../motion/kid-motion";
 import { ExerciseFrame } from "./ExerciseFrame";
+import { useAnswerDraft } from "./answer-draft";
 import { useRetryReset } from "./useRetryReset";
 import type { ExerciseProps } from "./types";
+import { wordLocale } from "./word-locale";
+import { textFit } from "./text-fit";
 
 /** Luki są jedynymi polami edycji; pełną odpowiedź ocenia istniejące Kid API. */
-export function LetterCompletionView({ task, busy, recording, handlers, letterDraft, onLetterDraftChange, dock }: ExerciseProps) {
-  const [localLetters, setLocalLetters] = useState<Record<number, string>>({});
-  const letters = letterDraft ?? localLetters;
-  const updateLetters = onLetterDraftChange ?? setLocalLetters;
+export function LetterCompletionView({ task, busy, recording, handlers, dock }: ExerciseProps) {
+  const [letters, setLetters] = useAnswerDraft<Record<number, string>>({}, (typed) => Object.values(typed).some((letter) => letter !== ""));
   const inputRefs = useRef<Record<number, HTMLInputElement | null>>({});
 
   const fragment = task.prompt.kind === "letter_completion" ? task.prompt.fragment : "";
@@ -55,9 +56,11 @@ export function LetterCompletionView({ task, busy, recording, handlers, letterDr
       aria-label={format(messages.kid.missingLetterPosition, { n: index + 1 })}
       value={letters[index] ?? ""}
       onChange={(event) => {
-        const value = event.target.value.normalize("NFC");
-        if (Array.from(value).length > 1) return;
-        updateLetters({ ...letters, [index]: value });
+        // Druga litera w zajętej luce zastępuje pierwszą, po której stronie by nie stanęła.
+        const typed = Array.from(event.target.value.normalize("NFC"));
+        if (typed.length > 1 && typed.includes(letters[index] ?? "")) typed.splice(typed.indexOf(letters[index]!), 1);
+        const value = typed[0] ?? "";
+        setLetters({ ...letters, [index]: value });
         handlers.onEdit();
         if (value !== "") {
           const nextPosition = gapPositions.find((position) => position > index);
@@ -89,7 +92,6 @@ export function LetterCompletionView({ task, busy, recording, handlers, letterDr
           }
         }
       }}
-      maxLength={1}
       autoComplete="off"
       autoCorrect="off"
       autoCapitalize="off"
@@ -97,7 +99,7 @@ export function LetterCompletionView({ task, busy, recording, handlers, letterDr
       disabled={disabled}
     />
   ) : (
-    <m.span key={index} className="kid-letter-fixed" initial={kidEntranceInitial} animate={kidEntranceAnimate} transition={{ ...kidSpringGentle, delay: kidStaggerDelay(index) }} style={{ display: "inline-block" }}>{character}</m.span>
+    <m.span key={index} className="kid-letter-fixed" lang={wordLocale(task.prompt)} initial={kidEntranceInitial} animate={kidEntranceAnimate} transition={{ ...kidSpringGentle, delay: kidStaggerDelay(index) }} style={{ display: "inline-block" }}>{character}</m.span>
   );
 
   return (
@@ -107,7 +109,7 @@ export function LetterCompletionView({ task, busy, recording, handlers, letterDr
       task={task}
       content={(
         <>
-          <p className="kid-source" data-testid="kid-source">{task.prompt.prompt}</p>
+          <p className="kid-source" style={textFit(task.prompt.prompt)} data-testid="kid-source">{task.prompt.prompt}</p>
           <form
             id={formId}
             className="kid-written"

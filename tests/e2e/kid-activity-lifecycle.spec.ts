@@ -54,7 +54,7 @@ test("editing and ending the session freezes one local report with points for th
   await page.getByTestId("kid-submit").click();
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-summary")).toBeVisible();
-  await expect(page.getByTestId("kid-summary-reward")).toContainText("Zdobyto 2 pkt");
+  await expect(page.getByTestId("kid-summary-reward")).toContainText("Punkty: +2");
 
   expect(reports).toHaveLength(1);
   const report = reports[0]!;
@@ -155,13 +155,57 @@ test("accepted pending reward keeps the summary usable and reaches one terminal 
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-summary")).toBeVisible();
   await expect(page.getByTestId("kid-summary-reward")).toContainText("Punkty z tej nauki są jeszcze liczone.");
-  await expect(page.getByTestId("kid-again")).toBeEnabled();
+  await expect(page.getByTestId("kid-choose-deck")).toBeEnabled();
 
   await page.clock.fastForward(2_100);
-  await expect(page.getByTestId("kid-summary-reward")).toContainText("Zdobyto 5 pkt");
+  await expect(page.getByTestId("kid-summary-reward")).toContainText("Punkty: +5");
   expect(reads).toEqual(["GET", "GET"]);
   expect(reports).toHaveLength(1);
 });
+
+for (const pointsAwarded of [0, 5]) {
+  test(`buttons stay in place when the pending reward settles with ${pointsAwarded} points`, async ({ page }) => {
+    await openWrittenTask(page, () => undefined, {
+      profiles: [
+        { childId, displayName: "Ola", avatarKey: "cat", recordingMode: "hold" },
+        { childId: "10000000-0000-4000-8000-000000000009", displayName: "Maja", avatarKey: "fox", recordingMode: "hold" },
+      ],
+      endActivityResults: [{ status: "already_started", pointsAwarded: 0, errorCode: null }],
+    });
+    let reads = 0;
+    let settled = false;
+    await page.route(`**/api/v1/kid/sessions/${sessionId}/activity-result`, async (route) => {
+      reads += 1;
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify(settled
+        ? { status: "evaluated", pointsAwarded, errorCode: null } : { status: "already_started", pointsAwarded: 0, errorCode: null }) });
+    });
+    await page.getByTestId("kid-input").fill("cat");
+    await page.getByTestId("kid-submit").click();
+    await page.getByTestId("kid-next").click();
+    const reward = page.getByTestId("kid-summary-reward");
+    await expect(reward).toContainText("Punkty z tej nauki są jeszcze liczone.");
+    const tops = () => page.evaluate(() => ["kid-choose-deck", "kid-switch-profile"].map((id) =>
+      document.querySelector(`[data-testid='${id}']`)!.getBoundingClientRect().top));
+    const viewports = [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 640 }];
+    const before: number[][] = [];
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      await page.clock.runFor(500);
+      before.push(await tops());
+    }
+    settled = true;
+    const readsBefore = reads;
+    await page.clock.fastForward(1_100);
+    await expect.poll(() => reads).toBeGreaterThan(readsBefore);
+    if (pointsAwarded === 0) await expect(reward).toBeHidden();
+    else await expect(reward).toContainText("Punkty: +5");
+    for (const viewport of viewports.toReversed()) {
+      await page.setViewportSize(viewport);
+      await page.clock.runFor(500);
+      expect(await tops(), `${viewport.width}x${viewport.height}`).toEqual(before[viewports.indexOf(viewport)]);
+    }
+  });
+}
 
 test("pending result keeps summary responsive and cannot leak after switching children", async ({ page }) => {
   const reports: SessionActivityReport[] = [];

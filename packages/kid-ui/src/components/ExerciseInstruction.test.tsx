@@ -6,16 +6,17 @@ import { ExerciseInstruction } from "./ExerciseInstruction";
 
 afterEach(cleanup);
 
-it("replaces the decorative icon with one accessible playback action and preserves its ref", () => {
+it("puts one accessible playback action beside the pet and preserves its ref", () => {
   const onPlay = vi.fn();
   const ref = createRef<HTMLButtonElement>();
-  const view = (disabled: boolean) => <ExerciseInstruction instruction="Posłuchaj i wybierz" icon="volume"
+  const view = (disabled: boolean) => <ExerciseInstruction instruction="Posłuchaj i wybierz"
     audio={{ onPlay, disabled, ref }} />;
   const { rerender } = renderKid(view(false));
   const header = screen.getByTestId("kid-instruction");
   const button = screen.getByTestId("kid-play");
   expect(header.contains(button)).toBe(true);
-  expect(header.querySelectorAll("svg")).toHaveLength(1);
+  expect(button.querySelectorAll("svg")).toHaveLength(1);
+  expect(screen.getAllByRole("button")).toEqual([button]);
   expect(button.getAttribute("aria-label")).toBeTruthy();
   expect(ref.current).toBe(button);
   fireEvent.click(button);
@@ -26,13 +27,13 @@ it("replaces the decorative icon with one accessible playback action and preserv
 });
 
 it("keeps instructions without audio free of playback controls", () => {
-  renderKid(<ExerciseInstruction instruction="Wpisz odpowiedź" icon="pencil" />);
+  renderKid(<ExerciseInstruction instruction="Wpisz odpowiedź" />);
   expect(screen.queryByRole("button")).toBeNull();
   expect(screen.getByTestId("kid-instruction").textContent).toBe("Wpisz odpowiedź");
 });
 
 it("puts the guidance slot after the instruction text", () => {
-  renderKid(<ExerciseInstruction instruction="Wpisz odpowiedź" icon="pencil"
+  renderKid(<ExerciseInstruction instruction="Wpisz odpowiedź"
     guidance={<button type="button" data-testid="kid-guidance-play">Odsłuchaj</button>} />);
   const header = screen.getByTestId("kid-instruction");
   const text = header.querySelector("span")!;
@@ -42,13 +43,21 @@ it("puts the guidance slot after the instruction text", () => {
 });
 
 it("shows the sound ring and the active marker while the stimulus plays, and an attention marker", () => {
-  const { rerender } = renderKid(<ExerciseInstruction instruction="Posłuchaj" icon="ear" audio={{ onPlay: vi.fn(), disabled: false }} />);
+  const { rerender } = renderKid(<ExerciseInstruction instruction="Posłuchaj" audio={{ onPlay: vi.fn(), disabled: false }} />);
   const button = screen.getByTestId("kid-play");
   expect(button.hasAttribute("data-sound-active")).toBe(false);
   expect(screen.queryByTestId("kid-sound-ring")).toBeNull();
   expect(button.hasAttribute("data-attention")).toBe(false);
-  rerender(<ExerciseInstruction instruction="Posłuchaj" icon="ear" audio={{ onPlay: vi.fn(), disabled: false, playing: true, attention: true }} />);
+  rerender(<ExerciseInstruction instruction="Posłuchaj" audio={{ onPlay: vi.fn(), disabled: false, playing: true, attention: true }} />);
   expect(button.getAttribute("data-sound-active")).toBe("true");
   expect(screen.getByTestId("kid-sound-ring")).toBeTruthy();
   expect(button.getAttribute("data-attention")).toBe("true");
+});
+
+it.each([["fox", "fox"], [undefined, "fallback"], ["dragon", "fallback"]])("shows the pet of the profile (%s) only as decoration", (avatarKey, face) => {
+  renderKid(<ExerciseInstruction instruction="Wpisz odpowiedź" avatarKey={avatarKey} />);
+  const pet = screen.getByTestId("kid-instruction").querySelector(".kid-exercise-instruction-icon")!;
+  expect(pet.querySelector("svg")!.getAttribute("data-avatar")).toBe(face);
+  expect(pet.getAttribute("aria-hidden")).toBe("true");
+  expect(pet.querySelectorAll("a, button, input, [tabindex], [aria-label], title")).toHaveLength(0);
 });

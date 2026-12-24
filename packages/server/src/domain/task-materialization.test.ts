@@ -38,19 +38,19 @@ describe("buildTaskContent", () => {
       { id: "t", itemRevisionId: "r1", text: "Czwartek", correct: true, visual: meaningVisual },
     ];
     const cases: Array<{ name: string; exerciseType: TaskPlan["exerciseType"]; expectedPrompt: unknown; expectedKey: unknown; overrides?: Partial<TaskContentInput> }> = [
-      { name: "text exposure", exerciseType: "exposure", expectedPrompt: { kind: "exposure", source: "czwartek", target: "Thursday", example: "Today is Thursday.", audioAssetId: "audio-1", exampleAudioAssetId: "example-audio-1", imageAssetId: "image-1", visualType: "none" }, expectedKey: key("exposure") },
+      { name: "text exposure", exerciseType: "exposure", expectedPrompt: { kind: "exposure", source: "czwartek", target: "Thursday", example: "Today is Thursday.", audioAssetId: "audio-1", exampleAudioAssetId: "example-audio-1", imageAssetId: "image-1", visualType: "none", contentLocale: "en-GB" }, expectedKey: key("exposure") },
       { name: "picture exposure", exerciseType: "exposure", expectedPrompt: { kind: "picture_exposure", visual: meaningVisual, audioAssetId: "audio-1" }, expectedKey: key("exposure"), overrides: { item: { ...item, meaningVisual } } },
       { name: "text listening", exerciseType: "listening", expectedPrompt: { kind: "listening", audioAssetId: "audio-1", options: [{ id: "f", text: "Friday" }, { id: "t", text: "Thursday" }] }, expectedKey: key("listening", { correctOptionId: "t", optionItemRevisionIds: { f: "r2", t: "r1" } }) },
       { name: "picture listening", exerciseType: "listening", expectedPrompt: { kind: "picture_listening", audioAssetId: "audio-1", options: [{ id: "f", labelPl: "Piątek", visual: { kind: "number", count: 5 } }, { id: "t", labelPl: "Czwartek", visual: meaningVisual }] }, expectedKey: key("listening", { correctOptionId: "t", optionItemRevisionIds: { f: "r2", t: "r1" } }), overrides: { options: visualOptions } },
       { name: "mixed visual listening", exerciseType: "listening", expectedPrompt: { kind: "listening", audioAssetId: "audio-1", options: [{ id: "f", text: "Friday" }, { id: "t", text: "Thursday" }] }, expectedKey: key("listening", { correctOptionId: "t", optionItemRevisionIds: { f: "r2", t: "r1" } }), overrides: { options: [{ ...options[0]!, visual: meaningVisual }, options[1]!] } },
-      { name: "reading", exerciseType: "reading", expectedPrompt: { kind: "reading", text: "Thursday", options: [{ id: "f", text: "Friday" }, { id: "t", text: "Thursday" }] }, expectedKey: key("reading", { direction: "source_to_target", correctOptionId: "t", optionItemRevisionIds: { f: "r2", t: "r1" } }) },
-      { name: "reverse recognition", exerciseType: "reverse_recognition", expectedPrompt: { kind: "reverse_recognition", prompt: "czwartek", options: [{ id: "f", text: "Friday" }, { id: "t", text: "Thursday" }] }, expectedKey: key("reverse_recognition", { correctOptionId: "t", optionItemRevisionIds: { f: "r2", t: "r1" } }) },
+      { name: "reading", exerciseType: "reading", expectedPrompt: { kind: "reading", text: "Thursday", options: [{ id: "f", text: "Friday" }, { id: "t", text: "Thursday" }], contentLocale: "en-GB" }, expectedKey: key("reading", { direction: "source_to_target", correctOptionId: "t", optionItemRevisionIds: { f: "r2", t: "r1" } }) },
+      { name: "reverse recognition", exerciseType: "reverse_recognition", expectedPrompt: { kind: "reverse_recognition", prompt: "czwartek", options: [{ id: "f", text: "Friday" }, { id: "t", text: "Thursday" }], contentLocale: "en-GB" }, expectedKey: key("reverse_recognition", { correctOptionId: "t", optionItemRevisionIds: { f: "r2", t: "r1" } }) },
       { name: "picture recognition fallback", exerciseType: "picture_recognition", expectedPrompt: { kind: "picture_recognition", visual: meaningVisual, source: "czwartek", options: [{ id: "f", text: "Friday" }, { id: "t", text: "Thursday" }] }, expectedKey: key("picture_recognition", { correctOptionId: "t", optionItemRevisionIds: { f: "r2", t: "r1" } }), overrides: { item: { ...item, listeningVisual: meaningVisual } } },
-      { name: "recall", exerciseType: "recall", expectedPrompt: { kind: "recall", prompt: "czwartek" }, expectedKey: key("recall") },
+      { name: "recall", exerciseType: "recall", expectedPrompt: { kind: "recall", prompt: "czwartek", contentLocale: "en-GB" }, expectedKey: key("recall") },
       { name: "picture recall", exerciseType: "recall", expectedPrompt: { kind: "picture_recall", visual: meaningVisual }, expectedKey: key("recall"), overrides: { plan: { exerciseType: "recall", pictureRecall: true }, item: { ...item, meaningVisual } } },
-      { name: "spelling", exerciseType: "spelling", expectedPrompt: { kind: "spelling", prompt: "czwartek" }, expectedKey: key("spelling") },
-      { name: "letter completion", exerciseType: "letter_completion", expectedPrompt: { kind: "letter_completion", prompt: "Monday", fragment: "M_n_a_" }, expectedKey: key("letter_completion", { target: "Monday", acceptedAnswers: ["Monday"] }), overrides: { item: { ...item, source: "Monday", target: "Monday", acceptedAnswers: ["Monday"] } } },
-      { name: "speech", exerciseType: "speech", expectedPrompt: { kind: "speech", text: "Thursday", audioAssetId: "audio-1", imageAssetId: "image-1", visualType: "none" }, expectedKey: key("speech") },
+      { name: "spelling", exerciseType: "spelling", expectedPrompt: { kind: "spelling", prompt: "czwartek", contentLocale: "en-GB" }, expectedKey: key("spelling") },
+      { name: "letter completion", exerciseType: "letter_completion", expectedPrompt: { kind: "letter_completion", prompt: "Monday", fragment: "M_n_a_", contentLocale: "en-GB" }, expectedKey: key("letter_completion", { target: "Monday", acceptedAnswers: ["Monday"] }), overrides: { item: { ...item, source: "Monday", target: "Monday", acceptedAnswers: ["Monday"] } } },
+      { name: "speech", exerciseType: "speech", expectedPrompt: { kind: "speech", text: "Thursday", audioAssetId: "audio-1", imageAssetId: "image-1", visualType: "none", contentLocale: "en-GB" }, expectedKey: key("speech") },
       { name: "picture speech", exerciseType: "speech", expectedPrompt: { kind: "picture_speech", visual: meaningVisual, audioAssetId: "audio-1" }, expectedKey: key("speech"), overrides: { item: { ...item, meaningVisual } } },
     ];
     for (const testCase of cases) {
@@ -71,7 +71,7 @@ describe("buildTaskContent", () => {
       item: { ...item, example: undefined }, audioAssetId: null, imageAssetId: null, exampleAudioAssetId: null,
     }))).toEqual({
       prompt: { kind: "exposure", source: "czwartek", target: "Thursday", example: null, audioAssetId: null,
-        exampleAudioAssetId: null, imageAssetId: null, visualType: "none" },
+        exampleAudioAssetId: null, imageAssetId: null, visualType: "none", contentLocale: "en-GB" },
       answerKey: key("exposure"),
     });
   });

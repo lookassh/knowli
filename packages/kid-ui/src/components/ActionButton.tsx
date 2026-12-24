@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactElement, Ref } from "react";
+import type { ButtonHTMLAttributes, ReactElement, ReactNode, Ref } from "react";
 import { m, useReducedMotion } from "motion/react";
 import { kidIdleBreath, kidIdleBreathTransition, kidSpringSnappy, kidTapScale } from "../motion/kid-motion";
 import classes from "./answer-controls.module.css";
@@ -50,5 +50,14 @@ export function ActionButton({
       whileTap={props.disabled ? undefined : { scale: kidTapScale }}
       transition={kidSpringSnappy}
     />
+  );
+}
+
+/** The main action as a plain link: it works before (or without) the app's scripts. */
+export function ActionLink({ href, children }: { href: string; children: ReactNode }): ReactElement {
+  return (
+    <a href={href} data-size="lg" data-variant="filled" data-full-width style={{ borderRadius: "var(--kid-shape-l)" }} className={`kid-action ${classes.action} kid-primary`}>
+      {children}
+    </a>
   );
 }

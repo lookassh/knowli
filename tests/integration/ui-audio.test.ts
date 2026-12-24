@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createServices, executeMediaAsset, prepareUiAudio, readReadyMedia, readUiAudio, regenerateUiAudio, type Services } from "@learning/server/testing";
-import { messages } from "@learning/contracts";
+import { messages, UiAudioExtraKeySchema } from "@learning/contracts";
 import { testDatabase, truncateCoreTables, handleKidApi } from "./helpers";
 import { fakeGeneration, type FakeGeneration } from "./fakes";
+import { UI_AUDIO_EXTRA_TEXTS } from "../../packages/server/src/domain/ui-audio-catalog";
 import { ttsFingerprint } from "../../packages/server/src/domain/media-fingerprint";
 import { pcmToWav } from "../../packages/server/src/providers/audio/wav";
 import { STYLE_SENTENCES_PL } from "../../packages/server/src/providers/tts-style-profile";
@@ -53,21 +54,22 @@ describe("wskazówki głosowe Kid UI (integracja)", () => {
     expect(fakes.tts.requests).toHaveLength(0);
   });
 
-  it("kolejne prepare jest idempotentne, executor tworzy 17 gotowych plików, a zmiana głosu zachowuje stare bajty", async () => {
+  it("kolejne prepare jest idempotentne, executor tworzy 23 gotowe pliki, a zmiana głosu zachowuje stare bajty", async () => {
     await prepareUiAudio(services);
     await prepareUiAudio(services);
     const pending = await rows<{ id: string; metadata: { text: string } }>(
       "select id, metadata from learning_app.media_assets where state = 'pending' order by id",
     );
-    expect(pending).toHaveLength(17);
-    expect(await rows("select id from learning_app.generation_runs where kind = 'tts'")).toHaveLength(17);
+    expect(pending).toHaveLength(23);
+    expect(await rows("select id from learning_app.generation_runs where kind = 'tts'")).toHaveLength(23);
     expect(fakes.tts.requests).toHaveLength(0);
     for (const asset of pending) await executeMediaAsset(services, asset.id);
     expect(fakes.tts.requests.map((request) => request.text).sort())
-      .toEqual(Object.values(messages.uiAudio).sort());
+      .toEqual([...Object.values(messages.uiAudio), ...Object.values(UI_AUDIO_EXTRA_TEXTS)].sort());
     const ready = await readUiAudio(services);
     expect(ready.ready).toBe(true);
     expect(Object.keys(ready.assets)).toHaveLength(17);
+    expect(Object.keys(ready.extraAssets ?? {}).sort()).toEqual(["ask_parent_deck", "end_question", "end_set_question", "recall_question", "recognition", "summary_all_done"]);
     const oldId = ready.assets.summary!;
     const oldMedia = await readReadyMedia(services, oldId);
     expect(oldMedia?.mimeType).toBe("audio/mpeg");
@@ -77,14 +79,37 @@ describe("wskazówki głosowe Kid UI (integracja)", () => {
     changedSettings.tts.voice = "fake-voice-v2";
     const changedServices = createServices({ db: services.db, media: changedSettings, generation: fakes.deps, mediaStore: fakes.store });
     await prepareUiAudio(changedServices);
-    expect(await rows("select id from learning_app.media_assets")).toHaveLength(34);
-    expect(await rows("select id from learning_app.media_assets where state = 'pending'")).toHaveLength(17);
+    expect(await rows("select id from learning_app.media_assets")).toHaveLength(46);
+    expect(await rows("select id from learning_app.media_assets where state = 'pending'")).toHaveLength(23);
     const oldAfter = await readReadyMedia(services, oldId);
     expect(oldAfter?.bytes).toEqual(oldContent);
     // zmiana głosu nie unieważnia dotychczasowych nagrań: odczyt zapasowy zwraca ten sam asset dla tego samego tekstu
     const afterVoiceChange = await readUiAudio(changedServices);
     expect(afterVoiceChange.ready).toBe(true);
     expect(afterVoiceChange.assets.summary).toBe(oldId);
+  });
+
+  it("brak dodatkowego nagrania nie odbiera gotowości: katalog 17 kluczy działa, a brakującego klucza po prostu nie ma", async () => {
+    await prepareUiAudio(services);
+    await pool.query("delete from learning_app.generation_runs where asset_id in (select id from learning_app.media_assets where metadata->>'uiAudioKey' = any($1))", [UiAudioExtraKeySchema.options]);
+    await pool.query("delete from learning_app.media_assets where metadata->>'uiAudioKey' = any($1)", [UiAudioExtraKeySchema.options]);
+    await executePending(services);
+    const before = await readUiAudio(services);
+    expect(before.ready).toBe(true);
+    expect(Object.keys(before.assets)).toHaveLength(17);
+    expect(before).not.toHaveProperty("extraAssets");
+
+    // Tak wygląda wdrożenie: start workera zleca wyłącznie nowe nagrania, a dotychczasowe zostają.
+    await prepareUiAudio(services);
+    const pending = await rows<{ key: string }>("select metadata->>'uiAudioKey' as key from learning_app.media_assets where state = 'pending' order by 1");
+    expect(pending.map((row) => row.key)).toEqual(["ask_parent_deck", "end_question", "end_set_question", "recall_question", "recognition", "summary_all_done"]);
+    await executePending(services);
+    const after = await readUiAudio(services);
+    expect(after.assets).toEqual(before.assets);
+    expect(Object.keys(after.extraAssets ?? {})).toHaveLength(6);
+
+    const result = await regenerateUiAudio(services, ["end_question"]);
+    expect(result).toEqual({ queued: ["end_question"], skipped: [] });
   });
 
   it("format wav i instrukcja wymowy z zasobu trafiają do providera; gotowy plik to audio/wav z długością", async () => {
@@ -121,7 +146,7 @@ describe("wskazówki głosowe Kid UI (integracja)", () => {
     // pozostałych 16 kluczy — dotychczasowe mp3 bez instrukcji nie są unieważniane
     const catalog = await readUiAudio(services);
     expect(catalog).toMatchObject({ ready: false });
-    expect(Object.values(catalog.assets)).toEqual([pending!.id]);
+    expect([...Object.values(catalog.assets), ...Object.values(catalog.extraAssets ?? {})]).toEqual([pending!.id]);
   });
 
   it("po awarii TTS read pozostaje niegotowy, a kolejne prepare tworzy nową generację", async () => {
@@ -139,8 +164,8 @@ describe("wskazówki głosowe Kid UI (integracja)", () => {
 
   it("równoległe workery współdzielą jeden pending asset per fingerprint", async () => {
     await Promise.all([prepareUiAudio(services), prepareUiAudio(services)]);
-    expect(await rows("select id from learning_app.media_assets")).toHaveLength(17);
-    expect(await rows("select id from learning_app.generation_runs where kind = 'tts'")).toHaveLength(17);
+    expect(await rows("select id from learning_app.media_assets")).toHaveLength(23);
+    expect(await rows("select id from learning_app.generation_runs where kind = 'tts'")).toHaveLength(23);
   });
 
   it("styl roli trafia do żądania TTS jako instrukcja języka z zdaniem stylu", async () => {
@@ -161,7 +186,7 @@ describe("wskazówki głosowe Kid UI (integracja)", () => {
 
     const styled = styledServicesOf(services);
     await prepareUiAudio(styled);
-    expect(await rows("select id from learning_app.media_assets where state = 'pending'")).toHaveLength(17);
+    expect(await rows("select id from learning_app.media_assets where state = 'pending'")).toHaveLength(23);
     const fallback = await readUiAudio(styled);
     expect(fallback.ready).toBe(true);
     expect(fallback.assets).toEqual(before.assets);

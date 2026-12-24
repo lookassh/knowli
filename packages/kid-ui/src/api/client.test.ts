@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createKidApiClient, KidApiError } from "./client";
+import { createKidApiClient, isNetworkError, KidApiError, KidTimeoutError } from "./client";
 
 // Skan plików modułu przez Vite (transform zastępuje glob w teście) — pakiet
 // kompiluje się bez typów Node (tsconfig „types”: []), więc node:fs odpada.
@@ -99,6 +99,20 @@ describe("Kid API picture support transport", () => {
       await vi.advanceTimersByTimeAsync(1);
       expect(fetchImpl.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
       await assertion;
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("bounds a response whose body stalls after the headers", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(new ReadableStream(), { status: 200, headers: { "content-type": "application/json" } }));
+      const settled = vi.fn();
+      void createKidApiClient({ fetchImpl }).listProfiles().catch(settled);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(settled).toHaveBeenCalledExactlyOnceWith(expect.any(KidTimeoutError));
+      expect(isNetworkError(settled.mock.calls[0]?.[0])).toBe(true);
+      expect(fetchImpl.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
     } finally { vi.useRealTimers(); }
   });
 
@@ -256,7 +270,7 @@ describe("Kid API picture support transport", () => {
   });
 
   it("preserves known validation reasons from HTTP details and ignores unknown details", async () => {
-    const reasons = ["picture_client_update_required", "vocabulary_requires_reading", "non_reader_mock_test_unavailable", "picture_guidance_unavailable", "picture_audio_unavailable", "activity_report_update_required"];
+    const reasons = ["picture_client_update_required", "vocabulary_requires_reading", "non_reader_mock_test_unavailable", "picture_guidance_unavailable", "picture_audio_unavailable", "activity_report_update_required", "session_resumed"];
     const fetchImpl = vi.fn();
     for (const reason of reasons) fetchImpl.mockResolvedValueOnce(response({ code: "validation", message: "validation", retryable: false, details: { reason } }, 422));
     fetchImpl.mockResolvedValueOnce(response({ code: "validation", message: "validation", retryable: false, details: { reason: "future_reason" } }, 422));

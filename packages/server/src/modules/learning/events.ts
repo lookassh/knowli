@@ -46,6 +46,10 @@ export interface SessionContextShape {
   reservations: string[];
   /** Klucze sprawdzeń rozliczonych w tej sesji (odpowiedź/pominięcie/podpowiedź). */
   settledChecks: string[];
+  /** Ostatnie wznowienie; koniec zlecony wcześniej nie zamyka sesji. */
+  resumedAt?: string;
+  /** Serwer przestał wydawać zadania przez limit czasu, choć plan miał następne. */
+  timeLimitReached?: true;
   /** Niezmienny wynik jawnego zakończenia, zachowany także przy spóźnionej finalizacji mowy. */
   summary?: SessionSummaryDto;
 }
@@ -67,6 +71,8 @@ export function contextOf(session: { context: Record<string, unknown> }): Sessio
     previousContact: raw.previousContact ?? {},
     reservations: raw.reservations ?? [],
     settledChecks: raw.settledChecks ?? [],
+    ...(typeof raw.resumedAt === "string" ? { resumedAt: raw.resumedAt } : {}),
+    ...(raw.timeLimitReached === true ? { timeLimitReached: true as const } : {}),
     ...(summary.success ? { summary: summary.data } : {}),
     ...(report.success ? { mockTestReport: report.data } : {}),
   };

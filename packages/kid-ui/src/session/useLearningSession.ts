@@ -40,6 +40,8 @@ export function useLearningSession(deps: {
 
   useEffect(() => {
     void controller.start();
+    // Karta otwarta w tle: głos nie odzywa się, zanim dziecko na nią wejdzie.
+    if (document.visibilityState === "hidden") controller.pauseActivity("background");
     // opuszczenie widoku zatrzymuje mikrofon i odtwarzanie (RF5)
     return () => controller.teardown();
   }, [controller]);
@@ -50,6 +52,7 @@ export function useLearningSession(deps: {
         void controller.refreshProfiles();
         controller.resumeActivity();
         void controller.refreshStep();
+        void controller.refreshDecks();
       } else { controller.pauseActivity("background"); controller.interruptRecording(); }
     };
     const onBlur = () => { controller.pauseActivity("blur"); controller.interruptRecording(); };
@@ -60,7 +63,7 @@ export function useLearningSession(deps: {
     };
     const onOffline = () => { controller.pauseActivity("offline"); controller.interruptRecording({ offline: true }); controller.markOffline(); };
     const onOnline = () => {
-      void controller.retry().then(() => {
+      void controller.reconnect().then(() => {
         if (document.visibilityState === "visible" && document.hasFocus()) controller.resumeActivity();
       });
     };

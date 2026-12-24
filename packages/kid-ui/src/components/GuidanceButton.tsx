@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { messages, type UiAudioKey } from "@learning/contracts";
+import { messages, type UiAudioAnyKey } from "@learning/contracts";
 import { ActionButton } from "./ActionButton";
 import { IconActionButton } from "./IconActionButton";
 import { KidIcon } from "./KidIcon";
@@ -19,15 +19,16 @@ export function GuidanceButton({
   placement = "dock",
   icon,
 }: {
-  audioKey: UiAudioKey;
-  onPlay: (key: UiAudioKey) => Promise<void>;
+  audioKey: UiAudioAnyKey;
+  onPlay: (key: UiAudioAnyKey) => Promise<void>;
   testId: string;
   showError?: boolean;
   placement?: "instruction" | "dock";
-  icon?: "speaker" | "question";
+  icon?: "question";
 }) {
   const inInstruction = placement === "instruction";
-  const question = (icon ?? (inInstruction ? "question" : "speaker")) === "question";
+  const question = inInstruction || icon === "question";
+  const label = inInstruction ? messages.kid.listenInstruction : messages.kid.listen;
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const play = async () => {
@@ -44,17 +45,17 @@ export function GuidanceButton({
   return <>
     {question ? (
       <IconActionButton className="kid-icon-button" data-testid={testId} variant="outlined" data-guidance-icon="question"
-        aria-label={inInstruction ? messages.kid.listenInstruction : messages.kid.listen} data-sound-active={playing || undefined} onClick={() => void play()}>
+        aria-label={label} data-sound-active={playing || undefined} onClick={() => void play()}>
         <KidIcon name="question" />
         {playing && <SoundRing />}
       </IconActionButton>
     ) : (
-      <ListenButton data-testid={testId} data-guidance-icon="speaker" aria-label={messages.kid.listen} data-sound-active={playing || undefined} onClick={() => void play()}>
+      <ListenButton data-testid={testId} data-guidance-icon="speaker" aria-label={label} data-sound-active={playing || undefined} onClick={() => void play()}>
         {playing && <SoundRing />}
       </ListenButton>
     )}
     {failed && showError && <div className="kid-notice" role="alert" data-testid={`${testId}-error`}>
-      <p>{messages.errors.picture_guidance_unavailable}</p>
+      <p>{messages.kid.guidanceFailed}</p>
       <ActionButton priority="secondary" fullWidth={false} size="sm" onClick={() => void play()}>{messages.errors.picture_audio_retry}</ActionButton>
     </div>}
   </>;

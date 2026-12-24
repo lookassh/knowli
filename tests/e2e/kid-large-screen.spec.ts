@@ -7,7 +7,7 @@ import {
 import {
   boxes, dockRevealCalls, emulatePinchZoom, expectFrameFillsViewport, expectInteractiveTargets, expectRectsUnchanged, installDockOverlapProbe,
   installDockRevealSpy, lineLengths, nextFrames, pictureTileLimit, pictureTiles, readDockOverlapProbe, settledDockReserve, VISUAL_CHOICE_MAX,
-  waitForKidScale,
+  waitForKidScale, waitForSettledPicture,
 } from "./helpers/kid-frame";
 import { measure, resizeAndSettle, type Viewport } from "./helpers/kid-layout";
 import { lessonAudioFixture } from "./helpers/lesson-audio";
@@ -389,9 +389,13 @@ for (const { viewport, scale, bound, notice = false, minTile = 0, rootFont, very
     const fixture = fourPictureTilesFixture();
     fixture.attempts = wrongThenCorrectAttempts(fixture, "Kolor 1");
     await page.setViewportSize(viewport);
-    // No `uiAudio` in the fixture: the media stub answers the instruction recording with an SVG, which cannot be decoded,
-    // so it fails and the notice appears (the silent WAV stub of `openPictureChoice` keeps it away).
-    await openPictureChoice(page, fixture, { stubInstructionAudio: !notice });
+    await openPictureChoice(page, fixture);
+    if (notice) {
+      // The tiles open with the first playback, so only a failed replay can show the notice above active tiles.
+      await expect(page.getByTestId("kid-option").first()).toBeEnabled();
+      await page.route("**/api/v1/media/10000000-0000-4000-8000-000000000012", (route) => route.fulfill({ status: 500, body: "" }));
+      await page.getByTestId("kid-play").click();
+    }
     if (rootFont) await page.addStyleTag({ content: `html { font-size: ${rootFont}; }` });
     await expect(page.getByTestId("kid-option")).toHaveCount(4);
     await waitForKidScale(page, scale);
@@ -1175,7 +1179,9 @@ const MOUSE_CARD_SPACE_CASES: CardSpaceCase[] = [
   { name: "medium hint", viewport: { width: 3440, height: 1300 }, scale: 1.44, frame: "compact", fits: "whole", firstFrame: true,
     open: shortPromptHint(mediumSpellingHintFeedback) },
   { name: "long hint", viewport: ULTRAWIDE, scale: 1.6, frame: "compact", fits: "space", open: shortPromptHint(longSpellingHintFeedback) },
-  { name: "long hint", viewport: { width: 820, height: 1180 }, scale: 1, frame: "regular", fits: "space",
+  { name: "long hint", viewport: { width: 820, height: 1180 }, scale: 1, frame: "compact", fits: "space",
+    open: shortPromptHint(longSpellingHintFeedback) },
+  { name: "long hint", viewport: { width: 590, height: 1180 }, scale: 1, frame: "regular", fits: "space",
     open: shortPromptHint(longSpellingHintFeedback) },
 ];
 
@@ -1185,13 +1191,14 @@ for (const row of MOUSE_CARD_SPACE_CASES) {
   });
 }
 
-// Where the free space is smaller (a laptop), the old limit stays: the variable is set, but 36vh of the window wins.
+// Where the free space is smaller (a low window), the old limit stays: the variable is set, but 36vh of the window wins.
 test("result card keeps 36vh where the free space is smaller", async ({ page }) => {
-  await openShortPromptAnswer(page, LAPTOP, 1, longSpellingHintFeedback);
+  const low = { width: 1366, height: 600 };
+  await openShortPromptAnswer(page, low, 1, longSpellingHintFeedback);
   await sendAndSettle(page);
   const state = await cardState(page);
   expect(state.variable, `the card limit is set: ${JSON.stringify(state)}`).toBeGreaterThan(0);
-  expect(Math.abs(state.card - 0.36 * LAPTOP.height), `the card keeps 36vh: ${JSON.stringify(state)}`).toBeLessThanOrEqual(1);
+  expect(Math.abs(state.card - 0.36 * low.height), `the card keeps 36vh: ${JSON.stringify(state)}`).toBeLessThanOrEqual(1);
 });
 
 // A change of the frame height alone is measured again (spec §3.1): 840 px wide windows keep scale 1 at every height,
@@ -1231,7 +1238,7 @@ test("result card follows the content", async ({ page }) => {
   await openShortPromptAnswer(page, ULTRAWIDE, ULTRAWIDE_SCALE, longSpellingHintFeedback);
   await sendAndSettle(page);
   const before = await cardState(page);
-  await page.addStyleTag({ content: ".kid-material-content > :last-child { padding-block-end: 40px !important; }" });
+  await page.addStyleTag({ content: ".kid-material-content > :nth-last-child(1 of :not(:empty)) { padding-block-end: 40px !important; }" });
   await nextFrames(page);
   await settledDockReserve(page);
   const after = await cardState(page);
@@ -1258,14 +1265,14 @@ test("pinch zoom brings back the old card limit", async ({ page }) => {
   const details = JSON.stringify({ grown, zoomed });
   expect(zoomed.variable, `no card limit variable: ${details}`).toBeNull();
   expect(Math.abs(zoomed.card - CARD_LIMIT), `the old card limit: ${details}`).toBeLessThanOrEqual(1);
-  await expectPanelFillsFooter(page, "pinch zoom at 3440x1440");
+  await expectPanelFillsFooter(page, "pinch zoom at 3440x1440", 2);
 });
 
 /**
  * In page-scroll mode the panel spans the footer (± 1 screen px) and the empty action slots of its anchor take no
  * space (spec 2026-10-31-kid-ui-dock-followups §3.2).
  */
-async function expectPanelFillsFooter(page: Page, label: string) {
+async function expectPanelFillsFooter(page: Page, label: string, slots: number) {
   const [panel] = await boxes(page, ".kid-feedback-overlay");
   const [footer] = await boxes(page, "[data-testid='kid-exercise-actions']");
   expect(Math.abs(panel!.width - footer!.width), `${label}: the panel spans the footer: ${JSON.stringify({ panel, footer })}`)
@@ -1273,8 +1280,8 @@ async function expectPanelFillsFooter(page: Page, label: string) {
   const slotBoxes = await page.locator(".kid-feedback-overlay").locator("xpath=..")
     .locator("[data-testid='kid-primary-slot'], [data-testid='kid-secondary-slot']")
     .evaluateAll((slots) => slots.map((slot) => slot.getClientRects().length));
-  // Both slots are there (primary and secondary) and neither has a box.
-  expect(slotBoxes, `${label}: the empty action slots take no space`).toEqual([0, 0]);
+  // The primary slot is always there, the secondary one only in tasks with a second button; none has a box.
+  expect(slotBoxes, `${label}: the anchor keeps its slots and they take no space`).toEqual(Array.from({ length: slots }, () => 0));
 }
 
 // A very short window (a phone in landscape) scrolls the session as a page and the panel is part of it: it takes the
@@ -1282,7 +1289,7 @@ async function expectPanelFillsFooter(page: Page, label: string) {
 // 2026-10-31-kid-ui-dock-followups §3.2). The reveal scrolls the page, so positions are taken against the frame.
 const PAGE_SCROLL_DOCK_CASES = [
   ...[{ width: 844, height: 390 }, { width: 667, height: 375 }].map((viewport) => ({
-    name: "written answer", viewport, layout: "inline", answer: "[data-testid='kid-input']", submit: "kid-submit",
+    name: "written answer", viewport, layout: "inline", slots: 2, answer: "[data-testid='kid-input']", submit: "kid-submit",
     open: async (page: Page) => {
       await page.setViewportSize(viewport);
       await openWrittenRecall(page, completedRecallFixture({ feedback: { kind: "incorrect", correctText: "cat" } }));
@@ -1290,13 +1297,13 @@ const PAGE_SCROLL_DOCK_CASES = [
     },
   })),
   {
-    name: "cloze", viewport: { width: 812, height: 375 }, layout: "stacked", answer: ".kid-lesson-cloze__text", submit: "kid-lesson-check",
+    name: "cloze", viewport: { width: 812, height: 375 }, layout: "stacked", slots: 1, answer: ".kid-lesson-cloze__text", submit: "kid-lesson-check",
     open: (page: Page) => openAnsweredCloze(page, { width: 812, height: 375 }),
   },
 ];
 
 test("result panel takes the place of the actions when the page scrolls", async ({ page }) => {
-  for (const { name, viewport, layout, answer, submit, open } of PAGE_SCROLL_DOCK_CASES) {
+  for (const { name, viewport, layout, slots, answer, submit, open } of PAGE_SCROLL_DOCK_CASES) {
     const label = `${name} at ${viewport.width}x${viewport.height}`;
     await open(page);
     await expect(page.locator(".kid-page")).toHaveAttribute("data-viewport-very-short", "true");
@@ -1310,7 +1317,7 @@ test("result panel takes the place of the actions when the page scrolls", async 
     const details = `${label}: ${JSON.stringify({ before, after })}`;
     expect(Math.abs(after.panel - before.slot), `the panel stands where the actions stood: ${details}`).toBeLessThanOrEqual(1);
     expect(Math.abs(after.answer - before.answer), `the answer keeps its place: ${details}`).toBeLessThanOrEqual(1);
-    await expectPanelFillsFooter(page, label);
+    await expectPanelFillsFooter(page, label, slots);
   }
 });
 
@@ -1709,33 +1716,6 @@ const SCREENSHOT_WINDOWS = [
   { width: 1536, height: 730, scale: 1 },
   { width: 3440, height: 1440, scale: 1.6 },
 ] as const;
-
-/**
- * Waits for a settled picture: fonts loaded, no running finite CSS/WAAPI animation, and the computed opacity of every
- * element of the page unchanged for ten frames. reducedMotion drops Motion's transforms but keeps its opacity fades, and those
- * are driven from JS (inline style per frame), so `getAnimations()` alone does not see them.
- */
-async function waitForSettledPicture(page: Page) {
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    const frame = () => new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });
-    const opacities = () => [...document.querySelectorAll(".kid-page *")]
-      .map((element) => getComputedStyle(element).opacity).join(",");
-    let previous = "";
-    let stableFrames = 0;
-    for (let attempt = 0; attempt < 300 && stableFrames < 10; attempt += 1) {
-      await frame();
-      const next = opacities();
-      // Endless CSS/WAAPI animations (if any) never finish, so only finite ones count here. This exemption covers
-      // getAnimations() only: an endless JS-driven opacity loop would still change the opacities and hit the throw below.
-      const running = document.getAnimations().some((animation) =>
-        animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity);
-      stableFrames = next === previous && !running ? stableFrames + 1 : 0;
-      previous = next;
-    }
-    if (stableFrames < 10) throw new Error("the page did not settle: opacity or animations kept changing for 300 frames");
-  });
-}
 
 async function attachScreenshot(page: Page, testInfo: TestInfo, name: string) {
   // The click that opened the screen leaves the pointer over a control (e.g. "Dalej" in the written answer), which

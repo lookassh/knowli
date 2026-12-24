@@ -40,8 +40,8 @@ describe("stepOutcome, stepMark i outcomeCounts", () => {
     expect(stepOutcome(step([response(), response({ outcome: "incorrect" })]))).toBe("incorrect");
   });
 
-  it("poprawka odpowiedzi otwartej: nieudana ani pominięta nie zmienia pierwszego wyniku", () => {
-    const open = (responses: Response[]): Step => ({ ...step(responses), exerciseType: "lesson_open_answer" });
+  it.each(["lesson_open_answer", "lesson_calculation"] as const)("poprawka (%s): nieudana, pominięta ani „Pokaż odpowiedź” nie zmienia pierwszego wyniku", (exerciseType) => {
+    const open = (responses: Response[]): Step => ({ ...step(responses), exerciseType });
     const partial = response({ outcome: "partial" });
     const incorrect = response({ outcome: "incorrect" });
     const skipped = response({ modality: "skip", outcome: null, assessment: "none" });
@@ -49,6 +49,7 @@ describe("stepOutcome, stepMark i outcomeCounts", () => {
     expect(stepOutcome(open([incorrect, partial]))).toBe("incorrect");
     expect(stepOutcome(open([partial, skipped]))).toBe("partial");
     expect(stepMark(open([partial, skipped])).label).toBe(messages.workCard.outcome.partial);
+    expect(stepOutcome(open([incorrect, response({ modality: "dont_remember", outcome: null, assessment: "none" })]))).toBe("incorrect");
     expect(stepOutcome(open([partial, response()]))).toBe("corrected");
     expect(stepMark(open([skipped])).label).toBe(messages.workCard.skipped);
   });

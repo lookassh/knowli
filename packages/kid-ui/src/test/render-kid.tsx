@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactElement } from "react";
-import { render, act, cleanup, fireEvent, screen, type RenderOptions, type RenderResult } from "@testing-library/react";
+import { render, act, cleanup, fireEvent, screen, waitFor, type RenderOptions, type RenderResult } from "@testing-library/react";
 import { KidThemeProvider } from "../theme/KidThemeProvider";
 
 export function renderKid(ui: ReactElement, options?: Omit<RenderOptions, "wrapper">): RenderResult {
@@ -19,4 +19,4 @@ export function renderKid(ui: ReactElement, options?: Omit<RenderOptions, "wrapp
   return render(ui, { wrapper: KidThemeProvider, ...options });
 }
 
-export { act, cleanup, fireEvent, screen };
+export { act, cleanup, fireEvent, screen, waitFor };

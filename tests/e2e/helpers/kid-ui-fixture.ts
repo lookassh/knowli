@@ -66,10 +66,34 @@ export function silentWavBuffer(): Buffer {
   audio.writeUInt32LE(audio.length - 44, 40);
   return audio;
 }
+
+/**
+ * Real specs: the fake TTS returns bytes that no browser decodes, while the answers of a listening task wait for
+ * a finished playback. The server still authorises and serves the recording; only its content becomes silence.
+ */
+export async function playSilentRecordings(page: Page): Promise<void> {
+  await page.route("**/api/v1/media/**", async (route) => {
+    if (route.request().resourceType() === "image") { await route.continue(); return; }
+    // A recording may still load when the test ends.
+    const response = await route.fetch().catch(() => null);
+    if (response === null) return;
+    await route.fulfill(response.ok() ? { status: 200, contentType: "audio/wav", body: silentWavBuffer() } : { response });
+  });
+}
+
 export async function installKidUiFixture(page: Page, fixture: KidUiFixture, options: { reducedMotion?: boolean } = {}): Promise<void> {
   // Geometry specs measure a static layout: Motion honours reduced motion,
   // so the whole mocked Kid UI runs without animation unless a spec opts out.
   await page.emulateMedia({ reducedMotion: options.reducedMotion === false ? "no-preference" : "reduce" });
+  // They also skip the 500 ms tap guard (`useTapGuard`): waiting it out on every click made the kid specs over four
+  // times longer. The guard itself is covered with motion on (`kid-motion.spec.ts`) and stays on in `real` specs.
+  if (options.reducedMotion !== false) {
+    await page.addInitScript(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync("[data-tap-guard] :is(button, a, input, textarea, select, summary, .kid-deck-tappable) { pointer-events: auto !important; }");
+      document.adoptedStyleSheets = [sheet];
+    });
+  }
   KidProfileDtoSchema.array().parse(fixture.profiles);
   KidDeckDtoSchema.array().parse(fixture.decks);
   SessionDtoSchema.parse(fixture.session);
@@ -88,7 +112,8 @@ export async function installKidUiFixture(page: Page, fixture: KidUiFixture, opt
   let attemptPostIndex = 0;
   let endRequestCount = 0;
   let activityResultReadCount = 0;
-  const attemptReadIndex = new Map<string, number>();
+  // Próba oceniana w chwili odświeżenia strony nie ma POST: jej odczyty idą od początku `attempts`.
+  const attemptReadIndex = new Map<string, number>(fixture.tasks.flatMap((task) => task?.pendingAttemptId ? [[task.pendingAttemptId, 0] as const] : []));
   await page.route("**/api/v1/kid/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -168,7 +193,9 @@ export async function installKidUiFixture(page: Page, fixture: KidUiFixture, opt
     return missing("no matching fixture route");
   });
   await page.route("**/api/v1/media/**", async (route) => {
-    if (fixture.uiAudio?.ready) {
+    // Nagranie pobiera `fetch`, obraz przeglądarka. Opcje „Posłuchaj i wybierz” czekają na udany odsłuch,
+    // więc nagrania grają. Jawne `uiAudio.ready: false` daje zamiast nich obrazek, którego nie da się zdekodować.
+    if (route.request().resourceType() !== "image" && fixture.uiAudio?.ready !== false) {
       // Krótki, prawidłowy WAV ciszy używany wyłącznie do sprawdzenia pobrania,
       // dekodowania i zdarzenia ended. Nie jest dowodem jakości TTS.
       const samples = 80;

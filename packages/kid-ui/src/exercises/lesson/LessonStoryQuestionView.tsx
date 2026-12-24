@@ -14,7 +14,7 @@ import { useChoiceKeyboard } from "../useChoiceKeyboard";
  * sam); przy wyniku ekran go nie przekazuje, więc kolumna zostaje pusta i tekst
  * się nie przesuwa. Wynik pokazuje wspólny dok; seria i gwiazdka się nie zmieniają.
  */
-export function LessonStoryQuestionView({ task, busy, optionOutcomes, dock, handlers }: ExerciseProps) {
+export function LessonStoryQuestionView({ task, busy, optionOutcomes, celebrate = true, dock, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_story_question" ? task.prompt : null;
   const options = prompt ? prompt.options : [];
   const optionRefs = useChoiceKeyboard({
@@ -35,6 +35,7 @@ export function LessonStoryQuestionView({ task, busy, optionOutcomes, dock, hand
         <AnswerGrid
           options={options.map((option) => ({ id: option.id, label: option.text, content: null }))}
           outcomes={optionOutcomes}
+          celebrate={celebrate}
           disabled={busy}
           optionRefs={optionRefs}
           onChoose={handlers.onAnswerChoice}

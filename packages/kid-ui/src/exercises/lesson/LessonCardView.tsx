@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { messages } from "@learning/contracts";
 import { ActionButton } from "../../components/ActionButton";
+import { KidIcon } from "../../components/KidIcon";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { ExerciseGuidanceProvider, useExerciseGuidance } from "../exercise-guidance";
 import type { ExerciseProps } from "../types";
@@ -56,6 +57,7 @@ export function LessonCardView({ task, busy, dock, handlers }: ExerciseProps) {
           onClick={handlers.onComplete}
         >
           {messages.kid.lessonNext}
+          <KidIcon name="arrow-right" />
         </ActionButton>
       )}
     />

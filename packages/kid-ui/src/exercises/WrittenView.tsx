@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { messages } from "@learning/contracts";
-import { SpeechRecordButton } from "./SpeechRecordButton";
+import { MicDeniedNotice, SpeechRecordButton } from "./SpeechRecordButton";
 import { ExerciseFrame } from "./ExerciseFrame";
+import { useAnswerDraft } from "./answer-draft";
 import { useRetryReset } from "./useRetryReset";
 import type { ExerciseProps } from "./types";
+import { wordLocale } from "./word-locale";
 import { AnswerField } from "../components/AnswerField";
 import { ActionButton } from "../components/ActionButton";
+import { textFit } from "./text-fit";
 
 /**
  * Samodzielne przypomnienie i samodzielna pisownia
@@ -15,8 +18,8 @@ import { ActionButton } from "../components/ActionButton";
  * Recall; wsparcie pisowni pozostaje zadaniem tekstowym. Dostępne są też
  * „Nie pamiętam”.
  */
-export function WrittenView({ task, busy, recording, recordingPhase, microphoneReady, inputLevel, recordingNotice, recordingMode, micAvailable, dock, handlers, mockTest }: ExerciseProps) {
-  const [text, setText] = useState("");
+export function WrittenView({ task, busy, recording, recordingPhase, microphoneReady, inputLevel, recordingNotice, recordingMode, tapToRecord, micAvailable, dock, handlers, mockTest }: ExerciseProps) {
+  const [text, setText] = useAnswerDraft("", (value) => value.trim() !== "");
   const inputRef = useRef<HTMLInputElement>(null);
   const formId = `kid-written-${task.taskId}`;
 
@@ -35,7 +38,7 @@ export function WrittenView({ task, busy, recording, recordingPhase, microphoneR
       task={task}
       content={(
         <>
-          <p className="kid-source" data-testid="kid-source">{task.prompt.prompt}</p>
+          <p className="kid-source" style={textFit(task.prompt.prompt)} data-testid="kid-source">{task.prompt.prompt}</p>
           <form
             id={formId}
             className="kid-written"
@@ -49,6 +52,7 @@ export function WrittenView({ task, busy, recording, recordingPhase, microphoneR
             <AnswerField
               ref={inputRef}
               data-testid="kid-input"
+              lang={wordLocale(task.prompt)}
               value={text}
               onChange={(event) => { setText(event.target.value); handlers.onEdit(); }}
               placeholder={messages.kid.typeWord}
@@ -68,12 +72,15 @@ export function WrittenView({ task, busy, recording, recordingPhase, microphoneR
               level={inputLevel}
               notice={recordingNotice}
               mode={recordingMode}
+              tapToRecord={tapToRecord}
               onPrepare={handlers.onPrepareRecording}
               onStart={handlers.onRecord}
+              onHandsFree={handlers.onHandsFreeRecording}
               onStop={handlers.onStopRecording}
               onCancel={handlers.onCancelRecording}
             />
           )}
+          <MicDeniedNotice notice={micAvailable ? null : recordingNotice} />
         </>
       )}
       actions={(

@@ -18,7 +18,7 @@ export { rebuildProgress } from "./progress-rebuild";
 export type { RebuildProgressOptions, RebuildProgressReport } from "./progress-rebuild";
 export { SESSION_ACTIVITY_RETENTION_MS, SESSION_ACTIVITY_REVIEW_DEADLINE_MS, activityDetailsAvailable, cleanupExpiredActivityReports, readSessionActivityResult, resolveInterruptedSessionActivity, reviewSessionActivity } from "./session-activity";
 export type { SessionActivityErrorCode, StoredReport } from "./session-activity";
-export { DEFAULT_TASK_BUDGET, completePresentation, disableSessionMicrophone, endSession, nextTask, startSession } from "./sessions";
+export { DEFAULT_TASK_BUDGET, completePresentation, disableSessionMicrophone, endSession, isPastResumeWindow, nextTask, startSession } from "./sessions";
 export { readSkillHistories, readSkillHistory, skillHistoryKey } from "./skill-history";
 export type { HistoryScope } from "./skill-history";
 export { SKILL_PROJECTION_VERSION, persistSkillProjection } from "./skill-projections";

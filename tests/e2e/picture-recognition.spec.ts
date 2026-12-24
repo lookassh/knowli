@@ -104,10 +104,14 @@ test("picture_recognition: pomyłka podświetla wybór, odsłuch poprawnego sło
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-feedback")).toHaveCount(0);
   await expect(page.getByTestId("kid-option-audio")).toHaveCount(0);
-  // klawiatura 1–4 wybiera opcję bez myszy (1 = poprawne "red")
-  await page.keyboard.press("1");
+  // klawiatura 1–4 wybiera opcję bez myszy; w drugiej próbie poprawne "red" ma nowe miejsce, a cyfra idzie za nim
+  const red = page.locator(`[data-option-id="${optionRed}"]`);
+  await expect(options.first()).not.toHaveAttribute("data-option-id", optionRed);
+  await page.keyboard.press(String((await options.evaluateAll((cards) => cards.map((card) => card.getAttribute("data-option-id")))).indexOf(optionRed) + 1));
+  // dziecko, które nie czyta, widzi to, co słyszy; gwiazdek nie ma, bo pomyłka pokazała już rozwiązanie
   await expect(page.getByTestId("kid-feedback")).toContainText("Świetnie!");
-  await expect(options.nth(0)).toHaveClass(/kid-option--correct/);
+  await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0);
+  await expect(red).toHaveClass(/kid-option--correct/);
   expect(attemptPosts.map((post) => post.optionId)).toEqual([optionBlue, optionRed]);
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-summary")).toBeVisible();

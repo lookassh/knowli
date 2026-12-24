@@ -65,7 +65,8 @@
   --kid-state-focus-opacity: 0.1;
   --kid-state-pressed-opacity: 0.1;
   --kid-color-disabled-container: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
-  --kid-color-disabled-content: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+  /* M3 uses 38%, which stays under 3:1 here; a child still has to read the label. */
+  --kid-color-disabled-content: color-mix(in srgb, var(--md-sys-color-on-surface) 55%, transparent);
   /* M3 scrim: black at 32% under modal surfaces (not a generated scheme role). */
   --kid-color-scrim: color-mix(in srgb, #000000 32%, transparent);
   --kid-shadow-level1:0 1px 3px 1px rgb(0 0 0 / 15%), 0 1px 2px rgb(0 0 0 / 30%);
@@ -110,7 +111,6 @@
   --kid-type-label-sm-size: 0.95rem;
   --kid-type-label-sm-weight: 700;
   --kid-type-label-sm-line-height: 1.15;
-  --kid-type-label-xs-size: 0.8rem;
   --kid-type-label-size: 1rem;
   --kid-type-label-weight: 700;
   --kid-type-label-line-height: 1.35;
@@ -182,9 +182,40 @@
      zapas pod 65 także przy innym silniku tekstu. Samo 60ch dawało ok. 80 znaków
      i w kolumnie 720 px nie ograniczało wiersza. */
   --kid-reading-measure: 44ch;
-  /* Pas na linie między kolumnami „Połącz w pary” (spec 2026-11-02 §5.3): 48 px
-     w compact, od 600 px szerokości 72 px (reguła @media pod blokiem). */
-  --kid-pair-gutter: 48px;
+  /* Pas na linie między kolumnami „Połącz w pary” (spec 2026-11-02 §5.3): 40 px
+     w compact (kafelki mają tam przy kropce szerszy margines), od 600 px
+     szerokości 72 px (reguła @media pod blokiem). */
+  --kid-pair-gutter: 40px;
+  /* Zwierzak przy poleceniu i głośnik zadania słuchania (spec 2026-12-24 §1–2). Tu okna, w których miejsca
+     jest mało; większe rozmiary w regułach @media pod blokiem. */
+  --kid-task-pet: 48px;
+  --kid-task-speaker: 48px;
+  /* Piksel ekranu: skala dużego monitora nie powiększa treści zadania drugi raz. */
+  --kid-task-px: calc(1px / var(--kid-zoom, 1));
+  /* Treść zadania (tamże, §2): tu rozmiary okien, w których miejsca jest mało. Większe są w regułach @media jako
+     `max` z rozmiarem w rem, więc powiększony tekst przeglądarki nie rośnie drugi raz. Słowo ma górną granicę:
+     rośnie tylko tyle, żeby najdłuższy wyraz (`--kid-longest-word`) stał w jednym wierszu. */
+  --kid-task-instruction: var(--kid-type-title-sm-size);
+  --kid-task-word: 0px;
+  --kid-task-stem: var(--kid-type-headline-sm-size);
+  --kid-task-long-stem: var(--kid-type-headline-sm-size);
+  --kid-task-question: var(--kid-type-title-sm-size);
+  --kid-task-option: var(--kid-type-title-md-size);
+  --kid-task-picture-option: var(--kid-type-label-size);
+  /* W tylu wierszach może stać powiększona odpowiedź; dłuższa ma dotychczasowy rozmiar. */
+  --kid-task-option-lines: 1;
+  --kid-task-block: var(--kid-type-title-md-size);
+  --kid-task-text: var(--kid-type-title-md-size);
+  /* Przykład, podpowiedź w luce i podpis obrazka: 0 = rozmiar z ich własnej reguły. */
+  --kid-task-note: 0px;
+  --kid-task-action: 0px;
+  --kid-task-field: var(--kid-type-headline-sm-size);
+  --kid-task-sentence: var(--kid-type-title-lg-size);
+  --kid-task-field-height: 60px;
+  --kid-task-tile: 56px;
+  --kid-task-short-tile: 48px;
+  --kid-task-picture-tile: 48px;
+  --kid-task-picture: clamp(112px, calc(24 * var(--kid-vh)), 220px);
   /* Window units. KidPage scales a large window with CSS zoom (inline
      --kid-zoom), and zoom multiplies vh/dvh/svh/vw by the scale, so every
      window-relative length is written calc(N * var(--kid-dvh)) etc. Each token
@@ -212,6 +243,243 @@
   .kid-theme,
   .kid-ui {
     --kid-pair-gutter: 72px;
+  }
+}
+
+/* Niższy telefon: rosną tylko teksty. */
+@media (min-width: 360px) and (max-width: 599px) and (min-height: 600px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-word: 40px;
+    --kid-task-option: max(var(--kid-type-title-md-size), 20px);
+  }
+}
+
+@media (min-width: 360px) and (max-width: 599px) and (min-height: 660px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-option: max(var(--kid-type-title-md-size), 22px);
+    --kid-task-picture-option: max(var(--kid-type-label-size), 20px);
+  }
+}
+
+/* Większe słowo wypychało tu przycisk nagrywania poza okno. */
+@media (min-width: 360px) and (max-width: 599px) and (max-height: 839px) {
+  .kid-exercise-frame[data-prompt-kind="speech"] {
+    --kid-task-word: 0px;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 599px) and (min-height: 840px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-pet: 64px;
+    --kid-task-speaker: 64px;
+    --kid-task-instruction: max(var(--kid-type-title-sm-size), 19px);
+    --kid-task-word: 46px;
+    --kid-task-stem: max(var(--kid-type-headline-sm-size), 26px);
+    --kid-task-question: max(var(--kid-type-title-sm-size), 26px);
+    --kid-task-tile: 60px;
+    --kid-task-short-tile: 100px;
+    --kid-task-picture-tile: 60px;
+    --kid-task-picture: 220px;
+  }
+
+  .kid-exercise-frame[data-prompt-kind="exposure"] {
+    --kid-task-word: 40px;
+  }
+
+  .kid-exercise-frame[data-prompt-kind="picture_recognition"] {
+    --kid-task-option-lines: 2;
+  }
+
+  /* Najwięcej treści pod poleceniem. */
+  .kid-exercise-frame:is([data-prompt-kind="lesson_story"], [data-prompt-kind="lesson_story_question"], [data-prompt-kind="lesson_cloze"]) {
+    --kid-task-pet: 48px;
+    --kid-task-speaker: 48px;
+    --kid-task-tile: 56px;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 735px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-pet: 72px;
+    --kid-task-speaker: 72px;
+    --kid-task-instruction: max(var(--kid-type-title-sm-size), 24 * var(--kid-task-px));
+    --kid-task-word: calc(48 * var(--kid-task-px));
+    --kid-task-stem: max(var(--kid-type-headline-sm-size), 28 * var(--kid-task-px));
+    --kid-task-long-stem: max(var(--kid-type-headline-sm-size), 28 * var(--kid-task-px));
+    --kid-task-question: max(var(--kid-type-title-sm-size), 28 * var(--kid-task-px));
+    --kid-task-option: max(var(--kid-type-title-md-size), 24 * var(--kid-task-px));
+    --kid-task-picture-option: max(var(--kid-type-label-size), 24 * var(--kid-task-px));
+    --kid-task-block: max(var(--kid-type-title-md-size), 24 * var(--kid-task-px));
+    --kid-task-text: max(var(--kid-type-title-md-size), 22 * var(--kid-task-px));
+    --kid-task-note: calc(22 * var(--kid-task-px));
+    --kid-task-tile: 60px;
+    --kid-task-short-tile: max(64px, 112 * var(--kid-task-px));
+    --kid-task-picture-tile: max(48px, 64 * var(--kid-task-px));
+    --kid-task-picture: 220px;
+  }
+}
+
+/* Niski tablet i laptop: lekcje mają więcej treści, więc kafelki, grupy i pytanie do historyjki są niższe. */
+@media (min-width: 600px) and (min-height: 735px) and (max-height: 911px) {
+  .kid-exercise-frame[data-prompt-kind^="lesson_"] {
+    --kid-task-tile: 56px;
+  }
+
+  .kid-exercise-frame[data-prompt-kind="lesson_story_question"] {
+    --kid-task-pet: 48px;
+    --kid-task-speaker: 48px;
+    --kid-task-question: var(--kid-task-instruction);
+  }
+
+  /* Długi tekst nie ma zapasu na wyższe polecenie: ekran po odpowiedzi przewijał się dalej. */
+  .kid-exercise-frame:has(:is(.kid-lesson-story, .kid-lesson-cloze)[data-long]) {
+    --kid-task-pet: 48px;
+    --kid-task-speaker: 48px;
+  }
+}
+
+/* Klocki 24px nie mieściły się też w oknie trochę wyższym. */
+@media (min-width: 600px) and (min-height: 735px) and (max-height: 959px) {
+  .kid-exercise-frame[data-prompt-kind="lesson_group"] {
+    --kid-task-block: max(var(--kid-type-title-md-size), 20px);
+  }
+}
+
+/* iPad poziomo w przeglądarce i najniższy laptop: wynik zasłaniał ostatnią odpowiedź. */
+@media (min-width: 600px) and (min-height: 735px) and (max-height: 767px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-pet: 48px;
+    --kid-task-speaker: 48px;
+    --kid-task-tile: 56px;
+    --kid-task-picture: 200px;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 768px) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-action: calc(20 * var(--kid-task-px));
+  }
+}
+
+@media (min-width: 600px) and (min-height: 912px) and (pointer: coarse) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-pet: 96px;
+    --kid-task-word: 56px;
+    --kid-task-option-lines: 2;
+    --kid-task-stem: max(var(--kid-type-headline-sm-size), 34px);
+    --kid-task-question: max(var(--kid-type-title-sm-size), 34px);
+    --kid-task-option: max(var(--kid-type-title-md-size), 28px);
+    --kid-task-picture-option: max(var(--kid-type-label-size), 28px);
+    --kid-task-tile: 72px;
+    --kid-task-picture-tile: 72px;
+    --kid-task-picture: 240px;
+  }
+
+  /* Kafelki biorą wysokość materiału, więc duży zwierzak by je zmniejszył; historyjkę wypychałby z okna. */
+  .kid-exercise-frame:is([data-prompt-kind="picture_listening"], [data-prompt-kind="lesson_story_question"]) {
+    --kid-task-pet: 72px;
+  }
+}
+
+/* Historyjka stoi pod pytaniem i odpowiedziami, więc większy tekst odsuwałby jej koniec. */
+.kid-exercise-frame[data-prompt-kind="lesson_story_question"] {
+  --kid-task-option-lines: 1;
+  --kid-task-text: var(--kid-type-title-md-size);
+}
+
+/* Długi tekst (`longText`) wraca do dotychczasowego rozmiaru, żeby mieścił się w oknie jak dawniej. */
+.kid-exercise-frame :is(.kid-lesson-story, .kid-lesson-cloze)[data-long] {
+  --kid-task-text: var(--kid-type-title-md-size);
+  --kid-task-block: var(--kid-type-title-md-size);
+}
+
+/* Pisanie: rozmiar nie zależy od wysokości okna, bo klawiatura ekranowa ją zmienia. */
+.kid-exercise-frame[data-writing] {
+  --kid-task-pet: 48px;
+  --kid-task-instruction: var(--kid-type-title-sm-size);
+  --kid-task-word: 0px;
+  --kid-task-stem: var(--kid-type-headline-sm-size);
+  --kid-task-long-stem: var(--kid-type-headline-sm-size);
+  --kid-task-note: 0px;
+  --kid-task-action: 0px;
+}
+
+@media (min-width: 360px) and (max-width: 479px) {
+  .kid-exercise-frame[data-writing] {
+    --kid-task-instruction: max(var(--kid-type-title-sm-size), 19px);
+    --kid-task-word: 40px;
+    --kid-task-field: max(var(--kid-type-headline-sm-size), 26px);
+  }
+}
+
+@media (min-width: 600px) and (min-height: 480px), (min-width: 960px) {
+  .kid-exercise-frame[data-writing] {
+    --kid-task-pet: 72px;
+    --kid-task-instruction: max(var(--kid-type-title-sm-size), 24 * var(--kid-task-px));
+    --kid-task-word: calc(48 * var(--kid-task-px));
+    --kid-task-stem: max(var(--kid-type-headline-sm-size), 28 * var(--kid-task-px));
+    --kid-task-long-stem: max(var(--kid-type-headline-sm-size), 28 * var(--kid-task-px));
+    --kid-task-field: max(var(--kid-type-headline-sm-size), 28 * var(--kid-task-px));
+    --kid-task-sentence: max(var(--kid-type-title-lg-size), 26 * var(--kid-task-px));
+    --kid-task-field-height: max(60px, 72 * var(--kid-task-px));
+    --kid-task-note: calc(22 * var(--kid-task-px));
+    --kid-task-action: calc(20 * var(--kid-task-px));
+  }
+}
+
+/* Monitor: skala okna (KidPage) już powiększa zwierzaka, a miejsce potrzebne jest kafelkom z obrazkami
+   i karcie wyniku pod odpowiedzią, w oknie laptopa co do piksela. */
+@media (min-width: 600px) and (min-height: 735px) and (hover: hover) and (pointer: fine) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-pet: 48px;
+    --kid-task-speaker: 48px;
+  }
+}
+
+/* W oknie laptopa większa treść zajmuje część odstępu ramy, a wynik odsuwałby ją do góry. */
+@media (max-height: 911px) and (hover: hover) and (pointer: fine) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-compact-frame-offset: 48px;
+  }
+}
+
+/* Pod pytaniem stoi historyjka, więc wynik zabierałby większy odstęp także na monitorze. */
+@media (hover: hover) and (pointer: fine) {
+  .kid-exercise-frame[data-prompt-kind="lesson_story_question"] {
+    --kid-compact-frame-offset: 48px;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 912px) and (hover: hover) and (pointer: fine) {
+  :root:has(.kid-ui),
+  .kid-theme,
+  .kid-ui {
+    --kid-task-pet: 56px;
+  }
+}
+
+/* Pisanie myszą i klawiaturą fizyczną: ten sam rozmiar także w niskim oknie. */
+@media (min-width: 600px) and (min-height: 480px) and (hover: hover) and (pointer: fine), (min-width: 960px) and (hover: hover) and (pointer: fine) {
+  .kid-exercise-frame[data-writing] {
+    --kid-task-pet: 56px;
   }
 }
 
@@ -304,6 +572,8 @@
   box-sizing: border-box;
   min-height: 0;
   flex: 1;
+  /* Moduły zadania pytają o szerokość w rem: 13rem to telefon z tekstem powiększonym do ok. 150 % i więcej. */
+  container-type: inline-size;
 }
 
 /* The 56px session header is 8px taller than the 48px buttons it holds; on
@@ -319,8 +589,7 @@
 }
 
 .kid-ui .kid-screen,
-.kid-ui .kid-card,
-.kid-ui .kid-options button {
+.kid-ui .kid-card {
   color: var(--kid-text);
 }
 
@@ -408,9 +677,17 @@
   }
 }
 
+/* A phone on its side: the word, its meaning and the example stand above the pinned main action. */
+.kid-page[data-viewport-very-short="true"] .kid-exposure-content {
+  gap: 2px;
+  padding: 0;
+}
+
 /* The target word keeps the shared stimulus scale of .kid-word (at least
    display-sm on phones), as in every other exercise. */
 .kid-ui .kid-exposure-content .kid-word {
+  /* Kolumna głośnika i odstęp obok słowa. */
+  --word-room: calc(100cqi - 72px);
   min-width: 0;
   line-height: 1.2;
 }
@@ -456,13 +733,13 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  gap: 8px;
   padding: 4px 0;
   width: 100%;
 }
 
 .kid-deck-screen .kid-top-bar {
   justify-content: space-between;
-  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -474,6 +751,11 @@
   gap: 8px;
   margin-left: auto;
 }
+.kid-guidance-slot {
+  width: 48px;
+  height: 48px;
+}
+
 .kid-microphone-settings-anchor {
   position: relative;
   flex: none;
@@ -537,6 +819,31 @@
   font-size: var(--kid-type-title-md-size);
   font-weight: var(--kid-type-title-weight);
   margin: 0;
+}
+
+.kid-avatar-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Awatar obok powitania i tytułu podsumowania nie podnosi wiersza: główna akcja zostaje w niskim oknie. */
+.kid-inline-avatar {
+  flex: none;
+  display: inline-flex;
+  margin-block: -8px;
+}
+
+/* Koniec ukończonej sesji: duże zwierzę nad tytułem, w wierszu głośnika, więc pas prawie nie rośnie. */
+.kid-screen--finished .kid-avatar-line {
+  flex-direction: column;
+  gap: 0;
+}
+
+.kid-screen--finished .kid-avatar-line .kid-inline-avatar {
+  margin-block: 0;
 }
 
 .kid-notice {
@@ -634,6 +941,14 @@
   margin: 8px 0 0;
 }
 
+/* Niskie okno: „Zmień profil” zachowuje cel 48 px, ale nie podnosi wiersza, żeby „Ucz się” mieściło się w oknie. */
+@media (max-height: 479px) {
+  .kid-deck-screen .kid-greeting-row > .kid-action {
+    position: relative;
+    margin-block: -8px -12px;
+  }
+}
+
 .kid-deck-screen .kid-greeting {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -660,6 +975,7 @@
 
 .kid-deck-list > li {
   min-width: 0;
+  container-type: inline-size;
 }
 
 .kid-deck-card {
@@ -698,10 +1014,21 @@
   text-align: left;
 }
 
+/* Powiększony tekst na telefonie: okładka nad tekstem, bo obok niej łamał się tytuł, a gwiazdki wychodziły za kartę. */
+@container (max-width: 13rem) {
+  .kid-deck-card__details {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 .kid-deck-cover,
 .kid-deck-card .kid-visual,
 .kid-deck-card .kid-illustration,
-.kid-deck-card .kid-visual-number {
+.kid-deck-card .kid-visual-number,
+.kid-conflict-cover .kid-visual,
+.kid-conflict-cover .kid-illustration,
+.kid-conflict-cover .kid-visual-number {
   box-sizing: border-box;
   display: block;
   width: 88px;
@@ -769,11 +1096,40 @@
   max-width: 100%;
 }
 
-.kid-deck-card__actions {
+.kid-deck-tappable {
+  cursor: pointer;
+}
+
+.kid-deck-actions {
   display: flex;
   flex-direction: column;
   width: 100%;
-  gap: 8px;
+}
+
+/* Pas 8 px wokół słabszej akcji nie zaczyna nauki (`startOnTap`); dolny leży na dopełnieniu karty. */
+.kid-deck-secondary {
+  align-self: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-bottom: -8px;
+  padding: 8px;
+  cursor: default;
+}
+
+/* W wierszu akcje stoją obok siebie i zawijają się dopiero wtedy, gdy się nie mieszczą. */
+.kid-deck-row .kid-deck-actions {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  row-gap: 8px;
+}
+
+.kid-deck-row .kid-deck-actions > button {
+  flex: 1 1 130px;
+}
+
+.kid-deck-row .kid-deck-secondary {
+  margin-block: -8px;
 }
 
 .kid-deck-rows {
@@ -806,15 +1162,6 @@
 
 .kid-deck-row .kid-deck-stars {
   font-size: var(--kid-type-body-size);
-}
-
-.kid-deck-row__start {
-  --action-fg: var(--md-sys-color-primary);
-}
-
-.kid-deck-row .kid-deck-row__start .kid-icon {
-  width: 24px;
-  height: 24px;
 }
 
 .kid-visually-hidden {
@@ -889,9 +1236,15 @@
 
 /* Stimulus: at least display-sm (28px) on phones, so the word always reads
    larger than the answer cards (title-md) and the typed answer (headline-sm). */
+.kid-ui .kid-word,
+.kid-source {
+  /* 0.64em to szerokość liter z zapasem na szerokie „m” i „w”; `--word-room` to miejsce na jeden wiersz. */
+  --word-fit: min(var(--kid-task-word), calc(var(--word-room, 100cqi) / (var(--kid-longest-word, 12) * 0.64)));
+}
+
 .kid-ui .kid-word {
   font-family: var(--kid-font-display);
-  font-size: clamp(var(--kid-type-display-sm-size), calc(10 * var(--kid-vw)), var(--kid-type-display-lg-size));
+  font-size: max(clamp(var(--kid-type-display-sm-size), calc(10 * var(--kid-vw)), var(--kid-type-display-lg-size)), var(--word-fit));
   font-weight: var(--kid-type-display-sm-weight);
   color: var(--md-sys-color-on-surface);
   margin: 0;
@@ -901,7 +1254,7 @@
 
 .kid-source {
   font-family: var(--kid-font-display);
-  font-size: clamp(var(--kid-type-display-sm-size), calc(9 * var(--kid-vw)), var(--kid-type-display-size));
+  font-size: max(clamp(var(--kid-type-display-sm-size), calc(9 * var(--kid-vw)), var(--kid-type-display-size)), var(--word-fit));
   font-weight: var(--kid-type-display-sm-weight);
   color: var(--md-sys-color-on-surface);
   margin: 0;
@@ -909,7 +1262,7 @@
 }
 
 .kid-ui .kid-example {
-  font-size: var(--kid-type-title-sm-size);
+  font-size: max(var(--kid-type-title-sm-size), var(--kid-task-note));
   color: var(--kid-muted);
   margin: 0;
   text-align: center;
@@ -991,6 +1344,65 @@
   border-radius: var(--kid-shape-xl);
   border: 0;
   background: var(--kid-surface);
+}
+
+/* Picture of a spoken task with its listen button. */
+.kid-picture-listen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Obrazek ustępuje nagrywaniu: przycisk i podpis pod nim są całe bez przewijania. `--picture-rest` to reszta ekranu,
+   więc rozmiar zależy od okna, a nie od materiału, i nie zmienia się przy wyniku. */
+[data-prompt-kind="speech"] {
+  /* O ile większe słowo jest wyższe od dotychczasowego (1.46 to jego interlinia). */
+  --word-growth: calc(max(0px, var(--kid-task-word) - clamp(var(--kid-type-display-sm-size), calc(10 * var(--kid-vw)), var(--kid-type-display-lg-size))) * 1.46);
+  --picture-rest: calc(442px + var(--kid-task-pet) - 48px + var(--word-growth));
+}
+
+[data-prompt-kind="speech"]:has(.kid-record-controls) {
+  --picture-rest: calc(524px + var(--kid-task-pet) - 48px + var(--word-growth));
+}
+
+[data-prompt-kind="picture_speech"]:has(.kid-record-controls) {
+  --picture-rest: calc(472px + var(--kid-task-pet) - 48px);
+}
+
+.kid-picture-listen {
+  --picture-size: clamp(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - var(--picture-rest, 0px) - var(--kid-safe-top) - var(--kid-safe-bottom)), min(calc(36 * var(--kid-svh)), 260px));
+}
+
+.kid-picture-listen > .kid-visual-number {
+  max-height: var(--picture-size);
+}
+
+.kid-picture-listen > .kid-illustration {
+  width: min(calc(60 * var(--kid-vw)), var(--picture-size));
+  height: var(--picture-size);
+}
+
+/* A phone on its side: side by side and smaller, so the main action fits without scrolling. */
+.kid-page[data-viewport-very-short="true"] :is(.kid-picture-listen, [data-prompt-kind="picture_exposure"] .kid-exposure-content) {
+  flex-direction: row;
+}
+
+.kid-page[data-viewport-very-short="true"] :is(.kid-picture-listen, [data-prompt-kind="picture_exposure"] .kid-exposure-content) > :first-child:not(.kid-word) {
+  flex: none;
+  width: calc(20 * var(--kid-svh));
+  height: calc(20 * var(--kid-svh));
+}
+
+/* Pasek dni jest trzy razy szerszy niż wysoki: w kwadracie napisy byłyby nieczytelne. */
+.kid-page[data-viewport-very-short="true"] .kid-picture-listen > .kid-visual-sequence:first-child:not(.kid-word) {
+  width: auto;
+}
+
+/* Nowe słowo: bez komunikatu o nagraniu obrazek bierze całą wysokość ponad „Rozumiem” (16rem to reszta ekranu). */
+.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"] [data-prompt-kind="picture_exposure"] .kid-exposure-content > :first-child {
+  width: max(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - 16rem));
+  height: max(calc(20 * var(--kid-svh)), calc(100 * var(--kid-svh) - 16rem));
 }
 
 .kid-options {
@@ -1133,25 +1545,40 @@
 
 .kid-picture-caption {
   margin: 0;
-  font-size: var(--kid-type-title-md-size);
+  font-size: max(var(--kid-type-title-md-size), var(--kid-task-note));
   color: var(--kid-muted);
   text-align: center;
 }
 
-/* Opcja ze wsparciem odsłuchu poprawnego słowa w feedbackzie: przycisk
-   audio pojawia się tylko przy podświetlonej poprawnej odpowiedzi. */
-.kid-recognition-option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* Słowo stoi od lewej, a miejsce po prawej czeka na znak wyniku albo głośnik poprawnego słowa,
+   więc po odpowiedzi żaden kafelek nie rośnie ani się nie przesuwa. */
+.kid-ui ul.kid-options .kid-recognition-option > button:not(.kid-option-audio) {
+  justify-content: flex-start;
+  padding-inline: 14px 50px;
+  text-align: start;
 }
 
-.kid-recognition-option > button:not(.kid-option-audio) {
-  flex: 1;
+.kid-ui .kid-recognition-option > .kid-option-audio {
+  position: absolute;
+  inset-block-start: calc(50% - 24px);
+  inset-inline-end: 0;
 }
 
-.kid-ui .kid-option-audio {
-  margin-inline-end: 44px;
+/* Obok głośnika nie ma już miejsca na znak: siada na rogu kafelka, nad słowem. */
+.kid-ui ul.kid-options .kid-recognition-option:has(.kid-option-audio) > button:not(.kid-option-audio) {
+  overflow: visible;
+}
+
+.kid-ui ul.kid-options .kid-recognition-option:has(.kid-option-audio) .kid-picture-outcome {
+  inset-block-start: -12px;
+  inset-inline: 8px auto;
+  width: 22px;
+  height: 22px;
+}
+
+.kid-ui .kid-recognition-option:has(.kid-option-audio) .kid-picture-outcome .kid-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .kid-written {
@@ -1159,14 +1586,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.kid-speech-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
 }
 
 .kid-letter-fragment {
@@ -1238,19 +1657,18 @@
   align-content: start;
   gap: 8px;
   width: min(100%, 420px);
-  height: 164px;
-  min-height: 164px;
+  height: 132px;
+  min-height: 132px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 64px 40px 24px 12px;
+  grid-template-rows: 64px 40px 12px;
 }
 
-.kid-speech-recording-slot {
-  box-sizing: border-box;
-  width: min(100%, 420px);
-  height: 164px;
-  flex: none;
-  display: flex;
-  justify-content: center;
+/* Powiększony tekst na telefonie: napis przycisku i komunikat w dwóch wierszach mieszczą się w swoich rzędach. */
+@container (max-width: 13rem) {
+  .kid-record-controls {
+    height: auto;
+    grid-template-rows: minmax(64px, max-content) minmax(40px, max-content) 12px;
+  }
 }
 
 .kid-ui .kid-record-button {
@@ -1258,14 +1676,34 @@
   width: min(100%, 360px);
   min-width: 0;
   min-height: 64px;
+  padding: 8px 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
+  border: 2px solid var(--action-border);
+  border-radius: var(--kid-shape-l);
+  background: var(--action-bg);
+  color: var(--action-fg);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* Listening: its own color, so the state does not rest on the label. */
+.kid-ui .kid-record-button[data-phase="recording"] {
+  --action-bg: var(--md-sys-color-error-container);
+  --action-border: var(--md-sys-color-error);
+  --action-fg: var(--md-sys-color-on-error-container);
+}
+
+/* Waiting (permission, saving, checking): quiet, but still the same button. */
+.kid-ui .kid-record-button:disabled {
+  --action-bg: var(--kid-color-disabled-container);
+  --action-border: var(--md-sys-color-outline);
+  --action-fg: var(--md-sys-color-on-surface-variant);
+  cursor: default;
 }
 
 .kid-record-button:focus-visible {
@@ -1275,6 +1713,8 @@
 
 .kid-record-status {
   margin: 0;
+  /* Two lines fill the reserved 40px row exactly. */
+  line-height: 1.25;
   text-align: center;
 }
 
@@ -1311,26 +1751,7 @@
   pointer-events: none;
 }
 
-.kid-recording {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--kid-type-title-md-size);
-  color: var(--md-sys-color-error);
-  animation: kid-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes kid-pulse {
-  50% {
-    opacity: 0.45;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .kid-recording {
-    animation: none;
-  }
-
   .kid-input-level span {
     transition: none;
   }
@@ -1376,9 +1797,19 @@
   min-height: max(32px, calc(1.5rem + 8px));
 }
 
-.kid-session-status[data-mode="training"] > .kid-notice {
-  padding-block: 4px;
-  line-height: 1.4;
+/* Bardzo niskie okno: słowa, mikrofon z „Nie pamiętam” albo nowe słowo z przykładem mieszczą się tylko kosztem pustego wiersza statusu. Krótki
+   komunikat zachodzi wtedy na polecenie, ale nie na jego tekst. */
+.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"]:has([data-prompt-kind="picture_recognition"], [data-prompt-kind="exposure"], [data-prompt-kind="picture_recall"] .kid-record-controls) .kid-session-status[data-mode="training"] {
+  margin-bottom: -20px;
+}
+
+/* Dymek, zwierzak i przyciski są wyższe niż tekst polecenia, więc wystawałyby spod komunikatu ucięte; ich miejsce zostaje. */
+.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"]:has([data-prompt-kind="picture_recognition"], [data-prompt-kind="exposure"], [data-prompt-kind="picture_recall"] .kid-record-controls) .kid-session-status[data-mode="training"]:not(:empty) ~ .kid-task .kid-exercise-instruction {
+  visibility: hidden;
+}
+
+.kid-page[data-viewport-very-short="true"] .kid-learning[data-action-notice="false"]:has([data-prompt-kind="picture_recognition"], [data-prompt-kind="exposure"], [data-prompt-kind="picture_recall"] .kid-record-controls) .kid-session-status[data-mode="training"]:not(:empty) ~ .kid-task .kid-exercise-instruction > [data-testid="kid-instruction-text"] {
+  visibility: visible;
 }
 
 .kid-session-status[data-mode="training"] > .kid-notice:not(:has(> button)) {
@@ -1391,7 +1822,9 @@
   width: 100%;
   box-sizing: border-box;
   margin: 0;
-  padding: 6px 10px;
+  /* W kartkówce dwa wiersze tekstu mieszczą się w wysokości paska. */
+  padding: 4px 10px;
+  line-height: 1.4;
   font-size: var(--kid-type-label-sm-size);
   display: flex;
   flex-wrap: wrap;
@@ -1400,9 +1833,39 @@
   gap: 8px;
 }
 
+/* Dwa komunikaty kartkówki obok siebie: dłuższa informacja dostaje więcej miejsca, więc oba mają po dwa wiersze także przy 320 px.
+   Podstawy w rem mają te same proporcje co wzrost i razem 286px, więc pod sobą stają dopiero przy powiększonym tekście. */
+.kid-session-status[data-mode="mock_test"] {
+  height: auto;
+  min-height: 52px;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+
+.kid-session-status[data-mode="mock_test"] > p.kid-notice {
+  width: auto;
+  padding-inline: 6px;
+  flex: 2 1 7rem;
+  /* Dwa wiersze tekstu mają ułamek piksela ponad 52px: bez tego pytanie drgałoby na początku sprawdzania. */
+  margin-block: -1px;
+}
+
+.kid-session-status[data-mode="mock_test"] > p.kid-notice:first-child {
+  flex: 3 1 10.5rem;
+}
+
 .kid-session-status > .kid-notice > p {
   margin: 0;
   flex: 1 1 100%;
+}
+
+/* Bardzo niskie okno: tekst obok przycisku, żeby komunikat nie zepchnął słowa pod „Rozumiem”. */
+.kid-page[data-viewport-very-short="true"] .kid-session-status > .kid-notice > p {
+  flex: 1 1 9rem;
+}
+
+.kid-page[data-viewport-very-short="true"] .kid-session-status > .kid-notice > button {
+  flex: none;
 }
 
 /* Błąd z akcjami rozpycha pasek statusu zamiast przykrywać odpowiedzi:
@@ -1434,6 +1897,65 @@
 
 .kid-session-status > .kid-notice > button {
   flex: 1 1 132px;
+}
+
+/* Długie sprawdzanie: komunikat z „Dalej” nie mieści się w wierszu statusu, więc
+   wystaje na miejsce polecenia nieaktywnego zadania, zamiast przesuwać ekran.
+   Informacja o kartkówce zostaje w wierszu nad nim. Dopiero powiększony tekst
+   (rem od 17px) zwija polecenie i odsuwa pytanie o to, co się nie mieści. */
+.kid-learning[data-slow-result="true"] {
+  --slow-instruction: max(0px, calc((17px - 1rem) * 1000));
+}
+
+.kid-learning[data-slow-result="true"] .kid-session-status {
+  height: auto;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: flex-start;
+}
+
+.kid-session-status > .kid-slow-result {
+  position: relative;
+  z-index: 2;
+  /* Miejsce polecenia (48px) i odstępy nad nim i pod nim (4px i 8px); po zwinięciu polecenia
+     same odstępy, w bardzo niskim oknie 4px i 4px. */
+  margin-bottom: calc(-8px - min(52px, var(--slow-instruction)));
+  text-align: start;
+}
+
+/* Polecenie wystawałoby spod komunikatu ucięte w pół litery; jego miejsce zostaje. */
+.kid-learning[data-slow-result="true"] .kid-exercise-instruction {
+  min-height: min(48px, var(--slow-instruction));
+  max-height: var(--slow-instruction);
+  overflow: hidden;
+  visibility: hidden;
+}
+
+/* Rama z powiększonym tekstem się przewija, więc zaczyna się pod komunikatem, a nie 4px wyżej. */
+.kid-learning[data-slow-result="true"] > .kid-task {
+  margin-top: max(0px, 4px - var(--slow-instruction));
+}
+
+/* 9rem: obok przycisku mieści się ten sam tekst co dotąd, a powiększony bierze cały wiersz nad nim. */
+.kid-session-status > .kid-slow-result > p {
+  flex: 1 1 9rem;
+}
+
+.kid-session-status > .kid-slow-result > button {
+  flex: none;
+}
+
+/* Najwęższy telefon: ikona obok napisu nie może dołożyć wiersza komunikatowi ani wyjściom z kartkówki. */
+@media (max-width: 359px) {
+  .kid-ui .kid-session-status > .kid-slow-result {
+    column-gap: 4px;
+    padding-inline: 6px;
+  }
+
+  .kid-ui .kid-session-status > .kid-slow-result > button,
+  .kid-ui .kid-mock-actions :is([data-testid="kid-mock-choose-deck"], [data-testid="kid-switch-profile"]) {
+    padding-inline: 8px;
+  }
 }
 
 .kid-microphone-status {
@@ -1503,8 +2025,15 @@
   cursor: pointer;
 }
 
+.kid-offline > p {
+  text-align: center;
+}
 
-.kid-ui .kid-offline,
+/* Drugie zdanie przechodzi do nowej linii w całości. */
+.kid-offline > p > span {
+  display: inline-block;
+}
+
 .kid-ui .kid-error {
   border-color: var(--md-sys-color-error);
   background: var(--md-sys-color-error-container);
@@ -1513,6 +2042,12 @@
 
 .kid-reveal .kid-word {
   color: var(--kid-color-success);
+}
+
+/* Rozwiązanie zadania lekcji bywa całym zdaniem albo akapitem: wielkość tekstu, nie słówka. */
+.kid-ui .kid-reveal[data-lesson] .kid-word {
+  font-size: max(var(--kid-type-title-lg-size), var(--kid-task-block));
+  line-height: 1.35;
 }
 
 .kid-answer-feedback {
@@ -1599,7 +2134,8 @@
   color: var(--kid-text);
 }
 
-/* The 4px inset keeps the heading's focus outline (3px + 1px offset) inside
+/* Tytuł dostaje fokus programowo, więc ramka tylko przy klawiaturze: stała wygląda jak pole do wpisania.
+   The 4px inset keeps the heading's focus outline (3px + 1px offset) inside
    this scrolling box instead of clipped at its edge. */
 .kid-speech-feedback__body {
   box-sizing: border-box;
@@ -1622,20 +2158,23 @@
 }
 
 .kid-speech-feedback__heard:focus {
+  outline: none;
+}
+
+.kid-speech-feedback__heard:focus-visible {
   outline: 3px solid var(--kid-accent);
   outline-offset: 1px;
   border-radius: var(--kid-shape-xs);
 }
 
 .kid-speech-feedback__message,
-.kid-speech-feedback__pronunciation,
-.kid-speech-feedback__local {
+.kid-speech-feedback__pronunciation {
   margin: 8px 0 0;
   font-size: var(--kid-type-title-sm-size);
 }
 
 .kid-speech-feedback__reference {
-  margin-top: 14px;
+  margin-top: 8px;
   border-top: 1px solid var(--md-sys-color-outline-variant);
   padding-top: 10px;
 }
@@ -1677,8 +2216,21 @@
 
 .kid-speech-feedback__word .kid-fragment--unknown,
 .kid-speech-feedback__legend .kid-fragment--unknown {
-  background: var(--kid-soft);
-  color: var(--kid-text);
+  background: none;
+  color: inherit;
+}
+
+/* Bez samego koloru: „dobrze” grubym krojem na tle, „poćwicz” z podkreśleniem, „nie wiadomo” zwykłym tekstem. */
+.kid-speech-feedback__word .kid-fragment--good,
+.kid-speech-feedback__legend .kid-fragment--good {
+  font-weight: var(--kid-type-display-weight);
+}
+
+.kid-speech-feedback__word .kid-fragment--almost,
+.kid-speech-feedback__legend .kid-fragment--almost,
+.kid-speech-feedback__word .kid-fragment--unknown,
+.kid-speech-feedback__legend .kid-fragment--unknown {
+  font-weight: var(--kid-type-body-weight);
 }
 
 .kid-speech-feedback__legend {
@@ -1703,6 +2255,8 @@
 }
 
 .kid-speech-feedback__legend-sample {
+  flex: none;
+  white-space: nowrap;
   line-height: 1.2;
 }
 
@@ -1732,6 +2286,7 @@
 }
 
 .kid-feedback-text {
+  text-wrap: balance;
   font-family: var(--kid-font-display);
   font-size: var(--kid-type-headline-sm-size);
   font-weight: var(--kid-type-headline-sm-weight);
@@ -1760,6 +2315,11 @@
   font-size: var(--kid-type-headline-sm-size);
   font-weight: var(--kid-type-headline-sm-weight);
   line-height: 1.2;
+}
+
+.kid-feedback-answer[data-long] {
+  font-size: var(--kid-type-title-md-size);
+  line-height: 1.35;
 }
 
 .kid-fragments {
@@ -1808,10 +2368,9 @@
 .kid-spelling-row-label {
   width: 100%;
   text-align: center;
-  font-size: var(--kid-type-label-xs-size);
+  font-size: var(--kid-type-body-sm-size);
   font-weight: var(--kid-type-label-secondary-weight);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: normal;
   opacity: 0.7;
 }
 
@@ -1839,6 +2398,8 @@
 .kid-screen--mock-ready h1,
 .kid-screen--mock-summary h1 {
   margin: 0;
+  /* Fokus programowy tylko dla czytnika: nagłówek nie jest kontrolką. */
+  outline: none;
   font-family: var(--kid-font-display);
   font-weight: var(--kid-type-nav-title-weight);
 }
@@ -1847,10 +2408,32 @@
   align-self: center;
 }
 
+.kid-summary-lead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.kid-summary-practiced {
+  margin: 0;
+  text-align: center;
+  font-size: var(--kid-type-title-md-size);
+  font-weight: var(--kid-type-title-weight);
+}
+
+/* Zawijanie zamiast siatki: trzeci kafelek na telefonie zajmuje cały wiersz. */
 .kid-summary-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+}
+
+.kid-summary-stats > .kid-stat {
+  /* `rem`: przy powiększonym tekście jeden kafelek w wierszu, bo obok siebie etykieta łamała się w środku słowa. */
+  flex: 1 1 max(140px, 6.5rem);
+  /* Liczby w jednej linii także wtedy, gdy etykieta sąsiada się zawija (kolumna jest odwrócona). */
+  justify-content: flex-end;
 }
 
 .kid-stat {
@@ -1905,8 +2488,16 @@
 
 .kid-summary-practice h2 {
   margin: 0;
-  padding: 14px 16px 8px;
+  padding: 14px 12px 4px;
   font-family: var(--kid-font-display);
+  text-align: start;
+}
+
+.kid-ui .kid-summary-practice > .kid-hint {
+  margin: 0;
+  padding: 0 12px 12px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--kid-type-body-sm-size);
   text-align: start;
 }
 
@@ -1929,10 +2520,11 @@
   flex-direction: column;
   gap: 10px;
   width: 100%;
+  margin-top: 8px;
   align-items: center;
 }
 
-.kid-actions button {
+.kid-actions > div {
   width: 100%;
   max-width: 320px;
 }
@@ -1941,6 +2533,130 @@
   border: 1px solid var(--md-sys-color-outline);
   color: var(--kid-text);
   background: var(--kid-surface);
+}
+
+/* Akcje podsumowań zostają na dole ekranu, gdy lista się przewija; pod krótkim podsumowaniem
+   stoją tuż pod treścią. Pasek sięga krawędzi okna przez padding KidScreen (stąd ujemny margines). */
+.kid-ui .kid-sticky-actions {
+  --actions-edge: max(16px, env(safe-area-inset-bottom));
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin-bottom: calc(-1 * var(--actions-edge));
+  padding-bottom: var(--actions-edge);
+  background: var(--kid-bg);
+}
+
+/* Wygaszenie mieści się w odstępie nad akcjami, więc na końcu listy nie zasłania ostatniego wiersza. */
+.kid-ui .kid-sticky-actions::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 12px;
+  background: linear-gradient(to top, var(--kid-bg), transparent);
+  pointer-events: none;
+}
+
+.kid-ui .kid-sticky-actions > :empty {
+  display: none;
+}
+
+/* Fokus i czytnik zatrzymują wiersz nad paskiem. Margines treści, nie `scroll-padding` dokumentu:
+   tamten przewijałby stronę także przy fokusie przycisków samego paska i nie zna skali KidPage. */
+.kid-screen:has(> .kid-sticky-actions) [data-testid="kid-content"] :is(h2, li, button) {
+  scroll-margin-block: 8px 10rem;
+}
+
+@media (max-height: 700px) {
+  .kid-ui .kid-sticky-actions {
+    --actions-edge: max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Telefon poziomo: akcje w jednym wierszu, żeby zostawić miejsce treści. */
+@media (max-height: 479px) and (min-width: 560px) {
+  .kid-ui .kid-sticky-actions {
+    display: flex;
+    flex-flow: row wrap;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .kid-ui .kid-sticky-actions > * {
+    flex: 0 1 auto;
+  }
+
+  .kid-ui .kid-sticky-actions > .kid-alert {
+    flex-basis: 100%;
+  }
+
+  .kid-ui .kid-sticky-actions > [data-testid="kid-primary-slot"] {
+    flex: 1 1 0;
+    /* Powiększony tekst: wyjścia schodzą do drugiego wiersza, zamiast ścisnąć główny przycisk. */
+    min-width: 11rem;
+    max-width: 320px;
+  }
+
+  .kid-ui .kid-actions.kid-sticky-actions > * {
+    flex: 1 1 0;
+  }
+}
+
+.kid-screen--finished > [data-kid-header="band"] {
+  display: grid;
+}
+
+.kid-screen--finished .kid-top-bar,
+.kid-screen--finished .kid-top-bar + * {
+  grid-area: 1 / 1;
+}
+
+.kid-screen--finished .kid-top-bar {
+  z-index: 1;
+  width: auto;
+  align-self: start;
+  justify-self: end;
+}
+
+@media (max-height: 479px) {
+  /* „Posłuchaj” obok nagłówka, nie nad nim: wynik mieści się nad akcjami. */
+  .kid-screen--summary > [data-kid-header="band"] {
+    display: grid;
+    align-items: center;
+  }
+
+  .kid-screen--summary .kid-top-bar,
+  .kid-screen--summary .kid-top-bar + * {
+    grid-area: 1 / 1;
+  }
+
+  .kid-screen--summary .kid-top-bar {
+    z-index: 1;
+    width: auto;
+    justify-self: end;
+  }
+
+  .kid-screen--finished .kid-avatar-line {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .kid-screen--finished .kid-avatar-line .kid-inline-avatar {
+    margin-block: -8px;
+  }
+
+  .kid-screen--finished .kid-avatar-line .kid-inline-avatar svg {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+/* Okno niskie i wąskie (duże powiększenie): wiersz się nie mieści, a przyklejony stos zasłoniłby treść. */
+@media (max-height: 479px) and (max-width: 559px) {
+  .kid-ui .kid-sticky-actions {
+    position: static;
+  }
 }
 
 /* Podsumowanie kartkówki: pas z wynikiem, rozwiązania jako RowList. Wiersz ma
@@ -1992,6 +2708,11 @@
   color: var(--md-sys-color-on-error);
 }
 
+/* Włącza układ wąskiej listy z RowList (powiększony tekst). */
+.kid-mock-list {
+  container-type: inline-size;
+}
+
 .kid-mock-row__words {
   overflow-wrap: anywhere;
 }
@@ -2040,12 +2761,6 @@
 }
 
 /* Odznaki statusu: wypełnienie rolą statusu, tekst w kolorze „on” tej roli. */
-.kid-ui .kid-mock-row .kid-mock-status__icon {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-
 .kid-ui .kid-mock-row .kid-mock-status--correct,
 .kid-ui .kid-mock-row .kid-mock-badge--correct {
   background: var(--kid-color-success);
@@ -2056,10 +2771,6 @@
 .kid-ui .kid-mock-row .kid-mock-badge--incorrect {
   background: var(--md-sys-color-error);
   color: var(--md-sys-color-on-error);
-}
-
-.kid-mock-badge {
-  white-space: nowrap;
 }
 
 .kid-ui .kid-mock-row .kid-mock-badge--correct,
@@ -2088,8 +2799,10 @@
 }
 
 .kid-mock-score__value {
+  text-wrap: balance;
   margin: 0;
-  font-size: var(--kid-type-headline-sm-size);
+  /* Powiększony tekst: „Niesprawdzone: 10.” ma się zmieścić w wierszu najwęższego telefonu. */
+  font-size: min(var(--kid-type-headline-sm-size), calc(10 * var(--kid-vw)));
   font-weight: var(--kid-type-headline-weight);
 }
 
@@ -2141,7 +2854,8 @@
   margin: 8px 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Dwie kolumny, a przy powiększonym tekście jedna: imię i punkty zostają w całości. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8rem, 50% - 6px)), 1fr));
   gap: 12px;
 }
 
@@ -2211,6 +2925,18 @@
   gap: 6px;
 }
 
+/* Najwęższy telefon: „Punkty: 212” w jednym wierszu. */
+@media (max-width: 359px) {
+  .kid-screen--profile .kid-profile {
+    padding-inline: 4px;
+  }
+
+  .kid-screen--profile .kid-profile .kid-profile-chips > * {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+}
+
 .kid-profile-empty,
 .kid-deck-empty {
   display: flex;
@@ -2218,6 +2944,12 @@
   align-items: center;
   gap: 8px;
   padding-top: 16px;
+}
+
+.kid-deck-empty .kid-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .kid-profile-empty__scene,
@@ -2271,6 +3003,22 @@
   color: var(--kid-accent);
 }
 
+/* Niski ekran ściska odstępy KidScreen do 4 px; główny przycisk nie może kleić się do treści nad nim. */
+@media (max-height: 700px) {
+  .kid-mock-actions {
+    margin-top: 8px;
+  }
+}
+
+/* Telefon w poziomie: liczba zadań w jednym wierszu, żeby „Wróć” było całe bez przewijania. */
+@media (max-height: 479px) {
+  .kid-ui .kid-mock-budget {
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px 16px;
+  }
+}
+
 .kid-mock-info,
 .kid-conflict-info {
   margin: 0;
@@ -2280,6 +3028,7 @@
   background: var(--kid-surface);
   text-align: center;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 /* Konflikt sesji: scena nad komunikatem. */
@@ -2287,6 +3036,17 @@
   align-self: center;
   width: min(100%, 240px);
   height: auto;
+}
+
+.kid-conflict-cover {
+  align-self: center;
+}
+
+/* Telefon w poziomie: oba wyjścia widoczne od razu, także przy długim tytule. */
+@media (max-height: 479px) {
+  .kid-ui .kid-conflict-scene {
+    width: min(100%, 160px);
+  }
 }
 
 .kid-ui .kid-alert {
@@ -2334,7 +3094,7 @@
 .kid-lesson-card__title {
   margin: 0;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-title-size);
+  font-size: max(var(--kid-type-title-size), var(--kid-task-block));
   font-weight: var(--kid-type-title-weight);
   color: var(--md-sys-color-on-surface);
   text-align: center;
@@ -2374,7 +3134,7 @@
   margin-inline: auto;
   inline-size: 100%;
   max-inline-size: var(--kid-reading-measure);
-  font-size: var(--kid-type-title-md-size);
+  font-size: var(--kid-task-text);
   line-height: 1.5;
 }
 
@@ -2389,7 +3149,7 @@
   flex-direction: column;
   gap: 6px;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-title-md-size);
+  font-size: var(--kid-task-text);
   font-weight: var(--kid-type-answer-weight);
 }
 
@@ -2422,7 +3182,7 @@
   grid-column: 2;
   margin: 0;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-title-size);
+  font-size: max(var(--kid-type-title-size), var(--kid-task-block));
   font-weight: var(--kid-type-title-weight);
   color: var(--md-sys-color-on-surface);
   text-align: center;
@@ -2444,16 +3204,14 @@
   margin-inline: auto;
   inline-size: 100%;
   max-inline-size: var(--kid-reading-measure);
-  font-size: var(--kid-type-title-md-size);
+  font-size: var(--kid-task-text);
   line-height: 1.5;
 }
 
 /* Zapowiedź pytań po polsku: tekst pomocniczy (waga podpisu i wyciszony kolor). */
 .kid-ui .kid-lesson-story__lead {
-  margin-block: 0;
-  margin-inline: auto;
-  inline-size: 100%;
-  max-inline-size: var(--kid-reading-measure);
+  margin: 0;
+  text-align: center;
   font-size: var(--kid-type-body-size);
   font-weight: var(--kid-type-caption-weight);
   color: var(--kid-muted);
@@ -2465,6 +3223,14 @@
    odsłuchu bez zmian. */
 .kid-ui .kid-lesson-story--reread {
   background: var(--md-sys-color-surface-container);
+}
+
+/* Tablet i niższe okno ucinały po wyniku dół karty; na monitorze wynik zająłby oszczędzone miejsce i przesunął tekst. */
+@media (max-height: 911px), (pointer: coarse) {
+  .kid-ui .kid-lesson-story--reread {
+    padding: 8px 16px 12px;
+    gap: 4px;
+  }
 }
 
 .kid-ui .kid-lesson-story--reread .kid-lesson-story__title {
@@ -2500,7 +3266,7 @@
   padding: 6px 32px;
   font: inherit;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-title-md-size);
+  font-size: var(--kid-task-block);
   font-weight: var(--kid-type-answer-weight);
   border: 1px solid var(--md-sys-color-outline);
   border-radius: var(--kid-shape-l);
@@ -2514,6 +3280,10 @@
   .kid-ui .kid-lesson-notice__word {
     min-height: 48px;
   }
+}
+
+.kid-ui .kid-lesson-notice__word:where(:disabled) {
+  color: var(--kid-color-disabled-content);
 }
 
 .kid-ui .kid-lesson-notice__word:active {
@@ -2545,16 +3315,15 @@
   color: var(--md-sys-color-on-error-container);
 }
 
-/* Znacznik wyniku (ikona, nie tylko kolor) w zarezerwowanym pasie po lewej. */
+/* Znacznik wyniku (ikona, nie tylko kolor) w rogu klocka, z dala od słowa. */
 .kid-lesson-notice__outcome {
   position: absolute;
-  inset-inline-start: 6px;
-  top: 50%;
+  inset-inline-end: 4px;
+  top: 4px;
   width: 22px;
   height: 22px;
   display: grid;
   place-items: center;
-  transform: translateY(-50%);
   border-radius: var(--kid-shape-full);
   pointer-events: none;
 }
@@ -2588,10 +3357,15 @@
   }
 }
 
+.kid-exercise-frame :is(.kid-lesson-stem, .kid-lesson-source, .kid-lesson-gap__stem)[data-long] {
+  --kid-task-stem: var(--kid-task-long-stem);
+}
+
 .kid-lesson-stem {
   margin: 0;
+  text-wrap: balance;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-headline-sm-size);
+  font-size: var(--kid-task-stem);
   font-weight: var(--kid-type-headline-sm-weight);
   color: var(--md-sys-color-on-surface);
   text-align: center;
@@ -2606,8 +3380,9 @@
   gap: 14px;
 }
 
+/* Od początku miejsce na wiersz klocków (56 px, padding i obwódka): pierwszy klocek nie przesuwa puli. */
 .kid-lesson-order__sentence {
-  min-height: 64px;
+  min-height: 80px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -2635,13 +3410,18 @@
   padding: 8px 16px;
   font: inherit;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-title-md-size);
+  font-size: var(--kid-task-block);
   font-weight: var(--kid-type-answer-weight);
   border: 1px solid var(--md-sys-color-outline);
   border-radius: var(--kid-shape-l);
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
   cursor: pointer;
+}
+
+/* Placed and selected blocks (below) keep their colors: they are the child's answer. */
+.kid-ui .kid-lesson-block:where(:disabled) {
+  color: var(--kid-color-disabled-content);
 }
 
 .kid-ui .kid-lesson-block:active {
@@ -2665,12 +3445,15 @@
    pl-PL, lewa kolumna z `lang` materiału), zanim zadziała `break-word`. */
 .kid-ui .kid-lesson-block.kid-lesson-pair__item {
   width: 100%;
+  font-size: var(--kid-task-text);
   overflow-wrap: break-word;
   hyphens: auto;
 }
 
 /* Zaznaczony kafelek (wspólny język stanów, §3): wypełniony `primary`;
    `:active` nie zmienia tła pod tekstem `on-primary`. */
+.kid-ui .kid-lesson-block.kid-lesson-block--selected,
+.kid-ui .kid-lesson-block.kid-lesson-block--selected:active,
 .kid-ui .kid-lesson-block.kid-lesson-pair__item--selected,
 .kid-ui .kid-lesson-block.kid-lesson-pair__item--selected:active {
   border-color: var(--md-sys-color-primary);
@@ -2690,6 +3473,15 @@
   .kid-ui .kid-lesson-block.kid-lesson-pair__item {
     padding: 8px 10px;
     font-size: var(--kid-type-title-sm-size);
+  }
+
+  /* Kropka łączenia wchodzi na kafelek do 9 px; litery zaczynają się za nią. */
+  .kid-ui .kid-lesson-pair__column--left .kid-lesson-block.kid-lesson-pair__item {
+    padding-inline-end: 14px;
+  }
+
+  .kid-ui .kid-lesson-pair__column--right .kid-lesson-block.kid-lesson-pair__item {
+    padding-inline-start: 14px;
   }
 }
 
@@ -2720,6 +3512,16 @@
 /* Linia zaznaczonego kafelka w parze (§5.4). */
 .kid-ui .kid-lesson-pair__line.kid-lesson-pair__line--selected {
   stroke-width: 6;
+}
+
+/* Po wyniku: błędna para ma linię czerwoną i przerywaną (nie tylko kolor). */
+.kid-ui .kid-lesson-pair__line.kid-lesson-pair__line--correct {
+  stroke: var(--kid-color-success);
+}
+
+.kid-ui .kid-lesson-pair__line.kid-lesson-pair__line--wrong {
+  stroke: var(--md-sys-color-error);
+  stroke-dasharray: 2 9;
 }
 
 .kid-ui .kid-lesson-pair__dot {
@@ -2772,7 +3574,8 @@
 }
 
 /* Wiersz podpowiedzi stoi zawsze (pusty też), więc tekst nie przesuwa kafelków. */
-.kid-lesson-pair__hint {
+.kid-lesson-pair__hint,
+.kid-lesson-group__hint {
   min-height: 1.5em;
 }
 
@@ -2817,6 +3620,11 @@
   font-weight: var(--kid-type-label-weight);
 }
 
+/* Po odpowiedzi nazwa grupy nadal mówi, gdzie dziecko włożyło elementy: bez przygaszenia. */
+.kid-ui .kid-lesson-block.kid-lesson-group__target:disabled {
+  color: var(--md-sys-color-on-surface);
+}
+
 .kid-ui .kid-lesson-group__bin--active .kid-lesson-group__target {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
@@ -2836,9 +3644,43 @@
   min-width: 0;
 }
 
+/* Telefon: niższe grupy, żeby trzy grupy i sześć elementów były widoczne naraz. */
+@media (max-width: 599px) {
+  .kid-lesson-group__bins {
+    gap: 8px;
+  }
+
+  /* Elementy stoją obok nazwy grupy, dopóki się mieszczą: pierwszy nie powiększa grupy i nie przesuwa puli. */
+  .kid-lesson-group__bin {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .kid-ui .kid-lesson-group__target {
+    width: auto;
+    flex: 1 1 auto;
+  }
+
+  .kid-ui .kid-lesson-group__bin .kid-lesson-block {
+    min-height: 48px;
+  }
+
+  /* Dwa wiersze: podpowiedź z długimi nazwami nie przesuwa słów. */
+  .kid-lesson-group__hint {
+    min-height: 3em;
+  }
+}
+
 @media (min-width: 600px) {
   .kid-lesson-group__bins {
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+
+  .kid-ui .kid-lesson-group__members .kid-lesson-block {
+    min-height: 48px;
+    padding-inline: 12px;
   }
 }
 
@@ -2872,7 +3714,7 @@
   margin-inline: auto;
   inline-size: 100%;
   max-inline-size: var(--kid-reading-measure);
-  font-size: var(--kid-type-title-size);
+  font-size: max(var(--kid-type-title-size), var(--kid-task-block));
   line-height: 2;
   overflow-wrap: anywhere;
 }
@@ -2923,6 +3765,49 @@
   color: var(--md-sys-color-on-primary);
 }
 
+/* Wynik klocka (pary, grupy, luki): kolor i znak ✓/✕ w rogu, poza układem. Stoi po
+   stanach luki i kafelka pary, więc przy równej specyficzności wygrywa. */
+.kid-ui .kid-lesson-block.kid-lesson-block--correct,
+.kid-ui .kid-lesson-block.kid-lesson-block--wrong {
+  position: relative;
+}
+
+.kid-ui .kid-lesson-block.kid-lesson-block--correct {
+  border-color: var(--kid-color-success);
+  background: var(--kid-color-success-container);
+  color: var(--kid-color-on-success-container);
+}
+
+.kid-ui .kid-lesson-block.kid-lesson-block--wrong {
+  border-color: var(--md-sys-color-error);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+.kid-outcome-mark {
+  position: absolute;
+  top: -8px;
+  inset-inline-end: -8px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--kid-shape-full);
+  background: var(--kid-color-success);
+  color: var(--kid-color-on-success);
+}
+
+.kid-outcome-mark--wrong {
+  border-radius: var(--kid-shape-s);
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
+
+.kid-ui .kid-outcome-mark .kid-icon {
+  width: 16px;
+  height: 16px;
+}
+
 .kid-lesson-cloze__gap-mark {
   color: var(--md-sys-color-on-primary);
 }
@@ -2961,7 +3846,7 @@
   justify-content: center;
   gap: 6px;
   font-family: var(--kid-font-display);
-  font-size: var(--kid-type-headline-sm-size);
+  font-size: var(--kid-task-stem);
   font-weight: var(--kid-type-headline-sm-weight);
   line-height: 1.5;
   color: var(--md-sys-color-on-surface);
@@ -2981,15 +3866,16 @@
 
 .kid-lesson-gap__hint {
   margin: 0;
-  font-size: var(--kid-type-title-sm-size);
+  font-size: max(var(--kid-type-title-sm-size), var(--kid-task-note));
   color: var(--kid-muted);
   font-weight: var(--kid-type-caption-weight);
 }
 
 .kid-lesson-source {
   margin: 0;
+  text-wrap: balance;
   font-family: var(--kid-font-display);
-  font-size: clamp(var(--kid-type-headline-sm-size), calc(6 * var(--kid-vw)), var(--kid-type-display-sm-size));
+  font-size: max(clamp(var(--kid-type-headline-sm-size), calc(6 * var(--kid-vw)), var(--kid-type-display-sm-size)), var(--kid-task-stem));
   font-weight: var(--kid-type-headline-sm-weight);
   color: var(--md-sys-color-on-surface);
   text-align: center;
@@ -2998,7 +3884,7 @@
 
 /* Niskie okno (landscape telefonu): bodziec o stopień mniejszy, by kafelki
    i akcja zmieściły się w oknie materiału. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (min-width: 480px) {
   .kid-lesson-source {
     font-size: var(--kid-type-title-lg-size);
   }
@@ -3094,7 +3980,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--kid-type-label-xs-size);
+  font-size: var(--kid-type-body-sm-size);
 }
 
 .kid-segment-legend__item {
@@ -3115,6 +4001,58 @@
 .kid-answer-segments-text > .kid-spelling-row-label,
 .kid-lesson-shorten__form > .kid-spelling-row-label {
   text-align: start;
+}
+
+/* Rozwiązanie w wierszach pod tytułem wyniku: „element → to, co pasuje” albo sam tekst. */
+.kid-solution {
+  list-style: none;
+  justify-content: center;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  /* Bez `minmax(0, …)` najdłuższe słowo poszerza kolumnę poza panel. */
+  grid-template-columns: minmax(0, max-content);
+  gap: 4px;
+  font-size: var(--kid-type-title-md-size);
+  line-height: 1.35;
+  text-align: start;
+}
+
+/* Druga strona schodzi w całości do nowego wiersza: bez zawijania obie się ściskały i słowa pękały w środku. */
+.kid-solution__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  overflow-wrap: break-word;
+}
+
+.kid-solution__row > span {
+  min-width: 0;
+}
+
+.kid-ui .kid-solution__row .kid-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+/* To, co poprawia błąd dziecka: zielone tło jak przy „Poprawnie”, grubszy krój i podkreślenie (nie sam kolor). */
+.kid-solution__fix {
+  padding: 0 2px;
+  border-radius: var(--kid-shape-s);
+  background: var(--kid-color-success-container);
+  color: var(--kid-color-on-success-container);
+  font-weight: var(--kid-type-display-weight);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  box-decoration-break: clone;
+}
+
+.kid-feedback-later {
+  text-align: center;
+  margin: 4px 0 0;
+  font-size: var(--kid-type-body-size);
 }
 
 /* Feedback lekcji: podpowiedź, odpowiedź dziecka z pigułkami, poprawna odpowiedź. */
@@ -3258,10 +4196,62 @@
   margin: 0;
 }
 
+/* Pusty żywy region zostaje w drzewie, ale nie zabiera kafelkom odstępu siatki. U góry, bo dolna krawędź
+   treści (`visibleBottomOf` w ExerciseFrame) wyznacza rezerwę pod panelem wyniku. */
+.kid-ui .kid-listen-status:empty,
+.kid-ui .kid-record-status:empty {
+  position: absolute;
+  inset-block-start: 0;
+}
+
+/* Przyciski w dymku: głośnik w spoczynku ma sam obrys, a „?” obrys w kolorze tekstu dymku. */
+.kid-ui .kid-exercise-instruction .kid-listen {
+  --action-bg: transparent;
+  --action-fg: var(--md-sys-color-primary);
+  --action-border: var(--md-sys-color-primary);
+}
+
+/* Dymek o wysokości samego przycisku: ramka stoi w środku, a cel dotyku dalej ma 48 px. */
+.kid-ui .kid-exercise-instruction :is(.kid-listen, .kid-icon-button) {
+  border: max(1px, calc(4px - clamp(0px, calc(var(--kid-task-pet) - 48px), 4px))) solid transparent;
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 2px var(--action-border);
+}
+
+.kid-ui .kid-exercise-instruction .kid-icon-button {
+  --action-border: var(--md-sys-color-on-secondary-container);
+}
+
 /* Głośnik polecenia wyróżniony wypełnieniem (wariant filled, nie obrys jak fokus), gdy przeglądarka
    zablokowała autoodtwarzanie; warstwy hover/pressed przycisku liczą się od tych zmiennych. */
 .kid-ui .kid-exercise-instruction [data-attention="true"] {
   --action-bg: var(--md-sys-color-primary);
   --action-fg: var(--md-sys-color-on-primary);
   --action-border: var(--md-sys-color-primary);
+}
+
+/* The page's scripts never ran: only CSS can show the retry (`StartStalled` in KidApp.tsx). A timer, not motion,
+   so it also runs under reduced motion, and the tap guard, which only a script lifts, does not cover it. */
+.kid-ui .kid-start-stalled {
+  display: grid;
+  gap: 12px;
+  visibility: hidden;
+  animation: kid-start-stalled 0s 15s forwards;
+}
+
+@keyframes kid-start-stalled {
+  to {
+    visibility: visible;
+  }
+}
+
+.kid-ui .kid-start-stalled a {
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+/* A freshly shown pane ignores taps for a moment (`motion/useTapGuard.ts`): only its controls, so it still scrolls.
+   A deck card is one of them: the tap its button ignores would land on the card and start learning. */
+[data-tap-guard] :is(button, a, input, textarea, select, summary, .kid-deck-tappable) {
+  pointer-events: none;
 }

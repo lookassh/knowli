@@ -166,7 +166,15 @@ describe("przedmiot school", () => {
   it("składa temat dynamiczny i rozwiązuje go przez rejestr", () => {
     const topic = schoolSubject.buildDynamicTopic!(dynamicData);
     expect(topic.id).toBe("dynamic");
-    expect(topic.objectives[0]?.hints.missing_element).toBeTruthy();
+    const hints = topic.objectives[0]!.hints;
+    expect(Object.keys(hints).sort()).toEqual(["confused_concept", "incomplete", "missing_element", "wrong_fact"]);
+    for (const hint of Object.values(hints)) {
+      // W trakcie zadania karty nie da się otworzyć, a szablon nie wie, ile brakuje ani co jest dobre.
+      expect(hint).not.toMatch(/kar(t|cie)|zagadnie|jedn(a|ej) |część/iu);
+      expect(hint.length).toBeLessThanOrEqual(60);
+    }
+
+    expect(hints.confused_concept).toBe("Chyba mylisz dwa pojęcia. Sprawdź użyte słowa.");
 
     const registry = createSubjectRegistry([schoolSubject]);
     const resolved = resolveLessonTopic(registry, {

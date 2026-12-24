@@ -8,7 +8,7 @@ import { AnswerGrid } from "../../components/AnswerGrid";
  * bierze je z prezentacji), a dziecko wybiera jedną z krótkich opcji —
  * odpowiedź `choice`. Wynik podświetlany z feedbacku serwera.
  */
-export function LessonShortAnswerView({ task, busy, optionOutcomes, dock, handlers }: ExerciseProps) {
+export function LessonShortAnswerView({ task, busy, optionOutcomes, celebrate = true, dock, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_short_answer" ? task.prompt : null;
   const options = prompt ? prompt.options : [];
   const optionRefs = useChoiceKeyboard({
@@ -25,6 +25,7 @@ export function LessonShortAnswerView({ task, busy, optionOutcomes, dock, handle
       content={<AnswerGrid
         options={options.map((option) => ({ id: option.id, label: option.text, content: null }))}
         outcomes={optionOutcomes}
+        celebrate={celebrate}
         disabled={busy}
         optionRefs={optionRefs}
         onChoose={handlers.onAnswerChoice}

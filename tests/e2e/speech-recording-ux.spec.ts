@@ -4,11 +4,13 @@ import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { createDatabase } from "@learning/server";
 import { readTestRunConfig } from "../test-run-config";
-import { installKidUiFixture } from "./helpers/kid-ui-fixture";
+import { installFakeMicrophone } from "./helpers/fake-microphone";
+import { installKidUiFixture, playSilentRecordings } from "./helpers/kid-ui-fixture";
 import { pictureVocabularyFixture } from "./helpers/picture-fixtures";
 import { E2E_SETUP_TOKEN } from "./helpers/parent-session";
 
 test.use({ trace: "off", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+test.beforeEach(({ page }) => playSilentRecordings(page));
 
 interface StableBox {
   x: number;
@@ -84,7 +86,7 @@ function currentFeedback(page: Page) {
  */
 async function taskSettled(page: Page): Promise<void> {
   await page.waitForFunction(() => {
-    if (document.querySelector('[data-testid="kid-recording"]') !== null) return true;
+    if (document.querySelector('[data-testid="kid-record"][data-phase="recording"]') !== null) return true;
     const disabled = [...document.querySelectorAll("[data-testid][disabled]")];
     const input = document.querySelector('[data-testid="kid-input"]');
     if (input !== null && !input.hasAttribute("disabled")) {
@@ -195,8 +197,9 @@ async function completeSpokenRecall(page: Page): Promise<void> {
   }
   if (await page.getByTestId("kid-technical-next").count()) {
     await page.getByTestId("kid-technical-next").click({ timeout: 15_000 });
+  } else {
+    await page.getByTestId("kid-next").click({ timeout: 15_000 });
   }
-  await page.getByTestId("kid-next").click({ timeout: 15_000 });
   await expect(currentFeedback(page)).toHaveCount(0);
 }
 
@@ -267,7 +270,7 @@ async function driveToAutoSpeechTask(page: Page, deckTitle: string): Promise<str
   throw new Error(`Nie napotkano zadania mowy (picture_speech/speech) w budżecie kroków sesji; served=${JSON.stringify(served)}`);
 }
 
-/** Ustawia poziom sztucznego mikrofonu (skala rms×4 z browser.ts). */
+/** Ustawia poziom sztucznego mikrofonu (rms). */
 async function setMicLevel(page: Page, level: number): Promise<void> {
   await page.evaluate((value) => {
     (window as unknown as { __kidMicLevel?: number }).__kidMicLevel = value;
@@ -336,91 +339,10 @@ async function createLearningTask(page: Page, name: string, recordingMode: "hold
   await expect(page.getByTestId("kid-input")).toBeVisible();
 }
 
-async function installFakeMicrophone(page: Page, deny = false): Promise<void> {
-  await page.addInitScript((shouldDeny) => {
-    // WR-02: sterowalny stan uprawnienia mikrofonu (Permissions API) —
-    // domyślnie "granted", żeby auto-próba działała bez promptu; test ustawia
-    // window.__kidMicPermission przed wejściem w zadanie mowy
-    Object.defineProperty(navigator, "permissions", {
-      configurable: true,
-      value: {
-        query: async () => ({
-          state: ((window as unknown as { __kidMicPermission?: string }).__kidMicPermission ?? "granted"),
-        }),
-      },
-    });
-    (window as unknown as { __microphoneTrackStops?: number }).__microphoneTrackStops = 0;
-    const track = {
-      kind: "audio",
-      stop: () => {
-        const state = window as unknown as { __microphoneTrackStops?: number };
-        state.__microphoneTrackStops = (state.__microphoneTrackStops ?? 0) + 1;
-      },
-      addEventListener: () => undefined,
-    };
-    const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
-    Object.defineProperty(navigator, "mediaDevices", {
-      configurable: true,
-      value: { getUserMedia: async () => {
-        if (shouldDeny) throw new DOMException("Permission denied", "NotAllowedError");
-        return stream;
-      } },
-    });
-    class FakeMediaRecorder {
-      static isTypeSupported(type: string): boolean { return type.includes("webm"); }
-      state = "inactive";
-      ondataavailable: ((event: { data: Blob }) => void) | null = null;
-      onstop: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      start(): void { this.state = "recording"; }
-      stop(): void {
-        this.state = "inactive";
-        const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67, 0x8c, 0x15, 0x49, 0xa9, 0x66, 0x87, 0x44, 0x89, 0x84, 0x44, 0x7a, 0x00, 0x00]);
-        queueMicrotask(() => {
-          this.ondataavailable?.({ data: new Blob([webm]) });
-          this.onstop?.();
-        });
-      }
-    }
-    (window as unknown as { MediaRecorder: typeof FakeMediaRecorder }).MediaRecorder = FakeMediaRecorder;
-    const decodedBuffer = (length: number, sampleRate: number) => ({
-      duration: length / sampleRate, length, sampleRate, numberOfChannels: 1,
-      getChannelData: () => new Float32Array(length),
-    });
-    class FakeAudioContext {
-      // PR #109 r2: auto-próba akceptuje wyłącznie stan "running" — fake mikrofonu
-      // jest zawsze gotowy do nasłuchu (brak polityki autoplay w teście)
-      readonly state = "running";
-      async decodeAudioData(): Promise<AudioBuffer> { return decodedBuffer(96_000, 48_000) as unknown as AudioBuffer; }
-      // sterowalny analyser: poziom mikrofonu (skala rms×4 z browser.ts)
-      // kontroluje test przez window.__kidMicLevel — domyślnie cisza
-      createMediaStreamSource() { return { connect: () => undefined }; }
-      createAnalyser() {
-        return {
-          fftSize: 256,
-          getFloatTimeDomainData: (samples: Float32Array) => {
-            const level = (window as unknown as { __kidMicLevel?: number }).__kidMicLevel ?? 0;
-            samples.fill(level / 4);
-          },
-          disconnect: () => undefined,
-        };
-      }
-      async close(): Promise<void> {}
-    }
-    class FakeOfflineAudioContext {
-      readonly destination = {};
-      constructor(readonly channels: number, readonly length: number, readonly sampleRate: number) {}
-      createBufferSource() { return { buffer: null as AudioBuffer | null, connect: () => undefined, start: () => undefined }; }
-      async startRendering(): Promise<AudioBuffer> { return decodedBuffer(this.length, this.sampleRate) as unknown as AudioBuffer; }
-    }
-    Object.defineProperty(window, "AudioContext", { configurable: true, value: FakeAudioContext });
-    Object.defineProperty(window, "OfflineAudioContext", { configurable: true, value: FakeOfflineAudioContext });
-  }, deny);
-}
-
 test("hold gesture handles keyboard, capture loss and release outside the button", async ({ page }) => {
   test.slow();
-  await installFakeMicrophone(page);
+  // Bez zgody pierwsze dotknięcie tylko włącza mikrofon.
+  await installFakeMicrophone(page, { level: 0, permission: "prompt" });
   await createLearningTask(page, `Gest ${randomUUID().slice(0, 6)}`);
   const button = page.getByTestId("kid-record");
   await expect(button).toHaveText(/Włącz mikrofon/);
@@ -506,20 +428,20 @@ test("hold gesture handles keyboard, capture loss and release outside the button
 });
 
 test("tryb toggle z profilu rodzica działa po odświeżeniu i nie pokazuje przełącznika dziecku", async ({ page }) => {
-  await installFakeMicrophone(page);
+  await installFakeMicrophone(page, { level: 0 });
   const name = `Toggle ${randomUUID().slice(0, 6)}`;
   await createLearningTask(page, name, "toggle");
   await expect(page.getByTestId("kid-record-mode")).toHaveCount(0);
   await expect(page.getByText("Wolisz nacisnąć raz? Zmień tryb")).toHaveCount(0);
 
   await page.reload();
-  await expect(page.getByTestId("kid-deck")).toBeVisible();
-  await page.getByTestId("kid-deck").filter({ hasText: `Dni dla ${name}` }).click();
+  await expect(page.getByTestId("kid-resume-session")).toBeVisible();
+  await page.getByTestId("kid-resume-session").filter({ hasText: `Dni dla ${name}` }).click();
   await expect(page.getByTestId("kid-record")).toBeVisible();
   await expect(page.getByTestId("kid-record-mode")).toHaveCount(0);
   const button = page.getByTestId("kid-record");
-  await button.click();
-  await expect(button).toHaveAttribute("data-ready", "true");
+  // Zgoda już jest: pierwsze dotknięcie od razu nagrywa.
+  await expect(button).toHaveText(/Nagraj/);
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
   await expect(button).toHaveAttribute("data-phase", "recording");
@@ -529,7 +451,7 @@ test("tryb toggle z profilu rodzica działa po odświeżeniu i nie pokazuje prze
 
 test("automat na zadaniu mowy sam nagrywa i sam kończy po wypowiedzi z ciszą", async ({ page }) => {
   test.slow();
-  await installFakeMicrophone(page);
+  await installFakeMicrophone(page, { level: 0 });
   const name = `Auto ${randomUUID().slice(0, 6)}`;
   await openPictureSpeechSession(page, name);
   const taskId = await driveToAutoSpeechTask(page, `Obrazki dla ${name}`);
@@ -537,7 +459,6 @@ test("automat na zadaniu mowy sam nagrywa i sam kończy po wypowiedzi z ciszą",
 
   // D-01: nagrywanie startuje samo po wyświetleniu zadania — bez kliknięcia
   await expect(button).toHaveAttribute("data-phase", "recording", { timeout: 10_000 });
-  await expect(page.getByTestId("kid-recording")).toBeVisible();
   await expect(button).toHaveAttribute("aria-pressed", "true");
 
   // D-03: mowa powyżej progu, potem cisza — VAD kończy nagrywanie samo
@@ -545,7 +466,7 @@ test("automat na zadaniu mowy sam nagrywa i sam kończy po wypowiedzi z ciszą",
   // wolniejszą realną kadencję próbkowania w headless). Domknięcie potwierdzamy
   // kartą wyniku i dokładnie jedną próbą w bazie — przejściowa faza idle trwa
   // krócej niż interwał pollowania atrybutu.
-  await setMicLevel(page, 0.2);
+  await setMicLevel(page, 0.05);
   await page.waitForTimeout(2_000);
   await setMicLevel(page, 0);
 
@@ -562,7 +483,7 @@ test("automat na zadaniu mowy sam nagrywa i sam kończy po wypowiedzi z ciszą",
 
 test("cisza bez wykrytej mowy anuluje automatyczne nagrywanie bez próby", async ({ page }) => {
   test.slow();
-  await installFakeMicrophone(page);
+  await installFakeMicrophone(page, { level: 0 });
   const name = `Cisza ${randomUUID().slice(0, 6)}`;
   await openPictureSpeechSession(page, name);
   const taskId = await driveToAutoSpeechTask(page, `Obrazki dla ${name}`);
@@ -571,9 +492,10 @@ test("cisza bez wykrytej mowy anuluje automatyczne nagrywanie bez próby", async
   // auto-start bez kliknięcia; poziom pozostaje 0 (cisza) przez cały limit
   await expect(button).toHaveAttribute("data-phase", "recording", { timeout: 10_000 });
   // SPEC §15: limit 15 s w trybie auto anuluje nagrywanie — bez próby, z krótkim
-  // komunikatem; przycisk wraca jako fallback do ręcznej próby
-  await expect(button).toHaveAttribute("data-phase", "idle", { timeout: 25_000 });
-  await expect(page.getByTestId("kid-record-status")).toContainText("Nie usłyszałem słowa");
+  // komunikatem; przycisk wraca jako fallback do ręcznej próby. Po 5 s ciszy nagrywanie
+  // staje na czas powtórzonego polecenia, więc końcem jest komunikat, a nie pierwsze `idle`.
+  await expect(page.getByTestId("kid-record-status")).toContainText("Nie słychać słowa. Dotknij i powiedz jeszcze raz.", { timeout: 30_000 });
+  await expect(button).toHaveAttribute("data-phase", "idle");
   await expect(button).toHaveAttribute("aria-pressed", "false");
   expect(await query<{ modality: string }>(
     "select modality from learning_app.attempts where task_id = $1", [taskId],
@@ -582,7 +504,7 @@ test("cisza bez wykrytej mowy anuluje automatyczne nagrywanie bez próby", async
 
 for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "Enter", "listen", "guidance", "skip"] as const) {
   test(`automatyczne nagranie reaguje na pierwszy ${action}`, async ({ page }) => {
-    await installFakeMicrophone(page);
+    await installFakeMicrophone(page, { level: 0 });
     const fixture = pictureVocabularyFixture();
     const source = fixture.tasks[0];
     if (!source || source.prompt.kind !== "picture_exposure") throw new Error("picture exposure fixture missing");
@@ -602,6 +524,16 @@ for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "
     page.on("request", (request) => {
       if (request.method() === "POST" && /\/tasks\/[^/]+\/attempts$/.test(new URL(request.url()).pathname)) submissions += 1;
     });
+    await page.addInitScript(() => {
+      const log: string[] = [];
+      (window as unknown as { __played: string[] }).__played = log;
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        log.push("start");
+        this.addEventListener("ended", () => log.push("end"), { once: true });
+        return play.call(this);
+      };
+    });
     await installKidUiFixture(page, fixture);
     await page.goto("/");
     await page.getByTestId("kid-profile").click();
@@ -610,7 +542,7 @@ for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "
     await expect(button).toHaveAttribute("data-phase", "recording");
     // Wysłanie audio wymaga wykrytej mowy oraz minimum 300 ms nagrania.
     if (action === "click" || action === "hold-touch") {
-      await page.evaluate(() => { (window as unknown as { __kidMicLevel: number }).__kidMicLevel = 0.2; });
+      await page.evaluate(() => { (window as unknown as { __kidMicLevel: number }).__kidMicLevel = 0.05; });
     }
     await page.waitForTimeout(400);
     if (action === "click" || action === "hold-touch") {
@@ -626,9 +558,21 @@ for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "
       await page.keyboard.press("Escape");
       await expect(button).toHaveAttribute("data-phase", "idle");
     } else if (action === "listen" || action === "guidance") {
-      await page.getByTestId(action === "listen" ? "kid-play" : "kid-guidance-play").click();
+      const speak = page.getByTestId(action === "listen" ? "kid-play" : "kid-guidance-play");
+      const spoken = () => page.evaluate(() => (window as unknown as { __played: string[] }).__played);
+      await speak.click();
+      // Porzucone nagranie nie jest wysyłane, a po głośniku automat wraca sam, tylko raz.
+      await expect.poll(spoken).toEqual(["start", "end"]);
+      await expect(button).toHaveAttribute("data-phase", "recording");
+      expect(submissions).toBe(0);
+      await button.focus();
+      await page.keyboard.press("Escape");
+      await expect(button).toHaveAttribute("data-phase", "idle", { timeout: 3_000 });
+      await speak.click();
+      await expect.poll(spoken).toEqual(["start", "end", "start", "end"]);
+      // Powrót automatu zmieniłby stan zaraz po dźwięku: dwie klatki wystarczą, żeby go zobaczyć.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       await expect(button).toHaveAttribute("data-phase", "idle");
-      await page.waitForTimeout(500);
       expect(submissions).toBe(0);
     } else if (action === "skip") {
       await expect(page.getByTestId("kid-skip")).toHaveCount(0);
@@ -645,7 +589,7 @@ for (const action of ["click", "Escape", "hold-touch", "hold-silent", "Space", "
 }
 
 test("bez nadanego uprawnienia mikrofonu automat nie startuje — dopiero świadomy przycisk (WR-02)", async ({ page }) => {
-  await installFakeMicrophone(page);
+  await installFakeMicrophone(page, { level: 0, permission: "prompt" });
   // fixture obrazkowy: pierwsze zadanie sesji to od razu picture_speech, więc
   // brak wcześniejszego użycia mikrofonu — auto-próba musi zapytać o uprawnienie
   const fixture = pictureVocabularyFixture();
@@ -661,20 +605,15 @@ test("bez nadanego uprawnienia mikrofonu automat nie startuje — dopiero świad
   }, null];
   await installKidUiFixture(page, fixture);
   await page.goto("/");
-  // świeża przeglądarka: zgoda na mikrofon jeszcze nie została nadana
-  await page.evaluate(() => {
-    (window as unknown as { __kidMicPermission?: string }).__kidMicPermission = "prompt";
-  });
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").first().click();
   await expect(page.getByTestId("kid-exercise")).toHaveAttribute("data-prompt-kind", "picture_speech");
   const button = page.getByTestId("kid-record");
 
-  // automat nie ruszył sam: faza idle bez kliku, brak wskaźnika nagrywania
+  // automat nie ruszył sam: faza idle bez kliku
   // (żadnego getUserMedia poza gestem użytkownika — WR-02)
   await page.waitForTimeout(1_500);
   await expect(button).toHaveAttribute("data-phase", "idle");
-  await expect(page.getByTestId("kid-recording")).toHaveCount(0);
 
   // pierwsza zgoda należy do świadomego naciśnięcia: przygotowanie mikrofonu…
   await button.click();
@@ -683,13 +622,12 @@ test("bez nadanego uprawnienia mikrofonu automat nie startuje — dopiero świad
   // …kolejne naciśnięcie rozpoczyna nagrywanie na ścieżce ręcznej
   await button.click();
   await expect(button).toHaveAttribute("data-phase", "recording", { timeout: 10_000 });
-  await expect(page.getByTestId("kid-recording")).toBeVisible();
   await button.click();
   await expect(button).toHaveAttribute("data-phase", "idle", { timeout: 30_000 });
 });
 
 test("microphone denial is available on request and leaves the written learning path available", async ({ page }) => {
-  await installFakeMicrophone(page, true);
+  await installFakeMicrophone(page, { level: 0, deny: true });
   await createLearningTask(page, `Bez mikrofonu ${randomUUID().slice(0, 6)}`);
   await page.getByTestId("kid-record").click();
   const microphoneStatus = page.getByTestId("kid-microphone-status");
@@ -734,7 +672,7 @@ test("speech feedback stays inline, explains fragments and exposes only the avai
         modality: "audio",
         feedback: {
           kind: "almost",
-          heardText: "Thursday ".repeat(10).trim(),
+          heardText: "Thursday ".repeat(20).trim(),
           fragments: [{ text: "Thurs", verdict: "almost" }, { text: "day", verdict: "unknown" }],
           speech: { recognition: "matched", pronunciation: "practice", referenceText: "Thursday" },
           referenceAudioAvailable: true,
@@ -769,10 +707,10 @@ test("speech feedback stays inline, explains fragments and exposes only the avai
   const card = page.getByTestId("kid-speech-feedback");
   await expect(card).toBeVisible();
   await expect(page.getByTestId("kid-target")).toHaveCount(0);
-  await expect(card).toContainText("Usłyszałem:");
+  await expect(card).toContainText("Słychać:");
   await expect(page.getByTestId("kid-reference-text")).toContainText("Thursday");
   const legend = page.getByRole("list", { name: "Legenda wymowy" });
-  await expect(legend).toContainText("poćwicz go");
+  await expect(legend).toContainText("podkreślone — poćwicz");
   // The focused heading's outline stays inside the scrolling box that holds it.
   const outlineClipped = await page.locator("#kid-speech-feedback-title").evaluate((heading) => {
     const style = getComputedStyle(heading);

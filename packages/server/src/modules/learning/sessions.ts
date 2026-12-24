@@ -65,6 +65,7 @@ import {
 import { readLearningSnapshot, type LearningSnapshotItem } from "./learning-snapshot";
 import { createMockTestPlan, issueMockTestTask, closeMockTest } from "./mock-tests";
 import { assertVocabularyDeck, type DeckKind } from "../materials";
+import { finalizeProcessingOfSession } from "./attempts";
 import {
   buildLessonSessionContext,
   createLessonTrainingSessionPlan,
@@ -80,6 +81,7 @@ import {
   closeLessonMockTest,
   isLessonMockPlan,
 } from "./lessons/lesson-mock-tests";
+import { discloseOpenCorrection, pendingLessonAnswer } from "./lessons/lesson-attempts";
 import { issueNextVocabularyPlanTask, skipsPlanSlot } from "./vocabulary-plan-tasks";
 import { issueVocabularyTask, type VocabularyTaskSnapshot } from "./vocabulary-task-issuance";
 
@@ -87,9 +89,9 @@ import { completeDisabledVoiceTask } from "./voice-task-lifecycle";
 import { beginSessionActivityReview, readSessionActivityResult } from "./session-activity";
 import type { SessionActivityReport } from "@learning/contracts";
 import { SKILL_PROJECTION_VERSION } from "./skill-projections";
-import { RESUME_WINDOW_MS, sessionTimeLimitMs } from "../../domain/session-limits";
+import { RESUME_WINDOW_MS, sessionTimeLimitMs, sessionTimeRemainingSeconds } from "../../domain/session-limits";
 import { isNonAssessedLessonTaskType, NON_ASSESSED_LESSON_TASK_TYPES } from "../../domain/lessons/session-task-types";
-import { withStoryCounters } from "./lessons/lesson-story-tasks";
+import { unissuedPlanSlots, withStoryCounters } from "./lessons/lesson-story-tasks";
 
 /** Po komunikacie „Jeszcze N” obietnica wobec dziecka waży więcej niż limit. */
 const PROMISE_REMAINING = 3;
@@ -181,6 +183,11 @@ async function lastActivityAt(tx: Tx, sessionId: string, startedAt: Date): Promi
   return latestDate.getTime() > startedAt.getTime() ? latestDate : startedAt;
 }
 
+/** Czy start zamknie tę aktywną sesję zamiast ją wznowić; lista zestawów dziecka pyta o to samo. */
+export async function isPastResumeWindow(tx: Tx, session: { id: string; startedAt: Date }, now: Date): Promise<boolean> {
+  return now.getTime() - (await lastActivityAt(tx, session.id, session.startedAt)).getTime() > RESUME_WINDOW_MS;
+}
+
 interface SessionActivityCounts {
   total: number;
   assessed: number;
@@ -189,6 +196,11 @@ interface SessionActivityCounts {
   /** Wydane zadania historyjki lekcji (sufiks planu). */
   story: number;
   lastActivity: Date;
+}
+
+async function markTimeLimitReached(tx: Tx, session: typeof learningSessions.$inferSelect): Promise<void> {
+  if (contextOf(session).timeLimitReached) return;
+  await tx.update(learningSessions).set({ context: { ...session.context, timeLimitReached: true } }).where(eq(learningSessions.id, session.id));
 }
 
 /** Liczniki zadań i ostatnia aktywność sesji jednym zapytaniem (gorąca ścieżka nextTask). */
@@ -228,7 +240,7 @@ async function sessionActivityAndCounts(
   };
 }
 
-async function sessionDto(tx: Tx, row: typeof learningSessions.$inferSelect, resumed: boolean): Promise<SessionDto> {
+async function sessionDto(tx: Tx, row: typeof learningSessions.$inferSelect, resumed: boolean, now: Date): Promise<SessionDto> {
   const counts = await taskCounts(tx, row.id);
   const snapshot = contextOf(row);
   return {
@@ -246,7 +258,10 @@ async function sessionDto(tx: Tx, row: typeof learningSessions.$inferSelect, res
     tasksIssued: counts.total,
     assessedTasksIssued: counts.assessed,
     startedAt: row.startedAt.toISOString(),
+    // Tylko kartkówka ma twardy limit; w nauce jest miękki (między zadaniami), więc go nie zapowiadamy.
+    ...(row.mode === "mock_test" ? { timeRemainingSeconds: sessionTimeRemainingSeconds(row.taskBudget, row.startedAt, now) } : {}),
     resumed,
+    serverTime: now.toISOString(),
   };
 }
 
@@ -325,15 +340,16 @@ export async function startSession(services: Services, input: SessionInput): Pro
       .for("update")
     )[0];
     if (active) {
-      const stale =
-        now.getTime() - (await lastActivityAt(tx, active.id, active.startedAt)).getTime() >
-        RESUME_WINDOW_MS;
+      const stale = await isPastResumeWindow(tx, active, now);
       if (active.deckId === valid.deckId && active.mode === mode && !stale) {
         const activeContext = contextOf(active);
         if ((activeContext.vocabularyFormat === "picture" || activeContext.supportsPictureVocabulary) && !valid.supportsPictureVocabulary) {
           throw new AppError("validation", { details: { reason: "picture_client_update_required" } });
         }
-        return sessionDto(tx, active, true);
+        await tx.update(learningSessions)
+          .set({ context: { ...active.context, resumedAt: now.toISOString() } })
+          .where(eq(learningSessions.id, active.id));
+        return sessionDto(tx, active, true, now);
       }
       if (!stale) throw new AppError("conflict", { message: "Wróć do rozpoczętej sesji albo zakończ ją przed nową." });
       if (active.mode === "mock_test") {
@@ -454,16 +470,16 @@ export async function startSession(services: Services, input: SessionInput): Pro
       await tx.update(learningSessions).set({ trainingPlan: plan, taskBudget: plan.taskBudget })
         .where(eq(learningSessions.id, row!.id));
       const plannedSession = (await tx.select().from(learningSessions).where(eq(learningSessions.id, row!.id)))[0]!;
-      return sessionDto(tx, plannedSession, false);
+      return sessionDto(tx, plannedSession, false, now);
     }
     if (mode === "training" && deckKind === "lesson") {
       const plan = await createLessonTrainingSessionPlan(services, tx, row!, now);
       await tx.update(learningSessions).set({ trainingPlan: plan, taskBudget: plan.taskBudget })
         .where(eq(learningSessions.id, row!.id));
       const plannedSession = (await tx.select().from(learningSessions).where(eq(learningSessions.id, row!.id)))[0]!;
-      return sessionDto(tx, plannedSession, false);
+      return sessionDto(tx, plannedSession, false, now);
     }
-    return sessionDto(tx, row!, false);
+    return sessionDto(tx, row!, false, now);
   });
 }
 
@@ -1102,7 +1118,8 @@ export async function nextTask(services: Services, sessionId: string): Promise<T
         // Ponowny odczyt nie rzuca na zepsutym planie: liczniki historyjki wtedy bez zmian.
         let plan: LessonTrainingSessionPlanSnapshot | null = null;
         try { plan = readLessonTrainingSessionPlan(session.trainingPlan); } catch { plan = null; }
-        return withStoryCounters(issuedTaskDto(session, issuedTask, assessedBefore, audioAllowed), plan);
+        const correction = await discloseOpenCorrection(tx, issuedTask.id, now);
+        return { ...withStoryCounters(issuedTaskDto(session, issuedTask, assessedBefore, audioAllowed), plan), ...await pendingLessonAnswer(tx, issuedTask.id), ...(correction ? { correction } : {}) };
       }
       const activity = await sessionActivityAndCounts(tx, id, session.startedAt, NON_ASSESSED_LESSON_TASK_TYPES);
       if (now.getTime() - activity.lastActivity.getTime() > RESUME_WINDOW_MS) {
@@ -1117,8 +1134,15 @@ export async function nextTask(services: Services, sessionId: string): Promise<T
       const timeUp = now.getTime() - session.startedAt.getTime() > sessionTimeLimitMs(session.taskBudget) && remaining > PROMISE_REMAINING;
       const closing = remaining <= 0 || timeUp;
       if (session.trainingPlan && "kind" in session.trainingPlan && session.trainingPlan.kind === "lesson") {
-        return issueNextLessonPlanTask(tx, session, now, counts, { closing });
+        const task = await issueNextLessonPlanTask(tx, session, now, counts, { closing });
+        // Wydana historyjka domyka lekcję: limit nie jest wtedy powodem jej końca.
+        if (!task && timeUp && counts.story === 0) {
+          const plan = readLessonTrainingSessionPlan(session.trainingPlan);
+          if (plan && unissuedPlanSlots(plan, counts).regular.length > 0) await markTimeLimitReached(tx, session);
+        }
+        return task;
       }
+      if (timeUp) await markTimeLimitReached(tx, session);
       if (closing) return null;
       return issueNextLessonTask(services, tx, session, now, remaining, counts.total);
     }
@@ -1156,6 +1180,7 @@ export async function nextTask(services: Services, sessionId: string): Promise<T
     // Bez testu integracyjnego: plan ze slotami mowy wymaga historii dziecka; regułę pokrywa `remainingPlanScreens`.
     if (now.getTime() - session.startedAt.getTime() > sessionTimeLimitMs(session.taskBudget) && remaining > PROMISE_REMAINING &&
         (planScreensFrom(session, counts.total, remaining) ?? remaining) > PROMISE_REMAINING) {
+      await markTimeLimitReached(tx, session);
       return null;
     }
 
@@ -1266,7 +1291,7 @@ export async function disableSessionMicrophone(services: Services, sessionId: st
       throw new AppError("validation");
     }
     if (session.state !== "active") throw new AppError("conflict", { message: "session is not active" });
-    if (!session.microphoneEnabled) return sessionDto(tx, session, true);
+    if (!session.microphoneEnabled) return sessionDto(tx, session, true, services.clock.now());
     const voiceTasks = await tx.select({ id: sessionTasks.id }).from(sessionTasks).where(and(
       eq(sessionTasks.sessionId, id), eq(sessionTasks.state, "issued"),
       inArray(sessionTasks.exerciseType, ["recall", "speech"]),
@@ -1278,7 +1303,7 @@ export async function disableSessionMicrophone(services: Services, sessionId: st
     }).where(eq(learningSessions.id, id));
     for (const task of voiceTasks) await completeDisabledVoiceTask(tx, id, task.id);
     const fresh = (await tx.select().from(learningSessions).where(eq(learningSessions.id, id)))[0]!;
-    return sessionDto(tx, fresh, true);
+    return sessionDto(tx, fresh, true, services.clock.now());
   });
 }
 
@@ -1338,13 +1363,15 @@ export async function completePresentation(
  * Opcjonalny raport aktywności (zebrany lokalnie przez FE) uruchamia JEDNĄ
  * ocenę poza transakcją zamknięcia wiedzy; wynik/błąd zwracany jest w polu
  * `activity` bez wpisywania punktów do zamrożonego raportu wiedzy.
+ * `requestedAt` sprzed ostatniego wznowienia: 409 `session_resumed`, sesja trwa, raport nieprzyjęty.
  */
 export async function endSession(
   services: Services,
   sessionId: string,
   activityReport?: SessionActivityReport,
+  requestedAt?: string,
 ): Promise<SessionSummaryDto> {
-  const summary = await closeSessionKnowledge(services, sessionId);
+  const summary = await closeSessionKnowledge(services, sessionId, requestedAt);
   if (activityReport !== undefined) {
     const result = await beginSessionActivityReview(services, sessionId, activityReport);
     return { ...summary, activity: result };
@@ -1353,11 +1380,15 @@ export async function endSession(
   return stored === null ? summary : { ...summary, activity: stored };
 }
 
-async function closeSessionKnowledge(services: Services, sessionId: string): Promise<SessionSummaryDto> {
+async function closeSessionKnowledge(services: Services, sessionId: string, requestedAt?: string): Promise<SessionSummaryDto> {
   const id = UuidSchema.parse(sessionId);
   return services.db.transaction(async (tx) => {
-    const session = await lockSession(tx, id);
+    let session = await lockSession(tx, id);
     let state = session.state as "active" | "completed" | "ended";
+    const { resumedAt } = contextOf(session);
+    if (state === "active" && requestedAt !== undefined && resumedAt !== undefined && Date.parse(requestedAt) < Date.parse(resumedAt)) {
+      throw new AppError("conflict", { message: "session was resumed after this end request", details: { reason: "session_resumed" } });
+    }
     if (session.mode === "mock_test") {
       if (isLessonMockPlan(session.mockTestPlan)) {
         // Kartkówka lekcji: zamknięcie wspólną ścieżką lekcji (raport per cel do
@@ -1385,6 +1416,11 @@ async function closeSessionKnowledge(services: Services, sessionId: string): Pro
         independentSuccesses: { recall: new Set(summaryRows.filter(r => r.skill === "recall").map(r => r.itemRevisionId)).size,
           spelling: new Set(summaryRows.filter(r => r.skill === "spelling").map(r => r.itemRevisionId)).size }, practiceItems: [] };
     }
+    // Trwające próby kończą się przed podsumowaniem: spóźniony wynik nie zmieni
+    // postępu, którego zamrożony raport nie pokazuje. Domknięcie może zmienić kontekst
+    // sesji. Kartkówka lekcji wyżej sama odrzuca wynik po zamknięciu, a przerwany slot
+    // zostaje w jej raporcie nieodpowiedziany.
+    if (await finalizeProcessingOfSession(tx, services, id)) session = await lockSession(tx, id);
     let endedAt = session.endedAt;
     if (state === "active") {
       endedAt = services.clock.now();
@@ -1400,7 +1436,7 @@ async function closeSessionKnowledge(services: Services, sessionId: string): Pro
     const rows = saved.success ? [] : await tx
       .select({
         itemId: itemRevisions.itemId, payload: itemRevisions.payload,
-        skill: assessments.skill, outcome: assessments.outcome, independent: assessments.independent,
+        skill: assessments.skill, outcome: assessments.outcome, reason: assessments.reason, independent: assessments.independent,
       })
       .from(assessments)
       .innerJoin(attempts, eq(attempts.id, assessments.attemptId))
@@ -1420,6 +1456,7 @@ async function closeSessionKnowledge(services: Services, sessionId: string): Pro
       endedAt: endedAt!.toISOString(),
       ...summarizeSessionAssessments(rows.map(row => ({ ...row, target: payloadToItem(row.payload).target }))),
       ...(lessonObjectives ? { objectives: lessonObjectives } : {}),
+      ...(contextOf(session).timeLimitReached ? { timeLimitReached: true } : {}),
     };
     if (!saved.success) {
       await tx.update(learningSessions)

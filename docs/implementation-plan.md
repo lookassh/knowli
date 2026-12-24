@@ -377,7 +377,7 @@ częścią tej regresji.
 Domyślny gest `hold` kończy nagranie po puszczeniu, z klawiaturą, anulowaniem,
 limitem i profilem `toggle` konfigurowanym przez rodzica. Mikrofon i nagranie są zwalniane po
 zatrzymaniu, anulowaniu, zmianie widoku i błędzie. UI pokazuje wiarygodne
-„Usłyszałem: …”, osobną ocenę wymowy i maksymalnie sześć fragmentów, gdzie
+„Słychać: …”, osobną ocenę wymowy i maksymalnie sześć fragmentów, gdzie
 `unknown` pozostaje neutralne. Odsłuch wzorca jest autoryzowany ponownie dla
 bieżącej próby i zapisuje ekspozycję przed wydaniem zasobu.
 

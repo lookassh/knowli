@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { AnimatePresence } from "motion/react";
 import type { TaskDto } from "@learning/contracts";
@@ -7,8 +7,8 @@ import { cssZoomOf, toLayoutPx } from "../layout/css-zoom";
 import { KID_FINE_POINTER_QUERY } from "../layout/viewport";
 import { useIsomorphicLayoutEffect } from "../layout/isomorphic-layout-effect";
 import classes from "./ExerciseFrame.module.css";
-import { useExerciseGuidance } from "./exercise-guidance";
-import { getExercisePresentation } from "./exercise-presentation";
+import { ExerciseAvatarContext, useExerciseGuidance } from "./exercise-guidance";
+import { getExercisePresentation, WRITTEN_PROMPTS } from "./exercise-presentation";
 import { feedbackCardMax, type FeedbackCardGeometry } from "./feedback-card-space";
 import {
   scheduleFeedbackDockReveal,
@@ -49,6 +49,7 @@ export function ExerciseFrame({
 }): ReactElement {
   const presentation = getExercisePresentation(task);
   const guidance = useExerciseGuidance();
+  const avatarKey = useContext(ExerciseAvatarContext);
   const materialRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -66,6 +67,8 @@ export function ExerciseFrame({
   const hasDock = dock !== undefined;
   // A task without a primary action gets no empty 54px slot (before or under the dock).
   const hasActions = actions !== undefined && actions !== null && actions !== false;
+  // Bez właściwości drugi przycisk nigdy się nie pojawi, więc nie ma pustego rzędu; `false`/`null` trzyma mu miejsce.
+  const hasSecondary = secondaryActions !== undefined;
   const flowFeedback = feedbackLayout === "flow";
 
   // Revealing is tied to a dock/task and viewport mode, never to the newly
@@ -92,7 +95,8 @@ export function ExerciseFrame({
       // Także panel w przepływie (`flow`) i przełączenie trybu strony — pomiar
       // nakładki (efekt niżej) działa tylko w układzie `overlay`.
       syncFrameFull(overlay);
-      const frameOverflows = flowFeedback && frameRoot !== null && frameRoot !== undefined
+      // Rama z nakładką przewija się tylko przy powiększonym tekście (ExerciseFrame.module.css).
+      const frameOverflows = frameRoot !== null && frameRoot !== undefined && (flowFeedback || getComputedStyle(frameRoot).overflowY === "auto")
         && frameRoot.scrollHeight > frameRoot.clientHeight + 1;
       const required = page.dataset.zoomed === "true" || page.dataset.viewportVeryShort === "true" || frameOverflows;
       const shouldReveal = shouldRevealFeedbackDock(revealStateRef.current, overlay, required);
@@ -186,7 +190,7 @@ export function ExerciseFrame({
       // Prostokąty są w px ekranu, a offsetHeight i scrollTop w px wewnętrznych
       // (zoom dużego okna) — krawędzie z prostokątów przeliczamy przed porównaniem.
       const contentBottom = content && content.children.length > 0
-        ? toLayoutPx(Math.max(...[...content.children].map((child) => child.getBoundingClientRect().bottom)), material)
+        ? toLayoutPx(visibleBottomOf(content), material)
         : null;
       // Górna krawędź panelu z prostokąta nakładki — ułamkowa, bez zaokrąglenia
       // offsetHeight. Nakładka nie ma transformacji: animacja wejścia działa na
@@ -200,8 +204,10 @@ export function ExerciseFrame({
       // Bramka rezerwy zatrzaskuje się na cały panel: późniejsze pomiary
       // (rAF, ResizeObserver) nie włączają jej wbrew pierwszemu pomiarowi,
       // a włącza ją dopiero realna zakładka po zmianie rozmiaru.
+      let settle = false;
       if (gatedDockRef.current?.overlay !== overlay) {
         gatedDockRef.current = { overlay, enabled: covers };
+        settle = true;
       } else if (covers) {
         gatedDockRef.current.enabled = true;
       }
@@ -227,8 +233,10 @@ export function ExerciseFrame({
         if (scrolledKeyRef.current?.overlay !== overlay || scrolledKeyRef.current.key !== scrollKey) {
           scrolledKeyRef.current = { overlay, key: scrollKey };
           material.scrollTop += overlap + 8;
+          settle = true;
         }
       }
+      if (settle) showFirstWrong(material);
     };
     measureRef.current = measure;
     measure("layout");
@@ -281,8 +289,8 @@ export function ExerciseFrame({
     : undefined;
 
   return (
-    <div className={`kid-exercise-frame ${classes.root}`} data-testid="kid-exercise" data-prompt-kind={task.prompt.kind} data-feedback-layout={feedbackLayout} data-action-layout={actionLayout}>
-      <ExerciseInstruction instruction={presentation.instruction} icon={presentation.icon} audio={instructionAudio} guidance={guidance} />
+    <div className={`kid-exercise-frame ${classes.root}`} data-testid="kid-exercise" data-prompt-kind={task.prompt.kind} data-writing={WRITTEN_PROMPTS.has(task.prompt.kind) || undefined} data-feedback-layout={feedbackLayout} data-action-layout={actionLayout}>
+      <ExerciseInstruction instruction={presentation.instruction} avatarKey={avatarKey} audio={instructionAudio} guidance={guidance} />
       <div ref={materialRef} className={`kid-material ${classes.material}`} data-testid="kid-material">
         <div className={`kid-material-content ${classes.materialContent}`} style={reserveStyle} data-dock-reserve={reserveActive || undefined}>{content}</div>
       </div>
@@ -299,14 +307,14 @@ export function ExerciseFrame({
         ) : (
           <>
             {hasActions && <div data-testid="kid-primary-slot" className={classes.primary}>{actions}</div>}
-            <div data-testid="kid-secondary-slot" className={classes.secondary}>{secondaryActions}</div>
+            {hasSecondary && <div data-testid="kid-secondary-slot" className={classes.secondary}>{secondaryActions}</div>}
           </>
         ))}
         <AnimatePresence mode="popLayout" initial={false}>
           {dock ? (flowFeedback ? <div key="kid-dock" ref={overlayRef} className={classes.flowDock}>{dock}</div> : (
             <div key="kid-dock" ref={anchorRef} className={classes.dockAnchor}>
               {hasActions && <div data-testid="kid-primary-slot" className={classes.primary} aria-hidden="true" />}
-              <div data-testid="kid-secondary-slot" className={classes.secondary} aria-hidden="true" />
+              {hasSecondary && <div data-testid="kid-secondary-slot" className={classes.secondary} aria-hidden="true" />}
               <div ref={overlayRef} className={`kid-feedback-overlay ${classes.dockOverlay}`}>{dock}</div>
             </div>
           )) : null}
@@ -408,6 +416,24 @@ function syncFrameFull(overlay: HTMLElement): void {
   overlay.toggleAttribute("data-frame-full", full);
 }
 
+/** Pierwszy element z ✕ wraca nad górną krawędź materiału: panel nazywa pomyłkę, więc dziecko ma ją widzieć. */
+function showFirstWrong(material: HTMLElement): void {
+  const mark = material.querySelector(".kid-outcome-mark--wrong");
+  if (!mark?.parentElement) return;
+  // 10px: ✕ wystaje ponad element.
+  const hidden = toLayoutPx(material.getBoundingClientRect().top - mark.parentElement.getBoundingClientRect().top, material) + 10;
+  if (hidden > 0) material.scrollTop -= hidden;
+}
+
+/**
+ * Dolna krawędź widocznej treści. Mikrofon rezerwuje pod przyciskiem stały wiersz komunikatu;
+ * pusty wiersz pod panelem niczego nie zasłania, a liczony jako treść wypychał pytanie za górną krawędź.
+ */
+function visibleBottomOf(content: HTMLElement): number {
+  return Math.max(...[...content.children].map((child) =>
+    ((child.matches(".kid-record-controls") && child.lastElementChild) || child).getBoundingClientRect().bottom));
+}
+
 /**
  * Geometria ramy dla `feedbackCardMax`: prostokąty względem górnej krawędzi ramy, w px
  * wewnętrznych; `null`, gdy brak treści albo rama się przepełnia (komunikat z przewijaną ramą
@@ -420,7 +446,7 @@ function cardGeometry(frame: HTMLElement, card: HTMLElement, overlay: HTMLElemen
   // Pełny odstęp to podstawa elementu-odstępu zwartej ramy; gdzie go nie ma — `auto`, czyli 0.
   const fullOffset = Number.parseFloat(getComputedStyle(frame, "::before").flexBasis) || 0;
   const frameTop = frame.getBoundingClientRect().top;
-  const contentBottom = Math.max(...[...content.children].map((child) => child.getBoundingClientRect().bottom));
+  const contentBottom = visibleBottomOf(content);
   return {
     frameHeight: frame.offsetHeight,
     contentBottom: toLayoutPx(contentBottom - frameTop, material),

@@ -28,7 +28,7 @@ afterEach(cleanup);
 
 describe("PictureListeningView", () => {
   it("sends choices immediately, keeps pending neutral and keeps audio separate", () => {
-    const props = makeExerciseProps(task);
+    const props = makeExerciseProps(task, { listenStimulus: { state: "open", playing: false } });
     renderKid(<PictureListeningView {...props} />);
 
     fireEvent.click(screen.getAllByTestId("kid-option")[0]!);

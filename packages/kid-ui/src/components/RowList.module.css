@@ -64,3 +64,21 @@
   margin-top: 6px;
   min-width: 0;
 }
+
+/* Powiększony tekst na wąskim ekranie: treść schodzi pod ikonę i głośnik, bo obok nich łamałaby słowa w środku. */
+@container (max-width: 13rem) {
+  :global(.kid-ui) .body {
+    grid-area: 2 / 1 / auto / -1;
+    margin-top: 8px;
+  }
+
+  :global(.kid-ui) .trailing {
+    grid-column: -2;
+  }
+}
+
+:global(.kid-ui) .actions {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  min-width: 0;
+}

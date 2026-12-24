@@ -294,8 +294,12 @@ test("cyfra działa z klawiatury w ciemnym motywie, pokazuje błąd i pozwala sp
   await page.keyboard.press("Enter");
   await firstAnswerStarted;
   expect(submitted[0]).toMatchObject({ modality: "choice", optionId: "10000000-0000-4000-8000-000000000009" });
-  await expect.poll(() => options.evaluateAll((elements) => elements.map((element) => (element as HTMLButtonElement).disabled)))
-    .toEqual([true, true, true]);
+  await expect.poll(() => options.evaluateAll((elements) => elements.map((element) => element.getAttribute("aria-disabled"))))
+    .toEqual(["true", "true", "true"]);
+  // Wybrana odpowiedź czeka z fokusem, a drugie naciśnięcie niczego nie wysyła.
+  await expect(options.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  expect(submitted).toHaveLength(1);
   expect(await material.evaluate((element) => element.scrollTop)).toBe(scrollBeforeAnswer);
 
   releaseFirstAnswer();
@@ -344,9 +348,12 @@ test("cyfra działa z klawiatury w ciemnym motywie, pokazuje błąd i pozwala sp
   const afterRetry = await options.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().y));
   expect(Math.max(...afterRetry.map((position, index) => Math.abs(position - initialPositions[index]!)))).toBeLessThanOrEqual(6);
 
-  await options.nth(0).click();
+  // W drugiej próbie „żółty” stoi już na innym miejscu.
+  const yellow = options.filter({ hasText: "żółty" });
+  await expect(options.first()).not.toContainText("żółty");
+  await yellow.click();
   await expect(page.getByTestId("kid-feedback")).toBeVisible();
-  await expect(options.nth(0)).toHaveClass(/kid-option--correct/);
+  await expect(yellow).toHaveClass(/kid-option--correct/);
   expect(submitted[1]).toMatchObject({ modality: "choice", optionId: "10000000-0000-4000-8000-000000000008" });
   await page.screenshot({ path: testInfo.outputPath("picture-choice-feedback-success.png") });
 });
