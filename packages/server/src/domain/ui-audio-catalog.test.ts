@@ -25,6 +25,7 @@ describe("katalog stałych wskazówek audio", () => {
       end_question: "Kończymy na dziś?",
       ask_parent_deck: "Poproś rodzica o zestaw do nauki.",
       recall_question: "Jak jest po angielsku?",
+      end_set_question: "Kończymy ten zestaw?",
     });
     expect(isUiAudioAssetMetadata({
       purpose: "kid_ui_guidance", uiAudioKey: "end_question", text: UI_AUDIO_EXTRA_TEXTS.end_question,

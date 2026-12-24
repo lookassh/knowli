@@ -115,7 +115,9 @@ export function DeckScreen({
   const endButtonRef = useRef<HTMLButtonElement>(null);
   const guidanceKey = decks.length > 0 ? "deck_select" : hasGuidance("ask_parent_deck") ? "ask_parent_deck" : null;
   const guidance = onGuidance && guidanceKey && <GuidanceButton audioKey={guidanceKey} onPlay={onGuidance} testId="kid-deck-guidance" />;
-  const onAskEnd = onEndActive && ((deck: KidDeckDto) => { setAskedDeck(deck); void endVoice?.onPlay(); });
+  // Nagranie pyta o zestaw, więc przy kartkówce głosu nie ma.
+  const endVoiceOf = (deck: KidDeckDto | null) => deck?.activeSession?.mode === "mock_test" ? undefined : endVoice?.onPlay;
+  const onAskEnd = onEndActive && ((deck: KidDeckDto) => { setAskedDeck(deck); void endVoiceOf(deck)?.(); });
   const dismissEndQuestion = () => {
     setAskedDeck(null);
     endVoice?.onStop();
@@ -211,10 +213,11 @@ export function DeckScreen({
         <EndSessionConfirm
           open={askedDeck !== null}
           mockTest={askedDeck?.activeSession?.mode === "mock_test"}
+          fromList
           busy={false}
           onContinue={() => { setAskedDeck(null); if (askedDeck) onStart(askedDeck.deckId); }}
           onEnd={() => { setAskedDeck(null); if (askedDeck) onEndActive?.(askedDeck); }}
-          onSpeak={endVoice?.onPlay}
+          onSpeak={endVoiceOf(askedDeck)}
           onDismiss={dismissEndQuestion}
         />
       </KidScreen.Content>

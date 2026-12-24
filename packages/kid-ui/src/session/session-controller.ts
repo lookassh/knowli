@@ -671,9 +671,9 @@ export class LearningSessionController {
     if (this.#endConfirmSessionId === null && this.#voiceLed()) void this.#speak("retry", undefined, { cachedOnly: true });
   }
 
-  /** „Kończymy na dziś?” na głos: samo po otwarciu pytania i z przycisku. */
+  /** Pytanie o koniec na głos, to samo co na ekranie: samo po otwarciu i z przycisku. */
   async speakEndQuestion(): Promise<void> {
-    if (this.#voiceLed()) await this.#speak("end_question");
+    if (this.#voiceLed()) await this.#speak(this.#learning() ? "end_question" : "end_set_question");
   }
 
   /**

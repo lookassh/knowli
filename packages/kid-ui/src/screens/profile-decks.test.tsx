@@ -322,7 +322,7 @@ describe("profile and deck screens", () => {
     it("warns a non-reader's started mock test about unchecked tasks", () => {
       renderKid(<DeckScreen {...props()} decks={[{ ...started, resumeOnly: true, activeSession: { sessionId: id(30), mode: "mock_test" } }]} />);
       fireEvent.click(screen.getByTestId("kid-end-active-session"));
-      expect(screen.getByRole("alertdialog").textContent).toContain("Niezrobione zadania zostaną niesprawdzone.");
+      expect(screen.getByRole("alertdialog").textContent).toContain("Reszty zadań nie sprawdzimy.");
     });
   });
 

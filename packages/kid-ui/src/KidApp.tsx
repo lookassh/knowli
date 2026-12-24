@@ -245,7 +245,7 @@ function KidAppContent({
               headerActions={actions}
               onGuidance={(key: UiAudioAnyKey) => controller.playGuidance(key)}
               hasGuidance={(key) => controller.hasGuidance(key)}
-              {...(profile?.canRead === false && controller.hasGuidance("end_question")
+              {...(profile?.canRead === false && controller.hasGuidance("end_set_question")
                 ? { endVoice: { onPlay: () => controller.speakEndQuestion(), onStop: () => controller.stopGuidance() } } : {})}
             />
           </ScreenTransition>

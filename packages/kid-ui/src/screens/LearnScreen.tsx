@@ -515,7 +515,7 @@ export function LearnScreen({
         busy={endBlocked}
         onContinue={closeEndConfirm}
         onEnd={confirmEnd}
-        {...(!canRead && controller.hasGuidance("end_question") ? { onSpeak: () => controller.speakEndQuestion() } : {})}
+        {...(!canRead && screen.session.mode !== "mock_test" && controller.hasGuidance("end_question") ? { onSpeak: () => controller.speakEndQuestion() } : {})}
       />
     </main>
   );

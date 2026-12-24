@@ -10,6 +10,7 @@ export const UI_AUDIO_EXTRA_TEXTS = {
   end_question: messages.kid.endConfirmTitle,
   ask_parent_deck: messages.kid.noDecksAskParent,
   recall_question: messages.kid.instructionRecall,
+  end_set_question: messages.kid.endConfirmSetTitle,
 } satisfies Record<UiAudioExtraKey, string>;
 
 export const UI_AUDIO_ALL_TEXTS: Record<UiAudioAnyKey, string> = { ...UI_AUDIO_TEXTS, ...UI_AUDIO_EXTRA_TEXTS };
@@ -37,6 +38,7 @@ export const UI_AUDIO_STYLES = {
   end_question: "ui_closing",
   ask_parent_deck: "ui_guidance",
   recall_question: "ui_guidance",
+  end_set_question: "ui_closing",
 } satisfies Record<UiAudioAnyKey, TtsRoleStyle>;
 
 export function isUiAudioAssetMetadata(value: unknown): value is {

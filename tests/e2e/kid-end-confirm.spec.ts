@@ -107,8 +107,8 @@ test("mock test confirmation says unanswered tasks stay unchecked", async ({ pag
   await page.getByTestId("kid-mock-start").click();
   await page.getByTestId("kid-mock-confirm").click();
   await page.getByTestId("kid-end").click();
-  const sheet = page.getByRole("alertdialog", { name: "Kończymy na dziś?" });
-  await expect(sheet).toContainText("Niezrobione zadania zostaną niesprawdzone.");
+  const sheet = page.getByRole("alertdialog", { name: "Kończymy kartkówkę?" });
+  await expect(sheet).toContainText("Reszty zadań nie sprawdzimy.");
   await expect(sheet).not.toContainText("zapisane");
 });
 

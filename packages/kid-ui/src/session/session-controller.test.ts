@@ -6990,6 +6990,22 @@ describe("LearningSessionController — głos dla dziecka, które jeszcze nie cz
     expect(harness.names()).toHaveLength(1);
   });
 
+  it("na liście zestawów pytanie brzmi jak na ekranie; bez jego nagrania zostaje cisza, nie inne zdanie", async () => {
+    for (const missing of [[], ["end_set_question"]]) {
+      const state = baseState();
+      state.profiles = [NON_READER];
+      state.decks = [PICTURE_DECK];
+      const harness = voiceHarness(state, {}, missing);
+      await harness.controller.start();
+      await harness.controller.selectProfile(PROFILE_A.childId);
+      await flush();
+      harness.plays.length = 0;
+      void harness.controller.speakEndQuestion();
+      await flush();
+      expect(harness.names()).toEqual(missing.length === 0 ? ["voice:end_set_question"] : []);
+    }
+  });
+
   it.each([
     { missing: [] as string[], played: "voice:recall_question" },
     { missing: ["recall_question"], played: "voice:recall" },

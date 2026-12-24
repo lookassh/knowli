@@ -713,8 +713,10 @@ export const messages = {
     end: "Koniec",
     // Potwierdzenie ✕ „Koniec” w nagłówku sesji.
     endConfirmTitle: "Kończymy na dziś?",
+    endConfirmSetTitle: "Kończymy ten zestaw?",
+    endConfirmMockTestTitle: "Kończymy kartkówkę?",
     endConfirmSaved: "Twoje odpowiedzi są już zapisane.",
-    endConfirmMockTest: "Niezrobione zadania zostaną niesprawdzone.",
+    endConfirmMockTest: "Reszty zadań nie sprawdzimy.",
     endConfirmContinue: "Ćwiczę dalej",
     endConfirmEnd: "Zakończ",
     summaryTitle: "Gotowe!",

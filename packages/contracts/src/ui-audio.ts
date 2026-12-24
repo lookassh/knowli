@@ -22,7 +22,7 @@ export const UiAudioKeySchema = z.enum([
 export type UiAudioKey = z.infer<typeof UiAudioKeySchema>;
 
 /** Nagrania dodane po pierwszym wdrożeniu: ich brak nie odbiera głosu ani nie blokuje startu nauki. */
-export const UiAudioExtraKeySchema = z.enum(["recognition", "end_question", "ask_parent_deck", "recall_question"]);
+export const UiAudioExtraKeySchema = z.enum(["recognition", "end_question", "ask_parent_deck", "recall_question", "end_set_question"]);
 export type UiAudioExtraKey = z.infer<typeof UiAudioExtraKeySchema>;
 /** Każdy klucz, który klient może zagrać, a worker nagrać. */
 export const UiAudioAnyKeySchema = z.enum([...UiAudioKeySchema.options, ...UiAudioExtraKeySchema.options]);
