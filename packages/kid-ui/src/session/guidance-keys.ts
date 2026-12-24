@@ -36,6 +36,8 @@ export function feedbackGuidanceKey(feedback: ShownFeedback, exerciseType: strin
  * mówi to, co stoi na ekranie: gdy żadne nagranie nie znaczy tego samego, głośnika nie ma.
  */
 export function resultSpeakerKey(feedback: ShownFeedback, task: Pick<TaskDto, "exerciseType" | "prompt">, canRead: boolean, afterSolution = false): UiAudioKey | null {
+  // Wynik wymowy ma już głośnik „Posłuchaj, jak to brzmi”: drugi obok mylił dzieci.
+  if (feedback.modality === "audio" && feedback.dto?.referenceAudioAvailable) return null;
   const key = feedbackGuidanceKey(feedback, task.exerciseType, canRead);
   if (!canRead) return key;
   if (key === "dont_remember" || (key === "correct" && afterSolution)) return null;

@@ -384,6 +384,19 @@
   color: inherit;
 }
 
+/* Tytuł i wszystko pod nim zaczyna się przy jednej lewej krawędzi, obok odznaki wyniku. */
+.content :global(:is(.kid-feedback-text, .kid-feedback-later, .kid-heard-text, .kid-lesson-feedback__hint, .kid-spelling-row-label, .kid-speech-feedback__body, .kid-speech-feedback__heard)) {
+  text-align: start;
+}
+
+.content :global(:is(.kid-solution, .kid-lesson-feedback, .kid-fragments, .kid-spelling-row, .kid-speech-feedback__word, .kid-speech-feedback__legend)) {
+  justify-content: start;
+}
+
+.content :global(:is(.kid-lesson-feedback, .kid-spelling-diff)) {
+  justify-items: start;
+}
+
 /* Treść karty dziedziczy kolor panelu (`on-*-container`), nie własne role
    stanu, które były dobrane do szarej powierzchni. */
 .dock .content :global(.kid-speech-feedback),
@@ -401,7 +414,7 @@
 
 /* Fokus nagłówka mowy w kolorze treści panelu: akcent (primary) może mieć
    kontrast <3:1 na tłach error/warm. */
-.dock .content :global(.kid-speech-feedback__heard:focus) {
+.dock .content :global(.kid-speech-feedback__heard:focus-visible) {
   outline-color: currentColor;
 }
 

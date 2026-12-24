@@ -626,6 +626,12 @@ test("on the narrowest phone the pronunciation card cuts no text and its referen
     expect(await part.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // Wzorzec stoi cały ponad blednącym brzegiem karty, a głośnik jest jeden.
+  const [word, view] = [(await page.getByTestId("kid-reference-text").boundingBox())!, (await page.locator(".kid-speech-feedback__body").boundingBox())!];
+  expect(word.y).toBeGreaterThanOrEqual(view.y);
+  expect(word.y + word.height, "the word above the fading edge").toBeLessThanOrEqual(view.y + view.height - 32);
+  await expect(page.getByTestId("kid-feedback-dock").locator("button:has(.kid-icon)").filter({ has: page.locator("[data-icon='volume']") })).toHaveCount(1);
+  await expect(page.getByTestId("kid-feedback-dock").getByTestId("kid-guidance-play")).toHaveCount(0);
   // Legenda stoi pod krawędzią karty: tekst przy niej blednie, dopóki dziecko nie przewinie do końca.
   const body = page.locator(".kid-speech-feedback__body");
   expect(await body.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(8);
@@ -647,4 +653,57 @@ test("in landscape the pronunciation card shows its title and the word whole", a
     await expect(part).toBeInViewport({ ratio: 1 });
   }
   expect(await cutLines(page)).toEqual([]);
+});
+
+/** Lewy brzeg pierwszego wiersza każdego widocznego tekstu w karcie wyniku (z zapasem na tło zaznaczenia). */
+async function textEdges(page: Page): Promise<Record<string, number>> {
+  return page.locator(".kid-feedback-content, .kid-speech-feedback__body").evaluate((card) => {
+    const edges: Record<string, number> = {};
+    for (const block of card.querySelectorAll("h2, h2 > *, h3, p, li, .kid-lesson-compare__label, .kid-lesson-compare__answer, .kid-spelling-row-label, .kid-spelling-row > :last-child")) {
+      const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const lefts: number[] = [];
+      while (texts.nextNode()) {
+        if (texts.currentNode.parentElement!.closest(".kid-visually-hidden")) continue;
+        range.selectNodeContents(texts.currentNode);
+        lefts.push(...[...range.getClientRects()].map((rect) => rect.left));
+      }
+      if (lefts.length > 0) edges[block.textContent!.slice(0, 40)] = Math.round(Math.min(...lefts) - card.getBoundingClientRect().left);
+    }
+    return edges;
+  });
+}
+
+const gap = task({ kind: "lesson_gap", instructionPl: "Uzupełnij.", stemWithGap: "He ___ football.", contentLocale: "en-GB" }, "lesson_gap");
+for (const [name, shown, feedback, answer] of [
+  ["a choice", choice, { kind: "incorrect", correctText: "plays" }, null],
+  ["a spelling mistake", recall, spelling, "rabit"],
+  ["a gap", gap, { kind: "lesson_hint", hintPl: "Dodaj -s.", correctText: "He plays football.", answerSegments: [{ text: "He ", state: "plain" }, { text: "play", state: "pill" }, { text: " football.", state: "plain" }] }, "play"],
+  ["a calculation", calculation, { kind: "lesson_hint", hintPl: "Zamień jednostkę.", correctText: "50 m", answerSegments: [{ text: "75 m", state: "plain" }] }, "75 m"],
+] as [string, TaskDto, FeedbackDto, string | null][]) {
+  test(`everything in the result panel starts at the same left edge: ${name}`, async ({ page }) => {
+    await open(page, PHONE, shown, [attempt(feedback, answer === null ? "choice" : "text")]);
+    if (answer === null) {
+      await page.getByTestId("kid-option").first().click();
+      await settled(page);
+    } else await write(page, answer);
+    for (const [text, left] of Object.entries(await textEdges(page))) expect(left, text).toBeLessThanOrEqual(10);
+    // Odpowiedź bez zaznaczeń stoi już w polu powyżej; z zaznaczeniem zostaje w panelu.
+    await expect(page.getByTestId("kid-lesson-answer-segments")).toHaveCount(name === "a gap" ? 1 : 0);
+    if (answer !== null) await expect(page.locator(".kid-exercise-frame").locator("input, textarea").first()).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("the pronunciation result does not look like a field, and keyboard focus stays visible", async ({ page }) => {
+  const speech = task({ kind: "speech", text: "rabbit", audioAssetId: u(900), imageAssetId: null, visualType: "none" }, "speech", "source_to_target");
+  await open(page, PHONE, speech, [attempt({ kind: "great", heardText: "rabbit", referenceAudioAvailable: true, speech: { recognition: "matched", pronunciation: "good", referenceText: "rabbit" } }, "audio")], { microphone: true });
+  await settled(page);
+  const title = page.locator("#kid-speech-feedback-title");
+  await expect(title).toBeFocused();
+  await expect(title).toHaveCSS("outline-style", "none");
+  for (const [text, left] of Object.entries(await textEdges(page))) expect(left, text).toBeLessThanOrEqual(10);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await title.evaluate((node: HTMLElement) => { node.blur(); node.focus(); });
+  await expect(title).toHaveCSS("outline-style", "solid");
 });

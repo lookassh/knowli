@@ -163,7 +163,8 @@ export function LessonAnswerComparison({ answerSegments, correctText, correctSeg
   /** Tytuł karty nazywa już rozwiązanie: samo stoi wtedy bez powtórzonej etykiety. */
   titled?: boolean;
 }): ReactElement | null {
-  const given = answerSegments !== null && answerSegments.length > 0 ? answerSegments : null;
+  // Bez zaznaczeń wiersz tylko powtarza to, co stoi w polu zadania nad panelem.
+  const given = answerSegments?.some((segment) => segment.state !== "plain") ? answerSegments : null;
   if (given === null && correctText === null) return null;
   // Etykiety z boku tylko przy krótkim pojedynczym słowie: kolumna odpowiedzi ma
   // szerokość słowa, więc dłuższe stoi pod etykietą na całą szerokość karty

@@ -72,6 +72,11 @@ describe("głośnik wyniku mówi to samo co ekran", () => {
     expect(recordingOf({ ...row, modality: "audio" }, true)).toBe(row.recording);
   });
 
+  it("wynik wymowy z nagraniem wzorca ma jeden głośnik: „Posłuchaj, jak to brzmi”", () => {
+    const row = { ...SPOKEN[3]!, modality: "audio" as const, dto: { ...SPOKEN[3]!.dto!, referenceAudioAvailable: true } };
+    expect([recordingOf(row, true), recordingOf(row, false)]).toEqual([null, null]);
+  });
+
   // Głos prowadzi to dziecko, więc zawsze coś słyszy, a głośnik powtarza dokładnie to.
   it("dziecko, które nie czyta: głośnik powtarza głos, a nieocenione nie brzmi jak pominięte", () => {
     const heard = (row: Row) => say[feedbackGuidanceKey(feedbackOf(row), row.task.exerciseType, false)];

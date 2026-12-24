@@ -1798,7 +1798,8 @@
   color: var(--kid-text);
 }
 
-/* The 4px inset keeps the heading's focus outline (3px + 1px offset) inside
+/* Tytuł dostaje fokus programowo, więc ramka tylko przy klawiaturze: stała wygląda jak pole do wpisania.
+   The 4px inset keeps the heading's focus outline (3px + 1px offset) inside
    this scrolling box instead of clipped at its edge. */
 .kid-speech-feedback__body {
   box-sizing: border-box;
@@ -1821,6 +1822,10 @@
 }
 
 .kid-speech-feedback__heard:focus {
+  outline: none;
+}
+
+.kid-speech-feedback__heard:focus-visible {
   outline: 3px solid var(--kid-accent);
   outline-offset: 1px;
   border-radius: var(--kid-shape-xs);
@@ -1833,7 +1838,7 @@
 }
 
 .kid-speech-feedback__reference {
-  margin-top: 14px;
+  margin-top: 8px;
   border-top: 1px solid var(--md-sys-color-outline-variant);
   padding-top: 10px;
 }
@@ -3709,10 +3714,6 @@
 }
 
 /* Poprawna odpowiedź na zielonym tle; zaznaczona litera w odwróconych kolorach. */
-.kid-lesson-compare > .kid-lesson-compare__answer--expected:only-child {
-  justify-self: center;
-}
-
 .kid-lesson-compare__answer--expected {
   justify-self: start;
   padding: 0 8px;
