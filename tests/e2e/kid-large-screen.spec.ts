@@ -1280,8 +1280,9 @@ async function expectPanelFillsFooter(page: Page, label: string) {
   const slotBoxes = await page.locator(".kid-feedback-overlay").locator("xpath=..")
     .locator("[data-testid='kid-primary-slot'], [data-testid='kid-secondary-slot']")
     .evaluateAll((slots) => slots.map((slot) => slot.getClientRects().length));
-  // Both slots are there (primary and secondary) and neither has a box.
-  expect(slotBoxes, `${label}: the empty action slots take no space`).toEqual([0, 0]);
+  // The primary slot is always there, the secondary one only in tasks with a second button; none has a box.
+  expect(slotBoxes.length, `${label}: the anchor keeps its slots`).toBeGreaterThanOrEqual(1);
+  expect(slotBoxes.filter((count) => count > 0), `${label}: the empty action slots take no space`).toEqual([]);
 }
 
 // A very short window (a phone in landscape) scrolls the session as a page and the panel is part of it: it takes the

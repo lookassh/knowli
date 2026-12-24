@@ -210,8 +210,11 @@ for (const [name, feedback] of Object.entries({
   test(`order: blocks standing in another place are pointed out in ${name}`, async ({ page }) => {
     await open(page, PHONE, order, [attempt(feedback, "sequence")]);
     for (const block of ["He", "football", "plays", "every day"]) await page.getByTestId("kid-lesson-order-block").filter({ hasText: block }).click();
+    const placed = page.getByTestId("kid-lesson-order-placed").first();
+    const before = await placed.boundingBox();
     await page.getByTestId("kid-lesson-check").click();
     await settled(page);
+    expect(await placed.boundingBox(), "the panel moves no block").toEqual(before);
     const marks = page.getByTestId("kid-feedback").locator("[data-testid='kid-solution-fix'], [data-testid='kid-spelling-pill']");
     await expect(marks).toHaveText(["plays", "football"]);
     await expect(page.getByTestId("kid-feedback")).toContainText("He plays football every day.");
@@ -707,3 +710,17 @@ test("the pronunciation result does not look like a field, and keyboard focus st
   await title.evaluate((node: HTMLElement) => { node.blur(); node.focus(); });
   await expect(title).toHaveCSS("outline-style", "solid");
 });
+
+const lessonCard = task({ kind: "lesson_card", card: { title: "Present Simple", body: "Mówimy o tym, co się powtarza.", examples: ["He plays football."] } }, "lesson_card");
+const speechTask = task({ kind: "speech", text: "rabbit", audioAssetId: u(900), imageAssetId: null, visualType: "none" }, "speech", "source_to_target");
+const newWord = task({ kind: "exposure", source: "królik", target: "rabbit", example: null, audioAssetId: null, exampleAudioAssetId: null, imageAssetId: null, visualType: "none" }, "exposure");
+for (const viewport of [PHONE, NARROW]) {
+  test(`the main button stands at the same height in tasks that never have a second one, at ${viewport.width} px`, async ({ page }) => {
+    const free: Record<string, number> = {};
+    for (const [name, shown] of Object.entries({ newWord, lessonCard, speechTask, order })) {
+      await open(page, viewport, shown, []);
+      free[name] = await page.getByTestId("kid-primary-slot").evaluate((slot) => Math.round(slot.closest(".kid-exercise-frame")!.getBoundingClientRect().bottom - slot.getBoundingClientRect().bottom));
+    }
+    expect(new Set(Object.values(free)).size, JSON.stringify(free)).toBe(1);
+  });
+}

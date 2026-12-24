@@ -66,6 +66,8 @@ export function ExerciseFrame({
   const hasDock = dock !== undefined;
   // A task without a primary action gets no empty 54px slot (before or under the dock).
   const hasActions = actions !== undefined && actions !== null && actions !== false;
+  // Bez właściwości drugi przycisk nigdy się nie pojawi, więc nie ma pustego rzędu; `false`/`null` trzyma mu miejsce.
+  const hasSecondary = secondaryActions !== undefined;
   const flowFeedback = feedbackLayout === "flow";
 
   // Revealing is tied to a dock/task and viewport mode, never to the newly
@@ -299,14 +301,14 @@ export function ExerciseFrame({
         ) : (
           <>
             {hasActions && <div data-testid="kid-primary-slot" className={classes.primary}>{actions}</div>}
-            <div data-testid="kid-secondary-slot" className={classes.secondary}>{secondaryActions}</div>
+            {hasSecondary && <div data-testid="kid-secondary-slot" className={classes.secondary}>{secondaryActions}</div>}
           </>
         ))}
         <AnimatePresence mode="popLayout" initial={false}>
           {dock ? (flowFeedback ? <div key="kid-dock" ref={overlayRef} className={classes.flowDock}>{dock}</div> : (
             <div key="kid-dock" ref={anchorRef} className={classes.dockAnchor}>
               {hasActions && <div data-testid="kid-primary-slot" className={classes.primary} aria-hidden="true" />}
-              <div data-testid="kid-secondary-slot" className={classes.secondary} aria-hidden="true" />
+              {hasSecondary && <div data-testid="kid-secondary-slot" className={classes.secondary} aria-hidden="true" />}
               <div ref={overlayRef} className={`kid-feedback-overlay ${classes.dockOverlay}`}>{dock}</div>
             </div>
           )) : null}

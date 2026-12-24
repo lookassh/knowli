@@ -65,7 +65,7 @@ export function SpeechView(props: ExerciseProps) {
         </>
       )}
       actions={!micAvailable && <TechnicalNextButton disabled={captureBlocksActions} onSkip={handlers.onSkip} />}
-      secondaryActions={micAvailable && technicalRecordingIssue && <div className="kid-secondary-actions">
+      secondaryActions={!micAvailable ? undefined : technicalRecordingIssue && <div className="kid-secondary-actions">
         <TechnicalNextButton secondary disabled={captureBlocksActions} onSkip={handlers.onSkip} />
       </div>}
     />

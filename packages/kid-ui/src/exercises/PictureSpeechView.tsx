@@ -23,6 +23,6 @@ export function PictureSpeechView(props: ExerciseProps) {
       <MicDeniedNotice notice={!micAvailable && micDenied ? messages.kid.micDenied : null} />
     </>}
     actions={!micAvailable && <TechnicalNextButton disabled={captureBlocksActions} onSkip={handlers.onSkip} />}
-    secondaryActions={micAvailable && technicalRecordingIssue && <div className="kid-secondary-actions"><TechnicalNextButton secondary disabled={captureBlocksActions} onSkip={handlers.onSkip} /></div>}
+    secondaryActions={!micAvailable ? undefined : technicalRecordingIssue && <div className="kid-secondary-actions"><TechnicalNextButton secondary disabled={captureBlocksActions} onSkip={handlers.onSkip} /></div>}
   />;
 }

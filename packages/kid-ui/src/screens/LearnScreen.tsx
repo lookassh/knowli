@@ -470,7 +470,9 @@ export function LearnScreen({
                   {screen.reveal.audioAssetId && <ListenButton size="lg" data-testid="kid-reveal-audio" onClick={() => void controller.playRevealAudio()} aria-label={messages.kid.listen} />}
                 </section>
                 </>
-              )} actions={<RevealActions busy={busy} onConfirm={() => void controller.confirmReveal()} />} />
+              )} actions={<RevealActions busy={busy} onConfirm={() => void controller.confirmReveal()} />}
+              // Pusty rząd po „Nie pamiętam”: przycisk zostaje tam, gdzie przed chwilą stało „Sprawdź”.
+              secondaryActions={null} />
             ) : (
               <ExerciseView
                 mockTest={screen.session.mode === "mock_test"}
