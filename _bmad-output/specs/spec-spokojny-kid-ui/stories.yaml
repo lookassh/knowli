@@ -1,28 +1,27 @@
 - id: "1"
   title: Spokojny ekran zadania i wynik
   description: >-
-    Zrealizuj CAP-1–4: duże słowo, linia postępu, krąg odsłuchu, nowe stany
-    odpowiedzi i bloków, neutralny panel wyniku, jeden puls po dobrej
-    odpowiedzi. Sprawdź AC-01–57 i zaktualizuj
+    Zrealizuj CAP-1–4: linia postępu, nowe stany odpowiedzi i bloków,
+    neutralny panel wyniku, jeden puls po dobrej odpowiedzi, cichsze
+    przyciski i karty. Sprawdź AC-01–57 i zaktualizuj
     dokumenty tej historyjki z sekcji 7 visual-rules.md.
   spec_checkpoint: true
   done_checkpoint: true
   invoke_dev_with: >-
-    Zacznij dopiero po scaleniu PR #480, z aktualnego main. Najpierw porównaj
-    brownfield.md z kodem i zmierz stan „jak dziś”. Przycisk mówienia
-    zachowuje dzisiejszy wygląd do story 2; słowo w speech z wizualizacją też
-    zmienia się dopiero tam. Ekrany poza zadaniem zachowują
+    Zwierzak, dymek, głośnik i rozmiary treści z PR #480 zostają. Przycisk
+    mówienia zachowuje dzisiejszy wygląd do story 2. Ekrany poza zadaniem zachowują
     układ; zmieniają się na nich tylko wspólne elementy: kolor głównej akcji,
     siła ściśnięcia, brak „oddychania” i ramek przycisków ikon. CelebrationBurst zostaje na ekranie końca do story 3.
 - id: "2"
   title: Jeden przycisk do mówienia
   description: >-
-    Zrealizuj CAP-5: krąg mówienia z głośnością wewnątrz, pastylka tam, gdzie
-    krąg się nie mieści, oraz rozmiar słowa w speech z wizualizacją. Sprawdź AC-60–75 i zaktualizuj dokumenty z sekcji 7.
+    Zrealizuj CAP-5: krąg mówienia z głośnością wewnątrz i pastylka tam, gdzie
+    krąg się nie mieści. Sprawdź AC-60–75 i zaktualizuj dokumenty z sekcji 7.
   spec_checkpoint: true
   done_checkpoint: true
   invoke_dev_with: >-
-    Zacznij po scaleniu story 1 i jej sprawdzeniu z dziećmi. Nie zmieniaj
+    Zacznij po scaleniu story 1 i jej sprawdzeniu z dziećmi. Najpierw zmierz
+    krąg na aktualnym ekranie i popraw tabelę rozmiarów. Nie zmieniaj
     recording-gesture ani kontrolera sesji. W odbiorze na telefonie sprawdź
     oba tryby nagrywania.
 - id: "3"

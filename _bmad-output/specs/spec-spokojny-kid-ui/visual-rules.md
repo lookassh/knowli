@@ -2,18 +2,14 @@
 
 Wzór: makieta <https://claude.ai/artifact/QSrHT5jQqZtk2QMJoCXNQJ> (prywatna, właściciela), wiersze „Spokojny” i „Spokojny: trudniejsze ekrany”. Gdy makieta i ten plik się różnią, obowiązuje ten plik.
 
-Nazwy ról to tokeny `--md-sys-color-*`; `success`, `on-success`, `warm`, `on-warm` to `--kid-color-*`. Nowe rozmiary (słowo, kręgi, linia postępu) trafiają do bloku tokenów w `styles.css`. Wysokość i szerokość w warunkach to `@media (min-height)` i `@media (width)`, jak w dzisiejszych regułach. `vh` i `vw` zapisuj jako `calc(N * var(--kid-vh))` i `calc(N * var(--kid-vw))`.
+Nazwy ról to tokeny `--md-sys-color-*`; `success`, `on-success`, `warm`, `on-warm` to `--kid-color-*`. Nowe rozmiary (kręgi, linia postępu) trafiają do bloku tokenów w `styles.css`. Wysokość i szerokość w warunkach to `@media (min-height)` i `@media (width)`, jak w dzisiejszych regułach. `vh` i `vw` zapisuj jako `calc(N * var(--kid-vh))` i `calc(N * var(--kid-vw))`.
 
 ## 1. Rozmiary
 
 | Element | Warunek | Rozmiar |
 | --- | --- | --- |
-| Słowo w `reading`, `reverse_recognition` i `speech` bez wizualizacji, do 10 znaków | wysokość ≥ 681 px | `min(3.75rem, 14.7vw)` |
-| Jw., 11–16 znaków | wysokość ≥ 681 px | `min(2.75rem, 11.3vw)` |
-| Słowo w `speech` z wizualizacją, do 16 znaków | jak krąg w tym zadaniu | `min(2.75rem, 11.3vw)` |
-| Słowo dłuższe niż 16 znaków, niższe okno i pozostałe zadania | — | jak dziś |
-| Krąg odsłuchu, `listening` | wysokość ≥ 681 px | `clamp(64px, 11.4vh, 96px)` |
-| Krąg odsłuchu, `picture_listening` | szerokość < 600 px i wysokość ≥ 781 px | jw. |
+| Słowo i odpowiedzi | zawsze | jak dziś: tokeny `--kid-task-*` |
+| Odsłuch przy poleceniu | zawsze | jak dziś: w dymku, `--kid-task-speaker` |
 | Krąg mówienia, `speech` bez wizualizacji, do 16 znaków | wysokość ≥ 681 px | `clamp(128px, 20.8vh, 176px)` |
 | Krąg mówienia, `picture_speech`, `picture_recall` oraz `speech` z wizualizacją i tekstem do 16 znaków | wysokość ≥ 781 px | `128px` |
 | Krąg na liście zestawów | wysokość ≥ 681 px | `128px` |
@@ -21,9 +17,9 @@ Nazwy ról to tokeny `--md-sys-color-*`; `success`, `on-success`, `warm`, `on-wa
 | Linia postępu | zawsze | wysokość 4 px |
 
 - „Z wizualizacją” znaczy: `SpeechView` pokazuje nad słowem ilustrację albo `Visual` (kolor, liczbę, sekwencję). Zwykły zestaw z obrazkami daje właśnie taki `speech`.
-- Długość liczy się w znakach całego tekstu, ze spacjami (`Array.from(text).length`). Wybór stopnia to jedna czysta funkcja z testem na granicach 10/11 i 16/17.
-- Interlinia dużego słowa wynosi 1,1. Słowo nie łamie się w środku.
-- Poza warunkami z tabeli kontrolka zachowuje dzisiejszy kształt i miejsce: odsłuch jest w wierszu polecenia, mówienie jest pastylką 64 px, zestaw i koniec mają zwykły układ bez kręgu.
+- Długość liczy się w znakach całego tekstu, ze spacjami (`Array.from(text).length`). Wybór kształtu przycisku mówienia to jedna czysta funkcja z testem na granicy 16/17.
+- Wiersze kręgu mówienia liczono przed większą treścią z PR #480. Historyjka 2 sprawdza je ponownie i poprawia tę tabelę przed planem.
+- Poza warunkami z tabeli kontrolka zachowuje dzisiejszy kształt i miejsce: mówienie jest pastylką 64 px, zestaw i koniec mają zwykły układ bez kręgu.
 - Główna akcja ma co najmniej 54 px, każdy inny cel co najmniej 48 px. Wyjątki są dzisiejsze: 48 px mają akcje w wierszach zestawów i `kid-slow-next`.
 
 ## 2. Kolory i ramki
@@ -32,10 +28,10 @@ Nazwy ról to tokeny `--md-sys-color-*`; `success`, `on-success`, `warm`, `on-wa
 | --- | --- |
 | Główna akcja: `ActionButton` `filled` i klasa `.kid-primary` | tło `inverse-surface`, tekst `inverse-on-surface`; na wszystkich ekranach dziecka. Nie dotyczy przycisku mówienia: do historyjki 2 zachowuje on dzisiejszy kolor |
 | „Nie pamiętam” | `ActionButton` `text`, w tym samym miejscu co dziś |
-| Polecenie | `on-surface-variant`, także jego ikona |
-| Przycisk ustawień mikrofonu i „?” (`GuidanceButton`) | w spoczynku ramka przezroczysta; wariant i `data-variant` bez zmian |
-| Krąg (odsłuch, mówienie, zestaw) i pastylka mówienia | bez wypełnienia, treść `on-surface`, krawędź `primary`: 4 px w odsłuchu, 5 px w kręgu mówienia i zestawu, 2 px w pastylce |
-| Krąg i pastylka nieaktywne (po wyniku, przy włączaniu mikrofonu, kończeniu nagrania i sprawdzaniu) | bez wypełnienia, krawędź `outline`, treść `on-surface-variant` |
+| Polecenie w dymku, jego głośnik i „?” | jak dziś; obrys głośnika i „?” zostaje, bo na tle dymku wymaga go kontrast |
+| Przycisk ustawień mikrofonu w nagłówku | w spoczynku ramka przezroczysta |
+| Krąg (mówienie, zestaw) i pastylka mówienia | bez wypełnienia, treść `on-surface`, krawędź `primary`: 5 px w kręgu, 2 px w pastylce |
+| Krąg i pastylka nieaktywne (przy włączaniu mikrofonu, kończeniu nagrania i sprawdzaniu) | bez wypełnienia, krawędź `outline`, treść `on-surface-variant` |
 | Krąg wyniku na końcu nauki | krawędź 5 px `outline-variant`, liczba `on-surface`; ma nie wyglądać jak przycisk |
 | Karty, panele, listy | samo wypełnienie `surface-container`, bez ramki; kreski między wierszami listy zostają. Ekran zadania zmienia historyjka 1; zestawy, profile, koniec nauki, kartkówkę i wspólną `RowList` — historyjka 3 |
 | „Pokaż odpowiedź” | jak „Nie pamiętam” |
@@ -47,7 +43,7 @@ Czerwone role (`error*`) zostają tylko tam, gdzie dziś: w różnicach pisowni,
 
 ### Stany odpowiedzi
 
-Dotyczy opcji `AnswerGrid`, także słów kluczowych, oraz słów do wskazania w `lesson_notice`. Ramka ma w każdym stanie tę samą szerokość: 2 px przy tekście, 4 px przy obrazku.
+Dotyczy opcji `AnswerGrid`, także słów kluczowych, oraz słów do wskazania w `lesson_notice`. Widoczna ramka ma 2 px przy tekście i 4 px przy obrazku. Rysuje ją obwódka 1 px, która jest zawsze, i cień wewnętrzny, więc żaden stan nie zmienia rozmiaru opcji, obrazka ani miejsca na tekst.
 
 | Stan | Tekst | Obrazek |
 | --- | --- | --- |
@@ -60,7 +56,7 @@ Dotyczy opcji `AnswerGrid`, także słów kluczowych, oraz słów do wskazania w
 | Bez znaku w pozostałych przypadkach | jak dzisiejsza opcja nieaktywna | jw. |
 
 - Znaki i stany pochodzą tylko z `outcomes` przekazanych do `AnswerGrid`. Klient niczego nie zgaduje.
-- „Bez tła i ramki” znaczy: ramka przezroczysta, więc rozmiar się nie zmienia.
+- Przy wymuszonych kolorach systemu opcja zaznaczona i czekająca oraz zaznaczony blok dostają obrys `Highlight`, bo cień i tło tam znikają.
 - Obrazek nigdy nie blaknie: bywa samym kolorem, którego dziecko się uczy.
 - Krycie 0,6 zastępuje dzisiejszy kolor nieaktywnego tekstu, nie nakłada się na niego. Kontrast wynosi wtedy 5,0.
 - Przy wyborze wielu pominięta dobra odpowiedź nie ma znaku i nie blaknie. Podaje ją tekst rozwiązania, jak dziś.
@@ -100,7 +96,7 @@ Teksty, ikony, kolejność treści, odsłuchy i akcje zostają. Fragmenty w karc
 | Dotknięcie | ściśnięcie do 0,97, wszędzie tam, gdzie dziś jest 0,92 albo 0,95 |
 | Dobra odpowiedź | jeden puls 420 ms: skala .96 → 1.04 → 1 |
 | „Prawie”, błąd, brak wyniku | znak i panel pojawiają się przez krycie, bez pulsu |
-| Zmiana zadania lub ekranu | krycie: wyjście 120 ms, wejście 180 ms, bez przesuwania |
+| Zmiana zadania; w historyjce 3 także ekranu | krycie: wyjście 120 ms, wejście 180 ms, bez przesuwania |
 | Panel wyniku | krycie 180 ms |
 | Pasek postępu | dotychczasowe `scaleX`, bez sprężystego odbicia |
 | Nieudany odsłuch | dzisiejsze poruszenie ikoną zostaje, bo odpowiada na dotknięcie |
@@ -108,15 +104,13 @@ Teksty, ikony, kolejność treści, odsłuchy i akcje zostają. Fragmenty w karc
 
 - Puls dostaje jeden element: wybrana poprawna opcja albo, gdy dziecko nie wybierało opcji, znak w panelu wyniku. Opcja pokazana, a nie wybrana (`celebrate={false}`), nie pulsuje. Przy wyborze wielu poprawnych pulsuje znak w panelu. W `lesson_notice` pulsuje znak ✓ przy wskazanym słowie.
 - Opcja tekstowa ma pełną szerokość, więc pulsuje jej znak ✓, nie cała opcja. Kafelek obrazka pulsuje w całości; 1.04 mieści się w odstępie 12 px.
-- Przy ograniczonym ruchu nie ma pulsu, a wynik jest widoczny od razu. Krąg odsłuchu pokazuje wtedy grające nagranie wypełnieniem `secondary-container`, bo nieruchomy pierścień zlałby się z krawędzią.
+- Przy ograniczonym ruchu nie ma pulsu, a wynik jest widoczny od razu.
 - Czasy i skale to tokeny w `kid-motion.ts`; sprawdza je test jednostkowy.
 - Znikają: cząsteczki (`BurstParticles`, `CelebrationBurst`; na ekranie końca dopiero w historyjce 3), „oddychanie” przycisku (`idleNudge`), seria z gwiazdką i podskokiem, fala wejścia opcji, kart i liczników, podskoki i kołysanie znaków, unoszenie kart i powiększanie okładek po najechaniu, odbijanie gwiazdek kartkówki. Usuń też nieużywane tokeny, komponenty, pola stanu i testy.
 
 ## 4. Układ poszczególnych elementów
 
 - **Nagłówek zadania.** ✕, linia postępu, przycisk mikrofonu. Linia zastępuje kamyki przy każdej długości sesji: część wypełniona `primary`, tor `outline-variant`. „Jeszcze N i koniec!” i „Jeszcze N i historyjka!” to zwykły tekst `on-surface-variant` w dzisiejszym miejscu, nadal `role="status"`. Pojawienie się napisu nie przesuwa zadania.
-- **Krąg odsłuchu.** Stoi nad tekstem polecenia, na środku. Wiersz polecenia rezerwuje 48 px wysokości także wtedy, gdy „?” znika po odpowiedzi; bez tego kafelki uciekają o 26 px. `data-attention` wypełnia przycisk `primary` z ikoną `on-primary`, w kręgu i w wierszu, jak dziś. Kolejność w DOM i fokus bez zmian.
-- **`lesson_listen_choice`** zachowuje dzisiejszy wiersz z przyciskiem 48 px.
 - **Mówienie.** Jeden przycisk we wszystkich zadaniach z mikrofonem. Kształt kręgu tylko według tabeli rozmiarów; w pozostałych miejscach pastylka 64 px. W kręgu ikona stoi nad napisem, oba na środku; napis ma 1rem, najwyżej dwa wiersze i nie dotyka krawędzi ani linii głośności.
   - Podczas nagrywania cały przycisk wypełnia się `primary`, a ikona i napis są `on-primary`. To znak „słucham” także dla dziecka, które nie czyta. Czerwień i powtarzający się pierścień `kid-recording-ring` znikają.
   - Osobny pasek głośności znika. Głośność pokazuje linia `on-primary` 4 px biegnąca 4 px od zewnętrznego brzegu przycisku, w jego kształcie. Poniżej progu mowy (`VAD_SPEECH_LEVEL_THRESHOLD`) ma krycie 0,15, od progu 0,6 i dalej liniowo do 1 przy `level` 1. Dzięki temu zwykły głos widać od razu. Nic nie zmienia rozmiaru, więc działa tak samo przy ograniczonym ruchu.
@@ -134,12 +128,12 @@ Teksty, ikony, kolejność treści, odsłuchy i akcje zostają. Fragmenty w karc
 
 | Rodzaj | Co się zmienia |
 | --- | --- |
-| `reading`, `reverse_recognition` | duże słowo, stany odpowiedzi |
-| `listening`, `picture_listening` | krąg odsłuchu, stany odpowiedzi |
+| `reading`, `reverse_recognition` | stany odpowiedzi |
+| `listening`, `picture_listening` | stany odpowiedzi |
 | `picture_recognition`, `lesson_choice`, `lesson_listen_choice`, `lesson_story_question`, `lesson_short_answer`, `lesson_keywords`, `lesson_notice` | stany odpowiedzi |
 | `recall`, `spelling`, `letter_completion`, `lesson_gap`, `lesson_calculation`, `lesson_error_fix`, `lesson_transform`, `lesson_open_answer`, `lesson_shorten` | przyciski i panel; mikrofon, jeśli jest, jako pastylka |
 | `lesson_match`, `lesson_group`, `lesson_cloze`, `lesson_order` | stany bloków, przyciski i panel |
-| `speech`, `picture_speech`, `picture_recall` | przycisk mówienia; w `speech` także duże słowo |
+| `speech`, `picture_speech`, `picture_recall` | przycisk mówienia |
 | `exposure`, `picture_exposure`, `lesson_card`, `lesson_story` | karta bez ramki, przyciski; treść i odsłuchy jak dziś |
 
 Rodzaje kartkówki używają tych samych widoków. Karta wyniku wymowy, odsłonięta odpowiedź, brak sieci, błąd i ładowanie dostają reguły z sekcji 2 i 3 bez zmiany treści.
@@ -153,9 +147,8 @@ Rodzaje kartkówki używają tych samych widoków. Karta wyniku wymowy, odsłoni
 | „Dobrze!” w miejscu polecenia, zielony krąg lub pole po odpowiedzi | wynik w dolnym panelu, jak dziś | panel niesie też rozwiązanie, wyjaśnienie, odsłuch i „Dalej”; jedno miejsce wyniku we wszystkich zadaniach |
 | Poprawne pary zostają przy ponowieniu | czyszczą się jak dziś | to zmieniałoby zasady nauki |
 | Sprawdzona odpowiedź zostaje przekreślona przy drugiej próbie | wracają wszystkie opcje | to zmieniałoby zasady nauki |
-| Słowo zawsze 60 px | trzy stopnie, a przy pisaniu jak dziś | „grandmother” ma przy 60 px 365 px, a telefon 390 px mieści 358; przy pisaniu klawiatura zabiera pół ekranu |
-| Na tablecie słowo 104 px i odpowiedzi w rzędzie | najwyżej 60 px i dzisiejszy układ odpowiedzi | osobny układ tabletu to osobna praca; ten sam układ jest sprawdzony we wszystkich oknach |
-| Krąg odsłuchu przy czytaniu | brak | odsłuch podpowiadałby odpowiedź |
+| Słowo zawsze 60 px, na tablecie 104 px, odpowiedzi w rzędzie | rozmiary i układ z PR #480 | właściciel wybrał je później, na prawdziwych ekranach |
+| Krąg odsłuchu nad poleceniem | głośnik w dymku zwierzaka | jw.; przy czytaniu odsłuchu nie ma, bo podpowiadałby odpowiedź |
 | Przy mówieniu jeden napis i „Gotowe” w kręgu | dzisiejszy napis w kręgu i wiersz statusu pod nim | status tłumaczy, jak skończyć, i zgłasza kłopot z mikrofonem |
 | Mówienie zawsze z kręgiem | pastylka w niższych oknach i obok pola tekstowego | krąg dodawałby tam przewijanie albo za bardzo zmniejszał obrazek |
 | Słowo wskakuje w lukę po dobrej odpowiedzi | luka zostaje, jak dziś | pełne zdanie podaje panel wyniku |
@@ -168,8 +161,8 @@ Rodzaje kartkówki używają tych samych widoków. Karta wyniku wymowy, odsłoni
 
 | Historyjka | Miejsce | Co ma mówić po zmianie |
 | --- | --- | --- |
-| 1 | `docs/agents/kid-ui.md`: „Ramki dekoracyjne używają `outline-variant` (`--kid-line`), a granice kontrolek interaktywnych `outline`.” | Na ekranie zadania karty, opcje i przyciski ikon nie mają widocznej ramki w spoczynku; `outline` zostaje w polu tekstowym, pustym miejscu na odpowiedź i przyciskach pobocznych. |
-| 1 | `docs/architecture.md`, „Responsywny układ Kid UI”, akapit o `AnswerGrid` i `ExerciseInstruction` | Odsłuch w `listening` i `picture_listening` jest kręgiem nad poleceniem w oknach z sekcji 1; kolor wyniku mają opcje, a tło panelu jest neutralne. |
+| 1 | `docs/agents/kid-ui.md`: „Ramki dekoracyjne używają `outline-variant` (`--kid-line`), a granice kontrolek interaktywnych `outline`.” | Na ekranie zadania karty, opcje, bloki i przyciski nagłówka nie mają widocznej ramki w spoczynku; `outline` zostaje w polu tekstowym, pustym miejscu na odpowiedź, przyciskach pobocznych i przy błędnej odpowiedzi. |
+| 1 | `docs/architecture.md`, „Responsywny układ Kid UI”, akapit o `AnswerGrid` i `ExerciseInstruction` | Kolor wyniku mają opcje oraz znak i tytuł panelu, a tło panelu jest neutralne. |
 | 1 | `docs/architecture.md`, opis `LessonStoryQuestionView`: „pytania nie zmieniają serii ani gwiazdki kamienia milowego” | Fragment znika razem z serią. |
 | 2 | `docs/architecture.md`, „Responsywny układ Kid UI” | Nowe zdanie: kiedy przycisk mówienia jest kręgiem, że głośność pokazuje linia w przycisku i że po wyniku rama odsłania słowo lub obrazek, nie przycisk. |
 | 2 | `docs/agents/kid-ui.md`, akapit „W mówieniu odsłuch stoi przy słowie” | `--picture-rest` zależy też od kształtu przycisku, a panel wyniku pomija cały przycisk mówienia. |

@@ -1,15 +1,12 @@
 # Scenariusze akceptacji
 
-Okna kontrolne: telefon 390×844, 360×800, 360×688, 320×568; telefon poziomo 844×390; tablet 1180×820 i 768×1024; komputer 1366×768. „Jak dziś” oznacza commit scalenia PR #480 w każdej historyjce. Liczby dla tego stanu są w `brownfield.md`; historyjka 1 mierzy je ponownie na tym commicie i wpisuje do testów jako stałe. Wartości nowego wyglądu są w `visual-rules.md`.
+Okna kontrolne: telefon 390×844, 360×800, 360×688, 320×568; telefon poziomo 844×390; tablet 1180×820 i 768×1024; komputer 1366×768. „Jak dziś” oznacza `6ba2c194`, scalenie PR #480. Rozmiary i widoczność treści w tym stanie pilnuje `kid-task-size.spec.ts`; jego tabeli `BASELINE` nie zmieniamy. Wartości nowego wyglądu są w `visual-rules.md`.
 
 ## Historyjka 1: ekran zadania i wynik
 
 | ID | CAP | Sytuacja | Oczekiwane zachowanie |
 | --- | --- | --- | --- |
-| AC-01 | 1 | `reading` ze słowem „cat”, 390×844 | Słowo ma ok. 57,3 px (14,7vw) i jest większe niż tekst odpowiedzi. |
-| AC-02 | 1 | `reading` i `speech` bez wizualizacji, słowa 10, 11, 16 i 17 znaków | Stopnie rozmiaru zmieniają się dokładnie między 10 a 11 i między 16 a 17 znakami. |
-| AC-03 | 1 | „hammerhead”, „grandmother”, „dziewięćdziesiąt”, „I have got a dog” w oknach o szerokości 320, 360 i 390 i wysokości ≥ 681 | Tekst zajmuje jeden wiersz, nie dzieli się w środku słowa i nie wychodzi poza ekran. |
-| AC-04 | 1 | `reading` i `listening`: wysokość 680/681. `picture_listening`: wysokość 780/781 przy szerokości 390 oraz szerokość 599/600 przy wysokości 844 | Rozmiar słowa i kształt odsłuchu zmieniają się dokładnie według tabeli rozmiarów. |
+| AC-01 | 1 | Wszystkie rodzaje zadań w oknach z `kid-task-size.spec.ts` | Rozmiar słowa, odpowiedzi i głośnika oraz to, co widać w całości, są jak dziś. |
 | AC-05 | 1 | `recall` i `spelling`: 390×844 i 360×688 z zamkniętą klawiaturą oraz 390×844 z otwartą (`visualViewport` 350 px) | Słowo, pole i „Sprawdź” mają rozmiar i miejsce jak dziś. |
 | AC-06 | 1 | Sesja z 5 i z 30 zadaniami | W obu jest jedna linia 4 px; kamyków nie ma. Wypełnienie odpowiada zakończonym zadaniom. |
 | AC-07 | 1 | Zostały 3 zadania; ostatnia jest historyjka | „Jeszcze 3 i koniec!” albo „Jeszcze 3 i historyjka!” jest zwykłym tekstem w `role="status"`. Zadanie się nie przesuwa. |
@@ -17,7 +14,7 @@ Okna kontrolne: telefon 390×844, 360×800, 360×688, 320×568; telefon poziomo 
 | AC-09 | 1 | Pytanie stoi na ekranie 10 s, ruch włączony, nic nie gra i się nie nagrywa | Żaden element nie zmienia położenia, skali ani krycia. |
 | AC-10 | 1 | Dotknięcie „Dalej” | Następne zadanie pojawia się przez krycie; w żadnej klatce nie jest przesunięte w poziomie. Blokada drugiego stuknięcia 500 ms działa. |
 | AC-11 | 1 | Główna akcja na każdym ekranie dziecka | Ma tło `inverse-surface`, tekst `inverse-on-surface` i co najmniej 54 px. Nie dotyczy kręgów, przycisku mówienia ani akcji w wierszach zestawów; `kid-slow-next` ma te kolory i 48 px. |
-| AC-12 | 1 | Opcje, polecenie i przyciski nagłówka w spoczynku | Nie mają widocznej ramki; fokus klawiatury jest widoczny. |
+| AC-12 | 1 | Opcje, bloki i przyciski nagłówka w spoczynku | Nie mają widocznej ramki; fokus klawiatury jest widoczny, a przy wymuszonych kolorach systemu widać granice i zaznaczenie. |
 | AC-13 | 1 | Tokeny ruchu i rozmiaru (Vitest) | Wartości elementów zmienianych w tej historyjce są zgodne z sekcjami 1 i 3 `visual-rules.md`. Historyjki 2 i 3 dopisują do tego testu swoje kręgi. |
 | AC-14 | 1 | Dotknięcie przycisku i opcji; wpisanie litery w lukę; zmiana postępu | Ściśnięcie do 0,97; litera pojawia się bez zmiany skali; linia postępu nie odbija się poza wartość. |
 | AC-20 | 2 | Dobra odpowiedź tekstowa | Opcja ma tło `success` i ✓, opcje bez znaku mają krycie 0,6 i kontrast tekstu co najmniej 4,5, a panel mówi „Świetnie!”. |
@@ -34,15 +31,11 @@ Okna kontrolne: telefon 390×844, 360×800, 360×688, 320×568; telefon poziomo 
 | AC-31 | 2 | Kod `packages/kid-ui` po zmianie | `AnswerGrid` i panel wyniku nie używają `BurstParticles`. Nie ma `idleNudge`, serii ani ich tokenów. `CelebrationBurst`, `BurstParticles` i rozmiar `lg` zostają tylko dla ekranu końca, do historyjki 3. |
 | AC-32 | 2 | `lesson_notice`: trafione i nietrafione słowo | Słowa mają stany jak odpowiedzi tekstowe, bez czerwieni; przy trafieniu pulsuje tylko znak ✓ przy słowie. |
 | AC-33 | 2 | Karta wyniku wymowy | Dobre fragmenty są zielone, a fragmenty do ćwiczenia żółte, zgodnie z legendą. |
-| AC-40 | 3 | `listening`, okna o wysokości ≥ 681 | Krąg stoi na środku nad poleceniem, ma 64–96 px; odpowiedzi mieszczą się bez przewijania. |
-| AC-41 | 3 | `picture_listening`, 390×844 i 360×800 | Jest krąg; cztery kafelki mają taki rozmiar jak dziś i mieszczą się bez przewijania. |
-| AC-42 | 3 | `picture_listening`, 360×688, 1180×820, 1366×768 i 844×390 | Odsłuch zostaje w wierszu polecenia, kafelki jak dziś. |
 | AC-43 | 3 | Odpowiedź w `picture_listening`, gdy przed nią widać „?” | Po pojawieniu się panelu kafelki nie zmieniają położenia ani rozmiaru o więcej niż 1 px (390×844, 360×800, 360×688, 1180×820). |
 | AC-44 | 3 | Opcje przed pierwszym udanym odsłuchem | Są nieaktywne jak dziś; po odsłuchu można odpowiadać. |
-| AC-45 | 3 | Nagranie gra; potem nagranie się nie udaje | Podczas gry widać ruch pierścienia, a przy ograniczonym ruchu wypełnienie kręgu. Po błędzie działają dzisiejszy komunikat, „Posłuchaj jeszcze raz” i „Dalej”. |
+| AC-45 | 3 | Nagranie gra; potem nagranie się nie udaje | Pierścień, komunikat, „Posłuchaj jeszcze raz” i „Dalej” działają jak dziś. |
 | AC-46 | 3 | Klawiatura i czytnik ekranu | Kolejność fokusu, nazwa „Posłuchaj” i skróty są jak dziś. |
-| AC-47 | 3 | Zablokowane autoodtwarzanie; potem wynik na ekranie | Odsłuch z `data-attention` jest wypełniony `primary`, w kręgu i w wierszu. Po wyniku krąg wygląda na nieaktywny. |
-| AC-48 | 3 | `listening` i `picture_listening` z kręgiem, tekst 150% i 200%, długie sprawdzanie | Komunikat niczego nie zakrywa, a „Dalej” jest w oknie, jak dziś w odpowiedzi pisanej. |
+| AC-47 | 3 | Zablokowane autoodtwarzanie | Głośnik z `data-attention` jest wypełniony `primary`, jak dziś, i jest jedynym takim elementem przed odpowiedzią. |
 | AC-50 | 4 | Pary, grupy, luki, kolejność przed sprawdzeniem | Zaznaczony blok ma ramkę `primary`, położony `secondary-container`; nic nie wygląda jak wynik. |
 | AC-51 | 4 | Pary, grupy i luki po sprawdzeniu z `itemResults` | Poprawne mają `success` i ✓, błędne neutralny ✕. Znaki nie przesuwają odpowiedzi. |
 | AC-52 | 4 | Kolejność zawsze, pary, grupy i luki bez `itemResults` | Nie ma żadnych znaków przy elementach; jest tekst rozwiązania. |

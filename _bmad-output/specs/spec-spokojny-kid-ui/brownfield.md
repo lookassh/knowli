@@ -1,20 +1,20 @@
 # Stan kodu przed zmianą
 
-Commit `8ea4af40f47dfd6426499ee8f01edc8ed879c11d`, czubek PR #480 z 2026-12-24. Ścieżki bez prefiksu są w `packages/kid-ui/src`.
+Commit `6ba2c194`, scalenie PR #480 z 2026-12-24. Ścieżki bez prefiksu są w `packages/kid-ui/src`.
 
 ## Gdzie to jest
 
 | CAP | Gdzie | Co jest dziś |
 | --- | --- | --- |
-| 1 | `components/SessionProgress.tsx`, `session-progress-state.ts`, `screens/learn-screen-state.ts` | Do 20 zadań kamyki, powyżej pasek 8 px; brązowa etykieta; seria trzech daje gwiazdkę i podskok. `total`, `progressDone` i `resultOutcome` (decyduje o pulsie w panelu) są potrzebne dalej. |
-| 1 | `styles.css`: `.kid-word`, `.kid-source` | `clamp(1.75rem, 10vw, 2.4rem)`; `.kid-source` do 2rem. |
+| 1 | `components/SessionProgress.tsx`, `components/session-progress-state.ts`, `screens/learn-screen-state.ts` | Do 20 zadań kamyki, powyżej pasek 8 px; brązowa etykieta; seria trzech daje gwiazdkę i podskok. `total`, `progressDone` i `resultOutcome` (decyduje o pulsie w panelu) są potrzebne dalej. |
+| 1 | `styles.css`: tokeny `--kid-task-*`; `exercises/text-fit.ts`; `tests/e2e/kid-task-size.spec.ts` | Rozmiary treści z PR #480; test pilnuje, co widać w całości. |
 | 1 | `components/ActionButton.tsx` | Warianty przez zmienne `--action-*`; klasa `.kid-primary` w `styles.css` nadpisuje je akcentem i ma ją także przycisk mówienia; `idleNudge`; ściśnięcie 0,92, kafelki 0,95. |
 | 1 | `motion/kid-motion.ts`, `TaskTransition` | Zadanie wjeżdża z boku o 56 px. |
 | 2 | `components/AnswerGrid.tsx`, `answer-controls.module.css` | Ramka 1 px w spoczynku; stany kolorowym kontenerem; kafelek po wyniku ma ramkę 4 px, więc obrazek maleje o 6 px; podskok i cząsteczki przy wybranej poprawnej (`choseCorrectly`, `celebrate`). |
 | 2 | `exercises/option-outcome.ts` | Zaznacza wybraną błędną i, gdy zna `correctText`, poprawną — także gdy dziecko może spróbować ponownie. |
 | 2 | `screens/ExerciseFeedbackDock.tsx` i `.module.css` | Ton ustawia `--dock-bg`/`--dock-fg`; `celebrate` dodaje cząsteczki. |
 | 2 | `components/OutcomeMark.tsx`, `AnswerSegments.tsx`, `screens/SpeechFeedbackCard.tsx` | Znaki wyskakują, litery w różnicach drgają lub wyskakują. |
-| 3 | `components/ExerciseInstruction.tsx` | Wiersz: odsłuch, tekst, opcjonalne „?”. „?” znika po odpowiedzi, bo przechodzi do panelu wyniku. |
+| 3 | `components/ExerciseInstruction.tsx` i `.module.css` | Dymek zwierzaka: głośnik, tekst, opcjonalne „?”. Po odpowiedzi zostaje pusty `.kid-guidance-slot`, więc kafelki stoją. |
 | 2 | `exercises/lesson/LessonKeywordsView.tsx`, `LessonNoticeView.tsx` | Słowa kluczowe używają `AnswerGrid` i dają znaki tylko wybranym. `lesson_notice` ma własne przyciski słów i własne kolory wyniku, w tym czerwień. |
 | 4 | `styles.css`: `.kid-lesson-block` i linie par | Zaznaczony blok jest wypełniony `primary`; położony ma `secondary-container` i ramkę `primary`; błąd czerwony. |
 | 5 | `exercises/SpeechRecordButton.tsx`; `SpeechView.tsx`; `styles.css`: `.kid-record-controls`, `.kid-input-level`, `--picture-rest`; `ExerciseFrame.tsx`: `visibleBottomOf` | Pastylka 64 px, 40 px statusu, 12 px paska; razem 132 px. Nagrywanie na czerwono. Miernik `role="meter"` stoi obok przycisku. Używany także w pisaniu i dyktowaniu. Odsłuch stoi przy słowie, stopka z mikrofonem jest pusta, a obrazek ustępuje nagrywaniu. |
@@ -24,6 +24,8 @@ Commit `8ea4af40f47dfd6426499ee8f01edc8ed879c11d`, czubek PR #480 z 2026-12-24. 
 | 8 | `components/ScoreStars.tsx`; `styles.css`: `.kid-mock-row--*`, `.kid-mock-status--*` | Gwiazdki wyskakują; błędy na czerwono. |
 
 ## Pomiary układu
+
+**Nieaktualne dla układu:** zmierzone przed zwierzakiem i większą treścią. Zostają jako punkt wyjścia historyjki 2; kontrasty i szerokości słów nadal obowiązują.
 
 Styl próbny nałożony na build PR #480, Chromium, 2026-12-24. Porównanie z tym samym ekranem bez stylu. Mówienie i kafelki „jak dziś” zmierzono na podanym commicie; słowo, `reading`, odsłuch i `recall` na wcześniejszym `c2dd6bba`, a późniejsze zmiany nie dotyczą ich na telefonie.
 

@@ -21,13 +21,13 @@ Ekran zadania pokazuje dziś naraz kamyki postępu, obramowane przyciski, koloro
 
 - **CAP-1**
   - **intent:** Podczas pytania dziecko widzi przede wszystkim słowo i odpowiedzi; reszta ekranu jest cicha i nieruchoma.
-  - **success:** AC-01–AC-14 przechodzą.
+  - **success:** AC-01 i AC-05–AC-14 przechodzą.
 - **CAP-2**
   - **intent:** Po odpowiedzi dziecko od razu widzi, co było dobrze, bez czerwonych paneli i bez efektów odciągających od dobrej odpowiedzi.
   - **success:** AC-20–AC-33 przechodzą.
 - **CAP-3**
   - **intent:** W zadaniu ze słuchu dziecko od razu widzi, że najpierw ma nacisnąć odsłuch.
-  - **success:** AC-40–AC-48 przechodzą.
+  - **success:** AC-43–AC-47 przechodzą. Wygląd głośnika w dymku dostarczył już PR #480; ta zmiana ma go nie zepsuć.
 - **CAP-4**
   - **intent:** Zadania pisane, układane, karty i historyjki mówią tym samym językiem wyglądu co wybór odpowiedzi.
   - **success:** AC-50–AC-57 przechodzą.
@@ -46,7 +46,7 @@ Ekran zadania pokazuje dziś naraz kamyki postępu, obramowane przyciski, koloro
 
 ## Constraints
 
-- Implementacja zaczyna się po scaleniu PR #480, z aktualnego `main`. Pierwszy krok planu każdej historyjki porównuje `brownfield.md` z tym `main` i poprawia plan, jeśli kod się różni.
+- PR #480 jest scalony (`6ba2c194`). Zwierzak, dymek polecenia, głośnik w dymku i rozmiary treści z tego PR to późniejsza decyzja właściciela i zostają bez zmian, także tam, gdzie makieta pokazuje co innego. Pierwszy krok planu każdej historyjki porównuje `brownfield.md` z tym `main` i poprawia plan, jeśli kod się różni.
 - Zmieniają się tylko `packages/kid-ui`, testy, dokumenty wskazane w `visual-rules.md` i, jeśli trzeba, teksty w `packages/contracts/src/messages.ts`. API, DTO, baza, MCP, `SKILL.md` i worker pozostają bez zmian; opis każdego PR to uzasadnia.
 - Kolejność zadań, budżet sesji, ponowienia, ujawnianie odpowiedzi, odsłuchy, automatyczne nagrywanie, prowadzenie głosem i liczenie postępu działają jak przed zmianą.
 - Rama zadania i panel wyniku zachowują obecne położenie i zasady przewijania, poza jednym wyjątkiem dla przycisku mówienia opisanym w `visual-rules.md`. Odpowiedź, wynik i ponowienie nie przesuwają opcji bardziej niż dziś, a nowy wygląd nie dodaje przewijania tam, gdzie go nie było.
@@ -71,6 +71,6 @@ Po każdym PR dzieci właściciela przechodzą jedną zwykłą sesję na swoim t
 ## Assumptions
 
 - Makieta jest wzorem charakteru, nie kopią do odtworzenia co do piksela. Odstępstwa i powody są w `visual-rules.md`.
-- Układ sprawdzono makietą CSS nałożoną na build PR #480 w Chromium; wyniki są w `brownfield.md`. Prawdziwego telefonu i tabletu jeszcze nie sprawdzono.
-- Do potwierdzenia przez właściciela przy planie, bo to propozycje autora: układ tabletu i dzisiejszy rozmiar słowa przy pisaniu (historyjka 1), dwa napisy przy mówieniu (historyjka 2), kolejność wyników w kręgu na końcu oraz CAP-8 (historyjka 3).
+- Pomiary kręgu mówienia w `brownfield.md` pochodzą sprzed zwierzaka i większej treści. Historyjka 2 mierzy je od nowa, zanim powstanie jej plan. Prawdziwego telefonu i tabletu jeszcze nie sprawdzono.
+- Do potwierdzenia przez właściciela przy planie, bo to propozycje autora: dwa napisy przy mówieniu (historyjka 2), kolejność wyników w kręgu na końcu oraz CAP-8 (historyjka 3).
 - Ekrany nienarysowane w makiecie dostają ogólne reguły z `visual-rules.md`, bez osobnych projektów.
