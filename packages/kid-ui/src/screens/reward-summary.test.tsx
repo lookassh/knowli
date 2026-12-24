@@ -55,15 +55,15 @@ describe("kid reward views", () => {
   it("shows only the earned points, and nothing at all for zero points", () => {
     const evaluated = (pointsAwarded: number) => ({ status: "evaluated" as const, pointsAwarded, approvedSeconds: 125, errorCode: null });
     const view = renderKid(<SessionActivityResultView activity={evaluated(7)} />);
-    expect(screen.getByTestId("kid-summary-reward").textContent).toBe("Zdobyto 7 pkt");
+    expect(screen.getByTestId("kid-summary-reward").textContent).toBe("Punkty: +7");
     view.rerender(<SessionActivityResultView activity={evaluated(0)} />);
     expect(screen.queryByTestId("kid-summary-reward")).toBeNull();
   });
 
-  it("renders the reward as a neutral chip that stays a polite status region", () => {
+  it("renders the reward in the warm tone of the points on the profile, still a polite status region", () => {
     renderKid(<SummaryScreen summary={{ ...summary, activity: { status: "evaluated", pointsAwarded: 7, approvedSeconds: 125, errorCode: null } }} profiles={[profile]} onChooseDeck={vi.fn()} onSwitchProfile={vi.fn()} />);
     const reward = screen.getByTestId("kid-summary-reward");
-    expect(reward.getAttribute("data-tone")).toBe("neutral");
+    expect(reward.getAttribute("data-tone")).toBe("warm");
     expect(reward.getAttribute("role")).toBe("status");
     expect(reward.getAttribute("aria-live")).toBe("polite");
   });

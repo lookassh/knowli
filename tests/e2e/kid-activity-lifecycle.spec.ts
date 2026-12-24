@@ -54,7 +54,7 @@ test("editing and ending the session freezes one local report with points for th
   await page.getByTestId("kid-submit").click();
   await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-summary")).toBeVisible();
-  await expect(page.getByTestId("kid-summary-reward")).toContainText("Zdobyto 2 pkt");
+  await expect(page.getByTestId("kid-summary-reward")).toContainText("Punkty: +2");
 
   expect(reports).toHaveLength(1);
   const report = reports[0]!;
@@ -158,7 +158,7 @@ test("accepted pending reward keeps the summary usable and reaches one terminal 
   await expect(page.getByTestId("kid-choose-deck")).toBeEnabled();
 
   await page.clock.fastForward(2_100);
-  await expect(page.getByTestId("kid-summary-reward")).toContainText("Zdobyto 5 pkt");
+  await expect(page.getByTestId("kid-summary-reward")).toContainText("Punkty: +5");
   expect(reads).toEqual(["GET", "GET"]);
   expect(reports).toHaveLength(1);
 });
@@ -198,7 +198,7 @@ for (const pointsAwarded of [0, 5]) {
     await page.clock.fastForward(1_100);
     await expect.poll(() => reads).toBeGreaterThan(readsBefore);
     if (pointsAwarded === 0) await expect(reward).toBeHidden();
-    else await expect(reward).toContainText("Zdobyto 5 pkt");
+    else await expect(reward).toContainText("Punkty: +5");
     for (const viewport of viewports.toReversed()) {
       await page.setViewportSize(viewport);
       await page.clock.runFor(500);

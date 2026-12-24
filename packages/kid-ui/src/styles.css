@@ -558,6 +558,16 @@
   margin-block: -8px;
 }
 
+/* Koniec ukończonej sesji: duże zwierzę nad tytułem, w wierszu głośnika, więc pas prawie nie rośnie. */
+.kid-screen--finished .kid-avatar-line {
+  flex-direction: column;
+  gap: 0;
+}
+
+.kid-screen--finished .kid-avatar-line .kid-inline-avatar {
+  margin-block: 0;
+}
+
 .kid-notice {
   color: var(--kid-text);
   background: var(--kid-soft);
@@ -2266,6 +2276,22 @@
   }
 }
 
+.kid-screen--finished > [data-kid-header="band"] {
+  display: grid;
+}
+
+.kid-screen--finished .kid-top-bar,
+.kid-screen--finished .kid-top-bar + * {
+  grid-area: 1 / 1;
+}
+
+.kid-screen--finished .kid-top-bar {
+  z-index: 1;
+  width: auto;
+  align-self: start;
+  justify-self: end;
+}
+
 @media (max-height: 479px) {
   /* „Posłuchaj” obok nagłówka, nie nad nim: wynik mieści się nad akcjami. */
   .kid-screen--summary > [data-kid-header="band"] {
@@ -2282,6 +2308,20 @@
     z-index: 1;
     width: auto;
     justify-self: end;
+  }
+
+  .kid-screen--finished .kid-avatar-line {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .kid-screen--finished .kid-avatar-line .kid-inline-avatar {
+    margin-block: -8px;
+  }
+
+  .kid-screen--finished .kid-avatar-line .kid-inline-avatar svg {
+    width: 56px;
+    height: 56px;
   }
 }
 

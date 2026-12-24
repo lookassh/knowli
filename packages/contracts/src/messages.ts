@@ -612,7 +612,7 @@ export const messages = {
     endSession: "Zakończ naukę",
     nonReaderProfileTag: "Uczę się bez czytania",
     rewardEarned: "Punkty: {n}",
-    rewardSession: "Zdobyto {points} pkt",
+    rewardSession: "Punkty: +{points}",
     rewardError: "Punktów nie udało się policzyć.",
     rewardAlreadyStarted: "Punkty z tej nauki są jeszcze liczone.",
     noDecksAskParent: "Poproś rodzica o zestaw do nauki.",

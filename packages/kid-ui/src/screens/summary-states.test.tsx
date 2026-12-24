@@ -16,7 +16,7 @@ const summary: SessionSummaryDto = {
 
 const activityCases = [
   { name: "pending", activity: { status: "already_started" as const, pointsAwarded: 0, errorCode: null }, message: "Punkty z tej nauki są jeszcze liczone." },
-  { name: "evaluated", activity: { status: "evaluated" as const, pointsAwarded: 5, approvedSeconds: 125, errorCode: null }, message: "Zdobyto 5 pkt" },
+  { name: "evaluated", activity: { status: "evaluated" as const, pointsAwarded: 5, approvedSeconds: 125, errorCode: null }, message: "Punkty: +5" },
   { name: "error", activity: { status: "error" as const, pointsAwarded: 0, errorCode: "model_timeout" as const }, message: "Punktów nie udało się policzyć." },
 ];
 

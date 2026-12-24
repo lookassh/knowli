@@ -1,7 +1,7 @@
 import { expect as baseExpect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { messages } from "@learning/contracts";
-import type { KidDeckDto, KidProfileDto, LessonMockTestSummaryDto, MockTestSummaryDto, SessionDto, SessionSummaryDto, TaskDto } from "@learning/contracts";
+import type { AttemptDto, KidDeckDto, KidProfileDto, LessonMockTestSummaryDto, MockTestSummaryDto, SessionDto, SessionSummaryDto, TaskDto } from "@learning/contracts";
 import { ownColorContrast } from "./helpers/contrast";
 import { installKidUiFixture } from "./helpers/kid-ui-fixture";
 import { expectBandSpansRoot, expectInsideRoot, measure, resizeAndSettle, type Viewport } from "./helpers/kid-layout";
@@ -52,6 +52,7 @@ async function setup(page: Parameters<typeof installKidUiFixture>[0], options: {
   decks?: KidDeckDto[];
   session?: SessionDto;
   tasks?: (TaskDto | null)[];
+  attempts?: AttemptDto[];
   summary?: SessionSummaryDto;
   mockSummary?: MockTestSummaryDto;
   lessonMockSummary?: LessonMockTestSummaryDto;
@@ -61,6 +62,7 @@ async function setup(page: Parameters<typeof installKidUiFixture>[0], options: {
     decks: options.decks ?? [deck()],
     session: options.session ?? session(),
     tasks: options.tasks ?? [],
+    attempts: options.attempts ?? [],
     // Jak serwer: /end i szczegóły kartkówki mówią o tym samym stanie.
     summary: options.summary ?? { ...summary(), state: options.mockSummary?.state ?? options.lessonMockSummary?.state ?? "completed" },
     mockSummary: options.mockSummary,
@@ -534,6 +536,40 @@ test("a session stopped by the time limit says kindly why it ended", async ({ pa
     expect(layout.choose.bottom, `main action without scrolling: ${name}`).toBeLessThanOrEqual(viewport.height);
   }
 });
+
+const allTiles = { ...summary(), independentSuccesses: { recall: 4, spelling: 2 }, recognition: { practicedWords: 8, firstTryWords: 5 },
+  activity: { status: "evaluated" as const, pointsAwarded: 6, approvedSeconds: 372, errorCode: null } };
+const goals = { ...summary(), objectives: [{ objectiveId: "a", titlePl: "końcówka -s w 3. osobie", practiced: 5, correct: 2 }, { objectiveId: "b", titlePl: "szyk zdania oznajmującego", practiced: 3, correct: 3 }],
+  activity: allTiles.activity };
+for (const [name, result, last] of [["words", allTiles, "kid-summary-spelling"], ["a lesson", goals, "kid-summary-objectives"]] as const) {
+  test(`a finished session greets the child with a big animal and fits without scrolling: ${name}`, async ({ page }) => {
+    await setup(page, { tasks: [recallTask(), null], summary: { ...result, state: "completed" },
+      attempts: [{ attemptId: "10000000-0000-4000-8000-000000000077", taskId: recallTask().taskId, state: "completed", modality: "text", feedback: { kind: "great" }, taskState: "answered", stepId: "s1",
+        receivedAt: "2026-10-16T10:00:01.000Z", completedAt: "2026-10-16T10:00:02.000Z" }] });
+    await page.getByTestId("kid-profile").first().click();
+    await page.getByTestId("kid-deck").click();
+    await page.getByTestId("kid-input").fill("rabbit");
+    await page.getByRole("button", { name: "Sprawdź" }).click();
+    await page.getByTestId("kid-next").click();
+    await expect(page.getByRole("heading", { level: 1, name: "Gotowe!" })).toBeFocused();
+    await expect(page.getByTestId("kid-summary-reward")).toHaveText("Punkty: +6");
+    await expect(page.getByTestId("kid-summary-reward")).toHaveAttribute("data-tone", "warm");
+    for (const viewport of EXIT_VIEWPORTS) {
+      const size = `${viewport.width}x${viewport.height}`;
+      await resizeAndSettle(page, viewport);
+      const layout = await measure(page, { root: "[data-kid-screen]", band: "[data-kid-header='band']", avatar: "[data-kid-header='band'] svg[data-avatar]", title: "[data-testid='kid-summary']",
+        voice: "[data-testid='kid-summary-guidance']", last: `[data-testid='${last}']`, choose: "[data-testid='kid-choose-deck']" });
+      expect(layout.scrollWidth, `overflow: ${size}`).toBeLessThanOrEqual(layout.innerWidth);
+      expect(layout.avatar.top, `the animal inside the band: ${size}`).toBeGreaterThanOrEqual(layout.band.top);
+      expect(layout.avatar.right, `the animal clear of the speaker: ${size}`).toBeLessThanOrEqual(layout.voice.left);
+      expect(layout.choose.bottom, `main action without scrolling: ${size}`).toBeLessThanOrEqual(viewport.height);
+      if (viewport.height < 480) continue;
+      expect(layout.avatar.height, `a big animal: ${size}`).toBeGreaterThanOrEqual(88);
+      expect(layout.title.top, `the title under the animal: ${size}`).toBeGreaterThanOrEqual(layout.avatar.bottom - 8);
+      expect(layout.last.bottom, `the action covers no result: ${size}`).toBeLessThanOrEqual(layout.choose.top);
+    }
+  });
+}
 
 test("a session ended early with results shows them and the main action without scrolling", async ({ page }) => {
   await setup(page, {

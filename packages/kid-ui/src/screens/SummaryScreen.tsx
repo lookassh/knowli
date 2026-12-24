@@ -53,12 +53,12 @@ export function SummaryScreen({
     </m.div>
   );
   return (
-    <KidScreen role="main" className="kid-screen kid-screen--summary">
+    <KidScreen role="main" className={finished ? "kid-screen kid-screen--summary kid-screen--finished" : "kid-screen kid-screen--summary"}>
       <KidScreen.Header variant="band">
         {guidance && <header className="kid-top-bar">{guidance}</header>}
         <CelebrationBurst active={finished}>
           <div className="kid-avatar-line">
-            <span className="kid-inline-avatar"><ProfileAvatar avatarKey={avatarKey} size={40} /></span>
+            <span className="kid-inline-avatar"><ProfileAvatar avatarKey={avatarKey} size={finished ? 96 : 40} /></span>
             <h1 ref={titleRef} tabIndex={-1} data-testid="kid-summary">{finished ? messages.kid.summaryTitle : messages.kid.summaryTitleEnded}</h1>
           </div>
         </CelebrationBurst>

@@ -4,7 +4,7 @@ import { messages } from "@learning/contracts";
 import { format } from "../format";
 import { Chip } from "../components/Chip";
 
-/** Mały wynik punktowy po sesji: „Zdobyto N pkt” albo jawny brak oceny; zero punktów nie potrzebuje komunikatu. */
+/** Mały wynik punktowy po sesji: „Punkty: +N” albo jawny brak oceny; zero punktów nie potrzebuje komunikatu. */
 export function SessionActivityResultView({ activity }: { activity: SessionActivityResultDto | null }) {
   const [startedPending] = useState(activity?.status === "already_started");
   if (activity === null) return null;
@@ -14,7 +14,7 @@ export function SessionActivityResultView({ activity }: { activity: SessionActiv
       ? <Chip className="kid-summary-reward" data-testid="kid-summary-reward" style={{ visibility: "hidden" }}>{messages.kid.rewardAlreadyStarted}</Chip>
       : null;
   }
-  return <Chip icon={activity.status === "evaluated" ? "sparkles" : undefined} className="kid-summary-reward" data-testid="kid-summary-reward" role="status" aria-live="polite">
+  return <Chip tone={activity.status === "evaluated" ? "warm" : "neutral"} icon={activity.status === "evaluated" ? "sparkles" : undefined} className="kid-summary-reward" data-testid="kid-summary-reward" role="status" aria-live="polite">
     {activity.status === "evaluated"
       ? format(messages.kid.rewardSession, { points: activity.pointsAwarded })
       : activity.status === "already_started"
