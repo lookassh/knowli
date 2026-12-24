@@ -390,6 +390,8 @@ Ponowne odsłuchanie pytania w zadaniu słuchowym nie jest automatycznie błęde
 
 Dziecko może rozpocząć sesję bez nagrywania. Odmowa uprawnienia, brak mikrofonu lub jego awaria nie blokują aplikacji.
 
+Zmiana 2026-12-24: przełącznik mikrofonu na liście zestawów jest pamiętany osobno dla każdego dziecka na tym urządzeniu: po powrocie z sesji, zmianie profilu, odświeżeniu i ponownym otwarciu aplikacji. Dziecko bez zapisanego wyboru ma mikrofon wyłączony. Odmowa przeglądarki i brak mikrofonu dotyczą całego urządzenia i wygrywają z wyborem dziecka, dopóki ktoś znów nie włączy przełącznika. Samo wejście na listę nie otwiera mikrofonu i nie pyta o zgodę, a kartkówka zostaje bez mikrofonu. Zastępuje to decyzję z 2026-10-14 (mikrofon wyłączony przy każdym wejściu): dziecko, które nie czyta, potrzebowało przez nią dorosłego przed każdym zestawem.
+
 Preferencja gestu nagrywania (`hold` albo `toggle`) należy do profilu dziecka. Rodzic zmienia ją w panelu rodzica; nowy i istniejący profil po migracji używa domyślnie `hold`. Kid API przekazuje wartość razem z profilem, a ekran ćwiczenia nie udostępnia dziecku przełącznika. Ustawienie nie jest zapisywane w preferencjach urządzenia.
 
 W tym trybie dostępne są prezentacja, odsłuch, rozpoznawanie, uzupełnianie liter i pisownia. Samodzielna odpowiedź pisemna może dostarczyć dowodu przypomnienia słowa, z zachowaniem osobnej oceny pisowni.

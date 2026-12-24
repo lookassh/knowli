@@ -53,7 +53,7 @@ describe("status mikrofonu w nagłówku sesji", () => {
   });
 
   it("wyłączone nagrywanie nie jest przedstawione jako awaria", () => {
-    // The deck toggle stores micDenied=true even when switching off intentionally.
+    // A denial remembered on the device stays in micDenied also when the session records nothing.
     const html = render({ session: { ...screen.session, microphoneEnabled: false }, micDenied: true });
     expect(html).toContain('aria-label="Nagrywanie wyłączone"');
     expect(html).toContain('data-microphone-state="off"');

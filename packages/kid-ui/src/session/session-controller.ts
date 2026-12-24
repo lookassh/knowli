@@ -22,7 +22,7 @@ import type { KidApi } from "../api/KidApi";
 import { isNetworkError, KidApiError, KidTimeoutError } from "../api/client";
 import { LevelMonitorUnavailableError, SLOW_PLAYBACK_RATE, type AudioPlaybackOptions, type MicrophonePermission, type PlatformMedia, type RecorderOptions, type SpeechRecorder } from "../media/platform";
 import { createSpeechVad, VAD_SILENCE_LEVEL_THRESHOLD, type SpeechVad } from "../media/vad";
-import { MIC_DENIED_KEY, type LocalPreferences } from "../storage";
+import { micChoiceKey, MIC_DENIED_KEY, type LocalPreferences } from "../storage";
 import { randomUUID } from "./uuid";
 import { createGuidanceAudio } from "./guidance-audio";
 import { lessonAllDone } from "./lesson-all-done";
@@ -253,6 +253,10 @@ function isListenTask(task: TaskDto | null | undefined): boolean {
 /** Serwer odrzucił koniec zlecony, zanim dziecko wznowiło sesję: sesja trwa dalej. */
 function isSessionResumed(error: unknown): boolean {
   return error instanceof KidApiError && error.reason === "session_resumed";
+}
+
+function microphoneMissing(error: unknown): boolean {
+  return (error as { name?: unknown } | null)?.name === "NotFoundError";
 }
 
 function sleep(ms: number): Promise<void> {
@@ -1104,7 +1108,7 @@ export class LearningSessionController {
     // asynchronous result overwrite a later profile/view selection.
     if (acknowledged && epoch === this.#epoch && this.#screen.kind === "deck" && this.#screen.childId === childId) {
       try {
-        const decks = await this.#listDecks(childId, { microphoneEnabled: false });
+        const decks = await this.#listDecks(childId, { microphoneEnabled: this.#screen.microphone });
         if (epoch === this.#epoch && this.#screen.kind === "deck" && this.#screen.childId === childId) {
           this.#screen = { ...this.#screen, decks };
           this.#emit();
@@ -1130,7 +1134,8 @@ export class LearningSessionController {
       this.#childId = childId;
       this.#preloadRetryVoice();
       this.#micDenied = this.#storage.read(MIC_DENIED_KEY) === "1";
-      const decks = await this.#listDecks(childId, { microphoneEnabled: false });
+      const microphone = this.#microphoneChosen(childId);
+      const decks = await this.#listDecks(childId, { microphoneEnabled: microphone });
       if (epoch !== this.#epoch) return;
       this.#recordingMode = this.#profiles.find((profile) => profile.childId === childId)?.recordingMode ?? "hold";
       this.#screen = {
@@ -1138,7 +1143,7 @@ export class LearningSessionController {
         profiles: this.#profiles,
         childId,
         decks,
-        microphone: false,
+        microphone,
         micDenied: this.#micDenied,
       };
     } catch (error) {
@@ -1162,17 +1167,28 @@ export class LearningSessionController {
     if (activeMock) await this.startMockTest(activeMock.deckId);
   }
 
+  /** Zapamiętany wybór dziecka; odmowa przeglądarki i brak mikrofonu dotyczą urządzenia i wygrywają (SPEC §14). */
+  #microphoneChosen(childId: string): boolean {
+    return !this.#micDenied && this.#storage.read(micChoiceKey(childId)) === "1";
+  }
+
+  #setMicDenied(denied: boolean): void {
+    this.#micDenied = denied;
+    if (denied) this.#storage.write(MIC_DENIED_KEY, "1");
+    else this.#storage.remove(MIC_DENIED_KEY);
+  }
+
   async setMicrophone(on: boolean): Promise<void> {
     if (this.#screen.kind !== "deck") return;
-    // jawny wybór rodzica/dziecka nadpisuje zapamiętaną odmowę w obie strony —
-    // po odmowie przełącznik nadal pozwala wrócić do nagrywania (SPEC §14)
-    this.#micDenied = !on;
+    const choiceKey = micChoiceKey(this.#screen.childId);
     if (on) {
-      this.#storage.remove(MIC_DENIED_KEY);
+      this.#storage.write(choiceKey, "1");
+      // Jawne włączenie czyści odmowę: przełącznik pozwala wrócić do nagrywania (SPEC §14).
+      this.#setMicDenied(false);
     } else {
-      this.#storage.write(MIC_DENIED_KEY, "1");
+      this.#storage.remove(choiceKey);
     }
-    this.#screen = { ...this.#screen, microphone: on, micDenied: !on };
+    this.#screen = { ...this.#screen, microphone: on, micDenied: this.#micDenied };
     this.#emit();
     const epoch = ++this.#epoch;
     try {
@@ -1265,6 +1281,8 @@ export class LearningSessionController {
       if (session.mode === "mock_test" && (!session.resumed || session.tasksIssued === 0)) {
         this.#screen = { kind: "mockTestReady", session }; this.#emit(); return;
       }
+      // Sesję z mikrofonem mogło zacząć inne urządzenie albo dziecko przed jego wyłączeniem: przełącznik wygrywa.
+      const micDenied = this.#micDenied || (session.resumed && session.microphoneEnabled && !microphone);
       this.#screen = {
         kind: "learning",
         session,
@@ -1273,7 +1291,7 @@ export class LearningSessionController {
         reveal: null,
         offline: false,
         busy: true,
-        micDenied: this.#micDenied,
+        micDenied,
         recordingMode: this.#recordingMode,
         microphoneReady: false,
         recordingPhase: "idle",
@@ -1285,7 +1303,7 @@ export class LearningSessionController {
         guidanceError: false,
       };
       this.#emit();
-      if (session.resumed && session.microphoneEnabled && this.#micDenied && !session.canRead && session.vocabularyFormat === "picture") {
+      if (session.resumed && session.microphoneEnabled && micDenied && !session.canRead && session.vocabularyFormat === "picture") {
         await this.#disableSessionMicrophone(session, true);
         return;
       }
@@ -1295,7 +1313,7 @@ export class LearningSessionController {
       let failure = error;
       if (error instanceof KidApiError && error.code === "conflict") {
         try {
-          const decks = await this.#listDecks(childId);
+          const decks = await this.#listDecks(childId, { microphoneEnabled: deckScreen.microphone });
           if (epoch !== this.#epoch) return;
           const active = decks.find(d => d.activeSession);
           if (active) { this.#screen = { kind: "sessionConflict", active, childId }; this.#emit(); return; }
@@ -1333,7 +1351,7 @@ export class LearningSessionController {
   async resumeConflictingSession(): Promise<void> {
     if (this.#screen.kind !== "sessionConflict") return;
     const { childId, active } = this.#screen;
-    this.#screen = { kind: "deck", childId, profiles: this.#profiles, decks: [active], microphone: false, micDenied: false };
+    this.#screen = { kind: "deck", childId, profiles: this.#profiles, decks: [active], microphone: this.#microphoneChosen(childId), micDenied: this.#micDenied };
     if (active.activeSession!.mode === "daily_round") {
       await this.#endWithoutReport(active.activeSession!.sessionId);
       await this.startLearning(active.deckId, "training");
@@ -2490,8 +2508,7 @@ export class LearningSessionController {
     try {
       await this.#media.prepareMicrophone();
       if (!isCurrent()) return;
-      this.#micDenied = false;
-      this.#storage.remove(MIC_DENIED_KEY);
+      this.#setMicDenied(false);
       this.#setLearning({ microphoneReady: true, recordingPhase: "idle", micDenied: false, technicalRecordingIssue: false,
         // Gest dziecka tylko włączył mikrofon; dyktowanie zawsze działa na dotknięcie.
         recordingNotice: options.automatic ? null
@@ -2504,10 +2521,7 @@ export class LearningSessionController {
       const denied = (error as { name?: unknown } | null)?.name === "NotAllowedError" ||
         (error as { name?: unknown } | null)?.name === "PermissionDeniedError";
       const disableForPicture = !options.automatic && !screen.session.canRead && screen.session.vocabularyFormat === "picture";
-      if (denied) {
-        this.#micDenied = true;
-        this.#storage.write(MIC_DENIED_KEY, "1");
-      }
+      if (denied || microphoneMissing(error)) this.#setMicDenied(true);
       if (denied || disableForPicture) await this.#disableSessionMicrophone(screen.session);
       const current = this.#learning();
       if (preparation !== this.#microphonePreparationGeneration || epoch !== this.#epoch || !current || current.session.sessionId !== screen.session.sessionId) return;
@@ -2740,6 +2754,7 @@ export class LearningSessionController {
         return;
       }
       this.#recordingStartedAt = Date.now();
+      if (this.#micDenied) this.#setMicDenied(false);
       this.#setLearning({ recordingPhase: "recording", microphoneReady: true, micDenied: false });
       if (dictationLimitMs !== null) this.#startCountdown(dictationLimitMs, generation);
     } catch (error) {
@@ -2770,10 +2785,7 @@ export class LearningSessionController {
       const denied = (error as { name?: unknown } | null)?.name === "NotAllowedError" ||
         (error as { name?: unknown } | null)?.name === "PermissionDeniedError";
       const disableForPicture = !screen.session.canRead && screen.session.vocabularyFormat === "picture";
-      if (denied) {
-        this.#micDenied = true;
-        this.#storage.write(MIC_DENIED_KEY, "1");
-      }
+      if (denied || microphoneMissing(error)) this.#setMicDenied(true);
       if (denied || disableForPicture) await this.#disableSessionMicrophone(screen.session);
       const current = this.#learning();
       if (epoch !== this.#epoch || !current || current.session.sessionId !== screen.session.sessionId) return;

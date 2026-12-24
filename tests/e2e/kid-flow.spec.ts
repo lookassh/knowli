@@ -886,6 +886,10 @@ test("odmowa mikrofonu przełącza na tryb bez nagrywania", async ({ page }) => 
   await endSessionFromHeader(page);
   await expect(page.getByTestId("kid-summary")).toBeVisible();
   await page.getByTestId("kid-choose-deck").click();
+  await page.getByTestId("kid-mic-settings").click();
+  await expect(page.getByTestId("kid-mic-toggle")).not.toBeChecked();
+  await expect(page.getByTestId("kid-mic-denied-hint")).toBeVisible();
+  await page.getByTestId("kid-mic-settings").click();
   await page.getByTestId("kid-deck").first().click();
   await expect(page.locator("[data-task-id]")).toBeVisible();
   const mic = await query<{ microphone_enabled: boolean }>(
@@ -1145,9 +1149,7 @@ test("opuszczenie widoku w trakcie nagrywania zatrzymuje strumień", async ({ pa
   // Nowa sesja może zacząć od prezentacji. Cleanup mikrofonu sprawdzamy
   // przy kolejnym zadaniu z nagrywaniem, bez narzucania kolejności schedulera.
   await page.getByTestId("kid-choose-deck").click();
-  await page.getByTestId("kid-mic-settings").click();
-  await page.getByTestId("kid-mic-toggle").check();
-  await page.getByTestId("kid-mic-settings").click();
+  await expect(page.getByTestId("kid-mic-settings")).toHaveAccessibleName("Odpowiedzi głosowe włączone");
   await page.getByTestId("kid-deck").first().click();
   // The next session has its own fixed plan and need not repeat a speech slot.
   // The lifecycle assertion above verifies the old stream was released; nowa

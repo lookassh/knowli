@@ -177,6 +177,61 @@ test("mock-test ready screen styles start and cancel as clear actions", async ({
   await expect(page.getByTestId("kid-deck-card")).toBeVisible();
 });
 
+test("the microphone switch is remembered per child after a session and a reload", async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen = window as unknown as { microphoneRequests: number };
+    seen.microphoneRequests = 0;
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => {
+      seen.microphoneRequests += 1;
+      throw new DOMException("Unexpected microphone request", "NotAllowedError");
+    } } });
+  });
+  const lists: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/v1/kid/decks") lists.push(`${url.searchParams.get("childId") === childId ? "Szymon" : "Maja"} ${url.searchParams.get("microphoneEnabled")}`);
+  });
+  await setup(page, { profiles: [profile(), profile(otherChildId, "Maja")], tasks: [{ ...recallTask(), remainingAssessed: 6 }] });
+  const settings = page.getByTestId("kid-mic-settings");
+  const toggle = async (on: boolean) => {
+    await settings.click();
+    await page.getByTestId("kid-mic-toggle").setChecked(on);
+    await settings.click();
+  };
+  const open = async (name: string) => {
+    await page.goto("/");
+    await page.getByTestId("kid-profile").filter({ hasText: name }).click();
+    await expect(settings).toBeVisible();
+  };
+  const expectSwitch = async (name: string, on: boolean) => {
+    await expect(settings).toHaveAccessibleName(on ? "Odpowiedzi głosowe włączone" : "Odpowiedzi głosowe wyłączone");
+    expect(lists.at(-1)).toBe(`${name} ${on}`);
+  };
+
+  await open("Szymon");
+  await expectSwitch("Szymon", false);
+  await toggle(true);
+  await page.getByTestId("kid-deck").click();
+  await page.getByTestId("kid-end").click();
+  await page.getByTestId("kid-end-confirm").getByRole("button", { name: "Zakończ" }).click();
+  await page.getByRole("button", { name: "Wybierz zestaw" }).click();
+  await expectSwitch("Szymon", true);
+
+  await open("Maja");
+  await expectSwitch("Maja", false);
+  await toggle(true);
+  await toggle(false);
+  await settings.click();
+  await expect(page.getByTestId("kid-mic-toggle")).not.toBeChecked();
+  await expect(page.getByTestId("kid-mic-denied-hint")).toHaveCount(0);
+
+  await open("Szymon");
+  await expectSwitch("Szymon", true);
+  await open("Maja");
+  await expectSwitch("Maja", false);
+  expect(await page.evaluate(() => (window as unknown as { microphoneRequests: number }).microphoneRequests)).toBe(0);
+});
+
 test("session conflict resumes the already active task", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await openSessionConflict(page);

@@ -431,14 +431,11 @@ test("microphone settings respect safe-area insets", async ({ page }) => {
 test("microphone settings remain inside a short viewport when denial details appear", async ({ page }) => {
   const viewport = { width: 360, height: 320 };
   await page.setViewportSize(viewport);
+  await page.addInitScript(() => localStorage.setItem("umiem.micDenied", "1"));
   await openDeckScreen(page, [makeDeck(0)]);
 
-  const settingsButton = page.getByTestId("kid-mic-settings");
-  await settingsButton.click();
-  const toggle = page.getByTestId("kid-mic-toggle");
-  await toggle.check();
-  await expect(settingsButton).toHaveAccessibleName("Odpowiedzi głosowe włączone");
-  await toggle.uncheck();
+  await page.getByTestId("kid-mic-settings").click();
+  await expect(page.getByTestId("kid-mic-toggle")).not.toBeChecked();
   await expect(page.getByTestId("kid-mic-denied-hint")).toBeVisible();
 
   const panel = page.getByTestId("kid-mic-settings-panel");

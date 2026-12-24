@@ -17,7 +17,7 @@ import type {
 import type { KidApi } from "../api/KidApi";
 import type { AudioPlaybackOptions, AudioPlayer, MicrophonePermission, PlatformMedia, RecorderOptions, SpeechRecorder } from "../media/platform";
 import { LevelMonitorUnavailableError } from "../media/platform";
-import { createMemoryPreferences, MIC_DENIED_KEY, type LocalPreferences } from "../storage";
+import { createMemoryPreferences, micChoiceKey, MIC_DENIED_KEY, type LocalPreferences } from "../storage";
 import { createMemoryActivityDraftStore } from "./activity-draft-store";
 import { LearningSessionController, messageForError, type LearningScreen } from "./session-controller";
 import { format } from "../format";
@@ -1573,6 +1573,173 @@ describe("LearningSessionController", () => {
     expect(harness.state.startedSessions[0]).toMatchObject({ microphoneEnabled: false });
   });
 
+  describe("wybór mikrofonu pamiętany osobno dla każdego dziecka (2026-12-24)", () => {
+    const recall = () => taskDto("t1", { kind: "recall", prompt: "czwartek" });
+    async function open(state: ApiState, storage: LocalPreferences, childId = PROFILE_A.childId, sharedLog: string[] = []) {
+      const harness = makeHarness(state, { storage, sharedLog });
+      await harness.controller.start();
+      await harness.controller.selectProfile(childId);
+      return harness;
+    }
+    const lastRequest = (state: ApiState) => state.listDeckRequests!.at(-1);
+
+    it("włączony wraca po sesji, po zmianie profilu i po ponownym otwarciu, a lista jest pobrana z tą samą wartością", async () => {
+      const state = { ...baseState(), listDeckRequests: [] };
+      const storage = createMemoryPreferences();
+      const log: string[] = [];
+      const { controller } = await open(state, storage, PROFILE_A.childId, log);
+      await controller.setMicrophone(true);
+
+      state.tasks = [recall()];
+      await controller.startLearning(DECK.deckId);
+      await controller.endNow();
+      await controller.backToDecks();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", microphone: true, micDenied: false });
+      expect(lastRequest(state)).toEqual({ childId: PROFILE_A.childId, microphoneEnabled: true });
+
+      await controller.switchProfile();
+      await controller.selectProfile(PROFILE_A.childId);
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", microphone: true });
+
+      log.length = 0;
+      const reopened = await open(state, storage, PROFILE_A.childId, log);
+      expect(reopened.controller.getScreen()).toMatchObject({ kind: "deck", microphone: true });
+      expect(lastRequest(state)).toEqual({ childId: PROFILE_A.childId, microphoneEnabled: true });
+      // Samo wejście na listę nie rusza mikrofonu ani zgody.
+      expect(log).toEqual([]);
+      state.tasks = [recall()];
+      await reopened.controller.startLearning(DECK.deckId);
+      expect(state.startedSessions.at(-1)).toMatchObject({ microphoneEnabled: true });
+    });
+
+    it("wyłączenie u jednego dziecka zostaje u niego i nie rusza drugiego", async () => {
+      const state = { ...baseState(), listDeckRequests: [] };
+      const { controller } = await open(state, createMemoryPreferences());
+      await controller.setMicrophone(true);
+      await controller.selectProfile(PROFILE_B.childId);
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", microphone: false, micDenied: false });
+      expect(lastRequest(state)).toEqual({ childId: PROFILE_B.childId, microphoneEnabled: false });
+
+      await controller.setMicrophone(true);
+      await controller.setMicrophone(false);
+      expect(controller.getScreen()).toMatchObject({ microphone: false, micDenied: false });
+      await controller.selectProfile(PROFILE_A.childId);
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", microphone: true, micDenied: false });
+      await controller.selectProfile(PROFILE_B.childId);
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", microphone: false, micDenied: false });
+    });
+
+    it("odmowa przeglądarki wygrywa z wyborem u każdego dziecka, a jawne włączenie ją czyści", async () => {
+      const state = { ...baseState(), listDeckRequests: [] };
+      const storage = createMemoryPreferences();
+      const { controller, media } = await open(state, storage);
+      await controller.setMicrophone(true);
+      state.tasks = [recall()];
+      await controller.startLearning(DECK.deckId);
+      media.prepareMicrophone = async () => { throw new DOMException("Permission denied", "NotAllowedError"); };
+      await controller.prepareMicrophone();
+      await controller.endNow();
+
+      await controller.backToDecks();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", microphone: false, micDenied: true });
+      expect(lastRequest(state)).toEqual({ childId: PROFILE_A.childId, microphoneEnabled: false });
+      await controller.selectProfile(PROFILE_B.childId);
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", microphone: false, micDenied: true });
+
+      await controller.setMicrophone(true);
+      expect(controller.getScreen()).toMatchObject({ microphone: true, micDenied: false });
+      await controller.selectProfile(PROFILE_A.childId);
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", microphone: true, micDenied: false });
+    });
+
+    it("udane nagranie po braku mikrofonu przywraca wybór dziecka", async () => {
+      const state = baseState();
+      state.tasks = [recall()];
+      const { controller, media } = await open(state, createMemoryPreferences());
+      await controller.setMicrophone(true);
+      await controller.startLearning(DECK.deckId);
+      const prepare = media.prepareMicrophone;
+      media.prepareMicrophone = async () => { throw new DOMException("Requested device not found", "NotFoundError"); };
+      await controller.prepareMicrophone({ automatic: true });
+      media.prepareMicrophone = prepare;
+      // Zgoda już jest, więc dotknięcie nagrywa od razu, bez osobnego przygotowania.
+      await controller.startRecording();
+      expect(controller.getScreen()).toMatchObject({ recordingPhase: "recording" });
+      controller.cancelRecording();
+      await controller.endNow();
+      await controller.backToDecks();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", microphone: true, micDenied: false });
+    });
+
+    it.each(["0", "true", "", "{"])("nieznana wartość w magazynie (%j) to wyłączony mikrofon", async (value) => {
+      const storage = createMemoryPreferences();
+      storage.write(micChoiceKey(PROFILE_A.childId), value);
+      const { controller } = await open(baseState(), storage);
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", microphone: false, micDenied: false });
+    });
+
+    it("bez działającego magazynu wybór obowiązuje do powrotu na listę", async () => {
+      const state = baseState();
+      const { controller } = await open(state, { read: () => null, write: () => undefined, remove: () => undefined });
+      await controller.setMicrophone(true);
+      state.tasks = [recall()];
+      await controller.startLearning(DECK.deckId);
+      expect(state.startedSessions.at(-1)).toMatchObject({ microphoneEnabled: true });
+      await controller.endNow();
+      await controller.backToDecks();
+      expect(controller.getScreen()).toMatchObject({ kind: "deck", microphone: false });
+    });
+
+    it("odświeżenie po dostarczeniu zaległego raportu pyta o listę z wartością przełącznika", async () => {
+      const state = { ...baseState(), listDeckRequests: [] };
+      const storage = createMemoryPreferences();
+      storage.write(micChoiceKey(PROFILE_A.childId), "1");
+      const drafts = createMemoryActivityDraftStore();
+      drafts.save({ sessionId: "88888888-8888-4888-8888-888888888888", childId: PROFILE_A.childId, savedAtMs: Date.now(), state: {
+        version: 1, startedAtMs: 0, lastActivityAtMs: 0, lastEventAtMs: 0, activeStartMs: null, openPlayback: null,
+        pendingPause: null, currentTaskId: null, compacted: false, incomplete: undefined, tasks: [],
+      }, finalPayload: { version: 1, elapsedMs: 1, activeMs: 0, compacted: false, tasks: [] } });
+      const { controller } = makeHarness(state, { storage, activityDrafts: drafts });
+      await controller.start();
+      await controller.selectProfile(PROFILE_A.childId);
+      expect(state.listDeckRequests).toEqual([1, 2].map(() => ({ childId: PROFILE_A.childId, microphoneEnabled: true })));
+      controller.teardown();
+    });
+
+    it.each([true, false])("wznowienie sesji z ekranu konfliktu trzyma się wyboru dziecka (włączony: %s)", async (on) => {
+      const state = { ...baseState(), listDeckRequests: [] };
+      const { controller, api } = await open(state, createMemoryPreferences());
+      await controller.setMicrophone(on);
+      vi.spyOn(api, "startSession").mockRejectedValueOnce(new KidApiError("conflict", false));
+      state.decks = [{ ...DECK, activeSession: { sessionId: "88888888-8888-4888-8888-888888888888", mode: "training" } }];
+      await controller.startLearning(DECK.deckId);
+      expect(controller.getScreen()).toMatchObject({ kind: "sessionConflict" });
+      expect(lastRequest(state)).toEqual({ childId: PROFILE_A.childId, microphoneEnabled: on });
+      state.tasks = [recall()];
+      await controller.resumeConflictingSession();
+      expect(state.startedSessions.at(-1)).toMatchObject({ microphoneEnabled: on });
+    });
+
+    it("sesja zaczęta z mikrofonem i wznowiona po jego wyłączeniu nie nagrywa", async () => {
+      const state = baseState();
+      const { controller } = await open(state, createMemoryPreferences());
+      await controller.setMicrophone(true);
+      await controller.setMicrophone(false);
+      state.startSessionResponse = { microphoneEnabled: true, resumed: true };
+      state.tasks = [recall()];
+      await controller.startLearning(DECK.deckId);
+      expect(controller.getScreen()).toMatchObject({ kind: "learning", micDenied: true });
+    });
+
+    it("kartkówka zostaje bez mikrofonu", async () => {
+      const state = baseState();
+      const { controller } = await open(state, createMemoryPreferences());
+      await controller.setMicrophone(true);
+      await controller.startMockTest(DECK.deckId);
+      expect(state.startedSessions.at(-1)).toMatchObject({ microphoneEnabled: false });
+    });
+  });
+
   it("pokazuje błąd po nieudanym pobraniu zestawów zamiast pozostawiać ekran loading", async () => {
     const state = baseState();
     state.listDecksError = new TypeError("fetch failed");
@@ -2027,11 +2194,11 @@ describe("LearningSessionController", () => {
     });
   });
 
-  it("awaria mikrofonu inna niż odmowa wyłącza nagrywanie tylko do końca sesji", async () => {
+  it("chwilowa awaria mikrofonu wyłącza nagrywanie tylko do końca sesji", async () => {
     const recall = taskDto("t1", { kind: "recall", prompt: "czwartek" });
     const state = baseState();
     const harness = await startAtTask(state, recall, {
-      failStartWith: new DOMException("Requested device not found", "NotFoundError"),
+      failStartWith: new DOMException("Could not start audio source", "NotReadableError"),
     });
     await harness.controller.prepareMicrophone();
 
@@ -2043,12 +2210,11 @@ describe("LearningSessionController", () => {
     });
     expect(harness.storage.read(MIC_DENIED_KEY)).toBeNull();
 
-    // sesja dalej działa pisemnie, a kolejna może ponownie poprosić o mikrofon
+    // sesja dalej działa pisemnie, a następna ma mikrofon, bo wybór dziecka zostaje
     await harness.controller.answerText("Thursday");
     await harness.controller.endNow();
     state.tasks = [recall];
     await harness.controller.backToDecks();
-    harness.controller.setMicrophone(true);
     await harness.controller.startLearning(DECK.deckId);
     expect(state.startedSessions.at(-1)).toMatchObject({ microphoneEnabled: true });
   });
@@ -2123,8 +2289,11 @@ describe("LearningSessionController", () => {
     expect(harness.controller.getScreen()).toMatchObject({
       kind: "learning", session: { microphoneEnabled: false }, task: { taskId: next.taskId }, micDenied: false,
     });
-    expect(harness.storage.read(MIC_DENIED_KEY)).toBeNull();
     expect(state.speechSubmissions).toHaveLength(0);
+    // Mikrofonu nie ma w urządzeniu: przełącznik zostaje wyłączony mimo wyboru dziecka.
+    harness.storage.write(micChoiceKey(PROFILE_A.childId), "1");
+    await harness.controller.backToDecks();
+    expect(harness.controller.getScreen()).toMatchObject({ kind: "deck", microphone: false, micDenied: true });
   });
 
   it("po awarii disable-microphone pozwala ponowić zmianę i dopiero wtedy przechodzi dalej", async () => {
@@ -2165,11 +2334,13 @@ describe("LearningSessionController", () => {
 
     await harness.controller.backToDecks();
     await harness.controller.setMicrophone(false);
-    expect(harness.storage.read(MIC_DENIED_KEY)).toBe("1");
+    // Wybór dziecka to nie odmowa przeglądarki.
+    expect(harness.storage.read(MIC_DENIED_KEY)).toBeNull();
+    await harness.controller.backToDecks();
     expect(harness.controller.getScreen()).toMatchObject({
       kind: "deck",
       microphone: false,
-      micDenied: true,
+      micDenied: false,
     });
 
     state.tasks = [recall];
