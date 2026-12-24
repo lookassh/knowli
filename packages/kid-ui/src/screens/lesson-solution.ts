@@ -30,9 +30,12 @@ export function solutionLocale(prompt: Prompt): string | undefined {
   }
 }
 
-/** Pytanie zadania z „Nie pamiętam”: zostaje nad ujawnionym rozwiązaniem, bo formularz jest wtedy schowany. */
+/** Pytanie zadania z „Nie pamiętam” (w słówkach polskie słowo): zostaje nad ujawnionym rozwiązaniem, bo formularz jest wtedy schowany. */
 export function lessonQuestion(prompt: Prompt): SolutionPart | null {
   switch (prompt.kind) {
+    case "recall":
+    case "spelling":
+    case "letter_completion": return { text: prompt.prompt, lang: "pl-PL" };
     case "lesson_gap": return { text: prompt.stemWithGap, lang: prompt.contentLocale };
     case "lesson_error_fix":
     case "lesson_transform": return { text: prompt.statement, lang: "en-GB" };

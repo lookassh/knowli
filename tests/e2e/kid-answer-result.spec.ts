@@ -439,13 +439,27 @@ test("on a small phone the label of a marked answer is readable", async ({ page 
   await expectReadableLabels(page, ".kid-spelling-row-label", 1);
 });
 
+for (const [kind, prompt] of Object.entries({
+  recall: { kind: "recall", prompt: "papuga" }, spelling: { kind: "spelling", prompt: "papuga" }, letter_completion: { kind: "letter_completion", prompt: "papuga", fragment: "p_rr_t" },
+} satisfies Record<string, TaskDto["prompt"]>)) for (const viewport of [PHONE, LANDSCAPE, NARROW]) {
+  test(`a revealed word stands with its Polish meaning: ${kind} at ${viewport.width} px`, async ({ page }) => {
+    await open(page, viewport, task(prompt, kind as TaskDto["exerciseType"], "source_to_target"), [], { reveal: "parrot" });
+    await page.getByTestId("kid-not-remember").click();
+    const [polish, english] = [page.getByTestId("kid-reveal-question"), page.getByTestId("kid-reveal").getByText("parrot", { exact: true })];
+    await expect(polish).toHaveText("papuga");
+    await expect(polish).toHaveAttribute("lang", "pl-PL");
+    for (const word of [polish, english]) await expect(word).toBeInViewport({ ratio: 1 });
+    const size = (word: typeof polish) => word.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+    expect(await size(english), "the English word leads").toBeGreaterThanOrEqual(await size(polish));
+  });
+}
+
 test("a revealed word keeps its own title and size", async ({ page }) => {
   await open(page, PHONE, recall, [], { reveal: "rabbit" });
   await page.getByTestId("kid-not-remember").click();
   await expect(page.getByTestId("kid-reveal")).toContainText("To słowo to:");
   // Jak „Rozumiem” przy nowym słowie.
   await expect(page.getByTestId("kid-next").locator("svg")).toHaveAttribute("data-icon", "check");
-  await expect(page.getByTestId("kid-reveal-question")).toHaveCount(0);
   // Słówko jest duże, a rozwiązanie zadania lekcji ma wielkość tekstu.
   const size = () => page.locator(".kid-reveal .kid-word").evaluate((word) => Number.parseFloat(getComputedStyle(word).fontSize));
   expect(await size()).toBeGreaterThanOrEqual(28);

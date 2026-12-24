@@ -46,8 +46,9 @@ describe("solutionLocale i lessonQuestion", () => {
     expect(solutionLocale({ kind: "reading", text: "cat", options: [{ id: "a", text: "kot" }], contentLocale: "en-GB" })).toBeUndefined();
   });
 
-  it("pytanie zostaje przy ujawnieniu tylko w lekcji", () => {
+  it("pytanie zostaje przy ujawnieniu w lekcji i w słówkach, które dziecko pisze", () => {
     expect(lessonQuestion({ kind: "lesson_gap", instructionPl: "U.", stemWithGap: "He ___.", contentLocale: "en-GB" })).toEqual({ text: "He ___.", lang: "en-GB" });
-    expect(lessonQuestion({ kind: "recall", prompt: "kot" })).toBeNull();
+    expect(lessonQuestion({ kind: "recall", prompt: "kot" })).toEqual({ text: "kot", lang: "pl-PL" });
+    expect(lessonQuestion({ kind: "picture_recall", visual: { kind: "number", count: 4 } })).toBeNull();
   });
 });
