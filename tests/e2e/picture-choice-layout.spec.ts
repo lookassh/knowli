@@ -294,8 +294,12 @@ test("cyfra działa z klawiatury w ciemnym motywie, pokazuje błąd i pozwala sp
   await page.keyboard.press("Enter");
   await firstAnswerStarted;
   expect(submitted[0]).toMatchObject({ modality: "choice", optionId: "10000000-0000-4000-8000-000000000009" });
-  await expect.poll(() => options.evaluateAll((elements) => elements.map((element) => (element as HTMLButtonElement).disabled)))
-    .toEqual([true, true, true]);
+  await expect.poll(() => options.evaluateAll((elements) => elements.map((element) => element.getAttribute("aria-disabled"))))
+    .toEqual(["true", "true", "true"]);
+  // Wybrana odpowiedź czeka z fokusem, a drugie naciśnięcie niczego nie wysyła.
+  await expect(options.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  expect(submitted).toHaveLength(1);
   expect(await material.evaluate((element) => element.scrollTop)).toBe(scrollBeforeAnswer);
 
   releaseFirstAnswer();

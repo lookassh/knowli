@@ -129,10 +129,8 @@ test("mówione instrukcje prowadzą od profilu przez ćwiczenia i feedback do po
   await page.getByTestId("kid-next").click();
   spoken.push(audioIds.recall!);
   await heard(...spoken);
+  // „Dalej” bez mikrofonu nie ma wyniku do pokazania ani powiedzenia.
   await page.getByTestId("kid-technical-next").click();
-  spoken.push(audioIds.skip!);
-  await heard(...spoken);
-  await page.getByTestId("kid-next").click();
   await expect(page.getByTestId("kid-summary")).toBeVisible();
   spoken.push(audioIds.summary!);
   await heard(...spoken);
