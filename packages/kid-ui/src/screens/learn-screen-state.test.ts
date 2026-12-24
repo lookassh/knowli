@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { messages, type TaskDto, type TaskPrompt } from "@learning/contracts";
-import { advanceSessionProgress, initialSessionProgress, progressAttempt } from "../components/session-progress-state";
-import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, solutionShown, streakAttemptFor } from "./learn-screen-state";
+import { answerWaits, frameGuidance, paneMountEffect, questionAudioPresentation, solutionShown } from "./learn-screen-state";
 
 const id = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const options = [{ id: id(10), text: "Sam" }, { id: id(11), text: "Mama" }, { id: id(12), text: "Nikt" }];
@@ -10,25 +9,10 @@ const story = { sentences: ["Sam has a red bike."] };
 function task(n: number, prompt: TaskPrompt, remainingAssessed = 3): TaskDto {
   return { taskId: id(n), sessionId: id(1), ordinal: n, exerciseType: prompt.kind as TaskDto["exerciseType"], direction: null, state: "issued", prompt, remainingAssessed };
 }
-const choice = (n: number) => task(n, { kind: "lesson_choice", instructionPl: "Wybierz", stem: "He ___.", options: options.slice(0, 2) });
 const storyQuestion = (n: number) => task(n, { kind: "lesson_story_question", question: "Kto ma rower?", options, story, questionAudioAssetId: id(50) }, 0);
 const storyTask = (n: number) => task(n, { kind: "lesson_story", story, questionAudioAssetId: id(50) }, 0);
 const card = (n: number) => task(n, { kind: "lesson_card", card: { title: "Reguła", body: "Dodaj -s", examples: [] }, questionAudioAssetId: id(51) } as TaskPrompt);
 const shortAnswer = (n: number) => task(n, { kind: "lesson_short_answer", question: "Does he play?", options: options.slice(0, 2), questionAudioAssetId: id(52) } as TaskPrompt);
-
-/** Tak jak `LearnScreen`: wynik pokazany w doku → próba serii przez selektor. */
-function shownCorrect(state: typeof initialSessionProgress, shown: TaskDto, attemptId: string) {
-  return advanceSessionProgress(state, {
-    sessionId: shown.sessionId,
-    remainingAssessed: shown.remainingAssessed,
-    attempt: streakAttemptFor(shown, progressAttempt({
-      taskId: shown.taskId,
-      feedback: { attemptId, modality: "choice" },
-      feedbackTone: "correct",
-      revealShown: false,
-    })),
-  }, 3);
-}
 
 describe("learn screen state", () => {
   it("an answer waits offline only until its result is known", () => {
@@ -41,34 +25,6 @@ describe("learn screen state", () => {
     expect(answerWaits({ ...drafted, drafted: false })).toBe(false);
     expect(answerWaits({ ...drafted, waitingFor: "step" })).toBe(false);
     expect(answerWaits({ ...drafted, revealShown: true })).toBe(false);
-  });
-
-  it("story question attempts do not change the streak or milestone", () => {
-    let state = initialSessionProgress;
-    state = shownCorrect(state, choice(2), "a1");
-    state = shownCorrect(state, choice(3), "a2");
-    expect(state).toMatchObject({ streak: 2, milestone: 0 });
-    // Trzecia poprawna odpowiedź z rzędu dałaby gwiazdkę — ale to pytanie historyjki.
-    state = shownCorrect(state, storyQuestion(4), "a3");
-    expect(state).toMatchObject({ streak: 2, milestone: 0 });
-    // Kolejne ocenione zadanie liczy się dalej od tej samej serii.
-    state = shownCorrect(state, choice(5), "a4");
-    expect(state).toMatchObject({ streak: 3, milestone: 1 });
-  });
-
-  it("a wrong story answer does not break the streak either", () => {
-    const attempt = progressAttempt({ taskId: id(4), feedback: { attemptId: "a3", modality: "choice" }, feedbackTone: "incorrect", revealShown: false });
-    expect(attempt).not.toBeNull();
-    expect(streakAttemptFor(storyQuestion(4), attempt)).toBeNull();
-    expect(streakAttemptFor(storyTask(4), attempt)).toBeNull();
-    expect(streakAttemptFor(choice(4), attempt)).toBe(attempt);
-    expect(streakAttemptFor(null, attempt)).toBe(attempt);
-  });
-
-  it("a hit after the solution was shown moves neither the streak nor the star", () => {
-    const attempt = progressAttempt({ taskId: id(4), feedback: { attemptId: "a4", modality: "choice" }, feedbackTone: "correct", revealShown: false });
-    expect(streakAttemptFor(choice(4), attempt, true)).toBeNull();
-    expect(streakAttemptFor(choice(4), attempt, false)).toBe(attempt);
   });
 
   it("knows when a wrong answer already showed the solution", () => {

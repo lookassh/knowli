@@ -3,8 +3,6 @@ import { messages } from "@learning/contracts";
 import { format } from "../format";
 import { ActionButton } from "../components/ActionButton";
 import { LetterField } from "../components/LetterField";
-import { m } from "motion/react";
-import { kidEntranceAnimate, kidEntranceInitial, kidSpringGentle, kidStaggerDelay } from "../motion/kid-motion";
 import { ExerciseFrame } from "./ExerciseFrame";
 import { useAnswerDraft } from "./answer-draft";
 import { useRetryReset } from "./useRetryReset";
@@ -99,7 +97,7 @@ export function LetterCompletionView({ task, busy, recording, handlers, dock }: 
       disabled={disabled}
     />
   ) : (
-    <m.span key={index} className="kid-letter-fixed" lang={wordLocale(task.prompt)} initial={kidEntranceInitial} animate={kidEntranceAnimate} transition={{ ...kidSpringGentle, delay: kidStaggerDelay(index) }} style={{ display: "inline-block" }}>{character}</m.span>
+    <span key={index} className="kid-letter-fixed" lang={wordLocale(task.prompt)}>{character}</span>
   );
 
   return (
@@ -142,7 +140,7 @@ export function LetterCompletionView({ task, busy, recording, handlers, dock }: 
         </ActionButton>
       )}
       secondaryActions={<div className="kid-secondary-actions">
-        <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={disabled} onClick={handlers.onNotRemember}>
+        <ActionButton variant="text" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={disabled} onClick={handlers.onNotRemember}>
           {messages.kid.notRemember}
         </ActionButton>
       </div>}

@@ -1,8 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
-import { m, useIsPresent } from "motion/react";
+import { m, useIsPresent, useReducedMotion } from "motion/react";
 import { messages } from "@learning/contracts";
-import { kidDockAnimate, kidDockExit, kidDockExitTransition, kidDockInitial, kidDockOrigin, kidSpringGentle } from "../motion/kid-motion";
-import { BurstParticles } from "../components/CelebrationBurst";
+import { kidCorrectPulse, kidCorrectPulseTransition, kidFadeAnimate, kidFadeInitial, kidFadeTransition } from "../motion/kid-motion";
 import { KidIcon, type KidIconName } from "../components/KidIcon";
 import { ListenButton } from "../components/ListenButton";
 import { SoundRing } from "../motion/SoundRing";
@@ -40,7 +39,7 @@ const SENTENCE_BUTTONS = [
 
 export type FeedbackDockTone = "correct" | "incorrect" | "partial" | "technical" | "neutral";
 
-/** Ikona odznaki w kółku: drugi kanał informacji o wyniku obok koloru panelu. */
+/** Ikona odznaki w kółku: drugi kanał informacji o wyniku obok koloru odznaki i tytułu. */
 export const FEEDBACK_TONE_ICONS: Record<FeedbackDockTone, KidIconName> = {
   correct: "check",
   partial: "almost",
@@ -50,12 +49,11 @@ export const FEEDBACK_TONE_ICONS: Record<FeedbackDockTone, KidIconName> = {
 };
 
 /**
- * Wspólny dolny panel wyniku ćwiczenia: wysuwa się w stopce ramy zadania,
+ * Wspólny dolny panel wyniku ćwiczenia: pojawia się w stopce ramy zadania,
  * nie podmienia bodźca ani odpowiedzi. Treść i akcje pochodzą z istniejących
  * kart feedbacku; dock odpowiada wyłącznie za prezentację i jedną akcję główną.
- * Animacja wejścia: Motion (sprężyna, tylko transform i opacity).
- * `celebrate` dodaje mały wybuch gwiazdek z górnej krawędzi — dla poprawnych
- * odpowiedzi bez kafla wyboru (pismo, mowa), który ma własny wybuch.
+ * Wejście i wyjście: samo krycie. `celebrate` dodaje jeden puls odznaki — dla
+ * poprawnych odpowiedzi bez wybranej opcji (pismo, mowa), bo opcja pulsuje sama.
  */
 export function ExerciseFeedbackDock({
   tone,
@@ -90,28 +88,30 @@ export function ExerciseFeedbackDock({
   explanation?: FeedbackDockExplanation | null;
 }): ReactElement {
   const isPresent = useIsPresent();
+  const reduceMotion = useReducedMotion();
   // Region błędu ręcznego odsłuchu: przy nagraniu zdania albo wyjaśnienia.
   const hasRecording = sentenceAudio !== null || explanation?.onPlay !== undefined;
   const audioError = sentenceAudio?.error ?? explanation?.error ?? null;
   const explanationFailKey = explanation?.error?.seq;
   return (
     <m.div
-      initial={kidDockInitial}
-      animate={kidDockAnimate}
-      exit={{ ...kidDockExit, transition: kidDockExitTransition }}
-      transition={kidSpringGentle}
+      initial={reduceMotion ? false : kidFadeInitial}
+      animate={kidFadeAnimate}
+      exit={kidFadeInitial}
+      transition={kidFadeTransition}
       inert={!isPresent}
-      style={{ pointerEvents: isPresent ? "auto" : "none", transformOrigin: kidDockOrigin }}
+      style={{ pointerEvents: isPresent ? "auto" : "none" }}
       data-testid="kid-feedback-dock"
       data-tone={tone}
       data-dock-kind={kind}
       data-compact={compact || undefined}
-      className={`${classes.dock} ${compact ? classes.compact : ""} ${classes[tone]}`}
+      className={`${classes.dock} ${compact ? classes.compact : ""}`}
     >
       <div className={sentenceAudio ? `${classes.scroll} ${classes.withSentence}` : classes.scroll}>
-        <span className={classes.badge} data-testid="kid-feedback-tone-icon" data-icon={FEEDBACK_TONE_ICONS[tone]} aria-hidden="true">
+        <m.span className={classes.badge} data-testid="kid-feedback-tone-icon" data-icon={FEEDBACK_TONE_ICONS[tone]} data-pulse={celebrate || undefined} aria-hidden="true"
+          animate={celebrate ? { ...kidCorrectPulse, transition: kidCorrectPulseTransition } : undefined}>
           <KidIcon name={FEEDBACK_TONE_ICONS[tone]} />
-        </span>
+        </m.span>
         <div className={classes.content}>{children}</div>
         {sentenceAudio && (
           <div className={classes.sentenceGroup} data-testid="kid-sentence-audio-group">
@@ -160,11 +160,6 @@ export function ExerciseFeedbackDock({
       <div className={classes.actions}>
         {primary}
       </div>
-      {celebrate && (
-        <span className={classes.burstAnchor} aria-hidden="true">
-          <BurstParticles size="sm" transient testId="kid-answer-burst" />
-        </span>
-      )}
       {secondary !== undefined && secondary !== null && (
         <div className={classes.secondary}>
           {secondary}

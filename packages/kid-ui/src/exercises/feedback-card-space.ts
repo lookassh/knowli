@@ -13,7 +13,7 @@ export type FeedbackCardGeometry = {
   offsetGiven: number;
   /** Wysokość nakładki panelu (ułamkowa, z prostokąta). */
   overlayHeight: number;
-  /** offsetHeight karty wyniku w panelu (bez transformacji animacji wejścia). */
+  /** offsetHeight karty wyniku w panelu. */
   cardHeight: number;
 };
 

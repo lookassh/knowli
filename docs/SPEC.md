@@ -1012,7 +1012,7 @@ Ekrany dziecka nie oferują zwykłego przycisku „Pomiń”. W formularzach prz
 
 W „Posłuchaj i wybierz” (2026-12-23) odpowiedzi czekają na pierwszy udany odsłuch, bo bez niego wybór byłby zgadywaniem. Gdy nagranie się nie uda, dziecko widzi „Posłuchaj jeszcze raz” i neutralne „Dalej”.
 
-Wynik na ekranie (2026-12-24): głośnik w panelu wyniku mówi to samo co tekst, a bez pasującego nagrania go nie ma. Trafienie po pokazanym poprawnym rozwiązaniu to spokojne „Dobrze!”, bez gwiazdek i bez serii; dziecko, które nie czyta, widzi „Świetnie!”, tak jak słyszy. W parach, grupach i lukach z ponad połową dobrych elementów dziecko widzi „Prawie!”; ocena i postęp się nie zmieniają. W układaniu przestawione klocki mają ✕ w zdaniu dziecka. Przy wyborze pojęć panel wymienia tylko te, których zabrakło. Podpowiedź przy poprawce zaczyna się od „Wskazówka:”. Duże zwierzę dziecka wita je tylko po ukończonej sesji.
+Wynik na ekranie (2026-12-24): głośnik w panelu wyniku mówi to samo co tekst, a bez pasującego nagrania go nie ma. Trafienie po pokazanym poprawnym rozwiązaniu to spokojne „Dobrze!”, bez pulsu; dziecko, które nie czyta, widzi „Świetnie!”, tak jak słyszy. W parach, grupach i lukach z ponad połową dobrych elementów dziecko widzi „Prawie!”; ocena i postęp się nie zmieniają. W układaniu przestawione klocki mają ✕ w zdaniu dziecka. Przy wyborze pojęć panel wymienia tylko te, których zabrakło. Podpowiedź przy poprawce zaczyna się od „Wskazówka:”. Duże zwierzę dziecka wita je tylko po ukończonej sesji.
 
 ## 37. Lekcja „Angielski — rozdział” (2026-10-30)
 

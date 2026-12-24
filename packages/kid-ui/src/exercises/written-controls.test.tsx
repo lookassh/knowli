@@ -74,10 +74,23 @@ const PROMPTS: Prompts = {
   lesson_shorten: { kind: "lesson_shorten", instructionPl: "Skróć.", prompt: "Co?", originalAnswer: "Kot.", answerSegments: [{ text: "Kot.", state: "plain" }] },
 };
 
+const FORGETTABLE = new Set<TaskDto["prompt"]["kind"]>(["listening", "picture_recall", "picture_recognition", "recall", "spelling", "letter_completion",
+  "lesson_gap", "lesson_error_fix", "lesson_transform", "lesson_open_answer", "lesson_calculation"]);
+
 it.each(Object.values(PROMPTS))("$kind: WRITTEN_PROMPTS says whether the child types an answer", (prompt) => {
   renderKid(<ExerciseView {...makeExerciseProps({ ...task(), exerciseType: prompt.kind as TaskDto["exerciseType"], prompt })} />);
   const frame = screen.getByTestId("kid-exercise");
   expect(frame.querySelector("input, textarea") !== null).toBe(WRITTEN_PROMPTS.has(prompt.kind));
+});
+
+it.each(Object.values(PROMPTS))("$kind: „Nie pamiętam” is a text button, „Pomiń” is not", (prompt) => {
+  // W kartkówce „Nie pamiętam” ma też słuchanie.
+  renderKid(<ExerciseView {...makeExerciseProps({ ...task(), exerciseType: prompt.kind as TaskDto["exerciseType"], prompt }, { mockTest: true })} />);
+  const forgot = screen.queryByTestId("kid-not-remember");
+  expect(forgot !== null).toBe(FORGETTABLE.has(prompt.kind));
+  if (forgot !== null) expect(forgot.getAttribute("data-variant")).toBe("text");
+  // „Pomiń” słuchania sprawdza `lesson-views.test.tsx`: widać je dopiero bez nagrania.
+  expect(screen.queryByTestId("kid-skip")?.dataset.variant).toBe(prompt.kind === "lesson_shorten" ? "tonal" : undefined);
 });
 
 describe("written exercise controls", () => {

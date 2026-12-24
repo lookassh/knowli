@@ -2,6 +2,7 @@
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderKid } from "../../test/render-kid";
+import type { OptionOutcome } from "../option-outcome";
 import { PairLines } from "./PairLines";
 import { pairState, type PairSide, type PairState } from "./assignment-state";
 
@@ -21,7 +22,7 @@ function stateWith(pairs: Array<[string, string]>, selected: PairState["selected
 /** Kontenery dołączone do `document.body` przez `renderLines` — usuwane po każdym teście. */
 const attached: HTMLElement[] = [];
 
-function renderLines(state: PairState) {
+function renderLines(state: PairState, outcomes?: ReadonlyMap<string, OptionOutcome>) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   attached.push(container);
@@ -36,7 +37,7 @@ function renderLines(state: PairState) {
   const containerRef = createRef<HTMLElement>();
   (containerRef as { current: HTMLElement | null }).current = container;
   const tileOf = (side: PairSide, id: string) => tiles.get(`${side}:${id}`) ?? null;
-  return renderKid(<PairLines state={state} containerRef={containerRef} tileOf={tileOf} />);
+  return renderKid(<PairLines state={state} containerRef={containerRef} tileOf={tileOf} {...(outcomes && { outcomes })} />);
 }
 
 afterEach(() => {
@@ -79,6 +80,13 @@ describe("PairLines", () => {
     }
   });
 
+  it("obie kropki pary mają wynik swojej linii, a wolna kropka żadnego", () => {
+    const { container } = renderLines(stateWith([["l1", "r2"], ["l3", "r1"]]), new Map([["l1", "correct"], ["l3", "wrong"]]));
+    const withClass = (name: string) => [...container.querySelectorAll(`.${name}`)].map((dot) => dot.getAttribute("data-item-id"));
+    expect(withClass("kid-lesson-pair__dot--correct")).toEqual(["l1", "r2"]);
+    expect(withClass("kid-lesson-pair__dot--wrong")).toEqual(["l3", "r1"]);
+  });
+
   it("linia zaznaczonego kafelka w parze jest wyróżniona — zaznaczenie po lewej i po prawej", () => {
     const lineClasses = (state: PairState) => {
       const { container, unmount } = renderLines(state);
@@ -90,7 +98,7 @@ describe("PairLines", () => {
     const pairs: Array<[string, string]> = [["l1", "r2"], ["l3", "r1"]];
     expect(lineClasses(stateWith(pairs))).toEqual([["l1", "kid-lesson-pair__line"], ["l3", "kid-lesson-pair__line"]]);
     expect(lineClasses(stateWith(pairs, { side: "left", id: "l1" }))).toEqual([
-      ["l1", "kid-lesson-pair__line kid-lesson-pair__line--selected"], ["l3", "kid-lesson-pair__line"],
+      ["l3", "kid-lesson-pair__line"], ["l1", "kid-lesson-pair__line kid-lesson-pair__line--selected"],
     ]);
     expect(lineClasses(stateWith(pairs, { side: "right", id: "r1" }))).toEqual([
       ["l1", "kid-lesson-pair__line"], ["l3", "kid-lesson-pair__line kid-lesson-pair__line--selected"],
@@ -102,6 +110,15 @@ describe("PairLines", () => {
     expect(lineClasses(stateWith(pairs, { side: "left", id: "l2" }))).toEqual([
       ["l1", "kid-lesson-pair__line"], ["l3", "kid-lesson-pair__line"],
     ]);
+  });
+
+  it("linia zaznaczonej pary leży na wierzchu i nie montuje się od nowa", () => {
+    const state = stateWith([["l1", "r2"], ["l3", "r1"]]);
+    const view = renderLines(state);
+    const lines = () => [...view.container.querySelectorAll("[data-testid='kid-lesson-match-line']")];
+    const before = lines();
+    view.rerender(<PairLines state={{ ...state, selected: { side: "left", id: "l1" } }} containerRef={createRef()} tileOf={() => null} />);
+    expect(lines().map((line) => before.indexOf(line))).toEqual([1, 0]);
   });
 
   it("działa bez ResizeObserver (jsdom) i przy zerowych offsetach", () => {

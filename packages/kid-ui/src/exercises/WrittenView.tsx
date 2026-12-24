@@ -95,7 +95,7 @@ export function WrittenView({ task, busy, recording, recordingPhase, microphoneR
         </ActionButton>
       )}
       secondaryActions={<div className="kid-secondary-actions">
-        <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={disabled} onClick={handlers.onNotRemember}>
+        <ActionButton variant="text" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={disabled} onClick={handlers.onNotRemember}>
           {mockTest ? messages.kid.mockTestNotRemember : messages.kid.notRemember}
         </ActionButton>
       </div>}

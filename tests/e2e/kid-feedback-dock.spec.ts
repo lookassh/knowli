@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { AttemptDto, FeedbackDto, TaskDto } from "@learning/contracts";
 import { installKidUiFixture } from "./helpers/kid-ui-fixture";
-import { kidTokenColor } from "./helpers/contrast";
+import { kidTokenColor, ownColorContrast } from "./helpers/contrast";
 import { measure, resizeAndSettle } from "./helpers/kid-layout";
 import { pictureVocabularyFixture } from "./helpers/picture-fixtures";
 import { attemptId, baseFixture, completedRecallFixture, sessionId, taskId } from "./helpers/kid-fixtures";
@@ -252,18 +252,23 @@ test("dock reveals after viewport mode changes and does not jump again on repeat
 });
 
 type ToneCase = {
-  tone: "correct" | "partial" | "incorrect" | "technical";
+  tone: "correct" | "partial" | "incorrect" | "technical" | "neutral";
   icon: "check" | "almost" | "close" | "info";
-  feedback: { kind: "great" } | { kind: "almost" } | { kind: "incorrect"; correctText: string } | { kind: "not_assessed" };
-  background: `--${string}`;
-  foreground: `--${string}`;
+  feedback: { kind: "great" } | { kind: "almost" } | { kind: "incorrect"; correctText: string } | { kind: "not_assessed" } | { kind: "content_matched" };
+  /** Circle of the badge, its icon and the title of the result. */
+  circle: `--${string}`;
+  mark: `--${string}`;
+  title: `--${string}`;
 };
 
+const NEUTRAL_LOOK = { circle: "--md-sys-color-surface-container-highest", mark: "--md-sys-color-on-surface", title: "--md-sys-color-on-surface" } as const;
+
 const toneCases: ToneCase[] = [
-  { tone: "correct", icon: "check", feedback: { kind: "great" }, background: "--kid-color-success-container", foreground: "--kid-color-on-success-container" },
-  { tone: "partial", icon: "almost", feedback: { kind: "almost" }, background: "--kid-color-warm-container", foreground: "--kid-color-on-warm-container" },
-  { tone: "incorrect", icon: "close", feedback: { kind: "incorrect", correctText: "cat" }, background: "--md-sys-color-error-container", foreground: "--md-sys-color-on-error-container" },
-  { tone: "technical", icon: "info", feedback: { kind: "not_assessed" }, background: "--md-sys-color-surface-container-high", foreground: "--md-sys-color-on-surface" },
+  { tone: "correct", icon: "check", feedback: { kind: "great" }, circle: "--kid-color-success", mark: "--kid-color-on-success", title: "--kid-color-success" },
+  { tone: "partial", icon: "almost", feedback: { kind: "almost" }, circle: "--kid-color-warm", mark: "--kid-color-on-warm", title: "--kid-color-warm" },
+  { tone: "incorrect", icon: "close", feedback: { kind: "incorrect", correctText: "cat" }, ...NEUTRAL_LOOK },
+  { tone: "technical", icon: "info", feedback: { kind: "not_assessed" }, ...NEUTRAL_LOOK },
+  { tone: "neutral", icon: "info", feedback: { kind: "content_matched" }, ...NEUTRAL_LOOK },
 ];
 
 /** WCAG contrast of the element's text against the dock behind it (the title itself is transparent). */
@@ -310,9 +315,14 @@ for (const viewport of [{ width: 360, height: 800 }, { width: 844, height: 390 }
       await expect.poll(() => title.evaluate((node) => getComputedStyle(node).opacity), { message: "title finishes its fade-in" }).toBe("1");
       const contrast = await titleContrastOnDock(title, dock);
       expect(contrast.ratio, `${toneCase.tone}: ${JSON.stringify(contrast)}`).toBeGreaterThanOrEqual(4.5);
-      // The dock carries the tone's container role pair, not the neutral surface.
-      expect(contrast.background).toBe(await kidTokenColor(page, toneCase.background));
-      expect(contrast.color).toBe(await kidTokenColor(page, toneCase.foreground));
+      // The panel is the same quiet surface in every tone; the badge and the title carry the tone.
+      expect(contrast.background, `${toneCase.tone} panel`).toBe(await kidTokenColor(page, "--md-sys-color-surface-container"));
+      expect(contrast.color, `${toneCase.tone} title`).toBe(await kidTokenColor(page, toneCase.title));
+      await expect(dock).toHaveCSS("color", await kidTokenColor(page, "--md-sys-color-on-surface"));
+      const mark = await ownColorContrast(badge);
+      expect(mark.background, `${toneCase.tone} badge circle`).toBe(await kidTokenColor(page, toneCase.circle));
+      expect(mark.color, `${toneCase.tone} badge icon`).toBe(await kidTokenColor(page, toneCase.mark));
+      expect(mark.ratio, `${toneCase.tone} badge: ${JSON.stringify(mark)}`).toBeGreaterThanOrEqual(3);
 
       const next = dock.getByTestId("kid-next");
       await expect(next).toBeInViewport();
@@ -443,8 +453,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect.poll(() => dock.evaluate((node) => getComputedStyle(node).opacity), { message: "dock finishes its fade-in" }).toBe("1");
     const contrast = await titleContrastOnDock(text, dock);
     expect(contrast.ratio, `explanation (${colorScheme}): ${JSON.stringify(contrast)}`).toBeGreaterThanOrEqual(4.5);
-    expect(contrast.color).toBe(await kidTokenColor(page, "--md-sys-color-on-error-container"));
-    expect(contrast.background).toBe(await kidTokenColor(page, "--md-sys-color-error-container"));
+    expect(contrast.color).toBe(await kidTokenColor(page, "--md-sys-color-on-surface"));
+    expect(contrast.background).toBe(await kidTokenColor(page, "--md-sys-color-surface-container"));
     expect(await text.evaluate((node) => getComputedStyle(node).textAlign)).toBe("start");
     expect(await text.evaluate((node) => getComputedStyle(node).fontStyle)).toBe("normal");
   });

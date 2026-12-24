@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { m } from "motion/react";
-import { kidBurstSeconds, kidBurstSizes, kidCelebrationTransition, type KidBurstSize } from "../motion/kid-motion";
+import { kidBurst, kidCelebrationTransition } from "../motion/kid-motion";
 import classes from "./CelebrationBurst.module.css";
 
 const PARTICLE_COLORS = ["var(--kid-color-success)", "var(--kid-color-warm)", "var(--md-sys-color-primary)", "var(--md-sys-color-error)", "var(--kid-color-warm)"] as const;
 
 /** Deterministic burst offsets: no randomness, so tests and replays stay stable. */
-export function particleOffset(index: number, size: KidBurstSize = "lg"): { x: number; y: number } {
-  const { count, distance, spread } = kidBurstSizes[size];
+function particleOffset(index: number): { x: number; y: number } {
+  const { count, distance, spread } = kidBurst;
   const angle = (index / count) * Math.PI * 2 + 0.35;
   const reach = distance + (index % 3) * spread;
   return { x: Math.round(Math.cos(angle) * reach), y: Math.round(Math.sin(angle) * reach * 0.72) };
@@ -17,26 +17,13 @@ export function particleOffset(index: number, size: KidBurstSize = "lg"): { x: n
 
 /** Particles flying out of the centre of the nearest positioned ancestor.
  * Decorative only (aria-hidden); animates transform and opacity only.
- * Every other particle is a star, so the burst reads as a reward.
- * `transient` unmounts the faded particles, so they never linger at their
- * end positions and widen the scroll range of a tight answer list. */
-export function BurstParticles({ size = "lg", transient = false, testId = "kid-celebration" }: {
-  size?: KidBurstSize;
-  transient?: boolean;
-  testId?: string;
-}): ReactElement | null {
-  const { count, particle, baseDelay } = kidBurstSizes[size];
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    if (!transient) return;
-    const timer = setTimeout(() => setDone(true), kidBurstSeconds(size) * 1000);
-    return () => clearTimeout(timer);
-  }, [transient, size]);
-  if (done) return null;
+ * Every other particle is a star, so the burst reads as a reward. */
+function BurstParticles(): ReactElement {
+  const { count, particle } = kidBurst;
   return (
-    <span className={classes.burst} aria-hidden="true" data-testid={testId} data-size={size}>
+    <span className={classes.burst} aria-hidden="true" data-testid="kid-celebration">
       {Array.from({ length: count }, (_, index) => {
-        const { x, y } = particleOffset(index, size);
+        const { x, y } = particleOffset(index);
         const star = index % 2 === 1;
         const color = PARTICLE_COLORS[index % PARTICLE_COLORS.length];
         return (
@@ -48,7 +35,7 @@ export function BurstParticles({ size = "lg", transient = false, testId = "kid-c
               : { backgroundColor: color, width: particle, height: particle, margin: -particle / 2 }}
             initial={{ opacity: 0, x: 0, y: 0, scale: 0.4, rotate: 0 }}
             animate={{ opacity: [0, 1, 0], x: [0, x, x], y: [0, y, y + 14], scale: [0.4, 1.1, 0.7], rotate: star ? [0, 90, 160] : 0 }}
-            transition={kidCelebrationTransition(index, baseDelay)}
+            transition={kidCelebrationTransition(index)}
           >
             {star ? "★" : null}
           </m.span>
@@ -59,11 +46,11 @@ export function BurstParticles({ size = "lg", transient = false, testId = "kid-c
 }
 
 /** One-shot burst around its children, only when `active`. */
-export function CelebrationBurst({ active, size = "lg", children }: { active: boolean; size?: KidBurstSize; children: ReactNode }): ReactElement {
+export function CelebrationBurst({ active, children }: { active: boolean; children: ReactNode }): ReactElement {
   return (
     <span className={classes.wrap}>
       {children}
-      {active && <BurstParticles size={size} />}
+      {active && <BurstParticles />}
     </span>
   );
 }

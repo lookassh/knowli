@@ -4,7 +4,7 @@ import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture
 import { installFakeMicrophone } from "./helpers/fake-microphone";
 import { expectDockSettled, nextFrames } from "./helpers/kid-frame";
 import { textProblems } from "./helpers/kid-layout";
-import { paintedContrast } from "./helpers/contrast";
+import { kidTokenColor, paintedContrast } from "./helpers/contrast";
 
 /**
  * Czytelny wynik odpowiedzi (API zaślepione w przeglądarce): ✓/✕ na elementach dziecka
@@ -506,18 +506,19 @@ for (const [name, shown, wrong, answer] of [
   ["a choice", reading, { kind: "incorrect", correctText: "chomik" }, async (page: Page, turn: number) => { await page.getByTestId("kid-option").filter({ hasText: turn === 0 ? "papuga" : "chomik" }).click(); await settled(page); }],
   ["a written word", recall, spelling, async (page: Page, turn: number) => write(page, turn === 0 ? "rabit" : "rabbit")],
 ] as const) {
-  test(`copying the solution that was just shown gets a calm "Dobrze!" without stars: ${name}`, async ({ page }) => {
+  test(`copying the solution that was just shown gets a calm "Dobrze!" without a reward: ${name}`, async ({ page }) => {
     const modality = shown === reading ? "choice" : "text";
     await open(page, PHONE, shown, [attempt(wrong, modality, { taskState: "issued" }), attempt({ kind: "great" }, modality, { attemptId: u(11) })]);
-    // Gwiazdki znikają po sekundzie, więc liczy je obserwator, nie zrzut po fakcie.
+    // Puls to atrybut, który może dojść do stojącej opcji albo przyjść ze znakiem panelu: liczy go obserwator, nie zrzut po fakcie.
     await page.evaluate(() => {
-      const seen = window as unknown as { bursts: number };
-      seen.bursts = 0;
+      const seen = window as unknown as { rewards: number };
+      seen.rewards = 0;
+      const reward = "[data-pulse]";
       new MutationObserver((records) => {
-        for (const added of records.flatMap((record) => [...record.addedNodes])) {
-          if (added instanceof Element && (added.matches("[data-testid='kid-answer-burst']") || added.querySelector("[data-testid='kid-answer-burst']"))) seen.bursts += 1;
+        for (const changed of records.flatMap((record) => record.type === "attributes" ? [record.target] : [...record.addedNodes])) {
+          if (changed instanceof Element && (changed.matches(reward) || changed.querySelector(reward))) seen.rewards += 1;
         }
-      }).observe(document.body, { childList: true, subtree: true });
+      }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-pulse"] });
     });
     await answer(page, 0);
     await page.getByTestId("kid-next").click();
@@ -525,7 +526,7 @@ for (const [name, shown, wrong, answer] of [
     await answer(page, 1);
     await expect(page.locator("#kid-feedback-title")).toHaveText("Dobrze!");
     await expect(page.getByTestId("kid-feedback-dock")).toHaveAttribute("data-tone", "correct");
-    expect(await page.evaluate(() => (window as unknown as { bursts: number }).bursts)).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { rewards: number }).rewards)).toBe(0);
   });
 }
 
@@ -608,7 +609,7 @@ test("an answer that was not assessed comes back in the same order", async ({ pa
 });
 
 // Nagranie mówi „Świetnie!”, więc dziecko, które słucha zamiast czytać, widzi to samo słowo.
-test("a child who cannot read sees the praise it hears after copying the solution, still without stars", async ({ page }) => {
+test("a child who cannot read sees the praise it hears after copying the solution, still without a reward", async ({ page }) => {
   await open(page, PHONE, reading, [attempt({ kind: "incorrect", correctText: "chomik" }, "choice", { taskState: "issued" }), attempt({ kind: "great" }, "choice", { attemptId: u(11) })], { canRead: false });
   await page.getByTestId("kid-option").nth(2).click();
   await settled(page);
@@ -616,7 +617,8 @@ test("a child who cannot read sees the praise it hears after copying the solutio
   await expect(page.getByTestId("kid-feedback-dock")).toHaveCount(0);
   await page.getByTestId("kid-option").filter({ hasText: "chomik" }).click();
   await expect(page.locator("#kid-feedback-title")).toHaveText("Świetnie!");
-  await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0);
+  await expect(page.getByTestId("kid-outcome-correct")).toHaveCount(1);
+  await expect(page.locator("[data-pulse]")).toHaveCount(0);
 });
 
 const openAnswer = task({ kind: "lesson_open_answer", instructionPl: "Odpowiedz pełnym zdaniem.", prompt: "Czym pająk różni się od owada? Podaj dwie różnice w budowie ciała.", promptLocale: "pl-PL", answerLocale: "pl-PL" }, "lesson_open_answer");
@@ -774,6 +776,32 @@ test("the pronunciation legend is whole and its samples stay in one line", async
   expect(await look("almost")).toMatchObject({ underlined: true, bold: false });
   expect(await look("unknown")).toEqual({ filled: false, underlined: false, bold: false });
 });
+
+for (const { tone, kind, pronunciation, title } of [
+  { tone: "correct", kind: "great", pronunciation: "good", title: "--kid-color-success" },
+  { tone: "partial", kind: "almost", pronunciation: "practice", title: "--kid-color-warm" },
+] as const) {
+  test(`the pronunciation card shows good parts green and parts to practise amber: ${tone} result`, async ({ page }) => {
+    const speech = task({ kind: "speech", text: "rabbit", audioAssetId: u(900), imageAssetId: null, visualType: "none" }, "speech", "source_to_target");
+    await open(page, PHONE, speech, [attempt({ kind, heardText: "rabbit", correctText: "rabbit",
+      fragments: [{ text: "ra", verdict: "good" }, { text: "bbit", verdict: "almost" }],
+      speech: { recognition: "matched", pronunciation, referenceText: "rabbit" } }, "audio")], { microphone: true });
+    await expectDockSettled(page);
+    const dock = page.getByTestId("kid-feedback-dock");
+    await expect(dock).toHaveAttribute("data-tone", tone);
+    await expect(dock).toHaveCSS("background-color", await kidTokenColor(page, "--md-sys-color-surface-container"));
+    await expect(page.locator("#kid-speech-feedback-title")).toHaveCSS("color", await kidTokenColor(page, title));
+    for (const [verdict, role] of [["good", "success"], ["almost", "warm"]] as const) {
+      // Fragment w słowie i jego próbka w legendzie.
+      const parts = dock.locator(`.kid-fragment--${verdict}`);
+      await expect(parts).toHaveCount(2);
+      for (const part of await parts.all()) {
+        await expect(part).toHaveCSS("background-color", await kidTokenColor(page, `--kid-color-${role}-container`));
+        await expect(part).toHaveCSS("color", await kidTokenColor(page, `--kid-color-on-${role}-container`));
+      }
+    }
+  });
+}
 
 test("on the narrowest phone the pronunciation card cuts no text and its reference button stays whole", async ({ page }) => {
   const speech = task({ kind: "speech", text: "rabbit", audioAssetId: u(900), imageAssetId: null, visualType: "none" }, "speech", "source_to_target");

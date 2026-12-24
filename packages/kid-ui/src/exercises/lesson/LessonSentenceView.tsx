@@ -182,7 +182,7 @@ export function LessonSentenceView({ task, busy, dock, handlers, mockTest, micAv
         </ActionButton>
       )}
       secondaryActions={<div className="kid-secondary-actions">
-        <ActionButton priority="secondary" size="sm" fullWidth={false} type="button" data-testid="kid-not-remember" disabled={disabled} onClick={handlers.onNotRemember}>
+        <ActionButton variant="text" size="sm" fullWidth={false} type="button" data-testid="kid-not-remember" disabled={disabled} onClick={handlers.onNotRemember}>
           {correcting ? messages.kid.lessonShowAnswer : calculation ? messages.kid.lessonCalculationDontKnow : messages.kid.notRemember}
         </ActionButton>
       </div>}

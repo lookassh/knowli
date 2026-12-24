@@ -252,7 +252,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     await expect(page.getByTestId("kid-option").nth(1).getByTestId("kid-outcome-correct")).toBeVisible();
     await expect(page.getByTestId("kid-option-audio")).toBeVisible();
     expect(await markCoversWord(page.getByTestId("kid-option").nth(1)), "znak wyniku nie zasłania słowa").toBe(false);
-    await expect(page.getByTestId("kid-answer-burst")).toHaveCount(0);
+    await expect(page.locator("[data-pulse]")).toHaveCount(0);
     await expect(page.getByTestId("kid-feedback-dock")).not.toContainText("Świetnie");
     // Słowo gra dopiero po wyniku, a żądanie ujawnienia podpowiedzi w ogóle nie wychodzi.
     await expect.poll(() => requested).toEqual([extra.recognition, "20000000-0000-4000-8000-000000000102", word]);

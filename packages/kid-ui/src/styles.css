@@ -64,6 +64,8 @@
   --kid-state-hover-opacity: 0.08;
   --kid-state-focus-opacity: 0.1;
   --kid-state-pressed-opacity: 0.1;
+  /* A text answer without a mark once the right one is known. */
+  --kid-state-dimmed-opacity: 0.6;
   --kid-color-disabled-container: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
   /* M3 uses 38%, which stays under 3:1 here; a child still has to read the label. */
   --kid-color-disabled-content: color-mix(in srgb, var(--md-sys-color-on-surface) 55%, transparent);
@@ -140,9 +142,6 @@
   --kid-good: var(--kid-color-success);
   --kid-good-bg: var(--kid-color-success-container);
   --kid-wrong: var(--md-sys-color-error);
-  --kid-wrong-bg: var(--md-sys-color-error-container);
-  --kid-on-good: var(--kid-color-on-success);
-  --kid-on-wrong: var(--md-sys-color-on-error);
   --kid-warm: var(--kid-color-warm-container);
   --kid-warm-text: var(--kid-color-warm);
   --kid-warm-line: var(--kid-color-warm);
@@ -186,6 +185,8 @@
      w compact (kafelki mają tam przy kropce szerszy margines), od 600 px
      szerokości 72 px (reguła @media pod blokiem). */
   --kid-pair-gutter: 40px;
+  /* Linia postępu w nagłówku zadania. */
+  --kid-progress-height: 4px;
   /* Zwierzak przy poleceniu i głośnik zadania słuchania (spec 2026-12-24 §1–2). Tu okna, w których miejsca
      jest mało; większe rozmiary w regułach @media pod blokiem. */
   --kid-task-pet: 48px;
@@ -562,9 +563,9 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  /* The task switch slides panes sideways; clip that transient motion at the
-     screen's padding edge (focus rings stay inside) instead of letting it
-     open a horizontal scrollbar. Vertical overflow stays visible. */
+  /* Guard: whatever ends up wider than the screen is clipped at its padding edge
+     (focus rings stay inside) and never opens a sideways scroll. Vertical
+     overflow stays visible. */
   overflow-x: clip;
 }
 
@@ -1223,7 +1224,7 @@
 
 .kid-card {
   background: var(--kid-surface);
-  border: 2px solid var(--kid-line);
+  border: 2px solid transparent;
   border-radius: var(--kid-shape-xxl);
   padding: 20px 16px;
   display: flex;
@@ -1415,13 +1416,6 @@
   gap: 10px;
 }
 
-/* Neutral selection of a picture option while the answer is in flight; text
-   options take their states (pending/correct/wrong) from AnswerGrid. */
-.kid-picture-options .kid-picture-option.kid-option--pending {
-  border-color: var(--kid-accent);
-  background: var(--md-sys-color-secondary-container);
-}
-
 .kid-screen button {
   font-family: inherit;
 }
@@ -1431,32 +1425,12 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  --action-bg: var(--kid-accent);
-  --action-border: var(--kid-accent);
-  --action-fg: var(--kid-on-accent);
   font-weight: var(--kid-type-label-weight);
 }
 
 .kid-exercise-actions .kid-primary {
   width: 100%;
   min-height: 52px;
-}
-
-.kid-picture-options .kid-picture-option.kid-option--correct {
-  border: 4px solid var(--kid-good);
-  background: var(--kid-good-bg);
-  color: var(--kid-text);
-}
-
-.kid-picture-options .kid-picture-option.kid-option--wrong {
-  border: 4px solid var(--kid-wrong);
-  background: var(--kid-wrong-bg);
-  color: var(--kid-text);
-}
-
-.kid-picture-options .kid-picture-option.kid-option--correct::before,
-.kid-picture-options .kid-picture-option.kid-option--wrong::before {
-  content: none;
 }
 
 .kid-picture-choice-visual {
@@ -1520,18 +1494,6 @@
   font-weight: var(--kid-type-headline-weight);
   line-height: 1;
   box-shadow: var(--kid-shadow-level1);
-}
-
-.kid-picture-outcome--correct {
-  color: var(--kid-on-good);
-  background: var(--kid-good);
-  border-radius: 50%;
-}
-
-.kid-picture-outcome--wrong {
-  color: var(--kid-on-wrong);
-  background: var(--kid-wrong);
-  border-radius: var(--kid-shape-m);
 }
 
 /* picture_recognition (SPEC §12.4a): obrazek znaczenia z małym polskim
@@ -1633,23 +1595,6 @@
   justify-content: center;
 }
 
-.kid-secondary-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 8px 14px;
-  border: 1px solid var(--md-sys-color-outline);
-  border-radius: var(--kid-shape-m);
-  background: var(--kid-soft);
-  color: var(--kid-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-
 .kid-record-controls {
   box-sizing: border-box;
   display: grid;
@@ -1681,6 +1626,9 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
+  --action-bg: var(--kid-accent);
+  --action-border: var(--kid-accent);
+  --action-fg: var(--kid-on-accent);
   border: 2px solid var(--action-border);
   border-radius: var(--kid-shape-l);
   background: var(--action-bg);
@@ -1757,9 +1705,9 @@
   }
 }
 
-/* Session header: ✕ | progress pebbles | microphone status. Buttons sit at
-   the top so their centres line up with the pebble row; the compact "Jeszcze N"
-   pill under the pebbles fits inside the same 56px, so the header never grows. */
+/* Session header: ✕ | progress line | microphone status. Buttons sit at
+   the top so their centres line up with the line; the compact "Jeszcze N"
+   text under it fits inside the same 56px, so the header never grows. */
 .kid-header {
   box-sizing: border-box;
   display: grid;
@@ -1980,7 +1928,7 @@
   justify-content: center;
   width: 48px;
   height: 48px;
-  border: 1px solid var(--md-sys-color-outline);
+  border: 1px solid transparent;
   border-radius: var(--kid-shape-l);
   background: var(--kid-surface);
   list-style: none;
@@ -2089,7 +2037,7 @@
 }
 
 /* Sukces jest zielony; wsparcie po pomyłce korzysta z niebieskiej palety.
-   Wynik nadal wynika z tekstu oraz zielonych/czerwonych oznaczeń opcji. */
+   Wynik nadal wynika z tekstu oraz oznaczeń opcji (✓ i ✕). */
 .kid-feedback--correct {
   border-color: var(--kid-good);
   background: var(--kid-good-bg);
@@ -2246,7 +2194,7 @@
 }
 
 /* The key is the sample, styled like its fragment in the word; the label next
-   to it stays in the text colour, so it reads on every dock tone. */
+   to it stays in the text colour. */
 .kid-speech-feedback__legend li {
   display: inline-flex;
   align-items: center;
@@ -3067,6 +3015,13 @@
   cursor: pointer;
 }
 
+/* „Pokaż odpowiedź” w panelu wyniku: to samo miejsce, wygląd przycisku tekstowego. */
+.kid-ui .kid-flow-secondary[data-variant="text"] {
+  border-color: transparent;
+  --action-bg: transparent;
+  --action-fg: var(--md-sys-color-primary);
+}
+
 /* Konflikt nie ma pasa, więc zachowuje zwężone marginesy roota na wąskich ekranach;
    ekrany z pasem (kartkówki) zostawiają padding roota, bo pas sięga krawędzi. */
 @media (max-width: 420px) {
@@ -3081,9 +3036,9 @@
 .kid-ui .kid-lesson-card {
   box-sizing: border-box;
   padding: 16px;
-  border: 1px solid var(--md-sys-color-outline);
+  border: 1px solid transparent;
   border-radius: var(--kid-shape-l);
-  background: var(--md-sys-color-surface-container-high);
+  background: var(--md-sys-color-surface-container);
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -3153,14 +3108,13 @@
   font-weight: var(--kid-type-answer-weight);
 }
 
-/* Historyjka na koniec sesji: ten sam kontener co karta, ale ramka dekoracyjna
-   (`--kid-line`, outline-variant) — historyjka nie jest kontrolką. */
+/* Historyjka na koniec sesji: ten sam kontener co karta. */
 .kid-ui .kid-lesson-story {
   box-sizing: border-box;
   padding: 16px;
-  border: 1px solid var(--kid-line);
+  border: 1px solid transparent;
   border-radius: var(--kid-shape-l);
-  background: var(--md-sys-color-surface-container-high);
+  background: var(--md-sys-color-surface-container);
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -3218,14 +3172,10 @@
 }
 
 /* Historyjka pod pytaniem o treść: do ponownego przeczytania, z mniejszym
-   naciskiem niż ekran historyjki (niższa powierzchnia i tytuł jak etykieta),
-   żeby pierwszeństwo miały pytanie i opcje. Kolumna tekstu i stała kolumna
-   odsłuchu bez zmian. */
-.kid-ui .kid-lesson-story--reread {
-  background: var(--md-sys-color-surface-container);
-}
+   naciskiem niż ekran historyjki (tytuł jak etykieta), żeby pierwszeństwo
+   miały pytanie i opcje. Kolumna tekstu i stała kolumna odsłuchu bez zmian.
 
-/* Tablet i niższe okno ucinały po wyniku dół karty; na monitorze wynik zająłby oszczędzone miejsce i przesunął tekst. */
+   Tablet i niższe okno ucinały po wyniku dół karty; na monitorze wynik zająłby oszczędzone miejsce i przesunął tekst. */
 @media (max-height: 911px), (pointer: coarse) {
   .kid-ui .kid-lesson-story--reread {
     padding: 8px 16px 12px;
@@ -3268,7 +3218,7 @@
   font-family: var(--kid-font-display);
   font-size: var(--kid-task-block);
   font-weight: var(--kid-type-answer-weight);
-  border: 1px solid var(--md-sys-color-outline);
+  border: 1px solid transparent;
   border-radius: var(--kid-shape-l);
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
@@ -3284,6 +3234,7 @@
 
 .kid-ui .kid-lesson-notice__word:where(:disabled) {
   color: var(--kid-color-disabled-content);
+  border-color: var(--kid-color-disabled-container);
 }
 
 .kid-ui .kid-lesson-notice__word:active {
@@ -3295,24 +3246,38 @@
   outline-offset: 3px;
 }
 
-/* Stany jak w AnswerGrid (.option): oczekiwanie, poprawna, błędna. */
+/* Stany jak w AnswerGrid (.option): oczekiwanie, poprawna, błędna, bez znaku przy znanej poprawnej. */
 .kid-ui .kid-lesson-notice__word.kid-option--pending {
   border-color: var(--md-sys-color-primary);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
-  box-shadow: 0 0 0 1px var(--md-sys-color-primary);
 }
 
 .kid-ui .kid-lesson-notice__word.kid-option--correct {
   border-color: var(--kid-color-success);
-  background: var(--kid-color-success-container);
-  color: var(--kid-color-on-success-container);
+  background: var(--kid-color-success);
+  color: var(--kid-color-on-success);
 }
 
 .kid-ui .kid-lesson-notice__word.kid-option--wrong {
-  border-color: var(--md-sys-color-error);
-  background: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
+  border-color: var(--md-sys-color-outline);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-outline);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  text-decoration: line-through;
+}
+
+.kid-ui .kid-lesson-notice__word[data-dimmed="true"] {
+  border-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  opacity: var(--kid-state-dimmed-opacity);
+}
+
+@media (forced-colors: active) {
+  .kid-ui .kid-lesson-notice__word.kid-option--pending {
+    outline: 4px solid Highlight;
+  }
 }
 
 /* Znacznik wyniku (ikona, nie tylko kolor) w rogu klocka, z dala od słowa. */
@@ -3340,8 +3305,8 @@
 
 .kid-lesson-notice__outcome[data-outcome="wrong"] {
   border-radius: var(--kid-shape-s);
-  background: var(--md-sys-color-error);
-  color: var(--md-sys-color-on-error);
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .kid-lesson-visual {
@@ -3412,14 +3377,15 @@
   font-family: var(--kid-font-display);
   font-size: var(--kid-task-block);
   font-weight: var(--kid-type-answer-weight);
-  border: 1px solid var(--md-sys-color-outline);
+  /* Zawsze 1 px, jak w `AnswerGrid`: stan nie zmienia rozmiaru, a grubość ramki daje cień do środka. */
+  border: 1px solid transparent;
   border-radius: var(--kid-shape-l);
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
   cursor: pointer;
 }
 
-/* Placed and selected blocks (below) keep their colors: they are the child's answer. */
+/* Placed blocks (below) keep their colors: they are the child's answer. */
 .kid-ui .kid-lesson-block:where(:disabled) {
   color: var(--kid-color-disabled-content);
 }
@@ -3428,8 +3394,8 @@
   background: var(--md-sys-color-surface-container-highest);
 }
 
-.kid-ui .kid-lesson-block--placed {
-  border-color: var(--md-sys-color-primary);
+.kid-ui .kid-lesson-block--placed,
+.kid-ui .kid-lesson-cloze__gap--filled {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
@@ -3448,25 +3414,6 @@
   font-size: var(--kid-task-text);
   overflow-wrap: break-word;
   hyphens: auto;
-}
-
-/* Zaznaczony kafelek (wspólny język stanów, §3): wypełniony `primary`;
-   `:active` nie zmienia tła pod tekstem `on-primary`. */
-.kid-ui .kid-lesson-block.kid-lesson-block--selected,
-.kid-ui .kid-lesson-block.kid-lesson-block--selected:active,
-.kid-ui .kid-lesson-block.kid-lesson-pair__item--selected,
-.kid-ui .kid-lesson-block.kid-lesson-pair__item--selected:active {
-  border-color: var(--md-sys-color-primary);
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-  font-weight: var(--kid-type-answer-weight);
-}
-
-/* Odpowiednik zaznaczonego kafelka w parze (§5.4): obwódka `primary` poza kafelkiem,
-   bez zmiany wymiarów; razem z grubszą linią pokazuje, z czym kafelek jest połączony. */
-.kid-ui .kid-lesson-block.kid-lesson-pair__item--partner {
-  outline: 2px solid var(--md-sys-color-primary);
-  outline-offset: 2px;
 }
 
 @media (max-width: 599px) {
@@ -3504,23 +3451,23 @@
 }
 
 .kid-ui .kid-lesson-pair__line {
-  stroke: var(--md-sys-color-primary);
+  stroke: var(--md-sys-color-outline);
   stroke-width: 4;
   stroke-linecap: round;
 }
 
-/* Linia zaznaczonego kafelka w parze (§5.4). */
+/* Linia zaznaczonego kafelka w parze (§5.4): wskazuje jego odpowiednik. */
 .kid-ui .kid-lesson-pair__line.kid-lesson-pair__line--selected {
+  stroke: var(--md-sys-color-primary);
   stroke-width: 6;
 }
 
-/* Po wyniku: błędna para ma linię czerwoną i przerywaną (nie tylko kolor). */
+/* Po wyniku dobra para ma linię `success`, a błędna przerywaną. */
 .kid-ui .kid-lesson-pair__line.kid-lesson-pair__line--correct {
   stroke: var(--kid-color-success);
 }
 
 .kid-ui .kid-lesson-pair__line.kid-lesson-pair__line--wrong {
-  stroke: var(--md-sys-color-error);
   stroke-dasharray: 2 9;
 }
 
@@ -3530,10 +3477,19 @@
   stroke-width: 2;
 }
 
-.kid-ui .kid-lesson-pair__dot--paired,
+/* Kropka pary ma kolor swojej linii, a zaznaczony kafelek bez pary własną. */
+.kid-ui .kid-lesson-pair__dot--paired {
+  fill: var(--md-sys-color-outline);
+}
+
 .kid-ui .kid-lesson-pair__dot--selected {
   fill: var(--md-sys-color-primary);
   stroke: var(--md-sys-color-primary);
+}
+
+.kid-ui .kid-lesson-pair__dot--correct {
+  fill: var(--kid-color-success);
+  stroke: var(--kid-color-success);
 }
 
 /* „Połącz w pary” (UX: spec 2026-11-02-lesson-cloze-match-ux §5.3): dwie kolumny
@@ -3611,11 +3567,10 @@
   border-color: var(--kid-accent);
 }
 
-/* Przełącznik grupy to nagłówek, nie element: bez obwódki, aktywny wypełniony
-   rolą secondary-container (stan niesie też aria-pressed i obwódka grupy). */
+/* Przełącznik grupy to nagłówek, nie element: bez tła i obwódki także w aktywnej
+   grupie, bo z tłem wyglądałby jak włożone słowo (stan niesie aria-pressed i ramka grupy). */
 .kid-ui .kid-lesson-group__target {
   width: 100%;
-  border-color: transparent;
   background: transparent;
   font-weight: var(--kid-type-label-weight);
 }
@@ -3623,11 +3578,6 @@
 /* Po odpowiedzi nazwa grupy nadal mówi, gdzie dziecko włożyło elementy: bez przygaszenia. */
 .kid-ui .kid-lesson-block.kid-lesson-group__target:disabled {
   color: var(--md-sys-color-on-surface);
-}
-
-.kid-ui .kid-lesson-group__bin--active .kid-lesson-group__target {
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
 }
 
 .kid-lesson-group__members {
@@ -3720,8 +3670,7 @@
 }
 
 /* Reguły luki po `.kid-ui .kid-lesson-block` (jego `overflow-wrap: anywhere`
-   ustępuje `break-word`) i na równej specyficzności z `…:active`, który ustępuje
-   miejscem, bo stany luk są później w pliku. Luka jest blokiem zawierającym swój
+   ustępuje `break-word`). Luka jest blokiem zawierającym swój
    ukryty przedrostek (`.kid-visually-hidden`, `position: absolute`): bez tego
    jego blok zawierający leży poza przewijanym materiałem, więc przedrostek nie
    przewija się z tekstem i wystaje poza koniec treści. Pionowy margines 3 px
@@ -3745,43 +3694,42 @@
   text-align: center;
 }
 
+/* Puste miejsce na słowo zachowuje ramkę: pokazuje, gdzie je położyć. */
 .kid-ui .kid-lesson-block.kid-lesson-cloze__gap--empty {
+  border-color: var(--md-sys-color-outline);
   border-bottom: 2px dashed var(--md-sys-color-outline);
-  background: var(--md-sys-color-surface-container-high);
 }
 
-.kid-ui .kid-lesson-block.kid-lesson-cloze__gap--filled {
-  border-color: var(--md-sys-color-primary);
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
+/* Ramka 2 px zaznaczonego klocka, kafelka i aktywnej luki oraz wyniku; treść i tło zostają. Stoi po
+   pustej luce, a wynik po zaznaczeniu, więc przy równej specyficzności wygrywają. */
+.kid-ui .kid-lesson-block:is(.kid-lesson-block--selected, .kid-lesson-pair__item--selected, .kid-lesson-cloze__gap--active, .kid-lesson-block--correct, .kid-lesson-block--wrong) {
+  --block-frame: var(--md-sys-color-primary);
+  border: 1px solid var(--block-frame);
+  box-shadow: inset 0 0 0 1px var(--block-frame);
 }
 
-/* Aktywna luka (wspólny język stanów, §3): wypełniona `primary`, pełna obwódka;
-   `:active` nie zmienia tła pod tekstem `on-primary`. */
-.kid-ui .kid-lesson-block.kid-lesson-cloze__gap--active,
-.kid-ui .kid-lesson-block.kid-lesson-cloze__gap--active:active {
-  border: 1px solid var(--md-sys-color-primary);
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
+/* Wymuszone kolory usuwają cień i tło, więc zaznaczenie ma obrys w kolorze systemu, grubszy niż fokus. */
+@media (forced-colors: active) {
+  .kid-ui .kid-lesson-block:is(.kid-lesson-block--selected, .kid-lesson-pair__item--selected, .kid-lesson-cloze__gap--active) {
+    outline: 4px solid Highlight;
+  }
 }
 
-/* Wynik klocka (pary, grupy, luki): kolor i znak ✓/✕ w rogu, poza układem. Stoi po
-   stanach luki i kafelka pary, więc przy równej specyficzności wygrywa. */
+/* Wynik klocka: znak ✓/✕ stoi w rogu, poza układem. */
 .kid-ui .kid-lesson-block.kid-lesson-block--correct,
 .kid-ui .kid-lesson-block.kid-lesson-block--wrong {
   position: relative;
 }
 
 .kid-ui .kid-lesson-block.kid-lesson-block--correct {
-  border-color: var(--kid-color-success);
-  background: var(--kid-color-success-container);
-  color: var(--kid-color-on-success-container);
+  --block-frame: var(--kid-color-success);
 }
 
+/* Na `secondary-container` ramka `outline` ma kontrast poniżej 3. */
 .kid-ui .kid-lesson-block.kid-lesson-block--wrong {
-  border-color: var(--md-sys-color-error);
-  background: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
+  --block-frame: var(--md-sys-color-outline);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
 }
 
 .kid-outcome-mark {
@@ -3799,8 +3747,8 @@
 
 .kid-outcome-mark--wrong {
   border-radius: var(--kid-shape-s);
-  background: var(--md-sys-color-error);
-  color: var(--md-sys-color-on-error);
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .kid-ui .kid-outcome-mark .kid-icon {
@@ -3809,7 +3757,7 @@
 }
 
 .kid-lesson-cloze__gap-mark {
-  color: var(--md-sys-color-on-primary);
+  color: var(--md-sys-color-primary);
 }
 
 /* Wiersz podpowiedzi stoi zawsze (pusty też), więc tekst nie zmienia wysokości treści. */
@@ -4222,7 +4170,7 @@
   --action-border: var(--md-sys-color-on-secondary-container);
 }
 
-/* Głośnik polecenia wyróżniony wypełnieniem (wariant filled, nie obrys jak fokus), gdy przeglądarka
+/* Głośnik polecenia wyróżniony wypełnieniem (nie obrysem jak fokus), gdy przeglądarka
    zablokowała autoodtwarzanie; warstwy hover/pressed przycisku liczą się od tych zmiennych. */
 .kid-ui .kid-exercise-instruction [data-attention="true"] {
   --action-bg: var(--md-sys-color-primary);

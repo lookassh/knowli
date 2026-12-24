@@ -299,13 +299,13 @@ for (const width of [320, 390]) {
   test(`mock test status stays in its own row while an answer is checked (${width} px)`, async ({ page }, testInfo) => {
     await openStuckAnswer(page, "mock_test", { width, height: 640 });
     await page.screenshot({ path: testInfo.outputPath("status.png") });
-    const pill = (await page.getByTestId("kid-remaining").boundingBox())!;
+    const label = (await page.getByTestId("kid-remaining").boundingBox())!;
     const status = (await page.getByTestId("kid-session-status").boundingBox())!;
     const notices = page.getByTestId("kid-session-status").locator(":scope > .kid-notice");
     expect(await notices.count()).toBeGreaterThan(1);
     for (const notice of await notices.all()) {
       const box = (await notice.boundingBox())!;
-      expect(box.y, "notice runs into the remaining count").toBeGreaterThanOrEqual(pill.y + pill.height);
+      expect(box.y, "notice runs into the remaining count").toBeGreaterThanOrEqual(label.y + label.height);
       expect(box.y).toBeGreaterThanOrEqual(status.y - 1);
       expect(box.y + box.height).toBeLessThanOrEqual(status.y + status.height + 1);
     }
@@ -315,15 +315,15 @@ for (const width of [320, 390]) {
 }
 
 for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }]) {
-  test(`„Jeszcze N” does not touch the progress dots and the task stays where it was (${viewport.width}x${viewport.height})`, async ({ page }) => {
+  test(`„Jeszcze N” does not touch the progress line and the task stays where it was (${viewport.width}x${viewport.height})`, async ({ page }) => {
     await openStuckAnswer(page, "mock_test", viewport);
-    const dots = (await page.getByTestId("kid-progress-pebbles").boundingBox())!;
-    const pill = (await page.getByTestId("kid-remaining").boundingBox())!;
-    expect(pill.y - dots.y - dots.height).toBeGreaterThanOrEqual(4);
-    // Pasek ma 56 px i to on wyznacza miejsce zadania: znacznik mieści się w środku.
+    const line = (await page.getByTestId("kid-progress-bar").boundingBox())!;
+    const label = (await page.getByTestId("kid-remaining").boundingBox())!;
+    expect(label.y - line.y - line.height).toBeGreaterThanOrEqual(4);
+    // Pasek ma 56 px i to on wyznacza miejsce zadania: napis mieści się w środku.
     const header = (await page.locator(".kid-header").boundingBox())!;
     expect(header.height).toBe(56);
-    expect(pill.y + pill.height).toBeLessThanOrEqual(header.y + header.height);
+    expect(label.y + label.height).toBeLessThanOrEqual(header.y + header.height);
   });
 }
 

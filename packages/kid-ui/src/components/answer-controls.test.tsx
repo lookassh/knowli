@@ -5,7 +5,8 @@ import { cleanup, fireEvent, renderKid, screen } from "../test/render-kid";
 import { ActionButton } from "./ActionButton";
 import { IconActionButton } from "./IconActionButton";
 import { AnswerField, AnswerTextArea } from "./AnswerField";
-import { AnswerGrid } from "./AnswerGrid";
+import type { OptionOutcome } from "../exercises/option-outcome";
+import { AnswerGrid, type AnswerGridProps } from "./AnswerGrid";
 import { SessionProgress } from "./SessionProgress";
 import { GuidanceButton } from "./GuidanceButton";
 import styles from "./answer-controls.module.css";
@@ -83,17 +84,51 @@ describe("AnswerGrid", () => {
     expect(container.querySelector("ul")!.className).toContain(styles.shortChoiceGrid);
   });
 
-  it("celebrates only a tile the child chose correctly, never the revealed answer", () => {
-    const grid = (outcomes: Map<string, "correct" | "wrong">) => (
-      <AnswerGrid options={options} outcomes={outcomes} disabled onChoose={() => undefined} />
-    );
-    const { rerender } = renderKid(grid(new Map([["one", "correct"]])));
-    expect(screen.getAllByTestId("kid-answer-burst")).toHaveLength(1);
+  const pulsing = () => [...document.querySelectorAll<HTMLElement>("[data-pulse]")].map((element) => element.dataset.testid);
+  const dimmed = () => screen.getAllByTestId("kid-option").map((option) => option.dataset.dimmed === "true");
 
-    // Wrong choice: the server's correct option is lit green, but no burst.
-    rerender(grid(new Map([["two", "wrong"], ["one", "correct"]])));
-    expect(screen.getByTestId("kid-outcome-correct")).toBeTruthy();
-    expect(screen.queryByTestId("kid-answer-burst")).toBeNull();
+  it("pulses the picture the child chose correctly, or only the mark of a text answer", () => {
+    const grid = (visualOnly: boolean) => (
+      <AnswerGrid options={options} outcomes={new Map([["one", "correct"]])} disabled onChoose={() => undefined} visualOnly={visualOnly} />
+    );
+    const { rerender } = renderKid(grid(true));
+    expect(pulsing()).toEqual(["kid-option"]);
+    expect(screen.getAllByTestId("kid-option")[0]!.dataset.pulse).toBe("true");
+    rerender(grid(false));
+    expect(pulsing()).toEqual(["kid-outcome-correct"]);
+  });
+
+  it.each([true, false])("never pulses a mistake, a shown answer or a choice of many (pictures: %s)", (visualOnly) => {
+    const grid = (props: Partial<AnswerGridProps>) => (
+      <AnswerGrid options={options} outcomes={new Map([["one", "correct"]])} disabled onChoose={() => undefined} visualOnly={visualOnly} {...props} />
+    );
+    const { rerender } = renderKid(grid({ outcomes: new Map([["two", "wrong"], ["one", "correct"]]) }));
+    for (const props of [{}, { celebrate: false, outcomes: new Map([["one", "correct" as const]]) }, { selection: { selectedIds: new Set(["one"]), maxSelected: 2 }, outcomes: new Map([["one", "correct" as const]]) }]) {
+      if (Object.keys(props).length > 0) rerender(grid(props));
+      expect(screen.getAllByTestId("kid-outcome-correct")).toHaveLength(1);
+      expect(pulsing()).toEqual([]);
+    }
+  });
+
+  it("dims the text answers without a mark only next to a known right one", () => {
+    const grid = (outcomes: Map<string, OptionOutcome>, props: Partial<AnswerGridProps> = {}) => (
+      <AnswerGrid options={options} outcomes={outcomes} disabled onChoose={() => undefined} {...props} />
+    );
+    const both = new Map<string, OptionOutcome>([["one", "correct"], ["two", "wrong"]]);
+    const { rerender } = renderKid(grid(both));
+    expect(dimmed()).toEqual([false, false, true]);
+    rerender(grid(new Map([["one", "correct"]])));
+    expect(dimmed()).toEqual([false, true, true]);
+    for (const [outcomes, props] of [
+      [new Map([["two", "wrong"]]), {}],
+      [new Map([["two", "pending"]]), {}],
+      [new Map(), {}],
+      [both, { visualOnly: true }],
+      [both, { selection: { selectedIds: new Set(["one", "two"]), maxSelected: 2 } }],
+    ] as [Map<string, OptionOutcome>, Partial<AnswerGridProps>][]) {
+      rerender(grid(outcomes, props));
+      expect(dimmed()).toEqual([false, false, false]);
+    }
   });
 
   it("keeps visual-only labels accessible and writes the keyboard refs", () => {

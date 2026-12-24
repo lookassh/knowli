@@ -104,6 +104,14 @@ it("renders a precision hint as praise with the shortening tip and no neutral co
   expect(screen.queryByTestId("kid-technical-next")).toBeNull();
 });
 
+it("shows the answer with a quiet text button, but goes on with the usual one", () => {
+  const props = { dto: { kind: "not_assessed" as const, technical: true }, retry: true, busy: false, onNext: vi.fn(), onSkip: vi.fn() };
+  const { rerender } = renderKid(<AnswerFeedbackSecondaryActions {...props} correction />);
+  expect(screen.getByRole("button", { name: "Pokaż odpowiedź" }).getAttribute("data-variant")).toBe("text");
+  rerender(<AnswerFeedbackSecondaryActions {...props} />);
+  expect(screen.getByRole("button", { name: "Dalej" }).getAttribute("data-variant")).toBe("tonal");
+});
+
 it("marks off-topic fragments in lesson feedback with their own style and a spoken label", () => {
   renderKid(<AnswerFeedbackContent busy={false} dto={{
     kind: "lesson_hint",

@@ -113,10 +113,10 @@ async function openSessionConflict(page: Page, { title = "Dni tygodnia", mode = 
   await page.getByRole("button", { name: "Ucz się: Pory roku" }).click();
 }
 
-async function expectThemeToken(page: Page, locator: Locator, token: "surface" | "accent" | "good-bg" = "surface") {
+async function expectThemeToken(page: Page, locator: Locator, token: `--${string}` = "--kid-surface") {
   const colors = await locator.evaluate((element, tokenName) => ({
     background: getComputedStyle(element).backgroundColor,
-    token: getComputedStyle(document.querySelector(".kid-ui")!).getPropertyValue(`--kid-${tokenName}`).trim(),
+    token: getComputedStyle(document.querySelector(".kid-ui")!).getPropertyValue(tokenName).trim(),
   }), token);
   const normalizedToken = await page.evaluate((value) => {
     const probe = document.createElement("span");
@@ -159,7 +159,7 @@ test("mock-test ready screen styles start and cancel as clear actions", async ({
   const start = page.getByTestId("kid-mock-confirm");
   await expect(start).toBeVisible();
   await expect(start).toHaveClass(/kid-action/);
-  await expectThemeToken(page, start, "accent");
+  await expectThemeToken(page, start, "--md-sys-color-inverse-surface");
   const info = page.getByTestId("kid-mock-info");
   await expect(info).toContainText("Odpowiedzi omówimy na końcu.");
   await expectThemeToken(page, info);
@@ -239,7 +239,7 @@ test("session conflict resumes the already active task", async ({ page }) => {
   await expect(conflictInfo).toHaveText("Masz zaczęty zestaw: Dni tygodnia. Twoje odpowiedzi są już zapisane.");
   await expectThemeToken(page, conflictInfo);
   const resume = page.getByRole("button", { name: "Wróć do niego" });
-  await expectThemeToken(page, resume, "accent");
+  await expectThemeToken(page, resume, "--md-sys-color-inverse-surface");
   await resume.click();
   await expect(page.getByTestId("kid-input")).toBeVisible();
   await expect(page.getByTestId("kid-source")).toHaveText("kot");
@@ -388,8 +388,8 @@ test("mock-test summary retains word outcomes and reachable follow-up actions", 
   await expect(page.getByRole("button", { name: "Wybierz zestaw" })).toBeVisible();
   await expect(page.getByTestId("kid-switch-profile")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Posłuchaj" }).locator("svg")).toBeVisible();
-  await expectThemeToken(page, page.getByTestId("kid-mock-score"), "good-bg");
-  await expectThemeToken(page, page.getByTestId("kid-mock-solution"), "good-bg");
+  await expectThemeToken(page, page.getByTestId("kid-mock-score"), "--kid-good-bg");
+  await expectThemeToken(page, page.getByTestId("kid-mock-solution"), "--kid-good-bg");
 });
 
 function mockTaskId(index: number): string {

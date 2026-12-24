@@ -12,7 +12,7 @@ import { useChoiceKeyboard } from "../useChoiceKeyboard";
  * `choice`, bez „Sprawdź”, „Nie pamiętam” i „Pomiń”), a pod nimi historyjka do
  * ponownego przeczytania. Odsłuch historyjki stoi w nagłówku bloku (nie gra
  * sam); przy wyniku ekran go nie przekazuje, więc kolumna zostaje pusta i tekst
- * się nie przesuwa. Wynik pokazuje wspólny dok; seria i gwiazdka się nie zmieniają.
+ * się nie przesuwa. Wynik pokazuje wspólny dok; postęp się nie zmienia.
  */
 export function LessonStoryQuestionView({ task, busy, optionOutcomes, celebrate = true, dock, handlers }: ExerciseProps) {
   const prompt = task.prompt.kind === "lesson_story_question" ? task.prompt : null;

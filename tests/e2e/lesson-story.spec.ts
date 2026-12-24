@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { messages, type AttemptDto, type PresentationCompletionDto, type SessionSummaryDto, type TaskDto } from "@learning/contracts";
-import { kidStreakLength } from "../../packages/kid-ui/src/motion/kid-motion";
 import { expectFrameFillsViewport, expectInteractiveTargets, lineLengths, nextFrames, waitForKidScale } from "./helpers/kid-frame";
 import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
 import { expectInsideRoot, measure } from "./helpers/kid-layout";
@@ -26,7 +25,7 @@ import {
  * zamontowaniu panelu, powtórką na żądanie i przerwaniem przez „Dalej”,
  * brak odsłuchu bez nagrania, cichy błąd autoodtwarzania i komunikat błędu
  * ręcznego odsłuchu, pytania z wynikiem (dobra i zła odpowiedź), bez wpływu
- * na serię, a potem podsumowanie. Geometria najgorszego przypadku (700 znaków
+ * na nagłówek, a potem podsumowanie. Geometria najgorszego przypadku (700 znaków
  * historyjki, pytanie 160 znaków, opcje po 80) w portrecie, niskim landscape,
  * na tablecie, desktopie i przy skali 1,2, pytanie i wynik także przy 320×480
  * (wynik w oknie, tekst historyjki nie skacze, jeden głośnik), baner przy
@@ -266,25 +265,30 @@ test("story questions show the result and the correct answer", async ({ page }) 
   await expect(page.getByTestId("kid-summary")).toBeVisible();
 });
 
-test("story answers do not grow the streak", async ({ page }) => {
-  // Seria poprawnych zadań ocenianych tuż przed historyjką: jeszcze jedna poprawna odpowiedź dałaby kamień milowy.
-  const before = kidStreakLength - 1;
-  const assessed = Array.from({ length: before }, (_, index) => assessedTask(index, before - index));
+test("three correct answers in a row and the story add nothing to the header but the line and the label", async ({ page }) => {
+  const assessed = [3, 2, 1].map((remaining, index) => assessedTask(index, remaining));
   await open(page, fixture([...assessed, story(false), firstQuestion(false), null], [
     ...assessed.map((task, index) => attempt(10 + index, task.taskId, { kind: "great" })),
     attempt(1, firstQuestionId, { kind: "great" }),
   ]), "kid-instruction");
-  for (let index = 0; index < before; index += 1) await answerAssessed(page);
+  const header = () => page.locator(".kid-session-progress").evaluate((root) =>
+    [...root.querySelectorAll("*")].map((element) => element.getAttribute("data-testid") ?? element.className));
+  const line = ["kid-progress-bar", "kid-progress-fill"];
+  for (const task of assessed) {
+    await expect(page.locator(`main[data-task-id="${task.taskId}"]`)).toBeVisible();
+    await page.getByTestId("kid-option").first().click();
+    await expect(page.getByTestId("kid-feedback")).toContainText("Świetnie!");
+    expect(await header(), `${task.remainingAssessed} left`).toEqual([...line, "kid-remaining"]);
+    await page.getByTestId("kid-next").click();
+  }
   await expect(page.getByTestId("kid-lesson-story")).toBeVisible();
-  const stars = page.getByTestId("kid-streak-star");
-  await expect(stars).toHaveCount(0);
+  expect(await header(), "story").toEqual(line);
 
   await page.getByTestId("kid-lesson-next").click();
   await expect(page.locator(`main[data-task-id="${firstQuestionId}"]`)).toBeVisible();
   await page.getByTestId("kid-option").first().click();
   await expect(page.getByTestId("kid-feedback")).toContainText("Świetnie!");
-  await nextFrames(page);
-  await expect(stars).toHaveCount(0);
+  expect(await header(), "story question").toEqual(line);
 });
 
 test("blocked story autoplay stays silent and keeps the listen button", async ({ page }) => {
@@ -454,22 +458,22 @@ test.describe("geometry", () => {
     test(`closing story banner fits the session header at ${label}`, async ({ page }) => {
       await open(page, closingSessionFixture(), "kid-instruction");
       await resizeTo(page, viewport);
-      const pill = page.getByTestId("kid-remaining");
-      await expect(pill).toHaveText("Jeszcze 1 i historyjka!");
+      const banner = page.getByTestId("kid-remaining");
+      await expect(banner).toHaveText("Jeszcze 1 i historyjka!");
       const layout = await measure(page, {
         root: ".kid-learning",
         header: ".kid-header",
-        pebbles: "[data-testid='kid-progress-pebbles']",
-        pill: "[data-testid='kid-remaining']",
+        line: "[data-testid='kid-progress-bar']",
+        label: "[data-testid='kid-remaining']",
       });
-      expectInsideRoot(layout.pill, layout.root, `pill: ${label}`);
-      expect(layout.pill.left, `pill left in viewport: ${label}`).toBeGreaterThanOrEqual(0);
-      expect(layout.pill.right, `pill right in viewport: ${label}`).toBeLessThanOrEqual(layout.innerWidth);
-      expect(layout.pill.top, `pill inside header: ${label}`).toBeGreaterThanOrEqual(layout.header.top - 1);
-      expect(layout.pill.bottom, `pill inside header: ${label}`).toBeLessThanOrEqual(layout.header.bottom + 1);
-      expect(layout.pill.top, `pill under pebbles: ${label}`).toBeGreaterThanOrEqual(layout.pebbles.bottom - 1);
+      expectInsideRoot(layout.label, layout.root, `banner: ${label}`);
+      expect(layout.label.left, `banner left in viewport: ${label}`).toBeGreaterThanOrEqual(0);
+      expect(layout.label.right, `banner right in viewport: ${label}`).toBeLessThanOrEqual(layout.innerWidth);
+      expect(layout.label.top, `banner inside header: ${label}`).toBeGreaterThanOrEqual(layout.header.top - 1);
+      expect(layout.label.bottom, `banner inside header: ${label}`).toBeLessThanOrEqual(layout.header.bottom + 1);
+      expect(layout.label.top, `banner under the line: ${label}`).toBeGreaterThanOrEqual(layout.line.bottom - 1);
       expect(layout.scrollWidth, `horizontal overflow: ${label}`).toBeLessThanOrEqual(layout.innerWidth);
-      const clipped = await pill.evaluate((element) =>
+      const clipped = await banner.evaluate((element) =>
         element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
       expect(clipped, `banner text clipped: ${label}`).toBe(false);
     });

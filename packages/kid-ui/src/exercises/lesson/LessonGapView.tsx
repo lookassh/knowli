@@ -97,7 +97,7 @@ export function LessonGapView({ task, busy, dock, handlers }: ExerciseProps) {
       )}
       secondaryActions={(
         <div className="kid-secondary-actions">
-          <ActionButton priority="secondary" size="sm" fullWidth={false} type="button" data-testid="kid-not-remember" disabled={disabled} onClick={handlers.onNotRemember}>
+          <ActionButton variant="text" size="sm" fullWidth={false} type="button" data-testid="kid-not-remember" disabled={disabled} onClick={handlers.onNotRemember}>
             {messages.kid.notRemember}
           </ActionButton>
         </div>

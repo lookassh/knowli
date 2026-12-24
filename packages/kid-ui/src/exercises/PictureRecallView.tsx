@@ -25,7 +25,7 @@ export function PictureRecallView({ task, busy, mediaUrl, micAvailable, micDenie
     </>}
     actions={!mockTest && !micAvailable && <TechnicalNextButton disabled={busy || recordingPhase !== "idle"} onSkip={handlers.onSkip} />}
     secondaryActions={<div className="kid-secondary-actions">
-      <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={busy || recordingPhase !== "idle"} onClick={handlers.onNotRemember}><KidIcon name="forgot" />{messages.kid.mockTestNotRemember}</ActionButton>
+      <ActionButton variant="text" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={busy || recordingPhase !== "idle"} onClick={handlers.onNotRemember}><KidIcon name="forgot" />{messages.kid.mockTestNotRemember}</ActionButton>
       {!mockTest && micAvailable && technicalRecordingIssue && <TechnicalNextButton secondary disabled={busy || recordingPhase !== "idle"} onSkip={handlers.onSkip} />}
     </div>} />;
 }

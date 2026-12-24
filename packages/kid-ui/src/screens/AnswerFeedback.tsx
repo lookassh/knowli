@@ -9,8 +9,8 @@ import { useFeedbackCooldown } from "./useFeedbackCooldown";
 import { useMoreBelow } from "./useMoreBelow";
 import { ActionButton } from "../components/ActionButton";
 import { LessonAnswerComparison, SpellingPill } from "../components/AnswerSegments";
-import { m } from "motion/react";
-import { kidFeedbackTitleAnimate, kidFeedbackTitleInitial, kidFeedbackTitleTransition } from "../motion/kid-motion";
+import { m, useReducedMotion } from "motion/react";
+import { kidFadeAnimate, kidFadeInitial, kidFadeTransition } from "../motion/kid-motion";
 
 export interface AnswerFeedbackProps {
   dto: FeedbackDto | null;
@@ -101,6 +101,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
   /** Rozwiązanie na życzenie („Nie pamiętam”, „Pokaż odpowiedź”): to nie pomyłka. */
   asked?: boolean;
 }): ReactElement {
+  const reduceMotion = useReducedMotion();
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     // Moving focus off a written field dismisses the mobile keyboard without scrolling the page.
@@ -137,7 +138,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
       aria-busy={busy}
     >
       <div ref={contentRef} className="kid-feedback-content">
-        <m.h2 className="kid-feedback-text" id="kid-feedback-title" aria-describedby={rows !== null ? "kid-feedback-solution" : undefined} ref={titleRef} tabIndex={-1} initial={kidFeedbackTitleInitial} animate={kidFeedbackTitleAnimate} transition={kidFeedbackTitleTransition}>
+        <m.h2 className="kid-feedback-text" id="kid-feedback-title" aria-describedby={rows !== null ? "kid-feedback-solution" : undefined} ref={titleRef} tabIndex={-1} initial={reduceMotion ? false : kidFadeInitial} animate={kidFadeAnimate} transition={kidFadeTransition}>
           {feedback.kind === "incorrect" && feedback.correctText ? (
             <>
               {almost ? messages.kid.lessonAlmostTitle : <span className="kid-feedback-answer-label">{closed && !asked && <span className="kid-visually-hidden">{messages.kid.feedbackNotRight} </span>}{answerLabel}</span>}
@@ -186,7 +187,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
                   <span className="kid-spelling-row-label">{messages.kid.spellingYourAnswer}</span>
                   <span lang={solutionLang} style={{ display: "contents" }}>
                     {feedback.spellingDiff.given.map((segment, index) => (
-                      <SpellingPill key={index} segment={segment} index={index} variant="given" animation="shake" />
+                      <SpellingPill key={index} segment={segment} variant="given" />
                     ))}
                   </span>
                 </div>
@@ -195,7 +196,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
                 {!incomplete && <span className="kid-spelling-row-label">{messages.kid.spellingCorrect}</span>}
                 <span lang={solutionLang} style={{ display: "contents" }}>
                   {feedback.spellingDiff.expected.map((segment, index) => (
-                    <SpellingPill key={index} segment={segment} index={index} variant="expected" animation="pop" />
+                    <SpellingPill key={index} segment={segment} variant="expected" />
                   ))}
                 </span>
               </div>
@@ -232,7 +233,6 @@ export function AnswerFeedbackActions({ dto, retry, correction = false, busy, on
       type="button"
       className="kid-primary"
       data-testid="kid-next"
-      idleNudge
       disabled={busy}
       onClick={onNext}
     >
@@ -247,7 +247,7 @@ export function AnswerFeedbackSecondaryActions({ dto, retry, correction = false,
   const lesson = lessonFeedbackView(dto);
   if ((lesson?.technical !== true && !correction) || !retry || onSkip === undefined) return null;
   return (
-    <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" className="kid-flow-secondary" data-testid="kid-technical-next" disabled={busy} onClick={onSkip}>
+    <ActionButton variant={correction ? "text" : "tonal"} fullWidth={false} size="sm" type="button" className="kid-flow-secondary" data-testid="kid-technical-next" disabled={busy} onClick={onSkip}>
       {correction ? messages.kid.lessonShowAnswer : messages.kid.feedbackNext}
       {!correction && <KidIcon name="arrow-right" />}
     </ActionButton>

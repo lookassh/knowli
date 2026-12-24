@@ -64,7 +64,7 @@ export function ListeningView({ task, busy, optionOutcomes, celebrate = true, do
       actionLayout={next ? "inline" : "stacked"}
       secondaryActions={(mockTest || next) && <div className="kid-secondary-actions">
         {next}
-        {mockTest && <ActionButton priority="secondary" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={busy} onClick={handlers.onNotRemember}>{messages.kid.mockTestNotRemember}</ActionButton>}
+        {mockTest && <ActionButton variant="text" fullWidth={false} size="sm" type="button" data-testid="kid-not-remember" disabled={busy} onClick={handlers.onNotRemember}>{messages.kid.mockTestNotRemember}</ActionButton>}
       </div>}
     />
   );

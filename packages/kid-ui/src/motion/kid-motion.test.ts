@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  kidBurstSizes,
   kidCelebrationTransition,
-  kidDockAnimate,
-  kidDockInitial,
-  kidIdleBreath,
-  kidIdleBreathTransition,
+  kidCorrectPulse,
+  kidCorrectPulseTransition,
   kidScreenEnter,
   kidScreenExitTarget,
   kidScreenInitial,
@@ -13,29 +10,25 @@ import {
   kidSpringBouncy,
   kidSpringGentle,
   kidSpringSnappy,
-  kidStreakHop,
-  kidStreakJump,
+  kidTapScale,
   kidTaskEnter,
+  kidTaskExit,
   kidTaskExitTarget,
   kidTaskInitial,
-  kidWrongIconAnimate,
-  kidWrongIconTransition,
+  kidTaskTransition,
   kidListenFailWobble,
   kidListenFailWobbleTransition,
-  kidDockExit,
+  kidMarkPulse,
   kidFadeAnimate,
   kidFadeInitial,
+  kidFadeTransition,
   kidEntranceAnimate,
   kidEntranceInitial,
-  kidLetterPop,
   kidLoadingDotAnimate,
   kidLoadingDotTransition,
   kidOutcomeIconAnimate,
   kidOutcomeIconInitial,
-  kidOutcomePop,
-  kidOutcomeShake,
-  kidProgressPopAnimate,
-  kidProgressPopInitial,
+  kidProgressFillTransition,
   kidStaggerDelay,
   kidStaggerMaxIndex,
   kidStaggerSeconds,
@@ -44,28 +37,17 @@ import {
 const ANIMATED_VALUES = [
   kidEntranceInitial,
   kidEntranceAnimate,
-  kidOutcomePop,
-  kidOutcomeShake,
+  kidCorrectPulse,
   kidOutcomeIconInitial,
   kidOutcomeIconAnimate,
-  kidProgressPopInitial,
-  kidProgressPopAnimate,
-  kidLetterPop,
-  kidDockExit,
   kidLoadingDotAnimate,
-  kidWrongIconAnimate,
   kidListenFailWobble,
-  kidStreakJump,
-  kidStreakHop,
   kidTaskInitial,
   kidTaskEnter,
   kidTaskExitTarget,
   kidScreenInitial,
   kidScreenEnter,
   kidScreenExitTarget,
-  kidDockInitial,
-  kidDockAnimate,
-  kidIdleBreath,
   kidSoundRingAnimate,
   kidFadeInitial,
   kidFadeAnimate,
@@ -92,16 +74,28 @@ describe("kid motion tokens", () => {
     expect(dampingRatio(kidSpringBouncy)).toBeLessThan(dampingRatio(kidSpringGentle));
   });
 
-  it("keeps idle nudges mostly at rest so the button is easy to hit", () => {
-    const breath = kidIdleBreathTransition();
-    expect(breath.repeat).toBe(Infinity);
-    expect(breath.repeatDelay!).toBeGreaterThan(breath.duration!);
-    expect(breath.delay!).toBeGreaterThanOrEqual(2);
+  it("squeezes every tapped control by the same small amount", () => {
+    expect(kidTapScale).toBe(0.97);
   });
 
-  it("keeps the answer burst smaller than the summary burst", () => {
-    expect(kidBurstSizes.sm.count).toBeLessThan(kidBurstSizes.lg.count);
-    expect(kidBurstSizes.sm.distance).toBeLessThan(kidBurstSizes.lg.distance);
+  it("switches tasks and shows marks, titles and the result panel by opacity alone", () => {
+    expect([kidTaskInitial, kidTaskEnter, kidTaskExitTarget]).toEqual([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }]);
+    expect(kidTaskTransition).toEqual({ duration: 0.18, ease: "easeOut" });
+    expect(kidTaskExit).toEqual({ duration: 0.12, ease: "easeIn" });
+    expect([kidFadeInitial, kidFadeAnimate]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(kidFadeTransition).toEqual({ duration: 0.18, ease: "easeOut" });
+  });
+
+  it("pulses a correct answer once and returns it to its size", () => {
+    expect(kidCorrectPulse).toEqual({ scale: [0.96, 1.04, 1] });
+    expect(kidCorrectPulseTransition).toEqual({ duration: 0.42, ease: "easeOut", times: [0, 0.5, 1] });
+    // On a mark the same pulse, while the mark fades in like every other one.
+    expect(kidMarkPulse).toEqual({ opacity: 1, scale: [0.96, 1.04, 1],
+      transition: { duration: 0.42, ease: "easeOut", times: [0, 0.5, 1], opacity: { duration: 0.18, ease: "easeOut" } } });
+  });
+
+  it("moves the progress line without a bounce", () => {
+    expect(kidProgressFillTransition).toEqual({ duration: 0.3, ease: "easeOut" });
   });
 
   it("caps stagger delays so long lists never lag behind the child", () => {
@@ -119,12 +113,8 @@ describe("kid motion tokens", () => {
     expect(kidCelebrationTransition(3).delay).toBeCloseTo(0.24);
   });
 
-  it("wobbles a failed listen icon with the wrong-answer \"no\" and returns it to rest", () => {
-    expect(Object.keys(kidListenFailWobble)).toEqual(["rotate"]);
-    expect(kidListenFailWobble.rotate[0]).toBe(0);
-    expect(kidListenFailWobble.rotate.at(-1)).toBe(0);
-    expect(kidListenFailWobble.rotate).toHaveLength(kidWrongIconAnimate.rotate.length);
-    expect(kidListenFailWobbleTransition.duration).toBe(kidWrongIconTransition.duration);
-    expect(kidListenFailWobbleTransition.times).toEqual(kidWrongIconTransition.times);
+  it("wobbles a failed listen icon once and returns it to rest", () => {
+    expect(kidListenFailWobble).toEqual({ rotate: [0, -16, 12, -6, 0] });
+    expect(kidListenFailWobbleTransition).toEqual({ duration: 0.55, ease: "easeOut", times: [0, 0.35, 0.6, 0.8, 1] });
   });
 });
