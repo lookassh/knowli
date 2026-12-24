@@ -875,6 +875,7 @@ async function planNextTask(
       practiceMix: stats.practiceMix,
       pictureListeningCount: stats.pictureListeningCount,
       textListeningCount: stats.textListeningCount,
+      letterCompletionCount: supportTasks.filter((task) => task.itemRevisionId === r.id && task.exerciseType === "letter_completion").length,
       introducedSkills: {
         recall: learning?.introducedSkills.recall === true || introducedByRevision.get(r.id)?.recall === true,
         pronunciation: learning?.introducedSkills.pronunciation === true || introducedByRevision.get(r.id)?.pronunciation === true,

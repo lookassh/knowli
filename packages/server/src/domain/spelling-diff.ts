@@ -15,7 +15,7 @@ export interface SpellingComparison {
   distance: number;
   /** Czy odległość mieści się w progu diagnozy liter. */
   withinThreshold: boolean;
-  /** Różnica wielkości liter w obrębie zgodnych pozycji. */
+  /** Brak wymaganej wielkiej litery w obrębie zgodnych pozycji. */
   capitalizationHint: boolean;
   given: SpellingDiffSegment[];
   expected: SpellingDiffSegment[];
@@ -29,6 +29,15 @@ function pushSegment(segments: SpellingDiffSegment[], text: string, pill: boolea
   } else {
     segments.push({ text, state });
   }
+}
+
+/**
+ * Czy zapisowi zgodnemu z wariantem co do liter brakuje wymaganej wielkiej litery.
+ * Nadmiarowa wielka litera („Spring” dla „spring”) nie jest błędem pisowni (SPEC §12.8).
+ */
+export function missesCapital(given: string, variant: string): boolean {
+  const givenChars = [...given];
+  return [...variant].some((char, index) => char !== givenChars[index] && char !== char.toLowerCase());
 }
 
 /**
@@ -70,7 +79,7 @@ export function compareSpelling(answer: string, key: AnswerKey): SpellingCompari
   for (const step of best.steps) {
     switch (step.op) {
       case "match": {
-        capitalizationHint ||= givenChars[step.a] !== variantChars[step.b];
+        capitalizationHint ||= missesCapital(givenChars[step.a], variantChars[step.b]);
         pushSegment(givenSegments, givenChars[step.a], false);
         pushSegment(expectedSegments, variantChars[step.b], false);
         break;

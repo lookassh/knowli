@@ -928,6 +928,145 @@ describe("selectTask — extra-practice: ćwiczenie bez blokady harmonogramu", (
     const plan = selectTask(input({ candidates: [candidate()], peers: [peer()] }));
     expect(plan).toMatchObject({ reason: "new-material", exerciseType: "exposure" });
   });
+
+  describe("uzupełnianie liter w co drugim slocie", () => {
+    const introducedSkills = { recall: true, pronunciation: true };
+
+    function pair(
+      thursday: Partial<ScheduleCandidate> = {},
+      friday: Partial<ScheduleCandidate> = {},
+    ): Pick<ScheduleInput, "candidates" | "peers"> {
+      const a = startedCandidate({ itemRevisionId: "rev-a", introducedSkills, ...thursday });
+      const b = startedCandidate({
+        itemRevisionId: "rev-b", position: 1, target: "Friday", source: "piątek", introducedSkills, ...friday,
+      });
+      return { candidates: [a, b], peers: [peer(a), peer(b)] };
+    }
+
+    it("nieparzysty slot daje uzupełnianie liter", () => {
+      expect(selectTask(input({ ...pair(), nextOrdinal: 1 }))).toMatchObject({
+        itemRevisionId: "rev-a",
+        exerciseType: "letter_completion",
+        reason: "extra-practice",
+        assessed: true,
+        alternateLetters: false,
+        revealsTargetKeys: [KEY_THURSDAY],
+      });
+      const { candidates, peers } = pair({ usedThisSession: 1, lastUsedOrdinal: 0 });
+      expect(selectTask(input({ candidates: [candidates[0]!], peers, nextOrdinal: 1 }))).toMatchObject({
+        exerciseType: "letter_completion",
+        reason: "filler-practice",
+      });
+    });
+
+    it("wybiera słowo z najmniejszą liczbą liter i odwraca maskę", () => {
+      const words = pair({ letterCompletionCount: 2 }, { letterCompletionCount: 1 });
+      expect(selectTask(input({ ...words, nextOrdinal: 1 }))).toMatchObject({
+        itemRevisionId: "rev-b",
+        exerciseType: "letter_completion",
+        alternateLetters: true,
+      });
+      expect(selectTask(input({
+        ...pair({ letterCompletionCount: 2 }, { letterCompletionCount: 3 }), nextOrdinal: 1,
+      }))).toMatchObject({ itemRevisionId: "rev-a", alternateLetters: false });
+    });
+
+    it.each([[0, "listening"], [2, "reading"], [4, "listening"]])(
+      "parzyste sloty dają słuch i tekst na zmianę: %i → %s",
+      (nextOrdinal, exerciseType) => {
+        expect(selectTask(input({ ...pair(), nextOrdinal }))).toMatchObject({ exerciseType });
+      },
+    );
+
+    it.each([[1, "reading"], [2, "listening"]])(
+      "bez wprowadzonego przypominania zostaje rozpoznawanie jak dziś: %i → %s",
+      (nextOrdinal, exerciseType) => {
+        const notIntroduced = { introducedSkills: { recall: false, pronunciation: false } };
+        expect(selectTask(input({ ...pair(notIntroduced, notIntroduced), nextOrdinal }))).toMatchObject({ exerciseType });
+      },
+    );
+
+    it("nieczytający nie dostaje liter", () => {
+      expect(selectTask(input({ ...pair(), canRead: false, nextOrdinal: 1 }))).toMatchObject({ exerciseType: "listening" });
+    });
+
+    it("słowo zarezerwowane nie dostaje liter", () => {
+      expect(selectTask(input({ ...pair(), reservedTargetKeys: [KEY_THURSDAY], nextOrdinal: 1 }))).toMatchObject({
+        itemRevisionId: "rev-b",
+        exerciseType: "letter_completion",
+        keepsReservations: [KEY_THURSDAY],
+      });
+    });
+
+    it("słowo tuż po karcie wsparcia nie dostaje liter", () => {
+      const words = pair(
+        {
+          letterCompletionCount: 0,
+          lastUsedOrdinal: 0,
+          support: { phase: "waiting", cycleId: "t", sourceTaskId: "t", retryType: "listening" },
+        },
+        { letterCompletionCount: 1 },
+      );
+      expect(selectTask(input({ ...words, nextOrdinal: 1 }))).toMatchObject({
+        itemRevisionId: "rev-b",
+        exerciseType: "letter_completion",
+      });
+    });
+
+    it("karta wsparcia z poprzedniej sesji nie blokuje liter", () => {
+      const words = pair(
+        {
+          letterCompletionCount: 0,
+          lastUsedOrdinal: null,
+          support: { phase: "waiting", cycleId: "t", sourceTaskId: "t", retryType: "listening" },
+        },
+        { letterCompletionCount: 1 },
+      );
+      expect(selectTask(input({ ...words, nextOrdinal: 1 }))).toMatchObject({
+        itemRevisionId: "rev-a",
+        exerciseType: "letter_completion",
+      });
+    });
+
+    it.each([[2, 0], [6, 0], [10, 0], [10, 8], [20, 0], [26, 0]])(
+      "4 sesje po 20 zadań: %i słów, w tym %i opanowanych — litery po równo",
+      (size, mastered) => {
+        const words = Array.from({ length: size }, (_, position) => startedCandidate({
+          itemRevisionId: `rev-${position}`,
+          position,
+          target: `target-${position}`,
+          source: `źródło-${position}`,
+          introducedSkills,
+          letterCompletionCount: 0,
+          progress: {
+            listening: { status: position < mastered ? "mastered" : "learning", nextReviewAt: FUTURE, streak: 0 },
+          },
+        }));
+        const peers = words.map((word) => peer(word));
+        let letters = 0;
+        for (let session = 0; session < 4; session++) {
+          for (const word of words) {
+            word.usedThisSession = 0;
+            word.lastUsedOrdinal = null;
+          }
+          for (let nextOrdinal = 0; nextOrdinal < 20; nextOrdinal++) {
+            const plan = selectTask(input({ candidates: words, peers, nextOrdinal }))!;
+            const word = words.find((c) => c.itemRevisionId === plan.itemRevisionId)!;
+            word.usedThisSession += 1;
+            word.lastUsedOrdinal = nextOrdinal;
+            if (plan.exerciseType === "letter_completion") {
+              word.letterCompletionCount! += 1;
+              letters += 1;
+            }
+          }
+        }
+        const counts = words.map((word) => word.letterCompletionCount!);
+        expect(letters).toBe(40);
+        expect(Math.min(...counts)).toBeGreaterThan(0);
+        expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+      },
+    );
+  });
 });
 
 describe("selectTask — rotacja rozpoczętego zestawu (regresja „zawsze styczeń”)", () => {
