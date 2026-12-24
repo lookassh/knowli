@@ -131,6 +131,8 @@ test("pairs: the child's pairs carry right and wrong marks and the mistakes are 
   await expect(page.getByRole("button", { name: "They, połączone z: sleeps a lot, źle" })).toHaveCount(1);
   await expect(solutionRows(page)).toHaveText(["They: are friends", "It: sleeps a lot"]);
   await expect(page.getByTestId("kid-feedback")).toContainText("Poprawna odpowiedź");
+  // Połowa dobrze to jeszcze nie „prawie”.
+  await expect(page.getByTestId("kid-feedback-dock")).toHaveAttribute("data-tone", "incorrect");
   // Fokus stoi na tytule: rozwiązanie z wierszy należy do jego opisu.
   await expect(page.locator("#kid-feedback-title")).toHaveAccessibleDescription(/They ?: are friends.*It ?: sleeps a lot/);
   for (const mark of ["kid-item-correct", "kid-item-wrong"]) {
@@ -147,6 +149,11 @@ test("groups: every placed item is marked and stays reachable with the panel ope
   await expect(members.getByTestId("kid-item-wrong")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "krzyżak, źle" })).toHaveCount(1);
   await expect(solutionRows(page)).toHaveText(["krzyżak: pajęczaki"]);
+  // Siedem z ośmiu: „Prawie!” na bursztynowo, bez krzyżyka w panelu.
+  await expect(page.locator("#kid-feedback-title")).toHaveText("Prawie!");
+  await expect(page.getByTestId("kid-feedback")).toContainText("Poprawna odpowiedź");
+  await expect(page.getByTestId("kid-feedback-dock")).toHaveAttribute("data-tone", "partial");
+  await expect(page.getByTestId("kid-feedback-tone-icon")).toHaveAttribute("data-icon", "almost");
   const material = page.getByTestId("kid-material");
   for (let index = 0; index < animals.length; index += 1) {
     const box = await members.nth(index).evaluate((member) => {

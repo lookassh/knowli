@@ -3,7 +3,7 @@ import { messages, type AttemptDto, type FeedbackDto, type TaskDto } from "@lear
 import { format } from "../format";
 import { isIncompleteWord, joinedText } from "./spelling-diff-view";
 import { lessonFeedbackView } from "./lesson-feedback-view";
-import { solutionLocale, solutionRows, type SolutionPart, type SolutionRow } from "./lesson-solution";
+import { mostlyRight, solutionLocale, solutionRows, type SolutionPart, type SolutionRow } from "./lesson-solution";
 import { KidIcon } from "../components/KidIcon";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
 import { useMoreBelow } from "./useMoreBelow";
@@ -112,6 +112,7 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
   const solutionFirst = lesson !== null && lesson.correctText !== null;
   const title = afterSolution && feedback.kind === "great" ? messages.kid.feedbackGood : feedbackText(dto, closed);
   const rows = prompt ? solutionRows(prompt, itemResults) : null;
+  const almost = prompt !== undefined && rows !== null && feedback.kind === "incorrect" && mostlyRight(prompt, itemResults);
   const solutionLang = prompt && solutionLocale(prompt);
   // Zamknięty błąd pisowni nie prosi o poprawkę, której nie da się już wpisać.
   const laterAsTitle = practiceLater && feedback.kind === "spelling_hint";
@@ -128,11 +129,12 @@ export function AnswerFeedbackContent({ dto, busy, closed = false, prompt, itemR
         <m.h2 className="kid-feedback-text" id="kid-feedback-title" aria-describedby={rows !== null ? "kid-feedback-solution" : undefined} ref={titleRef} tabIndex={-1} initial={kidFeedbackTitleInitial} animate={kidFeedbackTitleAnimate} transition={kidFeedbackTitleTransition}>
           {feedback.kind === "incorrect" && feedback.correctText ? (
             <>
-              <span className="kid-feedback-answer-label">{messages.kid.feedbackCorrectAnswer}</span>
+              {almost ? messages.kid.lessonAlmostTitle : <span className="kid-feedback-answer-label">{messages.kid.feedbackCorrectAnswer}</span>}
               {rows === null && <strong className="kid-feedback-answer" data-long={feedback.correctText.length > LONG_ANSWER || undefined} data-testid="kid-feedback-correct-answer" lang={solutionLang}>{feedback.correctText}</strong>}
             </>
           ) : laterAsTitle ? messages.kid.feedbackPracticeLater : title}
         </m.h2>
+        {almost && <p className="kid-feedback-answer-label">{messages.kid.feedbackCorrectAnswer}</p>}
         {rows !== null && <SolutionRows rows={rows} />}
         {practiceLater && !laterAsTitle && <p className="kid-feedback-later">{messages.kid.feedbackPracticeLater}</p>}
         {feedback.heardText && (

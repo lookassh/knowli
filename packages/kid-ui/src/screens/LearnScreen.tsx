@@ -16,7 +16,7 @@ import { QuestionAudioButton } from "../components/QuestionAudioButton";
 import { MeaningVisualView } from "../visuals/MeaningVisualView";
 import { SpeechFeedbackActions, SpeechFeedbackContent, SpeechFeedbackReferenceAction, SpeechFeedbackSecondaryActions } from "./SpeechFeedbackCard";
 import { lessonFeedbackView } from "./lesson-feedback-view";
-import { lessonQuestion, solutionLocale } from "./lesson-solution";
+import { lessonQuestion, mostlyRight, solutionLocale } from "./lesson-solution";
 import { describeSpeechFeedback } from "./speech-feedback-view";
 import { resultSpeakerKey, taskGuidanceKey } from "../session/guidance-keys";
 import { isLessonTask, questionAudioOf, type FeedbackRecording, type LearningSessionController, type LearningScreen as LearningScreenState, type SentenceRate } from "../session/session-controller";
@@ -310,7 +310,8 @@ export function LearnScreen({
   const shownTone: FeedbackDockTone | null = !hasFeedback || feedback === null ? null
     : speechFeedback ? speechDockTone
       // Rozwiązanie na życzenie („Pokaż odpowiedź”, „Nie pamiętam”) to nie pomyłka: bez czerwieni i krzyżyka.
-      : feedback.modality === "dont_remember" ? "neutral" : answerDockTone(feedback.dto);
+      : feedback.modality === "dont_remember" ? "neutral"
+        : feedback.dto?.kind === "incorrect" && task !== null && mostlyRight(task.prompt, feedback.itemResults) ? "partial" : answerDockTone(feedback.dto);
   // Choice tiles burst on their own; written and spoken answers burst from the dock.
   const celebrateInDock = feedback !== null && !afterSolution && shownTone !== null && feedback.chosenOptionId === undefined
     && resultOutcome(shownTone, feedback.modality) === "correct";

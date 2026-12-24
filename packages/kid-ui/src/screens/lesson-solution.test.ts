@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskDto } from "@learning/contracts";
-import { lessonQuestion, solutionLocale, solutionRows } from "./lesson-solution";
+import { lessonQuestion, mostlyRight, solutionLocale, solutionRows } from "./lesson-solution";
 
 type Prompt = TaskDto["prompt"];
 const match: Prompt = {
@@ -31,6 +31,18 @@ describe("solutionRows", () => {
     expect(solutionRows(match, [{ itemId: "l9", correct: false, correctTargetId: "r2" }])).toBeNull();
     expect(solutionRows(cloze, [{ itemId: "g1", correct: false, correctTargetId: "w1" }])).toBeNull();
     expect(solutionRows({ kind: "recall", prompt: "kot" }, [{ itemId: "l1", correct: true }])).toBeNull();
+  });
+});
+
+describe("mostlyRight", () => {
+  const cards = (kind: "lesson_match" | "lesson_keywords", ...right: boolean[]) => mostlyRight({ kind }, right.map((correct, index) => ({ itemId: `i${index}`, correct })));
+
+  it("„Prawie!” dopiero powyżej połowy i tylko tam, gdzie dziecko rozstawia elementy", () => {
+    expect(cards("lesson_match", true, true, false)).toBe(true);
+    expect(cards("lesson_match", true, false)).toBe(false);
+    expect(cards("lesson_match", false, false, true)).toBe(false);
+    expect(cards("lesson_keywords", true, true, false)).toBe(false);
+    expect(mostlyRight({ kind: "lesson_match" }, undefined)).toBe(false);
   });
 });
 

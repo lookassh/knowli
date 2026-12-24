@@ -45,6 +45,12 @@ export function lessonQuestion(prompt: Prompt): SolutionPart | null {
   }
 }
 
+/** Pary, grupy i luki z ponad połową dobrych elementów: panel mówi „Prawie!”, a ocena serwera zostaje. */
+export function mostlyRight(prompt: Pick<Prompt, "kind">, results: AttemptDto["itemResults"]): boolean {
+  return (prompt.kind === "lesson_match" || prompt.kind === "lesson_group" || prompt.kind === "lesson_cloze")
+    && results !== undefined && results.filter((entry) => entry.correct).length * 2 > results.length;
+}
+
 /**
  * Wiersze rozwiązania z wyniku serwera (`itemResults`) i tekstów zadania. Pary i grupy: tylko
  * pomyłki (dobre elementy mają ✓ na ekranie); pojęcia: wszystkie właściwe; luki: cały tekst ze
