@@ -4,26 +4,10 @@ import { format } from "../format";
 import type { OptionOutcome } from "../exercises/option-outcome";
 import { lineFit } from "../exercises/text-fit";
 import classes from "./answer-controls.module.css";
-import { m } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { BurstParticles } from "./CelebrationBurst";
 import { KidIcon } from "./KidIcon";
-import {
-  kidEntranceAnimate,
-  kidEntranceInitial,
-  kidOutcomeIconAnimate,
-  kidOutcomeIconInitial,
-  kidOutcomeHop,
-  kidOutcomePop,
-  kidOutcomePopTransition,
-  kidSpringBouncy,
-  kidSpringGentle,
-  kidSpringSnappy,
-  kidStaggerDelay,
-  kidTapScale,
-  kidTileTapScale,
-  kidWrongIconAnimate,
-  kidWrongIconTransition,
-} from "../motion/kid-motion";
+import { kidFadeAnimate, kidFadeInitial, kidFadeTransition, kidSpringSnappy, kidTapScale } from "../motion/kid-motion";
 
 export interface AnswerGridOption {
   id: string;
@@ -90,6 +74,7 @@ export function AnswerGrid({
   listLabel,
   celebrate = true,
 }: AnswerGridProps) {
+  const reduceMotion = useReducedMotion();
   // After a wrong choice the server's correct option is also lit green to
   // show the answer; that reveal must never look like praise, so only a
   // tile the child chose correctly (no wrong outcome anywhere) celebrates.
@@ -104,7 +89,7 @@ export function AnswerGrid({
       className={[classes.grid, choiceList ? classes.choiceList : undefined, compactChoiceGrid ? classes.compactChoiceGrid : undefined, shortChoiceGrid ? classes.shortChoiceGrid : undefined, className].filter(Boolean).join(" ")} data-visual-only={visualOnly || undefined} data-testid={listTestId}
       data-selection={selection ? "multiple" : undefined} aria-label={listLabel}
       style={visualOnly ? { "--visual-choice-count": options.length, "--visual-choice-rows": Math.ceil(options.length / 2) } as CSSProperties : lineFit(...options.map((option) => option.label))}>
-      {options.map((option, index) => {
+      {options.map((option) => {
         const outcome = outcomes.get(option.id);
         const accessibleName = outcome === "correct"
           ? format(messages.kid.pictureChoiceCorrect, { answer: option.label })
@@ -115,10 +100,8 @@ export function AnswerGrid({
         // Multi-select: a tile outside a full selection cannot be added; a
         // chosen tile always stays enabled so the child can take it back.
         const optionDisabled = disabled || (selectionFull && !selected);
-          {/* Picture options skip the item entrance: asynchronously loaded images inside a fading item (on top of the pane entrance) flicker. Text options keep the stagger wave. */}
-
         return (
-          <m.li className={[classes.item, itemClassName?.(option)].filter(Boolean).join(" ")} key={option.id} initial={visualOnly ? false : kidEntranceInitial} animate={kidEntranceAnimate} transition={{ ...kidSpringGentle, delay: kidStaggerDelay(index) }}>
+          <li className={[classes.item, itemClassName?.(option)].filter(Boolean).join(" ")} key={option.id}>
             <m.button
               type="button"
               className={[classes.option, optionClassName, outcome ? `kid-option--${outcome}` : undefined].filter(Boolean).join(" ")}
@@ -132,9 +115,8 @@ export function AnswerGrid({
               // Wybrany kafelek czeka na wynik z fokusem: `disabled` zrzuciłoby go na `body`.
               disabled={optionDisabled && outcome !== "pending"}
               aria-disabled={optionDisabled || undefined}
-              animate={outcome === "correct" ? (visualOnly ? kidOutcomePop : kidOutcomeHop) : { scale: 1, x: 0, y: 0 }}
-              whileTap={optionDisabled ? undefined : { scale: visualOnly ? kidTileTapScale : kidTapScale }}
-              transition={outcome === "correct" ? kidOutcomePopTransition : kidSpringSnappy}
+              whileTap={optionDisabled ? undefined : { scale: kidTapScale }}
+              transition={kidSpringSnappy}
               onClick={() => {
                 if (!optionDisabled) onChoose(option.id);
               }}
@@ -142,7 +124,7 @@ export function AnswerGrid({
               {selection && outcome === undefined && (
                 <span className={classes.selectMark} data-selected={selected} data-testid="kid-option-select-mark" aria-hidden="true">
                   {selected && (
-                    <m.span className={classes.selectMarkIcon} initial={kidOutcomeIconInitial} animate={kidOutcomeIconAnimate} transition={kidSpringBouncy}>
+                    <m.span className={classes.selectMarkIcon} initial={reduceMotion ? false : kidFadeInitial} animate={kidFadeAnimate} transition={kidFadeTransition}>
                       <KidIcon name="check" />
                     </m.span>
                   )}
@@ -156,14 +138,14 @@ export function AnswerGrid({
               {option.content !== null && option.content !== undefined && (
                 <span className={classes.content} data-testid="kid-option-content">{option.content}</span>
               )}
-              {outcome === "correct" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--correct`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-correct" initial={kidOutcomeIconInitial} animate={kidOutcomeIconAnimate} transition={kidSpringBouncy}><KidIcon name="check" /></m.span>}
-              {outcome === "wrong" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--wrong`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-wrong" initial={kidOutcomeIconInitial} animate={kidWrongIconAnimate} transition={kidWrongIconTransition}><KidIcon name="close" /></m.span>}
+              {outcome === "correct" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--correct`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-correct" initial={reduceMotion ? false : kidFadeInitial} animate={kidFadeAnimate} transition={kidFadeTransition}><KidIcon name="check" /></m.span>}
+              {outcome === "wrong" && <m.span className={`${classes.outcome} kid-picture-outcome kid-picture-outcome--wrong`} aria-hidden="true" data-outcome={outcome} data-testid="kid-outcome-wrong" initial={reduceMotion ? false : kidFadeInitial} animate={kidFadeAnimate} transition={kidFadeTransition}><KidIcon name="close" /></m.span>}
             </m.button>
           {/* Chosen correct tile: a small star burst out of the tile (outside
               the button, whose overflow is clipped). Decorative only. */}
           {outcome === "correct" && choseCorrectly && <BurstParticles size="sm" transient testId="kid-answer-burst" />}
           {afterOption?.(option)}
-          </m.li>
+          </li>
         );
       })}
     </ul>

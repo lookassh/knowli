@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { AttemptDto, KidDeckDto, SessionSummaryDto, TaskDto } from "@learning/contracts";
+import { kidTokenColor } from "./helpers/contrast";
+import { recallFixture, taskFor } from "./helpers/kid-fixtures";
 import { expectDockSettled } from "./helpers/kid-frame";
 import { installKidUiFixture, silentWavBuffer, type KidUiFixture } from "./helpers/kid-ui-fixture";
 import { lessonAudioFixture, openLessonTask } from "./helpers/lesson-audio";
@@ -23,38 +25,11 @@ test("animated task switch and feedback dock keep the session flow working", asy
   await page.getByTestId("kid-deck").first().click();
   await expect(page.getByTestId("kid-exercise")).toHaveAttribute("data-prompt-kind", "picture_exposure");
 
-  // Task switch animates (exit + enter); the next task must land and work.
-  // The tap guard of the fresh task has to end first, or the click would wait past the sampling window.
-  await page.getByTestId("kid-done").click({ trial: true });
-  // Sample every frame of the switch: the panes must move sideways, and that
-  // motion must never give the material scroller a horizontal range.
-  const switchSamples = page.evaluate(() => new Promise<{ maxShift: number; overflowFrames: number }>((resolve) => {
-    let maxShift = 0;
-    let overflowFrames = 0;
-    const started = performance.now();
-    const frame = () => {
-      for (const pane of document.querySelectorAll<HTMLElement>("[data-testid='kid-task-transition']")) {
-        maxShift = Math.max(maxShift, Math.abs(new DOMMatrixReadOnly(getComputedStyle(pane).transform).m41));
-      }
-      for (const scroller of document.querySelectorAll<HTMLElement>("[data-testid='kid-material'], .kid-page--session")) {
-        if (scroller.scrollWidth > scroller.clientWidth + 1) overflowFrames += 1;
-      }
-      if (performance.now() - started < 900) requestAnimationFrame(frame);
-      else resolve({ maxShift, overflowFrames });
-    };
-    requestAnimationFrame(frame);
-  }));
+  // The switch itself (frame by frame) is covered by "task switch only fades"; the next task must land and work.
   await page.getByTestId("kid-done").click();
-  // The exiting pane must be inert while it animates out, and the switch
-  // must actually animate (sampled mid-transition, not just eventually).
-  await expect.poll(() => page.getByTestId("kid-task-transition").evaluate((el) => el.hasAttribute("inert")), { intervals: [20, 50, 100] }).toBe(true);
-  await expect.poll(() => page.getByTestId("kid-task-transition").evaluate((el) => Number.parseFloat(getComputedStyle(el).opacity)), { intervals: [50, 100, 200] }).toBeLessThan(1);
-  const { maxShift, overflowFrames } = await switchSamples;
-  expect(maxShift, "task panes slide sideways").toBeGreaterThan(8);
-  expect(overflowFrames, "no horizontal scroll range during the slide").toBe(0);
   await expect(page.getByTestId("kid-exercise")).toHaveAttribute("data-prompt-kind", "picture_listening");
 
-  // The answer pop and the dock entrance must never give any scroller a
+  // The answer mark and the dock entrance must never give any scroller a
   // transient range: a scrollbar flashing for a few frames reads as a glitch.
   // The same loop records the answer burst: it is transient (about 1.2 s, `kidBurstSeconds("sm")`), so a check after
   // the sampling window could come too late on a slow runner (CI flake 2026-11-01: burst already removed).
@@ -84,7 +59,7 @@ test("animated task switch and feedback dock keep the session flow working", asy
   await expect(page.getByTestId("kid-feedback-dock")).toBeVisible();
   const answer = await answerSamples;
   expect(answer.hits, "no transient scroll range while the answer animates").toEqual([]);
-  // The first tile of the fixture is the right answer: it reports its outcome (pop icon) and bursts
+  // The first tile of the fixture is the right answer: it reports its outcome (✓ mark) and bursts
   // decoratively, hidden from assistive tech, then the burst is removed. That a wrong choice never
   // celebrates the revealed answer is covered by `answer-controls.test.tsx` (AnswerGrid).
   await expect(page.getByTestId("kid-outcome-correct")).toHaveCount(1);
@@ -133,8 +108,6 @@ test("text choice answer animates without a transient scroll range anywhere", as
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-deck").click();
   await expect(page.getByTestId("kid-option")).toHaveCount(3);
-  // Let the option entrance stagger settle; only the answer is sampled.
-  await expect.poll(() => page.getByTestId("kid-option").last().evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe("1");
 
   const samples = page.evaluate(() => new Promise<string[]>((resolve) => {
     const hits = new Set<string>();
@@ -158,6 +131,199 @@ test("text choice answer animates without a transient scroll range anywhere", as
   await page.getByTestId("kid-option").nth(1).click();
   await expect(page.getByTestId("kid-feedback-correct-answer")).toHaveText("zmniejszaniem skali");
   expect(await samples, "no transient scroll range while the answer animates").toEqual([]);
+});
+
+/** Calm motion (spec `spec-spokojny-kid-ui`, visual-rules §3): a task appears by opacity alone and then stands still. */
+test.describe("calm motion", () => {
+  const uid = (n: number) => `40000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const task = (n: number, kind: TaskDto["prompt"]["kind"]): TaskDto => ({ ...taskFor(kind), taskId: uid(n), remainingAssessed: 5 });
+  const pictureListening: TaskDto = { ...task(9, "listening"), direction: null, prompt: { kind: "picture_listening", audioAssetId: uid(900),
+    options: ["#ff0000", "#0000ff"].map((color, index) => ({ id: uid(100 + index), labelPl: `Kolor ${index + 1}`, visual: { kind: "color", color } })) } };
+  const answered = (n: number, modality: AttemptDto["modality"], feedback: AttemptDto["feedback"]): AttemptDto => ({ attemptId: uid(200 + n), taskId: uid(n),
+    state: "completed", modality, taskState: "answered", stepId: `s${n}`, receivedAt: "2026-12-24T10:00:01.000Z", completedAt: "2026-12-24T10:00:02.000Z", feedback });
+  const mistake = (n: number) => answered(n, "choice", { kind: "incorrect", correctText: "kot" });
+
+  /**
+   * Opens `tasks` as the second and later tasks of the session. Motion skips the entrance of everything mounted inside
+   * the first one (`AnimatePresence initial={false}` in `TaskTransition`), so nothing would be seen to move there.
+   */
+  async function open(page: Page, { tasks, attempts = [], ...fixture }: Partial<KidUiFixture> & { tasks: TaskDto[] }, reducedMotion = false): Promise<void> {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installKidUiFixture(page, { ...recallFixture(), tasks: [task(1, "reading"), ...tasks], attempts: [mistake(1), ...attempts], ...fixture }, { reducedMotion });
+    await page.goto("/");
+    await page.getByTestId("kid-profile").click();
+    await page.getByTestId("kid-deck").click();
+    await page.getByTestId("kid-option").nth(1).click();
+    await page.getByTestId("kid-next").click();
+    await expect(page.locator("main[data-task-id]")).toHaveAttribute("data-task-id", tasks[0]!.taskId);
+    // The first task leaves together with its marks; only then does the next one mount.
+    await expect(page.getByTestId("kid-outcome-wrong")).toHaveCount(0);
+    await expect(page.getByTestId("kid-exercise")).toBeVisible();
+    await expect(page.locator("[data-tap-guard]")).toHaveCount(0);
+  }
+
+  /** Computed transforms and opacities, one per animation frame for `windowMs`, of every element matching `selector` at that moment. */
+  function sampleFrames(page: Page, selector: string, windowMs: number): Promise<{ transform: string; opacity: number }[]> {
+    return page.evaluate(({ wanted, span }) => new Promise<{ transform: string; opacity: number }[]>((resolve, reject) => {
+      const samples: { transform: string; opacity: number }[] = [];
+      const started = performance.now();
+      let seen: number | null = null;
+      const frame = () => {
+        const now = performance.now();
+        for (const element of document.querySelectorAll(wanted)) {
+          seen ??= now;
+          const style = getComputedStyle(element);
+          samples.push({ transform: style.transform, opacity: Number.parseFloat(style.opacity) });
+        }
+        if (seen === null && now - started > 10_000) reject(new Error(`${wanted} never appeared`));
+        else if (seen === null || now - seen < span) requestAnimationFrame(frame);
+        else resolve(samples);
+      };
+      requestAnimationFrame(frame);
+    }), { wanted: selector, span: windowMs });
+  }
+  const moved = (samples: { transform: string }[]) => [...new Set(samples.map(({ transform }) => transform))]
+    .filter((transform) => transform !== "none" && transform !== "matrix(1, 0, 0, 1, 0, 0)");
+
+  test("task switch only fades", async ({ page }) => {
+    await open(page, { tasks: [task(2, "reading"), task(3, "reading"), task(4, "letter_completion")], attempts: [mistake(2), mistake(3)] });
+    for (const next of [uid(3), uid(4)]) {
+      await page.getByTestId("kid-option").nth(1).click();
+      await page.getByTestId("kid-next").click({ trial: true });
+      // The exit lasts 120 ms, so everything is read in one frame loop. The panes must not move, nothing inside the
+      // next task may enter on its own, and no scroller may get a horizontal range.
+      const sampled = page.evaluate((nextId) => new Promise<{ maxShift: number; leaving: number[]; entering: number[]; movedInside: string[]; overflowFrames: number }>((resolve) => {
+        let maxShift = 0;
+        let overflowFrames = 0;
+        const leaving: number[] = [];
+        const entering: number[] = [];
+        const movedInside = new Set<string>();
+        const started = performance.now();
+        const frame = () => {
+          const current = document.querySelector(`main[data-task-id="${nextId}"]`);
+          for (const pane of document.querySelectorAll<HTMLElement>("[data-testid='kid-task-transition']")) {
+            const style = getComputedStyle(pane);
+            const matrix = new DOMMatrixReadOnly(style.transform);
+            maxShift = Math.max(maxShift, Math.abs(matrix.m41), Math.abs(matrix.m42));
+            if (pane.hasAttribute("inert")) leaving.push(Number.parseFloat(style.opacity));
+            else if (current !== null) {
+              entering.push(Number.parseFloat(style.opacity));
+              for (const element of pane.querySelectorAll("*")) {
+                const { transform } = getComputedStyle(element);
+                if (transform !== "none" && transform !== "matrix(1, 0, 0, 1, 0, 0)") movedInside.add(`${element.className}: ${transform}`);
+              }
+            }
+          }
+          for (const scroller of document.querySelectorAll<HTMLElement>("[data-testid='kid-material'], .kid-page--session")) {
+            if (scroller.scrollWidth > scroller.clientWidth + 1) overflowFrames += 1;
+          }
+          if (performance.now() - started < 1200) requestAnimationFrame(frame);
+          else resolve({ maxShift, leaving, entering, movedInside: [...movedInside], overflowFrames });
+        };
+        requestAnimationFrame(frame);
+      }), next);
+      await page.getByTestId("kid-next").click();
+      const { maxShift, leaving, entering, movedInside, overflowFrames } = await sampled;
+      await expect(page.locator("main[data-task-id]")).toHaveAttribute("data-task-id", next);
+      expect(maxShift, "the panes stay in place").toBe(0);
+      expect(movedInside, "nothing inside the next task moves").toEqual([]);
+      expect(Math.min(...leaving), "the inert pane fades out").toBeLessThan(1);
+      expect(Math.min(...entering), "the next pane fades in").toBeLessThan(1);
+      expect(entering.at(-1), "the next pane ends opaque").toBe(1);
+      expect(overflowFrames, "no horizontal scroll range during the switch").toBe(0);
+    }
+  });
+
+  const recall = task(5, "recall");
+  for (const { name, fixture, prepare } of [
+    { name: "a result with „Dalej”", fixture: { tasks: [task(2, "reading")], attempts: [mistake(2)] },
+      prepare: async (page: Page) => { await page.getByTestId("kid-option").nth(1).click(); await expect(page.getByTestId("kid-next")).toBeEnabled(); } },
+    { name: "a revealed answer with „Rozumiem”", fixture: { tasks: [recall], disclosure: { taskId: recall.taskId, stepId: "hint", kind: "hint" as const, reveal: { target: "cat" } } },
+      prepare: async (page: Page) => { await page.getByTestId("kid-not-remember").click(); await expect(page.getByTestId("kid-reveal")).toBeVisible(); } },
+    { name: "reading", fixture: { tasks: [task(2, "reading")] }, prepare: async (page: Page) => { await expect(page.getByTestId("kid-option")).toHaveCount(3); } },
+    { name: "listening to pictures after the recording", fixture: { tasks: [pictureListening] },
+      prepare: async (page: Page) => { await expect(page.getByTestId("kid-option").first()).toBeEnabled(); await expect(page.getByTestId("kid-sound-ring")).toHaveCount(0); } },
+    { name: "recall", fixture: { tasks: [recall] }, prepare: async (page: Page) => { await expect(page.getByTestId("kid-input")).toBeVisible(); } },
+  ]) {
+    test(`nothing moves while the screen waits: ${name}`, async ({ page }) => {
+      await open(page, fixture);
+      await prepare(page);
+      const changes = await page.evaluate(async () => {
+        const pause = () => new Promise((resolve) => { setTimeout(resolve, 100); });
+        const look = () => new Map([...document.querySelectorAll(".kid-learning *")].map((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const { transform, opacity } = getComputedStyle(element);
+          return [element, JSON.stringify({ x, y, width, height, transform, opacity })] as const;
+        }));
+        const differences = (was: Map<Element, string>, now: Map<Element, string>) => [...new Set([...was.keys(), ...now.keys()])]
+          .filter((element) => was.get(element) !== now.get(element))
+          .map((element) => `${element.getAttribute("data-testid") ?? element.getAttribute("class")}: ${was.get(element)} -> ${now.get(element)}`);
+        // The entrance ends first: three equal looks in a row.
+        let rest = look();
+        for (let equal = 0, tries = 0; equal < 3; tries += 1) {
+          if (tries > 50) throw new Error("the screen never came to rest");
+          await pause();
+          const next = look();
+          equal = differences(rest, next).length === 0 ? equal + 1 : 0;
+          rest = next;
+        }
+        const seen = new Set<string>();
+        for (const until = performance.now() + 10_000; performance.now() < until;) {
+          await pause();
+          for (const difference of differences(rest, look())) seen.add(difference);
+        }
+        return [...seen].slice(0, 5);
+      });
+      expect(changes).toEqual([]);
+    });
+  }
+
+  for (const reducedMotion of [false, true]) {
+    const motion = reducedMotion ? "appears at once under reduced motion" : "only fades in";
+    test(`a typed letter ${motion}`, async ({ page }) => {
+      await open(page, { tasks: [task(4, "letter_completion")] }, reducedMotion);
+      const letter = page.getByTestId("kid-letter-input");
+      await expect(letter).toBeFocused();
+      const sampled = sampleFrames(page, "[data-testid='kid-letter-input']", 900);
+      await page.keyboard.type("a");
+      const samples = await sampled;
+      await expect(letter).toHaveValue("a");
+      await expect(letter).toBeFocused();
+      expect(moved(samples), "the letter keeps its size").toEqual([]);
+      if (reducedMotion) expect(Math.min(...samples.map(({ opacity }) => opacity))).toBe(1);
+      else expect(Math.min(...samples.map(({ opacity }) => opacity)), "the letter fades in").toBeLessThan(1);
+      expect(samples.at(-1)!.opacity).toBe(1);
+    });
+
+    test(`the result marks and the title ${reducedMotion ? "appear at once under reduced motion" : "only fade in"}`, async ({ page }) => {
+      await open(page, { tasks: [task(2, "reading")], attempts: [mistake(2)] }, reducedMotion);
+      const [marks, title, shown] = ["[data-testid^='kid-outcome-']", "#kid-feedback-title", "[data-testid='kid-option'][data-outcome='correct']"]
+        .map((selector) => sampleFrames(page, selector, 900));
+      await page.getByTestId("kid-option").nth(1).click();
+      for (const [what, sampled] of [["marks", marks!], ["title", title!]] as const) {
+        const samples = await sampled;
+        expect(moved(samples), `${what} keep their size and angle`).toEqual([]);
+        if (reducedMotion) expect(Math.min(...samples.map(({ opacity }) => opacity)), what).toBe(1);
+        else expect(Math.min(...samples.map(({ opacity }) => opacity)), what).toBeLessThan(1);
+        expect(samples.at(-1)!.opacity, what).toBe(1);
+      }
+      expect(moved(await shown!), "the shown answer stays in place").toEqual([]);
+    });
+  }
+
+  test("spelling differences stay still", async ({ page }) => {
+    await open(page, { tasks: [recall], attempts: [answered(5, "text", { kind: "spelling_hint", correctText: "cat", spellingDiff: {
+      given: [{ text: "c", state: "plain" }, { text: "o", state: "pill" }, { text: "t", state: "plain" }],
+      expected: [{ text: "c", state: "plain" }, { text: "a", state: "pill" }, { text: "t", state: "plain" }] } })] });
+    await page.getByTestId("kid-input").fill("cot");
+    const sampled = sampleFrames(page, "[data-testid='kid-spelling-pill']", 1000);
+    await page.getByTestId("kid-submit").click();
+    expect([...new Set((await sampled).map(({ transform }) => transform))], "no frame moves a letter").toEqual(["none"]);
+    const pills = page.getByTestId("kid-spelling-pill");
+    await expect(pills).toHaveText(["o", "a"]);
+    await expect(pills.first()).toHaveCSS("background-color", await kidTokenColor(page, "--md-sys-color-primary-container"));
+    await expect(pills.last()).toHaveCSS("background-color", await kidTokenColor(page, "--kid-color-success-container"));
+  });
 });
 
 /**

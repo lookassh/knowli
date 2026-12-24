@@ -6,8 +6,8 @@ import { KidIcon } from "../components/KidIcon";
 import { useFeedbackCooldown } from "./useFeedbackCooldown";
 import { useMoreBelow } from "./useMoreBelow";
 import { ActionButton } from "../components/ActionButton";
-import { m } from "motion/react";
-import { kidOutcomeIconAnimate, kidOutcomeIconInitial, kidSpringGentle } from "../motion/kid-motion";
+import { m, useReducedMotion } from "motion/react";
+import { kidFadeAnimate, kidFadeInitial, kidFadeTransition } from "../motion/kid-motion";
 
 export interface SpeechFeedbackCardProps {
   dto: FeedbackDto | null;
@@ -41,6 +41,7 @@ export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?
   const view = describeSpeechFeedback(props.dto, props.exerciseType);
   const message = props.afterSolution && view.message === messages.kid.feedbackGreat ? messages.kid.feedbackGood : view.message;
   const referenceTitle = props.audioAvailable ? messages.kid.feedbackReferenceTitle : messages.kid.feedbackReferenceTitleSilent;
+  const reduceMotion = useReducedMotion();
   const headingRef = useRef<HTMLHeadingElement>(null);
   // `audioError` dokłada akapit, więc obserwowane dzieci trzeba zebrać od nowa.
   const bodyRef = useMoreBelow([props.dto, props.audioError]);
@@ -64,7 +65,7 @@ export function SpeechFeedbackContent(props: SpeechFeedbackCardProps & { inDock?
       aria-busy={props.busy}
     >
       <div ref={bodyRef} className="kid-speech-feedback__body">
-        <m.h2 id="kid-speech-feedback-title" ref={headingRef} tabIndex={-1} className="kid-speech-feedback__heard" initial={kidOutcomeIconInitial} animate={kidOutcomeIconAnimate} transition={kidSpringGentle}>
+        <m.h2 id="kid-speech-feedback-title" ref={headingRef} tabIndex={-1} className="kid-speech-feedback__heard" initial={reduceMotion ? false : kidFadeInitial} animate={kidFadeAnimate} transition={kidFadeTransition}>
           {view.heardText
             ? format(messages.kid.feedbackHeard, { word: view.heardText })
             : message}
@@ -130,7 +131,6 @@ export function SpeechFeedbackActions(props: SpeechFeedbackCardProps): ReactElem
       type="button"
       className="kid-primary"
       data-testid="kid-feedback-retry"
-      idleNudge
       disabled={props.busy}
       onClick={props.onRetry}
     >
@@ -144,7 +144,6 @@ export function SpeechFeedbackActions(props: SpeechFeedbackCardProps): ReactElem
       type="button"
       className="kid-primary"
       data-testid="kid-next"
-      idleNudge
       disabled={props.busy}
       onClick={props.onNext}
     >

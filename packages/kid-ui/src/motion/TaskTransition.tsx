@@ -5,8 +5,8 @@ import { AnimatePresence } from "motion/react";
 import { kidTaskEnter, kidTaskExit, kidTaskExitTarget, kidTaskInitial, kidTaskTransition } from "./kid-motion";
 import { PresencePane } from "./PresencePane";
 
-/** Animated switch between tasks: the next task slides in from the right,
- * the finished one leaves to the left; the session header stays still. */
+/** Animated switch between tasks: the finished task fades out, then the next
+ * one fades in; nothing slides and the session header stays still. */
 export function TaskTransition({ taskId, guardKey, onPaneMount, children }: {
   taskId: string;
   /** Result, reveal or dialog state of the task: see `PresencePane`. */

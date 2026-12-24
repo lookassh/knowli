@@ -1,35 +1,26 @@
 import type { ReactElement } from "react";
-import { m } from "motion/react";
 import { messages, type SpellingDiffSegmentDto } from "@learning/contracts";
-import { kidOutcomeIconAnimate, kidOutcomeIconInitial, kidOutcomeShake, kidOutcomeShakeTransition, kidSpringGentle, kidStaggerDelay } from "../motion/kid-motion";
 
 /** Segmenty z zaznaczonymi pigułkami (reuse pisowni) — jedna etykietowana linia. */
 type SpellingSegment = Pick<SpellingDiffSegmentDto, "state" | "text">;
 
-/** One spelling-diff segment: differing letters pop in (expected/lesson)
- * or shake gently (the child's own), one after another. Plain segments
- * stay quiet. Only transform and opacity move. */
-export function SpellingPill({ segment, index, variant, animation }: {
+/** One spelling-diff segment: differing letters are marked, plain ones are not. Nothing moves. */
+export function SpellingPill({ segment, variant }: {
   segment: SpellingSegment;
-  index: number;
   variant: "given" | "expected";
-  animation: "pop" | "shake";
 }): ReactElement {
   // „Nie na temat” (segmenty lekcji szkolnej, design §9.2): własny styl i etykieta.
   const offTopic = segment.state === "offtopic";
   const pill = segment.state === "pill" || offTopic;
   return (
-    <m.span
+    <span
       className={offTopic ? "kid-spelling-pill kid-spelling-pill--offtopic" : pill ? `kid-spelling-pill kid-spelling-pill--${variant}` : "kid-spelling-plain"}
       data-testid={offTopic ? "kid-spelling-offtopic" : pill ? "kid-spelling-pill" : undefined}
-      initial={pill ? (animation === "pop" ? kidOutcomeIconInitial : { opacity: 1, x: 0 }) : false}
-      animate={pill ? (animation === "pop" ? kidOutcomeIconAnimate : kidOutcomeShake) : undefined}
-      transition={animation === "pop" ? { ...kidSpringGentle, delay: kidStaggerDelay(index) } : kidOutcomeShakeTransition}
       style={{ display: "inline-block" }}
     >
       {segment.text}
       {offTopic && <span className="kid-visually-hidden"> ({messages.kid.lessonSegmentOffTopic})</span>}
-    </m.span>
+    </span>
   );
 }
 
@@ -119,7 +110,6 @@ export function answerTokens(segments: readonly SpellingSegment[]): AnswerToken[
  * kawałki czytnik czytałby osobno („h / o / useboat”).
  */
 function AnswerLine({ segments, variant }: { segments: readonly SpellingSegment[]; variant: "given" | "expected" }): ReactElement {
-  let pill = 0;
   const spoken = segments
     .map((segment) => segment.state === "offtopic" ? `${segment.text} (${messages.kid.lessonSegmentOffTopic})` : segment.text)
     .join("");
@@ -129,13 +119,13 @@ function AnswerLine({ segments, variant }: { segments: readonly SpellingSegment[
       <span aria-hidden="true">{answerTokens(segments).map((token, index) => {
         if (token.kind === "space") return <span key={index}>{token.text}</span>;
         if (token.kind === "offtopic") {
-          return <SpellingPill key={index} segment={token.segment} index={pill++} variant={variant} animation="pop" />;
+          return <SpellingPill key={index} segment={token.segment} variant={variant} />;
         }
         return (
           <span key={index} className="kid-lesson-word">
             {token.parts.map((part, partIndex) => part.state === "plain"
               ? <span key={partIndex}>{part.text}</span>
-              : <SpellingPill key={partIndex} segment={part} index={pill++} variant={variant} animation="pop" />)}
+              : <SpellingPill key={partIndex} segment={part} variant={variant} />)}
           </span>
         );
       })}</span>
@@ -197,11 +187,11 @@ export function LessonAnswerComparison({ answerSegments, correctText, correctSeg
 /**
  * Odpowiedź dziecka z zaznaczonymi segmentami pod etykietą tekstową (kolor
  * nie jest jedynym nośnikiem — pigułka ma obwódkę). Układ `word` to
- * dotychczasowy wiersz feedbacku (krótkie odpowiedzi, duża czcionka, pigułki
- * wskakują po kolei). Układ `text` służy do dłuższego tekstu ciągłego (np.
+ * dotychczasowy wiersz feedbacku (krótkie odpowiedzi, duża czcionka).
+ * Układ `text` służy do dłuższego tekstu ciągłego (np.
  * „Skróć odpowiedź”): akapit w czytelnej wielkości, który zawija się jak
  * zwykły tekst; pigułki pokazują fragmenty do usunięcia (przekreślenie jako
- * drugi kanał) i są statyczne — transform nie działa na elementach inline.
+ * drugi kanał).
  */
 export function AnswerSegments({ segments, label, testid, layout = "word", pillDescription }: {
   segments: readonly SpellingSegment[] | undefined;
@@ -230,7 +220,7 @@ export function AnswerSegments({ segments, label, testid, layout = "word", pillD
     <div className="kid-spelling-row" data-testid={testid}>
       <span className="kid-spelling-row-label">{label}</span>
       {segments.map((segment, index) => (
-        <SpellingPill key={index} segment={segment} index={index} variant="given" animation="pop" />
+        <SpellingPill key={index} segment={segment} variant="given" />
       ))}
     </div>
   );

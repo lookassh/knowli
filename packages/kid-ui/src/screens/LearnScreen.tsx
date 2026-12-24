@@ -50,7 +50,6 @@ function RevealActions({ onConfirm, busy }: { onConfirm: () => void; busy: boole
       type="button"
       className="kid-primary"
       data-testid="kid-next"
-      idleNudge
       disabled={busy}
       onClick={onConfirm}
     >
