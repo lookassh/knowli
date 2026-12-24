@@ -15,6 +15,8 @@ const reading = task(11, { kind: "reading", text: "hamster", options: items(100,
 const recall = task(12, { kind: "recall", prompt: "królik" });
 const colours = task(13, { kind: "picture_listening", audioAssetId: id(900), options: ["#ffff00", "#ff00ff", "#00ffff", "#ff8800"].map((color, index) => ({ id: id(110 + index), labelPl: `Kolor ${index + 1}`, visual: { kind: "color", color } })) }, "listening");
 const naming = task(14, { kind: "picture_recognition", visual: { kind: "image", imageAssetId: id(901) }, source: "banan", options: items(120, "apple", "banana", "pear", "orange") });
+const longChoice = (length: number) => task(16, { kind: "lesson_choice", instructionPl: "Wybierz formę czasownika do zdania. ".repeat(4).slice(0, length), stem: "She ___ to school.", options: items(130, "go", "goes", "going") });
+const longWriting = task(17, { kind: "lesson_error_fix", instructionPl: "Znajdź błąd w tym zdaniu i napisz całe zdanie jeszcze raz.", statement: "He play football." });
 const question = task(15, { kind: "lesson_choice", instructionPl: "Wybierz formę czasownika do zdania.", stem: "She ___ to school.", options: items(130, "go", "goes", "going"), questionAudioAssetId: id(903) });
 
 async function open(page: Page, tasks: TaskDto[], canRead = true, extra: Partial<KidUiFixture> = {}): Promise<void> {
@@ -50,6 +52,10 @@ for (const [name, shown, sizes] of [
   // Klawiatura zmniejsza okno, więc rozmiar przy pisaniu nie zależy od wysokości.
   ["writing", recall, { "390x844": 48, "390x560": 48, "768x1024": 72, "768x560": 72, "1366x600": 72 }],
   ["listening to pictures", colours, { "390x844": 64, "768x1024": 72 }],
+  // Na wysokim telefonie obok zwierzaka jest miejsce; przy pisaniu decyduje sama długość, bo okno zmniejsza klawiatura.
+  ["a choice with an instruction of 100 characters", longChoice(100), { "390x844": 64, "360x800": 64, "390x799": 0, "768x1024": 96 }],
+  ["a choice with an instruction of 101 characters", longChoice(101), { "390x844": 0, "768x1024": 96 }],
+  ["writing with an instruction of 58 characters", longWriting, { "390x844": 0, "390x560": 0, "768x1024": 72 }],
 ] as const) test(`the pet of the profile stands by the instruction: ${name}`, async ({ page }) => {
   await open(page, [shown]);
   const pet = page.locator("[data-testid='kid-instruction'] > .kid-exercise-instruction-icon");

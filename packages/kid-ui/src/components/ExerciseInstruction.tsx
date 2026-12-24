@@ -18,8 +18,9 @@ export interface ExerciseInstructionAudio {
 }
 
 /** Powyżej tylu znaków polecenie obok zwierzaka ma na telefonie wiersz więcej niż bez niego, więc zwierzak oddaje mu
- * miejsce. Próg nie zależy od wysokości okna: klawiatura ekranowa ją zmienia. */
+ * miejsce przy pisaniu (klawiatura zmniejsza okno) i w niskim oknie, a w wysokim dopiero powyżej `VERY_LONG_INSTRUCTION`. */
 const LONG_INSTRUCTION = 50;
+const VERY_LONG_INSTRUCTION = 100;
 
 /** Głośnik bodźca większy niż zwykły odsłuch; w niskim oknie token wraca do 48 px. */
 const SPEAKER_SIZE = { width: "var(--kid-task-speaker)", height: "var(--kid-task-speaker)" };
@@ -33,7 +34,7 @@ export function ExerciseInstruction({ instruction, avatarKey, audio, guidance }:
   guidance?: ReactNode;
 }) {
   return (
-    <header className={`kid-exercise-instruction ${classes.root}`} data-testid="kid-instruction" data-long={instruction.length > LONG_INSTRUCTION || undefined}>
+    <header className={`kid-exercise-instruction ${classes.root}`} data-testid="kid-instruction" data-long={instruction.length > VERY_LONG_INSTRUCTION ? "very" : instruction.length > LONG_INSTRUCTION || undefined}>
       <div className={`kid-exercise-instruction-icon ${classes.pet}`} aria-hidden="true"><ProfileAvatar avatarKey={avatarKey} /></div>
       {audio && (
         <ListenButton ref={audio.ref} disabled={audio.disabled} onClick={audio.onPlay}

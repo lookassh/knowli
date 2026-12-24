@@ -116,8 +116,8 @@
   }
 }
 
-/* Długie polecenie na telefonie. */
-@media (max-width: 599px) {
+/* Długie polecenie na telefonie: w niskim oknie i przy pisaniu od 51 znaków, w wysokim od 101. */
+@media (max-width: 599px) and (max-height: 799px) {
   .root[data-long] {
     --kid-task-pet: 48px;
     --bubble-start: 0px;
@@ -126,6 +126,19 @@
 
   .root[data-long] > .pet,
   .root[data-long]::after {
+    display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  .root:is([data-long="very"], :global([data-writing]) > [data-long]) {
+    --kid-task-pet: 48px;
+    --bubble-start: 0px;
+    padding-inline-start: 14px;
+  }
+
+  .root:is([data-long="very"], :global([data-writing]) > [data-long]) > .pet,
+  .root:is([data-long="very"], :global([data-writing]) > [data-long])::after {
     display: none;
   }
 }

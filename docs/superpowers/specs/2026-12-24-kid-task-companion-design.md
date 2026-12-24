@@ -20,7 +20,7 @@ Hierarchia ekranu: 1. słowo, obrazek albo głośnik, 2. odpowiedzi, 3. poleceni
 - Długie sprawdzanie (`data-slow-result`) zwija polecenie razem ze zwierzakiem i tłem, bez resztki wysokości. Bardzo niskie okno z komunikatem: tło, zwierzak i przyciski ukryte, tekst widoczny.
 - Tryb wymuszonych kolorów: dymek ma widoczną granicę.
 - Zwierzaka nie ma przy szerokości okna poniżej 360 px ani przy powiększonym tekście (kontener poniżej 17 rem); dymek bierze wtedy całą szerokość.
-- Na telefonie zwierzaka nie ma też przy poleceniu dłuższym niż 50 znaków: obok zwierzaka ma ono wiersz lub dwa więcej (od 21 px), więc ekran po wyniku przewijał się dalej niż w §3. Próg nie zależy od wysokości okna, bo zmienia ją klawiatura.
+- Na telefonie zwierzaka nie ma też przy długim poleceniu: obok zwierzaka ma ono wiersz lub dwa więcej (od 21 px), więc ekran po wyniku przewijał się dalej niż w §3. Próg to 50 znaków w zadaniach pisemnych (przy każdej wysokości okna, bo zmienia ją klawiatura) i w oknie niższym niż 800 px, a w pozostałych zadaniach na wyższym telefonie 100 znaków.
 
 ## 2. Większa treść
 
