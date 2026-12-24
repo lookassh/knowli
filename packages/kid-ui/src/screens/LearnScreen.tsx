@@ -132,6 +132,14 @@ export function LearnScreen({
   const solutionShownRef = useRef<string | null>(null);
   if (task !== null && feedback?.retry && solutionShown(task, feedback.dto)) solutionShownRef.current = task.taskId;
   const afterSolution = task !== null && feedback !== null && !feedback.retry && solutionShownRef.current === task.taskId;
+  // Karta braku sieci albo błędu zdejmuje zadanie z ekranu: wynik, który dziecko już widziało, wraca bez pulsu i gwiazdek.
+  const interrupted = offline || screen.error !== null;
+  const seenResultRef = useRef({ attemptId: "", returned: false });
+  if (feedback !== null) {
+    if (seenResultRef.current.attemptId === feedback.attemptId) seenResultRef.current.returned ||= interrupted;
+    else if (!interrupted) seenResultRef.current = { attemptId: feedback.attemptId, returned: false };
+  }
+  const mayCelebrate = !afterSolution && !seenResultRef.current.returned;
   // Nagranie mówi „Świetnie!”, więc dziecko, które słucha zamiast czytać, widzi to samo.
   const calmTitle = afterSolution && canRead;
   const guidanceKey: UiAudioAnyKey | null = feedback !== null && task !== null ? resultSpeakerKey(feedback, task, canRead, afterSolution) : taskGuidanceKey(task);
@@ -216,7 +224,7 @@ export function LearnScreen({
   const micHint = micState === "unavailable" ? messages.kid.microphoneUnavailableHint
     : micState === "off" ? messages.kid.microphoneOffHint
       : micState === "ready" ? messages.kid.microphoneReadyHint : messages.kid.microphonePendingHint;
-  const hasFeedback = feedback !== null && !offline && screen.error === null;
+  const hasFeedback = feedback !== null && !interrupted;
   const speechFeedback = hasFeedback && feedback.modality === "audio";
   // podświetlenia opcji żyją tylko przy feedbacku próby wyboru
   let outcomes =
@@ -276,8 +284,8 @@ export function LearnScreen({
   };
 
   // Karta zastępuje zadanie razem z jego fokusem; otwarte pytanie o koniec zachowuje swój.
-  const retryRef = useAutoFocus<HTMLButtonElement>((offline || screen.error !== null) && !endConfirmOpen);
-  const { taskRef, focusMountedTask } = useTaskFocus({ task, feedback, interrupted: offline || screen.error !== null, busy });
+  const retryRef = useAutoFocus<HTMLButtonElement>(interrupted && !endConfirmOpen);
+  const { taskRef, focusMountedTask } = useTaskFocus({ task, feedback, interrupted, busy });
 
   // Auto-nagrywanie mowy (quick 261021-lsw, D-01): na świeżo wyświetlonym
   // zadaniu speech/picture_speech nagrywanie startuje samo, bez naciskania
@@ -338,7 +346,7 @@ export function LearnScreen({
       : feedback.modality === "dont_remember" ? "neutral"
         : feedback.dto?.kind === "incorrect" && task !== null && mostlyRight(task.prompt, feedback.itemResults) ? "partial" : answerDockTone(feedback.dto);
   // A right choice pulses in its grid; written and spoken answers burst from the dock.
-  const celebrateInDock = feedback !== null && !afterSolution && shownTone !== null && feedback.chosenOptionId === undefined
+  const celebrateInDock = feedback !== null && mayCelebrate && shownTone !== null && feedback.chosenOptionId === undefined
     && resultOutcome(shownTone, feedback.modality) === "correct";
 
   // Decorative progress line; advancing is idempotent, so re-renders (and StrictMode) change nothing.
@@ -503,7 +511,7 @@ export function LearnScreen({
                 dictation={screen.dictation?.taskId === task.taskId ? screen.dictation : null}
                 mediaUrl={(assetId) => controller.mediaUrl(assetId)}
                 optionOutcomes={outcomes}
-                celebrate={!optionRevealed && !afterSolution}
+                celebrate={!optionRevealed && mayCelebrate}
                 dock={screen.reveal === null ? dock : undefined}
                 keepDraftOnRetry={hasFeedback && feedback !== null && (correction || feedback.dto === null || feedback.dto.kind === "not_assessed")}
                 correction={correcting ? correctionRef.current : null}

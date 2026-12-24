@@ -34,7 +34,7 @@ describe("optionOutcomes — podświetlenie opcji po próbie wyboru", () => {
     expect(outcomes.get(OPTIONS[1]!.id)).toBe("correct");
   });
 
-  it("pomyłka zapala wybraną opcję na czerwono, a poprawną na zielono", () => {
+  it("pomyłka przekreśla wybraną opcję, a poprawną zapala na zielono", () => {
     const outcomes = optionOutcomes(
       { kind: "incorrect", correctText: "czwartek" },
       OPTIONS[0]!.id,
@@ -45,7 +45,7 @@ describe("optionOutcomes — podświetlenie opcji po próbie wyboru", () => {
     expect(outcomes.get(OPTIONS[2]!.id)).toBeUndefined();
   });
 
-  it("„prawie” podświetla jak pomyłkę — wybrana czerwono, poprawna zielono", () => {
+  it("„prawie” wygląda jak pomyłka — wybrana przekreślona, poprawna zielona", () => {
     const outcomes = optionOutcomes(
       { kind: "almost", correctText: "czwartek" },
       OPTIONS[2]!.id,
@@ -55,7 +55,7 @@ describe("optionOutcomes — podświetlenie opcji po próbie wyboru", () => {
     expect(outcomes.get(OPTIONS[1]!.id)).toBe("correct");
   });
 
-  it("correctText bez dopasowania do opcji zostawia samą czerwoną wybraną", () => {
+  it("correctText bez dopasowania do opcji zostawia samą przekreśloną wybraną", () => {
     const outcomes = optionOutcomes(
       { kind: "incorrect", correctText: "niedziela" },
       OPTIONS[0]!.id,

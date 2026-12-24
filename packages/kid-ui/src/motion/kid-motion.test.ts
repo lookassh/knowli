@@ -21,6 +21,7 @@ import {
   kidTaskTransition,
   kidListenFailWobble,
   kidListenFailWobbleTransition,
+  kidMarkPulse,
   kidDockExit,
   kidFadeAnimate,
   kidFadeInitial,
@@ -95,6 +96,9 @@ describe("kid motion tokens", () => {
   it("pulses a correct answer once and returns it to its size", () => {
     expect(kidCorrectPulse).toEqual({ scale: [0.96, 1.04, 1] });
     expect(kidCorrectPulseTransition).toEqual({ duration: 0.42, ease: "easeOut", times: [0, 0.5, 1] });
+    // On a mark the same pulse, while the mark fades in like every other one.
+    expect(kidMarkPulse).toEqual({ opacity: 1, scale: [0.96, 1.04, 1],
+      transition: { duration: 0.42, ease: "easeOut", times: [0, 0.5, 1], opacity: { duration: 0.18, ease: "easeOut" } } });
   });
 
   it("moves the progress line without a bounce", () => {

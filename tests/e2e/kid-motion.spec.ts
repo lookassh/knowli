@@ -325,6 +325,12 @@ test.describe("calm motion", () => {
   const sentence: TaskDto = { ...task(6, "reading"), exerciseType: "lesson_choice", direction: null, prompt: { kind: "lesson_choice", instructionPl: "Wybierz formę.",
     stem: "He ___ football.", options: ["plays", "play", "playing"].map((text, index) => ({ id: uid(110 + index), text })) } };
   const great = (n: number) => answered(n, "choice", { kind: "great", correctAudioAssetId: uid(901) });
+  async function goOffline(page: Page): Promise<void> {
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    await expect(page.getByTestId("kid-offline")).toBeVisible();
+    await expect(page.getByTestId("kid-exercise")).toHaveCount(0);
+  }
+  const goOnline = (page: Page) => page.evaluate(() => { window.dispatchEvent(new Event("online")); });
   const scales = (samples: { transform: string }[]) => samples.map(({ transform }) => transform === "none" ? 1 : Number.parseFloat(transform.slice("matrix(".length)));
   for (const { place, begin } of [{ place: "first", begin: start }, { place: "second", begin: open }]) {
     for (const { name, shown, pulsing } of [
@@ -348,18 +354,64 @@ test.describe("calm motion", () => {
         await expect(page.locator("[data-pulse]")).toHaveAttribute("data-testid", pulsing);
 
         // Hearing the sentence again renders the screen anew: the answer rests.
-        if (shown !== sentence) return;
-        const again = sampleFrames(page, "[data-pulse='true']", 900);
-        const replayed = page.evaluate(() => new Promise<void>((resolve) => {
-          const { play } = HTMLMediaElement.prototype;
-          HTMLMediaElement.prototype.play = function replay() { resolve(); return play.call(this); };
-        }));
-        await page.getByTestId("kid-sentence-audio").click();
-        await replayed;
-        expect(moved(await again), "a replay starts no second pulse").toEqual([]);
+        if (shown === sentence) {
+          const again = sampleFrames(page, "[data-pulse='true']", 900);
+          const replayed = page.evaluate(() => new Promise<void>((resolve) => {
+            const { play } = HTMLMediaElement.prototype;
+            HTMLMediaElement.prototype.play = function replay() { resolve(); return play.call(this); };
+          }));
+          await page.getByTestId("kid-sentence-audio").click();
+          await replayed;
+          expect(moved(await again), "a replay starts no second pulse").toEqual([]);
+        }
+
+        // The card of a lost connection takes the result off the screen; it comes back at rest.
+        await goOffline(page);
+        const back = sampleFrames(page, "[data-testid='kid-option'], [data-testid='kid-outcome-correct']", 900);
+        await goOnline(page);
+        expect(moved(await back), "the returned result does not pulse again").toEqual([]);
+        await expect(page.getByTestId("kid-outcome-correct")).toHaveCount(1);
       });
     }
   }
+
+  test("the next right answer pulses also after a lost connection", async ({ page }) => {
+    await open(page, { tasks: [task(2, "reading"), task(3, "reading")], attempts: [2, 3].map((n) => answered(n, "choice", { kind: "great" })) });
+    await page.getByTestId("kid-option").first().click();
+    await expect(page.locator("[data-pulse]")).toHaveCount(1);
+    await goOffline(page);
+    await goOnline(page);
+    await page.getByTestId("kid-next").click();
+    await expect(page.locator("main[data-task-id]")).toHaveAttribute("data-task-id", uid(3));
+    await expect(page.getByTestId("kid-outcome-correct")).toHaveCount(0);
+    const sampled = sampleFrames(page, "[data-pulse='true']", 600);
+    await page.getByTestId("kid-option").first().click();
+    expect(Math.max(...scales(await sampled))).toBeGreaterThan(1.01);
+  });
+
+  test("a written answer is rewarded once, not again after a lost connection", async ({ page }) => {
+    await open(page, { tasks: [recall], attempts: [answered(5, "text", { kind: "great" })] });
+    // The most rewards seen at once within 900 ms of the result panel's first frame.
+    const rewards = () => page.evaluate(() => new Promise<number>((resolve) => {
+      let seen: number | null = null;
+      let most = 0;
+      const frame = () => {
+        if (document.querySelector("[data-testid='kid-feedback-dock']") !== null) seen ??= performance.now();
+        most = Math.max(most, document.querySelectorAll("[data-testid='kid-answer-burst']").length);
+        if (seen === null || performance.now() - seen < 900) requestAnimationFrame(frame);
+        else resolve(most);
+      };
+      requestAnimationFrame(frame);
+    }));
+    await page.getByTestId("kid-input").fill("cat");
+    const first = rewards();
+    await page.getByTestId("kid-submit").click();
+    expect(await first).toBe(1);
+    await goOffline(page);
+    const back = rewards();
+    await goOnline(page);
+    expect(await back).toBe(0);
+  });
 
   test("the first task of a session does not fade in", async ({ page }) => {
     await chooseDeck(page, { tasks: [task(1, "reading")] });
