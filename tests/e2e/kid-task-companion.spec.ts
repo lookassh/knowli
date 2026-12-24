@@ -85,6 +85,8 @@ for (const kind of ["lesson_short_answer", "lesson_story_question"] as const) te
       expect(font, details).toBeLessThanOrEqual(most);
       if (lines > 2) expect(font, details).toBeLessThanOrEqual(instruction);
       if (index === 0) expect(font, details).toBe(most);
+      // Bardzo długie maleje jak polecenie: inaczej zajmowałoby ponad cztery wiersze.
+      if (index === questions.length - 1 && size !== "1024x768") expect(font, details).toBeLessThan(instruction);
     }
     await shown.close();
   }

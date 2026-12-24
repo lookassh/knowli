@@ -3203,9 +3203,15 @@
    żeby pierwszeństwo miały pytanie i opcje. Kolumna tekstu i stała kolumna
    odsłuchu bez zmian. */
 .kid-ui .kid-lesson-story--reread {
-  padding: 8px 16px 12px;
-  gap: 4px;
   background: var(--md-sys-color-surface-container);
+}
+
+/* Tablet i niższe okno ucinały po wyniku dół karty; na monitorze wynik zająłby oszczędzone miejsce i przesunął tekst. */
+@media (max-height: 911px), (pointer: coarse) {
+  .kid-ui .kid-lesson-story--reread {
+    padding: 8px 16px 12px;
+    gap: 4px;
+  }
 }
 
 .kid-ui .kid-lesson-story--reread .kid-lesson-story__title {
