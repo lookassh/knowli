@@ -16,7 +16,7 @@ import { QuestionAudioButton } from "../components/QuestionAudioButton";
 import { MeaningVisualView } from "../visuals/MeaningVisualView";
 import { SpeechFeedbackActions, SpeechFeedbackContent, SpeechFeedbackReferenceAction, SpeechFeedbackSecondaryActions } from "./SpeechFeedbackCard";
 import { lessonFeedbackView } from "./lesson-feedback-view";
-import { lessonQuestion, mostlyRight, solutionLocale } from "./lesson-solution";
+import { lessonQuestion, mostlyRight, movedBlocks, solutionLocale } from "./lesson-solution";
 import { describeSpeechFeedback } from "./speech-feedback-view";
 import { resultSpeakerKey, taskGuidanceKey } from "../session/guidance-keys";
 import { isLessonTask, questionAudioOf, type FeedbackRecording, type LearningSessionController, type LearningScreen as LearningScreenState, type SentenceRate } from "../session/session-controller";
@@ -226,12 +226,17 @@ export function LearnScreen({
   if (feedback?.itemResults) {
     outcomes = new Map(feedback.itemResults.map((entry) => [entry.itemId, entry.correct ? "correct" : "wrong"]));
   }
+  // Układanie nie ma `itemResults`: klocki do przestawienia wynikają z rozwiązania i kolejności dziecka.
+  const givenRef = useRef<{ taskId: string; ids: readonly string[] } | null>(null);
+  const givenIds = givenRef.current?.taskId === task?.taskId ? givenRef.current?.ids : undefined;
+  if (task !== null && feedback !== null && answerDockTone(feedback.dto) !== "correct") {
+    for (const id of movedBlocks(task.prompt, givenIds, feedback.dto?.correctText)?.ids ?? []) outcomes = new Map([...outcomes, [id, "wrong" as const]]);
+  }
   if (screen.pendingChoiceId) {
     outcomes = new Map([...outcomes, [screen.pendingChoiceId, "pending" as const]]);
   }
   // Wysłany tekst: poprawka czeka, aż dziecko go zmieni.
   const submittedTextRef = useRef<{ taskId: string; text: string } | null>(null);
-  const placedRef = useRef<{ taskId: string; ids: readonly string[] } | null>(null);
   const handlers: ExerciseHandlers = {
     onInteraction: () => controller.recordInteraction(),
     onEdit: () => controller.recordEdit(),
@@ -243,10 +248,13 @@ export function LearnScreen({
       void controller.answerText(text, inputMethod);
     },
     onAnswerSequence: (itemIds) => {
-      if (task) placedRef.current = { taskId: task.taskId, ids: itemIds };
+      if (task) givenRef.current = { taskId: task.taskId, ids: itemIds };
       void controller.answerSequence(itemIds);
     },
-    onAnswerSelection: (itemIds) => void controller.answerSelection(itemIds),
+    onAnswerSelection: (itemIds) => {
+      if (task) givenRef.current = { taskId: task.taskId, ids: itemIds };
+      void controller.answerSelection(itemIds);
+    },
     onAnswerAssignment: (assignments) => void controller.answerAssignment(assignments),
     onNotRemember: () => void controller.notRemember(),
     onSkip: () => void controller.skip(),
@@ -398,7 +406,7 @@ export function LearnScreen({
       >
         <AnswerFeedbackContent dto={feedback.dto} busy={busy} closed={!feedback.retry} afterSolution={calmTitle}
           {...(task !== null ? { prompt: task.prompt } : {})} itemResults={feedback.itemResults} answerFormatHint={feedback.answerFormatHint}
-          placedIds={placedRef.current?.taskId === task?.taskId ? placedRef.current?.ids : undefined}
+          givenIds={givenIds} asked={feedback.modality === "dont_remember"}
           practiceLater={!feedback.retry && !isLessonTask(task) && (shownTone === "incorrect" || shownTone === "partial")} />
       </ExerciseFeedbackDock>
     );

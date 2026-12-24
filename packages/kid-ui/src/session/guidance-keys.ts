@@ -40,6 +40,8 @@ export function resultSpeakerKey(feedback: ShownFeedback, task: Pick<TaskDto, "e
   if (feedback.modality === "audio" && feedback.dto?.referenceAudioAvailable) return null;
   const key = feedbackGuidanceKey(feedback, task.exerciseType, canRead);
   if (!canRead) return key;
+  // Ekran mówi, jak zapisać wynik rachunku, a takiego nagrania nie ma.
+  if (feedback.answerFormatHint !== undefined) return null;
   if (key === "dont_remember" || (key === "correct" && afterSolution)) return null;
   // „Posłuchaj jeszcze raz.” ma sens tylko wtedy, gdy zaraz gra słowo albo zdanie (`#playResultWord`).
   const wordFollows = feedback.dto?.correctAudioAssetId !== undefined || feedback.dto?.referenceAudioAvailable === true

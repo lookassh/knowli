@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { messages } from "@learning/contracts";
 import { format } from "../../format";
 import { LessonBlockButton } from "../../components/LessonBlockButton";
+import { OutcomeMark, outcomeClass, outcomeLabel } from "../../components/OutcomeMark";
 import { ExerciseFrame } from "../ExerciseFrame";
 import { useAnswerDraft } from "../answer-draft";
 import { useRetryReset } from "../useRetryReset";
@@ -18,7 +19,7 @@ import { ignoreHeldEnter, useTileFocus } from "./tile-focus";
  * jest czysty (`block-order`), więc widok pozostaje cienki. Kolor nie jest
  * jedynym nośnikiem: pula i zdanie są osobnymi, opisanymi grupami.
  */
-export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
+export function LessonOrderView({ task, busy, dock, handlers, optionOutcomes }: ExerciseProps) {
   const [state, setState] = useAnswerDraft(() => blockState(task.prompt.kind === "lesson_order" ? task.prompt.items : []), ({ placed }) => placed.length > 0);
   const passFocus = useTileFocus();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -47,15 +48,16 @@ export function LessonOrderView({ task, busy, dock, handlers }: ExerciseProps) {
               <div key={item.id} role="listitem" className="kid-lesson-assign__entry">
                 <LessonBlockButton
                   type="button"
-                  className="kid-lesson-block kid-lesson-block--placed"
+                  className={`kid-lesson-block kid-lesson-block--placed${outcomeClass(optionOutcomes.get(item.id))}`}
                   data-testid="kid-lesson-order-placed"
                   lang={contentLocale}
                   disabled={disabled}
-                  aria-label={format(messages.kid.lessonOrderRemoveBlock, { word: item.text })}
+                  aria-label={optionOutcomes.has(item.id) ? `${item.text}${outcomeLabel(optionOutcomes.get(item.id))}` : format(messages.kid.lessonOrderRemoveBlock, { word: item.text })}
                   onKeyDown={ignoreHeldEnter}
                   onClick={(event) => { passFocus(event.currentTarget); setState((current) => removeAt(current, index)); handlers.onEdit(); }}
                 >
                   {item.text}
+                  <OutcomeMark outcome={optionOutcomes.get(item.id)} />
                 </LessonBlockButton>
               </div>
             ))}

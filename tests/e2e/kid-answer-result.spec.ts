@@ -237,6 +237,13 @@ for (const [name, feedback] of Object.entries({
     // Przestawiony jest jeden klocek, więc jeden jest zaznaczony.
     await expect(marks).toHaveCount(1);
     await expect(marks).toHaveText(/^(?:plays|football)$/);
+    // Ten sam klocek ma ✕ w zdaniu dziecka: zielone słowo w panelu nie wygląda wtedy jak trafienie.
+    const moved = page.getByTestId("kid-lesson-order-placed").filter({ has: page.getByTestId("kid-item-wrong") });
+    await expect(moved).toHaveText([(await marks.textContent())!]);
+    await expect(moved).toHaveAccessibleName(`${await marks.textContent()}, źle`);
+    await expect(moved).toHaveClass(/kid-lesson-block--wrong/);
+    await expect(moved.getByTestId("kid-item-wrong")).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByTestId("kid-feedback-dock")).toHaveAttribute("data-tone", feedback.kind === "incorrect" ? "incorrect" : "partial");
     await expect(page.getByTestId("kid-feedback")).toContainText("He plays football every day.");
     // Nie sam kolor: podkreślenie widać też bez barw.
     for (const mark of await marks.all()) expect(await mark.evaluate((node) => getComputedStyle(node).textDecorationLine)).toBe("underline");
@@ -264,7 +271,7 @@ test("text with gaps: wrong gaps are marked and the solution text points at the 
   expect(await fix.evaluate((node) => parseFloat(getComputedStyle(node).paddingInlineEnd))).toBeLessThanOrEqual(3);
 });
 
-test("key terms: only the child's picks are marked and all right terms are listed", async ({ page }) => {
+test("key terms: only the child's picks are marked and the panel names what was missing", async ({ page }) => {
   await open(page, PHONE, keywords, [keywordsAttempt]);
   await page.getByTestId("kid-option").nth(0).click();
   await page.getByTestId("kid-option").nth(2).click();
@@ -282,6 +289,26 @@ test("key terms: only the child's picks are marked and all right terms are liste
   }
   await expect(page.getByRole("button", { name: "Poprawna odpowiedź: osiem nóg" })).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Twój błędny wybór: ogród" })).toHaveCount(1);
+  await expect(page.locator("#kid-feedback-title")).toHaveText(/Zabrakło:\s*$/);
+  await expect(solutionRows(page)).toHaveText(["czułki"]);
+});
+
+test("key terms: several missing terms stand in one row", async ({ page }) => {
+  await open(page, NARROW, keywords, [attempt({ kind: "incorrect", correctText: "osiem nóg, sześć nóg, czułki" }, "selection", result([[100, true], [102, false], [101, true], [103, true]]))]);
+  await page.getByTestId("kid-option").nth(0).click();
+  await page.getByTestId("kid-option").nth(2).click();
+  await page.getByTestId("kid-lesson-check").click();
+  await settled(page);
+  await expect(solutionRows(page)).toHaveText(["sześć nóg, czułki"]);
+  await expect(page.getByTestId("kid-solution-fix")).toHaveText(["sześć nóg", "czułki"]);
+});
+
+test("key terms: with nothing missing, only a wrong pick, the panel lists the right terms", async ({ page }) => {
+  await open(page, PHONE, keywords, [keywordsAttempt]);
+  for (const index of [0, 2, 3]) await page.getByTestId("kid-option").nth(index).click();
+  await page.getByTestId("kid-lesson-check").click();
+  await settled(page);
+  await expect(page.locator("#kid-feedback-title")).toHaveText(/Poprawna odpowiedź\s*$/);
   await expect(solutionRows(page)).toHaveText(["osiem nóg", "czułki"]);
 });
 
@@ -419,6 +446,25 @@ test("the last failed attempt at a word says it will be practised again", async 
   await write(page, "hamster");
   await expect(page.getByTestId("kid-feedback")).toContainText(LATER);
   await expect(page.getByTestId("kid-feedback")).toContainText("rabbit");
+});
+
+for (const viewport of [{ width: 320, height: 640 }, LANDSCAPE]) {
+  test(`a mistake with another try says „Jeszcze nie” in the one row of the label at ${viewport.width} px`, async ({ page }) => {
+    await open(page, viewport, reading, [attempt({ kind: "incorrect", correctText: "chomik" }, "choice", { taskState: "issued" })]);
+    await page.getByTestId("kid-option").nth(2).click();
+    await settled(page);
+    const label = page.locator("#kid-feedback-title .kid-feedback-answer-label");
+    await expect(label).toHaveText("Jeszcze nie. Poprawnie:");
+    expect(await label.evaluate((node) => Math.round(node.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(node).lineHeight))), "lines").toBe(1);
+    await expect(page.getByTestId("kid-next")).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("a closed mistake keeps its label on the screen and tells a screen reader it was not right", async ({ page }) => {
+  await open(page, PHONE, recall, [attempt({ kind: "incorrect", correctText: "rabbit" }, "text")]);
+  await write(page, "hamster");
+  await expect(page.locator("#kid-feedback-title")).toHaveAccessibleName(/^Jeszcze nie\. Poprawna odpowiedź rabbit$/);
+  await expect(page.locator("#kid-feedback-title .kid-visually-hidden")).toHaveText("Jeszcze nie.");
 });
 
 test("a closed spelling mistake no longer asks for a correction, an open one still does", async ({ page }) => {

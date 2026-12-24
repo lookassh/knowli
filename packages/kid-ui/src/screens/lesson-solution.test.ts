@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskDto } from "@learning/contracts";
-import { lessonQuestion, mostlyRight, movedBlocks, solutionLocale, solutionRows } from "./lesson-solution";
+import { lessonQuestion, missedTerms, mostlyRight, movedBlocks, solutionLocale, solutionRows } from "./lesson-solution";
 
 type Prompt = TaskDto["prompt"];
 const match: Prompt = {
@@ -34,6 +34,24 @@ describe("solutionRows", () => {
   });
 });
 
+describe("missedTerms", () => {
+  const terms: Prompt = { kind: "lesson_keywords", instructionPl: "Wybierz.", prompt: "Czym?", minSelected: 2, maxSelected: 3, options: [{ id: "a", text: "osiem nóg" }, { id: "b", text: "sześć nóg" }, { id: "c", text: "ogród" }, { id: "d", text: "czułki" }] };
+  const results = [{ itemId: "a", correct: true }, { itemId: "c", correct: false }, { itemId: "b", correct: true }, { itemId: "d", correct: true }];
+  const text = (given?: string[]) => missedTerms(terms, results, given)?.[0]?.to.map((part) => part.text).join("");
+
+  it("wymienia tylko pominięte pojęcia, w jednym wierszu", () => {
+    expect(text(["a", "c"])).toBe("sześć nóg, czułki");
+    expect(text(["a", "b", "c"])).toBe("czułki");
+  });
+
+  it("null, gdy nic nie zabrakło, nie znamy wyboru dziecka albo to inne zadanie", () => {
+    expect(text(["a", "b", "c", "d"])).toBeUndefined();
+    expect(text()).toBeUndefined();
+    expect(missedTerms(match, results, ["a"])).toBeNull();
+    expect(missedTerms(terms, undefined, ["a"])).toBeNull();
+  });
+});
+
 describe("mostlyRight", () => {
   const cards = (kind: "lesson_match" | "lesson_keywords", ...right: boolean[]) => mostlyRight({ kind }, right.map((correct, index) => ({ itemId: `i${index}`, correct })));
 
@@ -48,12 +66,12 @@ describe("mostlyRight", () => {
 
 describe("movedBlocks", () => {
   const order = (...texts: string[]): Prompt => ({ kind: "lesson_order", instructionPl: "Ułóż.", items: texts.map((text, index) => ({ id: `i${index}`, text })) });
-  const moved = (prompt: Prompt, given: string[], solution: string) => movedBlocks(prompt, given, solution)?.filter((segment) => segment.state === "pill").map((segment) => segment.text);
+  const moved = (prompt: Prompt, given: string[], solution: string) => movedBlocks(prompt, given, solution)?.solution.filter((segment) => segment.state === "pill").map((segment) => segment.text);
 
   it("jeden przestawiony klocek to jedno zaznaczenie, a zapis rozwiązania zostaje", () => {
     const prompt = order("on Monday", "we", "play");
     expect(moved(prompt, ["i1", "i0", "i2"], "On Monday, we play.")).toHaveLength(1);
-    expect(movedBlocks(prompt, ["i1", "i0", "i2"], "On Monday, we play.")!.map((segment) => segment.text).join("")).toBe("On Monday, we play.");
+    expect(movedBlocks(prompt, ["i1", "i0", "i2"], "On Monday, we play.")!.solution.map((segment) => segment.text).join("")).toBe("On Monday, we play.");
   });
 
   it("ostatni klocek ustawiony na początku: zaznaczony jest tylko on, a nie cała reszta", () => {
@@ -70,6 +88,16 @@ describe("movedBlocks", () => {
   it("bez zaznaczeń, gdy nie ma czego przestawić albo zaznaczona byłaby ponad połowa zdania", () => {
     expect(movedBlocks(order("the", "dog", "the", "cat"), ["i2", "i1", "i0", "i3"], "the dog the cat")).toBeNull();
     expect(movedBlocks(order("he", "plays", "football", "today"), ["i3", "i2", "i1", "i0"], "He plays football today.")).toBeNull();
+  });
+
+  it("wskazuje te same klocki w zdaniu dziecka i w rozwiązaniu, także przy powtórzonym słowie", () => {
+    const prompt = order("the", "dog", "sees", "the", "cat");
+    for (const given of [["i1", "i0", "i2", "i3", "i4"], ["i0", "i1", "i2", "i4", "i3"], ["i3", "i2", "i1", "i0", "i4"]]) {
+      const result = movedBlocks(prompt, given, "the dog sees the cat")!;
+      const textOf = (id: string) => (prompt.kind === "lesson_order" ? prompt.items : []).find((item) => item.id === id)?.text;
+      expect(result.ids.map(textOf)).toEqual(result.solution.filter(({ state }) => state === "pill").map(({ text }) => text));
+    }
+    expect(movedBlocks(order("he", "plays", "football", "today"), ["i3", "i0", "i1", "i2"], "He plays football today.")!.ids).toEqual(["i3"]);
   });
 
   it("rozwiązanie z innych słów, brak odpowiedzi albo inny typ zadania: bez zaznaczeń", () => {

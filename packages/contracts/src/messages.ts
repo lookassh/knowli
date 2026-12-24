@@ -749,6 +749,10 @@ export const messages = {
     feedbackCapitalization: "To właściwe słowo! {word} piszemy wielką literą",
     feedbackIncorrect: "Posłuchaj: {word}. Poćwiczymy razem",
     feedbackCorrectAnswer: "Poprawna odpowiedź",
+    /** Błąd z kolejną próbą: rozwiązanie widać, a zadanie jeszcze trwa. */
+    feedbackCorrectAnswerRetry: "Jeszcze nie. Poprawnie:",
+    /** Tylko dla czytnika przed rozwiązaniem zamkniętego zadania; na ekranie mówi to znak ✕. */
+    feedbackNotRight: "Jeszcze nie.",
     /** Słówka: zadanie zamknięte błędem, bez kolejnej próby. */
     feedbackPracticeLater: "Jeszcze to poćwiczymy.",
     feedbackSpelling: "Prawie! Popraw zapis:",
@@ -824,6 +828,10 @@ export const messages = {
     lessonItemCorrect: ", dobrze",
     lessonItemWrong: ", źle",
     lessonCorrectAction: "Popraw odpowiedź",
+    /** Podpowiedź przy polu w trakcie poprawki. */
+    lessonCorrectionHint: "Wskazówka: {hint}",
+    /** Pojęcia, których dziecko nie wybrało. */
+    lessonKeywordsMissed: "Zabrakło:",
     /** Zamiast poprawki: rozwiązanie od razu, bez drugiej liczonej oceny. */
     lessonShowAnswer: "Pokaż odpowiedź",
     /** Zamknięte zadanie szkolne z rozwiązaniem: zamiast podpowiedzi, która prosi o poprawkę. */
