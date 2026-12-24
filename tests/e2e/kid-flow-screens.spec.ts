@@ -4,7 +4,7 @@ import { messages } from "@learning/contracts";
 import type { AttemptDto, KidDeckDto, KidProfileDto, LessonMockTestSummaryDto, MockTestSummaryDto, SessionDto, SessionSummaryDto, TaskDto } from "@learning/contracts";
 import { ownColorContrast } from "./helpers/contrast";
 import { installKidUiFixture } from "./helpers/kid-ui-fixture";
-import { expectBandSpansRoot, expectInsideRoot, measure, resizeAndSettle, type Viewport } from "./helpers/kid-layout";
+import { expectBandSpansRoot, expectInsideRoot, measure, resizeAndSettle, textProblems, type Viewport } from "./helpers/kid-layout";
 
 const expect = baseExpect.configure({ timeout: 1_500 });
 test.setTimeout(15_000);
@@ -695,25 +695,7 @@ for (const { kind, action, options } of LONG_SUMMARIES.slice(1)) for (const root
       const name = `${viewport.width}x${viewport.height}`;
       await resizeAndSettle(page, viewport);
       await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
-      const wide = await page.locator(".kid-screen").evaluate((screen) => {
-        const outside: string[] = [];
-        const broken: string[] = [];
-        const texts = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);
-        while (texts.nextNode()) {
-          const parent = texts.currentNode.parentElement!;
-          if (parent.closest(".kid-visually-hidden")) continue;
-          const range = document.createRange();
-          range.selectNodeContents(texts.currentNode);
-          const [text, box] = [range.getBoundingClientRect(), (parent.closest("button, li, .kid-mock-score") ?? screen).getBoundingClientRect()];
-          if (text.left < box.left - 1 || text.right > box.right + 1) outside.push(texts.currentNode.textContent!);
-          for (const word of texts.currentNode.textContent!.matchAll(/\p{L}+/gu)) {
-            range.setStart(texts.currentNode, word.index);
-            range.setEnd(texts.currentNode, word.index + word[0].length);
-            if (new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size > 1) broken.push(word[0]);
-          }
-        }
-        return { scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, outside, broken };
-      });
+      const wide = await textProblems(page.locator(".kid-screen"));
       expect(wide, name).toEqual({ scroll: 0, outside: [], broken: [] });
       for (const id of [action, "kid-mock-choose-deck", "kid-switch-profile"]) await expect(page.getByTestId(id), `${id}: ${name}`).toBeInViewport({ ratio: 0.99 });
     }
@@ -845,4 +827,14 @@ test("on the profile screen the parent link stands clear of the speaker", async 
   await resizeAndSettle(page, { width: 320, height: 640 });
   const { link, voice } = await measure(page, { link: "[data-testid='kid-parent-link']", voice: "[data-testid='kid-profile-guidance']" });
   expect(voice.left - link.right).toBeGreaterThanOrEqual(8);
+});
+
+test("text enlarged to 200% breaks no name and no points on the profile screen", async ({ page }) => {
+  await setup(page, { profiles: [profile(childId, "Szymon"), { ...profile(otherChildId, "Aleksandra"), rewardPoints: 212 }] });
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  await expect(page.getByTestId("kid-profile").first()).toBeVisible();
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
+    await resizeAndSettle(page, viewport);
+    expect(await textProblems(page.locator(".kid-screen")), `${viewport.width}`).toEqual({ scroll: 0, outside: [], broken: [] });
+  }
 });

@@ -26,3 +26,15 @@
   flex: none;
   color: var(--kid-accent);
 }
+
+/* Powiększony tekst na telefonie: przyciski nad poleceniem, bo obok zostawało mu kilka liter w wierszu. */
+@container (max-width: 13rem) {
+  .root:has(button) {
+    flex-wrap: wrap;
+  }
+
+  .root:has(button) .text {
+    order: 1;
+    flex-basis: 100%;
+  }
+}

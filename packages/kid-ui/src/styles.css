@@ -305,6 +305,8 @@
   box-sizing: border-box;
   min-height: 0;
   flex: 1;
+  /* Moduły zadania pytają o szerokość w rem: 13rem to telefon z tekstem powiększonym do ok. 150 % i więcej. */
+  container-type: inline-size;
 }
 
 /* The 56px session header is 8px taller than the 48px buttons it holds; on
@@ -1367,6 +1369,14 @@
   min-height: 132px;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 64px 40px 12px;
+}
+
+/* Powiększony tekst na telefonie: napis przycisku i komunikat w dwóch wierszach mieszczą się w swoich rzędach. */
+@container (max-width: 13rem) {
+  .kid-record-controls {
+    height: auto;
+    grid-template-rows: minmax(64px, max-content) minmax(40px, max-content) 12px;
+  }
 }
 
 .kid-ui .kid-record-button {
@@ -2528,7 +2538,8 @@
   margin: 8px 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Dwie kolumny, a przy powiększonym tekście jedna: imię i punkty zostają w całości. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8rem, 50% - 6px)), 1fr));
   gap: 12px;
 }
 

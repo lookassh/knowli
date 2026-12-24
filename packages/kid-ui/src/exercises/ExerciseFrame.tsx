@@ -94,7 +94,8 @@ export function ExerciseFrame({
       // Także panel w przepływie (`flow`) i przełączenie trybu strony — pomiar
       // nakładki (efekt niżej) działa tylko w układzie `overlay`.
       syncFrameFull(overlay);
-      const frameOverflows = flowFeedback && frameRoot !== null && frameRoot !== undefined
+      // Rama z nakładką przewija się tylko przy powiększonym tekście (ExerciseFrame.module.css).
+      const frameOverflows = frameRoot !== null && frameRoot !== undefined && (flowFeedback || getComputedStyle(frameRoot).overflowY === "auto")
         && frameRoot.scrollHeight > frameRoot.clientHeight + 1;
       const required = page.dataset.zoomed === "true" || page.dataset.viewportVeryShort === "true" || frameOverflows;
       const shouldReveal = shouldRevealFeedbackDock(revealStateRef.current, overlay, required);

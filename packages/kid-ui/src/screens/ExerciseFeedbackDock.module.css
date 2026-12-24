@@ -240,6 +240,29 @@
   }
 }
 
+/* Powiększony tekst na telefonie: odznaka i głośnik w pierwszym wierszu, wynik pod nimi na całą szerokość. */
+@container (max-width: 13rem) {
+  .scroll {
+    --kid-feedback-toolbar-height: 52px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  /* Dwa wysokie przyciski: niższa karta (i tak przewijana), żeby nad panelem został kawałek zadania. */
+  .dock:has(.secondary button) .scroll {
+    --kid-feedback-toolbar-height: 110px;
+  }
+
+  .scroll .content {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .guidance {
+    margin-inline-start: auto;
+  }
+}
+
 /* Błąd ręcznego odsłuchu zdania: na całą szerokość, wyśrodkowany. W DOM stoi
    za górnym wierszem (czytnik czyta wynik, potem błąd), a w nakładce przy
    dolnej krawędzi — która rośnie w górę — wizualnie nad nim (`order: -1`), więc

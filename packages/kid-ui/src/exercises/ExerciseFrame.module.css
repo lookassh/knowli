@@ -370,3 +370,30 @@
 .root[data-action-layout="inline"] .dockAnchor { grid-column: 1 / -1; }
 
 .root[data-action-layout="inline"] .actions:has(.flowDock) { grid-template-columns: minmax(0, 1fr); }
+
+/* Powiększony tekst na telefonie (szerokość w rem, kontener `.kid-task`): przyciski jeden pod drugim, panel wyniku
+   w przepływie, a zadanie zachowuje swój kawałek ekranu. Gdy całość jest wyższa od okna, przewija się rama. */
+@container (max-width: 13rem) {
+  .root {
+    /* `max-content`, bo wiersz `auto` malał do `min-height` polecenia i tekst wchodził na zadanie. */
+    grid-template-rows: max-content minmax(6rem, 1fr) max-content;
+    overflow-y: auto;
+  }
+
+  .root[data-feedback-layout="flow"]:is([data-prompt-kind="picture_listening"], [data-prompt-kind="picture_recognition"]) {
+    grid-template-rows: max-content minmax(var(--kid-visual-choice-min-size), 1fr) max-content;
+  }
+
+  .root[data-action-layout="inline"] .actions,
+  .root[data-action-layout="inline"] .dockAnchor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dockAnchor > :not(.dockOverlay) {
+    display: none;
+  }
+
+  .dockOverlay {
+    position: static;
+  }
+}

@@ -3,6 +3,7 @@ import type { AttemptDto, FeedbackDto, TaskDto } from "@learning/contracts";
 import { installKidUiFixture, type KidUiFixture } from "./helpers/kid-ui-fixture";
 import { installFakeMicrophone } from "./helpers/fake-microphone";
 import { expectDockSettled, nextFrames } from "./helpers/kid-frame";
+import { textProblems } from "./helpers/kid-layout";
 import { paintedContrast } from "./helpers/contrast";
 
 /**
@@ -741,3 +742,47 @@ for (const viewport of [NARROW, PHONE]) test(`the joining dots of pairs stand cl
     expect(touching, `selected: ${selected}`).toEqual([]);
   }
 });
+
+// Tekst 200 %: słowa w całości, przyciski jeden pod drugim, a po błędzie widać kawałek zadania i da się wrócić do polecenia.
+const enlarge = (page: Page) => page.addStyleTag({ content: "html { font-size: 200%; }" });
+const WHOLE = { scroll: 0, outside: [], broken: [] };
+const pictureListening = task({ kind: "picture_listening", audioAssetId: u(900), options: pictures }, "listening", "target_to_source");
+const tapOption = (index: number) => (page: Page) => page.getByTestId("kid-option").nth(index).click();
+const ENLARGED: Record<string, { shown: TaskDto; feedback: AttemptDto; answer: (page: Page) => Promise<void> }> = {
+  "words, another try": { shown: reading, feedback: attempt({ kind: "incorrect", correctText: "chomik" }, "choice", { taskState: "issued" }), answer: tapOption(1) },
+  "words, closed": { shown: reading, feedback: attempt({ kind: "incorrect", correctText: "chomik" }, "choice"), answer: tapOption(1) },
+  "words, right": { shown: reading, feedback: attempt({ kind: "great" }, "choice"), answer: tapOption(0) },
+  pictures: { shown: pictureListening, feedback: attempt({ kind: "incorrect", correctText: "niebieski" }, "choice"), answer: tapOption(0) },
+  "a written word": { shown: recall, feedback: attempt(spelling, "text"), answer: (page) => page.getByTestId("kid-input").fill("rabit") },
+  "a lesson choice": { shown: choice, feedback: attempt({ kind: "incorrect", correctText: "plays", hintPl: "Przy he, she, it dodajemy -s." }, "choice"), answer: tapOption(0) },
+  "key words": { shown: keywords, feedback: keywordsAttempt, answer: async (page) => { for (const index of [0, 2, 3]) await tapOption(index)(page); } },
+  "a lesson hint": { shown: openAnswer, feedback: attempt({ kind: "lesson_hint", hintPl: "Dodaj brakującą część.", answerSegments: [{ text: "Pająk ma osiem nóg.", state: "plain" }] }, "text", { taskState: "issued" }),
+    answer: (page) => page.getByTestId("kid-lesson-input").fill("Pająk ma osiem nóg.") },
+};
+for (const viewport of [NARROW, PHONE]) for (const [name, { shown, feedback, answer }] of Object.entries(ENLARGED)) {
+  test(`text enlarged to 200% keeps the task and the result readable: ${name}, ${viewport.width} px`, async ({ page }, testInfo) => {
+    await open(page, viewport, shown, [feedback]);
+    await enlarge(page);
+    await nextFrames(page);
+    const exercise = page.getByTestId("kid-exercise");
+    expect(await textProblems(exercise), "the task").toEqual(WHOLE);
+    await answer(page);
+    const check = page.getByRole("button", { name: "Sprawdź" });
+    if (await check.count() > 0) {
+      const main = (await check.boundingBox())!;
+      for (const other of await page.getByTestId("kid-not-remember").all()) expect((await other.boundingBox())!.y, "one button under the other").toBeGreaterThanOrEqual(main.y + main.height);
+      await check.click();
+    }
+    await settled(page);
+    await page.screenshot({ path: testInfo.outputPath("result.png") });
+    expect(await textProblems(exercise), "the result").toEqual(WHOLE);
+    await expect(page.getByTestId("kid-feedback-dock").getByRole("button").last()).toBeInViewport({ ratio: 0.99 });
+    const [material, dock] = [(await page.getByTestId("kid-material").boundingBox())!, (await page.getByTestId("kid-feedback-dock").boundingBox())!];
+    const top = Math.max(material.y, (await exercise.boundingBox())!.y);
+    expect(Math.min(material.y + material.height, dock.y) - top, "a part of the task above the result").toBeGreaterThanOrEqual(48);
+    const instruction = (await page.getByTestId("kid-instruction-text").boundingBox())!;
+    expect(instruction.y + instruction.height, "the instruction covers no task").toBeLessThanOrEqual(material.y + 1);
+    await page.getByTestId("kid-instruction-text").evaluate((node) => node.scrollIntoView({ block: "start" }));
+    await expect(page.getByTestId("kid-instruction-text"), "the child can scroll back to the instruction").toBeInViewport({ ratio: 0.99 });
+  });
+}

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export interface Rect { left: number; top: number; right: number; bottom: number; width: number; height: number }
 export interface Viewport { width: number; height: number }
@@ -36,4 +36,28 @@ export function expectBandSpansRoot(layout: { band: Rect; root: Rect }, name: st
 export function expectInsideRoot(rect: Rect, root: Rect, label: string): void {
   expect(rect.left, `${label} left`).toBeGreaterThanOrEqual(root.left - 1);
   expect(rect.right, `${label} right`).toBeLessThanOrEqual(root.right + 1);
+}
+
+/** Text that leaves its button, row or screen, words broken between two lines, and the sideways scroll of the page. */
+export async function textProblems(root: Locator): Promise<{ scroll: number; outside: string[]; broken: string[] }> {
+  return root.evaluate((screen) => {
+    const outside: string[] = [];
+    const broken: string[] = [];
+    const texts = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const parent = texts.currentNode.parentElement!;
+      // Names for a screen reader only and the initial value of a text field are not on the screen.
+      if (parent.closest(".kid-visually-hidden, textarea") || parent.clientWidth === 1) continue;
+      const range = document.createRange();
+      range.selectNodeContents(texts.currentNode);
+      const [text, box] = [range.getBoundingClientRect(), (parent.closest("button, li, .kid-mock-score") ?? screen).getBoundingClientRect()];
+      if (text.left < box.left - 1 || text.right > box.right + 1) outside.push(texts.currentNode.textContent!);
+      for (const word of texts.currentNode.textContent!.matchAll(/\p{L}+\p{P}?/gu)) {
+        range.setStart(texts.currentNode, word.index);
+        range.setEnd(texts.currentNode, word.index + word[0].length);
+        if (new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size > 1) broken.push(word[0]);
+      }
+    }
+    return { scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, outside, broken };
+  });
 }
