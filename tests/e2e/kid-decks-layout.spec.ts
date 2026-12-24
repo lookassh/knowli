@@ -292,6 +292,8 @@ test("a started deck is the first card, resumes and asks before ending, also for
     await page.evaluate(() => window.scrollTo(0, 0));
   }
 
+  // Pusta sesja z atrapy zaraz sama by się zakończyła, a `/end` nie ma tu odpowiedzi.
+  await page.route("**/api/v1/kid/sessions", (route) => route.abort());
   const resumed = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/v1/kid/sessions" && request.method() === "POST");
   await end.click();
   await page.getByTestId("kid-end-continue").click();

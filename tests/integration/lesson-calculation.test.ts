@@ -366,7 +366,8 @@ describe("calculation grading on PostgreSQL", () => {
       expect(await startSession(activeServices, { childId: child.id, deckId, microphoneEnabled: false })).toMatchObject({ sessionId: task.sessionId, resumed: true });
       const resumed = await nextTask(activeServices, task.sessionId);
       expect(resumed).toEqual({ ...task, correction: { hintPl: first.feedback!.hintPl, answer: "749 m", text: "749 m" } });
-      expect(JSON.stringify(resumed)).not.toContain("750");
+      // Bez losowych identyfikatorów: „750” trafia się też w UUID.
+      expect(JSON.stringify({ ...resumed, taskId: undefined, sessionId: undefined })).not.toContain("750");
       // ponowne wydanie podpowiedzi ma swój zapis, bez ekspozycji rozwiązania
       expect(await feedbackEventsOf(task.taskId)).toBe(2);
       expect(await exposuresOf(task.taskId)).toEqual([]);

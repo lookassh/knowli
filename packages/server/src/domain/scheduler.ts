@@ -72,6 +72,8 @@ export interface ScheduleCandidate {
   visual?: MeaningVisual;
   pictureListeningCount?: number;
   textListeningCount?: number;
+  /** Dotychczasowe zadania z literami tego elementu, ze wszystkich sesji; brak = 0. */
+  letterCompletionCount?: number;
 }
 
 /** Inne elementy wersji — pula dystraktorów. */
@@ -154,6 +156,8 @@ export interface TaskPlan {
   /** Rezerwacje utrzymywane po tej decyzji (zapis do kontekstu sesji). */
   keepsReservations: string[];
   pictureRecall?: boolean;
+  /** Uzupełnianie liter z odwrotną maską. */
+  alternateLetters?: boolean;
   assessmentSkills?: readonly Skill[];
 }
 
@@ -258,7 +262,7 @@ function presentedOnce(candidates: readonly ScheduleCandidate[]): ScheduleCandid
 }
 
 /**
- * Pula lekkiego ćwiczenia rozpoznawania: elementy widziane w tej sesji
+ * Pula lekkiego ćwiczenia (rozpoznawanie i litery): elementy widziane w tej sesji
  * (utrwalanie) oraz rozpoczęte w poprzednich (ćwiczenie bez blokady
  * harmonogramu). Kolejność: nieopanowane najpierw, najrzadziej użyte
  * w tej sesji, najdawniej widziane (previousContact, brak kontaktu
@@ -915,7 +919,7 @@ export function selectTask(input: ScheduleInput): TaskPlan | null {
     };
   }
 
-  // 6. Lekkie ćwiczenie rozpoznawania bez należnych zadań: jedna pula dla
+  // 6. Lekkie ćwiczenie bez należnych zadań: jedna pula dla
   //     utrwalania elementów widzianych w tej sesji (filler-practice) i dla
   //     ćwiczenia zestawu w dowolnym momencie (extra-practice, arch §9.3 —
   //     nie wymuszamy oczekiwania na zegar). Miks rozpoznawania per element:
@@ -925,8 +929,29 @@ export function selectTask(input: ScheduleInput): TaskPlan | null {
   //     utrwalanie, nie samodzielne sprawdzenie, więc dodatkowe ćwiczenie
   //     nie zawyża serii kwalifikujących ani nie zastępuje sprawdzianu.
   //     Budżet sesji obowiązuje jak zwykle.
-  for (const practiceTarget of practicePool(input.candidates, input)) {
-    if (reserved.has(keyOfCandidate(practiceTarget))) continue;
+  //     Czytający w co drugim slocie uzupełnia litery w słowie po pierwszym
+  //     przypominaniu, które miało ich najmniej. Widoczne litery są wsparciem,
+  //     więc nie budują serii ani nie przesuwają powtórki.
+  const pool = practicePool(input.candidates, input).filter((candidate) => !reserved.has(keyOfCandidate(candidate)));
+  const letterTarget = capabilities.exerciseTypes.includes("letter_completion")
+    ? pool
+        // Karta wsparcia z tej sesji była przed chwilą; z poprzedniej już nie przeszkadza.
+        .filter((candidate) => candidate.introducedSkills.recall &&
+          !(candidate.support?.phase === "waiting" && candidate.lastUsedOrdinal !== null))
+        .sort((a, b) => (a.letterCompletionCount ?? 0) - (b.letterCompletionCount ?? 0))[0]
+    : undefined;
+  if (letterTarget && input.nextOrdinal % 2 === 1) {
+    return {
+      itemRevisionId: letterTarget.itemRevisionId,
+      exerciseType: "letter_completion",
+      alternateLetters: (letterTarget.letterCompletionCount ?? 0) % 2 === 1,
+      revealsTargetKeys: [keyOfCandidate(letterTarget)],
+      assessed: true,
+      reason: letterTarget.usedThisSession > 0 ? "filler-practice" : "extra-practice",
+      keepsReservations,
+    };
+  }
+  for (const practiceTarget of pool) {
     const consolidating = practiceTarget.usedThisSession > 0;
     const plan = recognitionPlan(
       practiceTarget,
@@ -936,7 +961,8 @@ export function selectTask(input: ScheduleInput): TaskPlan | null {
       consolidating ? "filler-practice" : "extra-practice",
       consolidating
         ? practiceTarget.practiceMix.listening < practiceTarget.practiceMix.reading
-        : input.nextOrdinal % 2 === 0,
+        // Przy literach w slotach nieparzystych parzyste dawałyby sam słuch.
+        : input.nextOrdinal % (letterTarget ? 4 : 2) === 0,
     );
     if (plan) return plan;
   }

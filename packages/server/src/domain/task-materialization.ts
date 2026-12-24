@@ -21,7 +21,7 @@ export interface IdentifiedTaskOption extends PlannedOption {
 }
 
 export interface TaskContentInput {
-  readonly plan: Pick<TaskPlan, "exerciseType" | "direction" | "pictureRecall">;
+  readonly plan: Pick<TaskPlan, "exerciseType" | "direction" | "pictureRecall" | "alternateLetters">;
   readonly item: PlannedItem;
   readonly options: readonly IdentifiedTaskOption[];
   readonly audioAssetId: string | null;
@@ -97,7 +97,7 @@ export function buildTaskContent(input: TaskContentInput): TaskContent {
       prompt = { kind: "spelling", contentLocale, prompt: item.source };
       break;
     case "letter_completion":
-      prompt = { kind: "letter_completion", contentLocale, prompt: item.source, fragment: buildLetterFragment(item.target) };
+      prompt = { kind: "letter_completion", contentLocale, prompt: item.source, fragment: buildLetterFragment(item.target, plan.alternateLetters) };
       break;
     case "speech":
       prompt = item.meaningVisual
