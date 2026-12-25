@@ -20,7 +20,7 @@ Commit `6ba2c194`, scalenie PR #480 z 2026-12-24. Ścieżki bez prefiksu są w `
 | 5 | `exercises/SpeechRecordButton.tsx`; `SpeechView.tsx`; `styles.css`: `.kid-record-controls`, `.kid-input-level`, `--picture-rest`; `ExerciseFrame.tsx`: `visibleBottomOf` | Pastylka 64 px, 40 px statusu, 12 px paska; razem 132 px. Nagrywanie na czerwono. Miernik `role="meter"` stoi obok przycisku. Używany także w pisaniu i dyktowaniu. Odsłuch stoi przy słowie, stopka z mikrofonem jest pusta, a obrazek ustępuje nagrywaniu. |
 | 6 | `screens/DeckScreen.tsx`, `deck-presentation.ts` | Duże karty dla wszystkich zaczętych i polecanych, wiersze dla reszty; `DeckRow` obsługuje już obie słabsze akcje. |
 | 7 | `screens/SummaryScreen.tsx`, `components/CelebrationBurst.tsx` | Pas, cząsteczki po ukończeniu, kafelki wyników. |
-| 8 | `layout/KidScreen.tsx`, `illustrations/HeaderWave.tsx` | Pas z falą mają: zestawy, profile, koniec, początek i oba wyniki kartkówki. |
+| 8 | `layout/KidScreen.tsx`, `illustrations/HeaderWave.tsx` | Pas z falą mają: profile, koniec, początek i oba wyniki kartkówki. |
 | 8 | `components/ScoreStars.tsx`; `styles.css`: `.kid-mock-row--*`, `.kid-mock-status--*` | Gwiazdki wyskakują; błędy na czerwono. |
 
 ## Pomiary układu

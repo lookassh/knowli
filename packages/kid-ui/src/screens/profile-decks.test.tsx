@@ -118,32 +118,53 @@ describe("profile and deck screens", () => {
     const view = renderKid(<DeckScreen {...props} />);
     expect(screen.getByTestId("kid-no-decks")).toBeTruthy();
     expect(screen.getByRole("main")).toBeTruthy();
-    expect(document.querySelector('[data-kid-header="band"]')).toBeTruthy();
     expect(screen.getByTestId("kid-no-decks").parentElement?.querySelector("svg[aria-hidden]")).toBeTruthy();
     view.rerender(<DeckScreen {...props} decks={[deck(20, { title: "Bardzo długi tytuł zestawu do nauki słownictwa" })]} />);
     expect(screen.getByTestId("kid-deck-title").textContent).toBe("Bardzo długi tytuł zestawu do nauki słownictwa");
   });
 
-  it("greets the child inside the band without an emoji", () => {
-    renderKid(<DeckScreen decks={[deck(10)]} childName="Ola" todayActivitySeconds={300} microphone={false} micDenied={false} onToggleMicrophone={vi.fn()} onStart={vi.fn()} />);
-    const band = document.querySelector('[data-kid-header="band"]')!;
-    expect(band.querySelector(".kid-greeting")?.textContent).toBe("Cześć, Ola!");
-    expect(band.querySelector("h1")?.textContent).toBe("Co dziś robimy?");
-    expect(band.querySelector("[data-testid='kid-daily-activity']")).toBeTruthy();
-    expect(band.querySelector("[data-testid='kid-mic-settings']")).toBeTruthy();
+  const headerProps = { decks: [deck(10)], childName: "Ola", microphone: false, micDenied: false, onToggleMicrophone: vi.fn(), onStart: vi.fn() };
+
+  it("greets the child in a plain header with the time learned under the title", () => {
+    renderKid(<DeckScreen {...headerProps} todayActivitySeconds={300} />);
+    expect(document.querySelector("[data-kid-header]")).toBeNull();
+    const header = document.querySelector("header")!;
+    expect(header.querySelector(".kid-greeting")?.textContent).toBe("Cześć, Ola!");
+    expect(header.querySelector("h1")?.textContent).toBe("Co dziś robimy?");
+    const minutes = screen.getByTestId("kid-daily-activity");
+    expect(minutes.previousElementSibling?.tagName).toBe("H1");
+    expect(minutes.querySelector("svg"), "a calendar would read as a test date").toBeNull();
+  });
+
+  it("keeps the parent link away from the child's icons and in the reading order", () => {
+    renderKid(<DeckScreen {...headerProps} onSwitchProfile={vi.fn()} onGuidance={vi.fn(async () => undefined)}
+      headerActions={<a href="/parent" data-testid="kid-parent-link">Strefa rodzica</a>} />);
+    expect([...document.querySelectorAll("header button, header a")].map((control) => control.getAttribute("data-testid")))
+      .toEqual(["kid-switch-profile", "kid-parent-link", "kid-deck-guidance", "kid-mic-settings"]);
+  });
+
+  it("switches the profile from the whole greeting, and leaves it plain text for a single profile", () => {
+    const onSwitchProfile = vi.fn();
+    const view = renderKid(<DeckScreen {...headerProps} avatarKey="owl" onSwitchProfile={onSwitchProfile} />);
+    fireEvent.click(document.querySelector("header svg[data-avatar='owl']")!);
+    expect(onSwitchProfile).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Cześć, Ola! Zmień profil" })).toBe(screen.getByTestId("kid-switch-profile"));
+    view.rerender(<DeckScreen {...headerProps} avatarKey="owl" />);
+    expect(screen.queryByTestId("kid-switch-profile")).toBeNull();
+    expect(screen.getByText("Cześć, Ola!").closest("button")).toBeNull();
   });
 
   it("shows the child's own avatar next to the greeting, without a second name for the screen reader", () => {
-    const props = { decks: [deck(10)], microphone: false, micDenied: false, onToggleMicrophone: vi.fn(), onStart: vi.fn() };
-    const view = renderKid(<DeckScreen {...props} childName="Ola" avatarKey="owl" />);
+    const view = renderKid(<DeckScreen {...headerProps} avatarKey="owl" />);
     const row = document.querySelector(".kid-greeting-row")!;
     expect(row.querySelector("svg[data-avatar]")?.getAttribute("data-avatar")).toBe("owl");
     expect(row.querySelector("svg[data-avatar]")?.getAttribute("aria-hidden")).toBe("true");
     expect(row.textContent).toBe("Cześć, Ola!");
-    view.rerender(<DeckScreen {...props} childName="Ola" avatarKey="dragon" />);
+    view.rerender(<DeckScreen {...headerProps} avatarKey="dragon" />);
     expect(document.querySelector(".kid-greeting-row svg[data-avatar='fallback']")).toBeTruthy();
-    view.rerender(<DeckScreen {...props} childName="" onSwitchProfile={vi.fn()} />);
+    view.rerender(<DeckScreen {...headerProps} childName="" onSwitchProfile={vi.fn()} />);
     expect(document.querySelector(".kid-greeting-row svg[data-avatar]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Zmień profil" })).toBeTruthy();
   });
 
   it("puts the section label inside the first recommended card and keeps other decks in one divided list", () => {
