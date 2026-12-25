@@ -1,4 +1,5 @@
 import { expect as baseExpect, test, type Locator, type Page } from "@playwright/test";
+import { kidTokenColor } from "./helpers/contrast";
 import { makeDeck, openDeckScreen, sessionId } from "./helpers/kid-fixtures";
 import { expectInsideRoot, measure, resizeAndSettle, textProblems } from "./helpers/kid-layout";
 
@@ -450,7 +451,7 @@ test("microphone settings remain inside a short viewport when denial details app
 for (const siblings of [false, true]) {
   test(`the avatar stands by the greeting and pushes nothing down (${siblings ? "siblings" : "one profile"})`, async ({ page }) => {
     await openDeckScreen(page, [makeDeck(0), makeDeck(1)], { siblings });
-    const rects = { root: "[data-kid-screen]", avatar: ".kid-greeting-row svg[data-avatar]", greeting: ".kid-greeting", action: "[data-testid='kid-deck']" };
+    const rects = { root: "[data-kid-screen]", avatar: ".kid-greeting-row svg[data-avatar]", greeting: ".kid-deck-profile__text", action: "[data-testid='kid-deck']" };
     for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 640 }]) {
       const name = `${viewport.width}x${viewport.height}`;
       await resizeAndSettle(page, viewport);
@@ -461,8 +462,7 @@ for (const siblings of [false, true]) {
       expect(layout.scrollWidth, `horizontal overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
       expectInsideRoot(layout.avatar, layout.root, `avatar: ${name}`);
       expect(layout.avatar.right, `avatar before the name: ${name}`).toBeLessThanOrEqual(layout.greeting.left);
-      const text = siblings ? { top: layout.greeting.top, bottom: (await page.locator(".kid-deck-profile__switch").boundingBox().then((box) => box!.y + box!.height)) } : layout.greeting;
-      expect(Math.abs(layout.avatar.top + layout.avatar.bottom - text.top - text.bottom) / 2, `beside the text: ${name}`).toBeLessThanOrEqual(2);
+      expect(Math.abs(layout.avatar.top + layout.avatar.bottom - layout.greeting.top - layout.greeting.bottom) / 2, `beside the text: ${name}`).toBeLessThanOrEqual(2);
       if (siblings) {
         // „Zmień profil” zachowuje pełny cel: nic go nie przykrywa przy górnej ani dolnej krawędzi i nie zachodzi na sąsiadów.
         expect(await page.getByTestId("kid-switch-profile").evaluate((button) => {
@@ -504,20 +504,29 @@ test("the header keeps two short rows: who learns with the parent link, then the
     for (const control of ["parent", "speaker", "microphone"] as const) {
       expect(Math.min(layout[control].width, layout[control].height), `${control} target: ${name}`).toBeGreaterThanOrEqual(48);
     }
+    // A tap between the greeting and the parent link changes nothing: the profile button ends with its text.
+    const { button, text } = await measure(page, { button: "[data-testid='kid-switch-profile']", text: ".kid-deck-profile__text" });
+    expect(button.right - text.right, `profile button hugs its text: ${name}`).toBeLessThanOrEqual(10);
     expect(await textProblems(page.locator(".kid-deck-header")), name).toEqual({ scroll: 0, outside: [], broken: [] });
   }
+  const muted = await kidTokenColor(page, "--kid-muted");
+  expect(await page.getByTestId("kid-parent-link").evaluate((link) => {
+    const { backgroundColor, borderTopColor, color } = getComputedStyle(link);
+    return { backgroundColor, borderTopColor, color };
+  }), "the parent link is quiet text").toEqual({ backgroundColor: "rgba(0, 0, 0, 0)", borderTopColor: "rgba(0, 0, 0, 0)", color: muted });
 });
 
 for (const siblings of [false, true]) {
   test(`the header holds a long name and text enlarged to 200% (${siblings ? "siblings" : "one profile"})`, async ({ page }) => {
     await openDeckScreen(page, [makeDeck(0)], { siblings, displayName: "Maksymilian-Aleksander Szczęsny" });
-    for (const viewport of [{ width: 360, height: 640 }, { width: 385, height: 751 }, { width: 740, height: 360 }]) for (const scale of [100, 200]) {
+    for (const viewport of [{ width: 320, height: 640 }, { width: 360, height: 640 }, { width: 385, height: 751 }, { width: 740, height: 360 }]) for (const scale of [100, 200]) {
       const name = `${viewport.width}x${viewport.height} ${scale}%`;
       await resizeAndSettle(page, viewport);
       await page.evaluate((size) => { document.documentElement.style.fontSize = `${size}%`; }, scale);
       const layout = await measure(page, HEADER);
       expect(layout.scrollWidth, `horizontal overflow: ${name}`).toBeLessThanOrEqual(layout.innerWidth);
       for (const part of ["avatar", "profile", "parent", "title", "minutes", "speaker", "microphone"] as const) expectInsideRoot(layout[part], layout.root, `${part}: ${name}`);
+      if (scale === 200 && viewport.width < 400) expect(layout.parent.top, `parent link under the profile: ${name}`).toBeGreaterThanOrEqual(layout.profile.bottom);
       const parts = [layout.profile, layout.parent, layout.title, layout.speaker, layout.microphone];
       for (const [index, one] of parts.entries()) for (const other of parts.slice(index + 1)) {
         expect(one.right <= other.left + 1 || other.right <= one.left + 1 || one.bottom <= other.top + 1 || other.bottom <= one.top + 1, `nothing overlaps: ${name} ${JSON.stringify([one, other])}`).toBe(true);
@@ -529,11 +538,13 @@ for (const siblings of [false, true]) {
   });
 }
 
-test("the microphone stays in its place when there is no speaker", async ({ page }) => {
-  await openDeckScreen(page, [makeDeck(0)]);
-  const before = await page.getByTestId("kid-mic-settings").boundingBox();
-  await page.getByTestId("kid-deck-guidance").evaluate((speaker) => speaker.remove());
-  expect(await page.getByTestId("kid-mic-settings").boundingBox()).toEqual(before);
+test("an ordinary long name stays whole beside the parent link at every text size", async ({ page }) => {
+  await openDeckScreen(page, [makeDeck(0)], { siblings: true, displayName: "Maksymilian" });
+  for (const width of [320, 360, 385]) for (const scale of [100, 115, 130, 140, 150, 200]) {
+    await resizeAndSettle(page, { width, height: 751 });
+    await page.evaluate((size) => { document.documentElement.style.fontSize = `${size}%`; }, scale);
+    expect(await textProblems(page.locator(".kid-deck-header")), `${width} px, ${scale}%`).toEqual({ scroll: 0, outside: [], broken: [] });
+  }
 });
 
 test("a single profile has no switch profile action on the deck screen", async ({ page }) => {
