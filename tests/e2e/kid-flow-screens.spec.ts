@@ -155,6 +155,8 @@ test("mock-test ready screen styles start and cancel as clear actions", async ({
   await setup(page, { decks: [deck({ mockTestAvailable: true })], session: session("mock_test") });
   await page.getByTestId("kid-profile").click();
   await page.getByTestId("kid-mock-start").click();
+  // The pointer still stands where the list button was: off the new screen, so nothing shows its hover color.
+  await page.mouse.move(0, 0);
   await expect(page.getByTestId("kid-mock-budget")).toContainText("1 zadanie");
   const start = page.getByTestId("kid-mock-confirm");
   await expect(start).toBeVisible();

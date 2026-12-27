@@ -20,7 +20,7 @@ Commit `6ba2c194`, scalenie PR #480 z 2026-12-24. Ścieżki bez prefiksu są w `
 | 5 | `exercises/SpeechRecordButton.tsx`; `SpeechView.tsx`; `styles.css`: `.kid-record-controls`, `.kid-input-level`, `--picture-rest`; `ExerciseFrame.tsx`: `visibleBottomOf` | Pastylka 64 px, 40 px statusu, 12 px paska; razem 132 px. Nagrywanie na czerwono. Miernik `role="meter"` stoi obok przycisku. Używany także w pisaniu i dyktowaniu. Odsłuch stoi przy słowie, stopka z mikrofonem jest pusta, a obrazek ustępuje nagrywaniu. |
 | 6 | `screens/DeckScreen.tsx`, `deck-presentation.ts` | Duże karty dla wszystkich zaczętych i polecanych, wiersze dla reszty; `DeckRow` obsługuje już obie słabsze akcje. |
 | 7 | `screens/SummaryScreen.tsx`, `components/CelebrationBurst.tsx` | Pas, cząsteczki po ukończeniu, kafelki wyników. |
-| 8 | `layout/KidScreen.tsx`, `illustrations/HeaderWave.tsx` | Pas z falą mają: zestawy, profile, koniec, początek i oba wyniki kartkówki. |
+| 8 | `layout/KidScreen.tsx`, `illustrations/HeaderWave.tsx` | Pas z falą mają: zestawy (do 2026-12-25), profile, koniec, początek i oba wyniki kartkówki. |
 | 8 | `components/ScoreStars.tsx`; `styles.css`: `.kid-mock-row--*`, `.kid-mock-status--*` | Gwiazdki wyskakują; błędy na czerwono. |
 
 ## Pomiary układu
@@ -94,7 +94,7 @@ Każda historyjka zaczyna od `grep` po podanych nazwach, bo PR #480 może się j
 | 1 | przesunięcie zadania, `idle`, podskoki | `kid-motion.spec.ts`, `kid-motion.test.ts` |
 | 2 | `kid-input-level`, `kid-recording-ring`, `kid-record-controls` | `kid-ui-layout.spec.ts`, `kid-responsive.spec.ts`, `lesson-dictation-layout.spec.ts` i testy jednostkowe widoków z mikrofonem |
 | 2 | „the speaker stands by the word and the recording area stays whole” | `kid-ui-layout.spec.ts` |
-| 3 | `data-kid-header`, `expectBandSpansRoot`, `HeaderWave` | `kid-flow-screens.spec.ts`, `kid-decks-layout.spec.ts`, `kid-responsive.spec.ts`, `helpers/kid-layout.ts`, `illustrations.test.tsx`, `KidScreen.test.tsx`, `profile-decks.test.tsx`, `mock-test-views.test.tsx`, `summary-states.test.tsx` |
+| 3 | `data-kid-header`, `expectBandSpansRoot`, `HeaderWave` | `kid-flow-screens.spec.ts`, `kid-responsive.spec.ts`, `helpers/kid-layout.ts`, `illustrations.test.tsx`, `KidScreen.test.tsx`, `profile-decks.test.tsx`, `mock-test-views.test.tsx`, `summary-states.test.tsx` |
 | 3 | `kid-celebration`, `kid-stat` | `kid-motion.spec.ts`, `kid-flow-screens.spec.ts`, `summary-states.test.tsx`, `CelebrationBurst.test.tsx`; klasy `kid-stat` używa też `MockTestSummaryScreen`, więc jej style zostają |
 | 3 | `kid-deck-card`, `kid-section-` | `kid-decks-layout.spec.ts`, `profile-decks.test.tsx` |
 

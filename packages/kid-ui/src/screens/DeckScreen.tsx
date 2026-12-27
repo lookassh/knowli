@@ -131,36 +131,43 @@ export function DeckScreen({
     if (focusedBefore && !focusedBefore.isConnected) focusFirstMainAction();
   }, [groups.started[0]?.activeSession?.sessionId]);
 
+  const greeting = (
+    <>
+      {childName && <span className="kid-inline-avatar"><ProfileAvatar avatarKey={avatarKey} size={40} /></span>}
+      <span className="kid-deck-profile__text">
+        {childName && <span className="kid-greeting">{format(messages.kid.greeting, { name: childName })}</span>}
+        {childName && onSwitchProfile && " "}
+        {onSwitchProfile && <span className="kid-deck-profile__switch">{messages.kid.switchProfile}</span>}
+      </span>
+    </>
+  );
+
   return (
     <KidScreen role="main" className="kid-screen kid-deck-screen" data-testid="kid-deck-screen">
-      <KidScreen.Header variant="band">
-        <header className="kid-top-bar">
-          {minutesToday > 0 && <Chip icon="calendar" className="kid-daily-activity" data-testid="kid-daily-activity">
-            {format(pluralForm(minutesToday, [messages.kid.kidDailyActivityOne, messages.kid.kidDailyActivityFew, messages.kid.kidDailyActivityMany]), { n: minutesToday })}
-          </Chip>}
-          <div className="kid-deck-screen__header-actions">
-            {/* Bez zestawów katalog nagrań bywa spóźniony: głośnik czeka na zajętym miejscu, więc nie rusza pozostałych ikon. */}
-            {guidance || (decks.length === 0 && <span className="kid-guidance-slot" />)}
+      <KidScreen.Header>
+        <header className="kid-deck-header">
+          <div className="kid-deck-header__row">
+            <div className="kid-greeting-row">
+              {onSwitchProfile
+                ? <ActionButton variant="text" size="sm" fullWidth={false} className="kid-deck-profile" data-testid="kid-switch-profile" onClick={onSwitchProfile}>{greeting}</ActionButton>
+                : greeting}
+            </div>
             {headerActions}
-            <MicrophoneSettingsButton microphone={microphone} micDenied={micDenied} onToggleMicrophone={onToggleMicrophone} />
+          </div>
+          <div className="kid-deck-header__row">
+            <div className="kid-deck-header__title">
+              <h1>{messages.kid.decksTitle}</h1>
+              {minutesToday > 0 && <p className="kid-daily-activity" data-testid="kid-daily-activity">
+                {format(pluralForm(minutesToday, [messages.kid.kidDailyActivityOne, messages.kid.kidDailyActivityFew, messages.kid.kidDailyActivityMany]), { n: minutesToday })}
+              </p>}
+            </div>
+            <div className="kid-deck-screen__header-actions">
+              {/* Bez zestawów katalog nagrań bywa spóźniony: głośnik czeka na zajętym miejscu, więc nie rusza tytułu ani mikrofonu. */}
+              {guidance || (decks.length === 0 && <span className="kid-guidance-slot" />)}
+              <MicrophoneSettingsButton microphone={microphone} micDenied={micDenied} onToggleMicrophone={onToggleMicrophone} />
+            </div>
           </div>
         </header>
-        {(childName || onSwitchProfile) && (
-          <div className="kid-greeting-row">
-            {childName && (
-              <div className="kid-avatar-line">
-                <span className="kid-inline-avatar"><ProfileAvatar avatarKey={avatarKey} size={40} /></span>
-                <p className="kid-greeting">{format(messages.kid.greeting, { name: childName })}</p>
-              </div>
-            )}
-            {onSwitchProfile && (
-              <ActionButton type="button" variant="text" size="sm" fullWidth={false} data-testid="kid-switch-profile" onClick={onSwitchProfile}>
-                {messages.kid.switchProfile}
-              </ActionButton>
-            )}
-          </div>
-        )}
-        <h1>{messages.kid.decksTitle}</h1>
       </KidScreen.Header>
       <KidScreen.Content className="kid-deck-content">
         {decks.length === 0 ? (

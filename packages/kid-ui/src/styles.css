@@ -739,19 +739,14 @@
   width: 100%;
 }
 
-.kid-deck-screen .kid-top-bar {
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-
 .kid-deck-screen__header-actions {
+  flex: none;
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
   margin-left: auto;
 }
+
 .kid-guidance-slot {
   width: 48px;
   height: 48px;
@@ -760,11 +755,6 @@
 .kid-microphone-settings-anchor {
   position: relative;
   flex: none;
-}
-
-.kid-daily-activity {
-  flex: 0 1 auto;
-  min-width: 0;
 }
 
 .kid-parent-link {
@@ -813,13 +803,6 @@
   text-align: center;
   font-size: var(--kid-type-title-sm-size);
   margin: 4px 0;
-}
-
-.kid-greeting {
-  text-align: center;
-  font-size: var(--kid-type-title-md-size);
-  font-weight: var(--kid-type-title-weight);
-  margin: 0;
 }
 
 .kid-avatar-line {
@@ -933,32 +916,103 @@
   min-height: calc(100 * var(--kid-dvh));
 }
 
-.kid-deck-screen .kid-greeting-row {
+/* Dwa rzędy: kto się uczy i co robimy. Rząd zawija się dopiero przy powiększonym tekście. */
+.kid-deck-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kid-deck-header__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 4px 8px;
-  margin: 8px 0 0;
+  gap: 8px;
 }
 
-/* Niskie okno: „Zmień profil” zachowuje cel 48 px, ale nie podnosi wiersza, żeby „Ucz się” mieściło się w oknie. */
-@media (max-height: 479px) {
-  .kid-deck-screen .kid-greeting-row > .kid-action {
-    position: relative;
-    margin-block: -8px -12px;
-  }
-}
-
-.kid-deck-screen .kid-greeting {
+/* 11rem mieści zwierzaka i całe „Maksymilian”: przy powiększonym tekście „Strefa rodzica” schodzi niżej, zanim imię się złamie. */
+.kid-deck-screen .kid-greeting-row {
+  flex: 1 1 11rem;
   min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Podświetlenie wychodzi na margines ekranu, a zwierzak stoi równo z kartami. */
+.kid-deck-screen .kid-deck-profile {
+  justify-content: flex-start;
+  margin-left: -8px;
+  padding: 0 6px;
+  text-align: left;
+}
+
+.kid-deck-profile__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: var(--kid-type-label-sm-line-height);
+}
+
+.kid-greeting {
+  color: var(--kid-text);
+  font-size: var(--kid-type-title-md-size);
+  font-weight: var(--kid-type-title-weight);
   overflow-wrap: anywhere;
+}
+
+.kid-deck-profile__switch {
+  font-size: var(--kid-type-label-sm-size);
+  font-weight: var(--kid-type-label-sm-weight);
+}
+
+/* Przejście dla dorosłego: czytelny napis bez kształtu, który przyciągałby dziecko. */
+.kid-deck-screen .kid-parent-link {
+  margin-right: -8px;
+  margin-left: auto;
+  padding-inline: 8px;
+  border-color: transparent;
+}
+
+.kid-deck-screen .kid-parent-link:not(:hover, :focus-visible) {
+  background: transparent;
+  color: var(--kid-muted);
+}
+
+/* Oba przyciski wychodzą 8 px na margines, w oknie poniżej 360 px zostaje im 4 px na obrys fokusu. */
+.kid-deck-screen .kid-deck-profile:focus-visible {
+  outline-offset: 2px;
+}
+
+.kid-deck-screen .kid-parent-link:focus-visible {
+  outline-offset: 1px;
+}
+
+/* Bez min-width: 0, więc najdłuższe słowo tytułu się nie łamie, tylko ikony schodzą niżej. */
+.kid-deck-header__title {
+  flex: 1 1 0;
 }
 
 .kid-deck-screen h1 {
   margin: 0;
   font-family: var(--kid-font-display);
   font-weight: var(--kid-type-nav-title-weight);
+  line-height: var(--kid-type-headline-line-height);
+  text-align: left;
+}
+
+.kid-daily-activity {
+  margin: 0;
+  color: var(--kid-muted);
+  font-size: var(--kid-type-label-sm-size);
+}
+
+/* Niższe okno ma ciaśniejszy ekran (KidScreen): nagłówek zachowuje odstęp od pierwszej karty. */
+@media (max-height: 700px) {
+  .kid-deck-header {
+    padding-bottom: 8px;
+  }
 }
 
 .kid-deck-screen .kid-deck-content {
