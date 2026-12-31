@@ -26,8 +26,8 @@ android {
         // 29+: WebView to osobny pakiet, więc blokada Chrome w Family Link go nie dotyczy.
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         resValue("string", "umiem_url", umiemUrl.trimEnd('/') + "/")
     }
 
