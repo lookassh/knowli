@@ -1,5 +1,6 @@
 import type { InputHTMLAttributes, KeyboardEvent, ReactElement, Ref, TextareaHTMLAttributes } from "react";
 import classes from "./answer-controls.module.css";
+import { useNoKeyboardSuggestions } from "./keyboard-suggestions";
 
 export interface AnswerFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
   /** Extra class on the input element itself; className styles the wrapper. */
@@ -14,11 +15,12 @@ export interface AnswerFieldProps extends Omit<InputHTMLAttributes<HTMLInputElem
 }
 
 export function AnswerField({ ref, className, inputClassName, variant = "word", type = "text", ...props }: AnswerFieldProps): ReactElement {
+  const inputRef = useNoKeyboardSuggestions(ref);
   return (
     <div className={[classes.field, className].filter(Boolean).join(" ")}>
       <input
         {...props}
-        ref={ref}
+        ref={inputRef}
         type={type}
         data-variant={variant}
         className={[classes.input, variant === "sentence" ? classes.sentence : null, inputClassName].filter(Boolean).join(" ")}

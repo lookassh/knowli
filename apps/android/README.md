@@ -45,4 +45,4 @@ Skopiuj podpisany APK na telefon i zainstaluj (Android zapyta o zgodę na instal
 
 Panel rodzica na telefonie dziecka: po pracy wyloguj się z panelu, zanim oddasz telefon — sesja rodzica trwa do 12 godzin i przetrwa zamknięcie aplikacji.
 
-Do sprawdzenia na urządzeniu: start, wybór profilu, odtwarzanie nagrań, nagrywanie odpowiedzi, odmowa mikrofonu, utrata sieci i powrót, klawiatura przy pisowni (czy pole nie chowa się pod klawiaturą), działanie przy zablokowanym Chrome, pasek po przytrzymaniu tekstu (bez „Wyszukaj” i „Udostępnij”).
+Do sprawdzenia na urządzeniu: start, wybór profilu, odtwarzanie nagrań, nagrywanie odpowiedzi, odmowa mikrofonu, utrata sieci i powrót, klawiatura przy pisowni (czy pole nie chowa się pod klawiaturą, czy nad klawiszami nie ma podpowiedzi słów i czy telefon nie proponuje zapisania odpowiedzi jako hasła ani wpisania zapisanego PIN-u rodzica, czy da się wpisać „ł” i „ó”), działanie przy zablokowanym Chrome, pasek po przytrzymaniu tekstu (bez „Wyszukaj” i „Udostępnij”).
