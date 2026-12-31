@@ -351,7 +351,7 @@ Po błędnej próbie pisemnej, której zapis jest bliski zatwierdzonemu warianto
 
 Pełny sukces w samodzielnej pisowni wymaga poprawnego zapisu jednego z zatwierdzonych wariantów, włącznie z wymaganą kapitalizacją. Błąd szczegółowy jest zapisywany, aby można było udzielić odpowiedniego wsparcia.
 
-W polach pisowni aplikacja wyłącza autokorektę, sprawdzanie pisowni, autouzupełnianie i automatyczną kapitalizację w zakresie dostępnym na urządzeniu. Zachowanie klawiatury trzeba sprawdzić na docelowym telefonie/tablecie. Aplikacja nie gwarantuje wykrycia wszystkich podpowiedzi zewnętrznej klawiatury ani nie traktuje tego jako problemu wymagającego mechanizmu antyoszustw.
+W polach pisowni aplikacja wyłącza autokorektę, sprawdzanie pisowni, autouzupełnianie i automatyczną kapitalizację w zakresie dostępnym na urządzeniu. W aplikacji Android jednowierszowe pola odpowiedzi zgłaszają się klawiaturze jako „widoczne hasło”, bo sam zakaz podpowiedzi bywa pomijany; pola wielowierszowe (zdania w lekcjach) nadal mogą pokazywać podpowiedzi. Zachowanie klawiatury trzeba sprawdzić na docelowym telefonie/tablecie. Aplikacja nie gwarantuje wykrycia wszystkich podpowiedzi zewnętrznej klawiatury ani nie traktuje tego jako problemu wymagającego mechanizmu antyoszustw.
 
 Literówka może oznaczać błąd pisowni przy zachowanej znajomości słowa, ale podobieństwo tekstu samo w sobie nie wystarcza do zaliczenia przypomnienia. Tylko jednoznaczne dopasowanie według jawnych reguł może zostać tak zakwalifikowane. Odpowiedź niejednoznaczna nie jest automatycznie poprawna.
 
