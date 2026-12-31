@@ -4,8 +4,8 @@ import { useImperativeHandle, useLayoutEffect, useRef, type Ref, type RefObject 
  * Klawiatury Androida potrafią pominąć `autocomplete="off"` i podpowiedzieć całe słowo.
  * Pole, które choć raz było hasłem, Chromium zgłasza im jako „widoczne hasło”:
  * zwykle bez podpowiedzi, a litery zostają widoczne. Tylko w aplikacji Android
- * (WebView, `wv` w user agencie), bo Chrome ma własny menedżer haseł. Autouzupełnianie
- * Androida też widzi tu hasło: czy proponuje zapis albo wpis, pokaże dopiero telefon.
+ * (WebView, `wv` w user agencie), bo Chrome ma własny menedżer haseł.
+ * Menedżery haseł Androida też widzą tu hasło, więc powłoka od wersji 1.1 ukrywa przed nimi pola.
  */
 export function useNoKeyboardSuggestions(ref: Ref<HTMLInputElement> | undefined): RefObject<HTMLInputElement | null> {
   const input = useRef<HTMLInputElement>(null);

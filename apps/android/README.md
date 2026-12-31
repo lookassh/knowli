@@ -7,6 +7,7 @@ Co robi powłoka:
 - otwiera `umiem.url` i trzyma ciasteczka sesji (wybór profilu, sesja rodzica);
 - daje stronie mikrofon tylko dla originu serwera; jeśli odmówisz zgody, nauka idzie dalej bez mikrofonu;
 - nie otwiera stron spoza serwera Umiem! ani innych aplikacji: obce linki są ignorowane, każda inna nawigacja wraca na stronę startową, a pasek zaznaczania tekstu ma tylko kopiuj/wytnij/wklej/zaznacz wszystko (bez „Wyszukaj”, „Udostępnij”, „Tłumacz”);
+- nie pokazuje pól strony autouzupełnianiu Androida, żeby menedżer haseł nie proponował zapisania odpowiedzi dziecka ani wpisania PIN-u rodzica (od wersji 1.1);
 - przy braku sieci pokazuje „Brak połączenia” z przyciskiem „Spróbuj jeszcze raz”.
 
 Nie obsługuje wysyłania plików z panelu rodzica (dodawaj źródła z komputera). Wymaga Androida 10+ — od tej wersji WebView jest osobnym pakietem systemowym, więc blokada Chrome go nie dotyczy.

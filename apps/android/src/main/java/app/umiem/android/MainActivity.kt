@@ -15,6 +15,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewStructure
 import android.view.WindowInsets
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.CookieManager
@@ -186,6 +187,10 @@ class MainActivity : Activity() {
 private class KidWebView(context: Context) : WebView(context) {
     override fun startActionMode(callback: ActionMode.Callback, type: Int): ActionMode? =
         super.startActionMode(SafeSelection(callback), type)
+
+    // Celowo puste: menedżer haseł nie widzi pól strony, więc nie proponuje zapisania odpowiedzi dziecka jako hasła
+    // ani wpisania PIN-u rodzica. importantForAutofill nie wystarcza, bo część żądań systemu je pomija.
+    override fun onProvideAutofillVirtualStructure(structure: ViewStructure, flags: Int) = Unit
 }
 
 // WebView przebudowuje menu w onPrepareActionMode (np. po klasyfikacji tekstu), więc filtrujemy po każdym przygotowaniu.
